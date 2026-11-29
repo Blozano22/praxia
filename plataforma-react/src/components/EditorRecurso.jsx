@@ -524,22 +524,6 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     finally { setOcupado('') }
   }
 
-  // Lo que le falta a este recurso (mismas reglas que el servidor): actividad asignada sin actividad; bibliografía en todo salvo PRES y VI.
-  const faltantes = [!actual.tieneBibliografia && !/-(PRES|VI)$/.test(actual.codigo || '') && 'bibliografia', !actual.tieneActividad && actual.aplicaActividad && 'actividad'].filter(Boolean)
-  const textoFalta = faltantes.length === 2 ? 'Generar bibliografía y actividad' : faltantes[0] === 'actividad' ? 'Generar actividad' : 'Generar bibliografía'
-  const generarFalta = async () => {
-    if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
-    setOcupado('regenerar'); setMsg(null)
-    try { const hecho = await onRegenerar(actual, { partes: faltantes }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando lo que falta… el recurso aparecerá como «Por revisar».' }) }
-    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar lo que falta.' }) }
-    finally { setOcupado('') }
-  }
-  const regenerarEste = async () => {
-    setOcupado('regenerar'); setMsg(null)
-    try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
-    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo regenerar el recurso.' }) }
-    finally { setOcupado('') }
-  }
 
   const cerrar = async () => { if (sucio && !(await confirmar({ titulo: '¿Cerrar sin guardar?', texto: 'Hay cambios sin guardar. Si cierra ahora se perderán.', tono: 'aviso', textoConfirmar: 'Cerrar sin guardar' }))) return; onCerrar() }
   useEffect(() => {
@@ -591,6 +575,22 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const pesos = [['Vista 30%', 0.3], ['50 / 50', 0.5], ['Vista 70%', 0.7]]
   const estiloLado = modo === 'flotante' ? { left: flota.x, top: flota.y, width: flota.w, height: flota.min ? 64 : flota.h } : undefined
   const actual = recursos.find((x) => x.id === recurso.id) || recurso
+  // Lo que le falta a este recurso (mismas reglas que el servidor): actividad asignada sin actividad; bibliografía en todo salvo PRES y VI.
+  const faltantes = [!actual.tieneBibliografia && !/-(PRES|VI)$/.test(actual.codigo || '') && 'bibliografia', !actual.tieneActividad && actual.aplicaActividad && 'actividad'].filter(Boolean)
+  const textoFalta = faltantes.length === 2 ? 'Generar bibliografía y actividad' : faltantes[0] === 'actividad' ? 'Generar actividad' : 'Generar bibliografía'
+  const generarFalta = async () => {
+    if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
+    setOcupado('regenerar'); setMsg(null)
+    try { const hecho = await onRegenerar(actual, { partes: faltantes }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando lo que falta… el recurso aparecerá como «Por revisar».' }) }
+    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar lo que falta.' }) }
+    finally { setOcupado('') }
+  }
+  const regenerarEste = async () => {
+    setOcupado('regenerar'); setMsg(null)
+    try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
+    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo regenerar el recurso.' }) }
+    finally { setOcupado('') }
+  }
   const puedePedirCorr = !!propietario && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
