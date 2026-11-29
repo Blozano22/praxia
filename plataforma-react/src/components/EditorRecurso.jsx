@@ -524,6 +524,16 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     finally { setOcupado('') }
   }
 
+  // Lo que le falta a este recurso (mismas reglas que el servidor): actividad asignada sin actividad; bibliografía en todo salvo PRES y VI.
+  const faltantes = [!actual.tieneBibliografia && !/-(PRES|VI)$/.test(actual.codigo || '') && 'bibliografia', !actual.tieneActividad && actual.aplicaActividad && 'actividad'].filter(Boolean)
+  const textoFalta = faltantes.length === 2 ? 'Generar bibliografía y actividad' : faltantes[0] === 'actividad' ? 'Generar actividad' : 'Generar bibliografía'
+  const generarFalta = async () => {
+    if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
+    setOcupado('regenerar'); setMsg(null)
+    try { const hecho = await onRegenerar(actual, { partes: faltantes }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando lo que falta… el recurso aparecerá como «Por revisar».' }) }
+    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar lo que falta.' }) }
+    finally { setOcupado('') }
+  }
   const regenerarEste = async () => {
     setOcupado('regenerar'); setMsg(null)
     try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
@@ -644,6 +654,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title="Aprobar este contenido: n8n arma el H5P y lo sube a Drive">{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
               <MenuAcciones items={[
                 puedePublicar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
+                puedePublicar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
                 actual.plantilla && { k: 'plant', texto: 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => { const v = String(actual.plantilla).toLowerCase(); const m = v.match(/^([a-z]-\d+)/i); window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(actual.plantilla), '_blank', 'noopener') }, titulo: 'Abre en otra pestaña la variante con la que se generó este recurso' },
                 { k: 'h5p', texto: ocupado === 'h5p' ? 'Armando el H5P…' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: descargar, deshab: !!ocupado }

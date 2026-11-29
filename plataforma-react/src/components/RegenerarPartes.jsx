@@ -38,7 +38,9 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
   const [vigente, setVigente] = useState(null)
   const [errorCarga, setErrorCarga] = useState('')
   const [modo, setModo] = useState('todo')
-  const [partes, setPartes] = useState({ recurso: true, imagenes: false, actividad: false, bibliografia: false })
+  const faltaAct0 = !!recurso.aplicaActividad && !recurso.tieneActividad
+  const faltaBib0 = !/-(PRES|VI)$/.test(recurso.codigo || '') && !recurso.tieneBibliografia
+  const [partes, setPartes] = useState({ recurso: !(faltaAct0 || faltaBib0), imagenes: false, actividad: faltaAct0, bibliografia: faltaBib0 })
   const [modoImg, setModoImg] = useState('faltan')
   const [elegidas, setElegidas] = useState({})
   const caja = useRef(null)
@@ -71,16 +73,19 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
 
   const tieneActividad = !!(vigente ? vigente.actividad : recurso.tieneActividad)
   const tieneBibliografia = !!(vigente ? vigente.bibliografia : recurso.tieneBibliografia)
+  // Mismas reglas que el servidor: actividad si está asignada o ya existe; bibliografía en todo salvo presentación (PRES) y video (VI).
+  const aplicaActividad = tieneActividad || !!recurso.aplicaActividad
+  const aplicaBibliografia = tieneBibliografia || !/-(PRES|VI)$/.test(recurso.codigo || '')
   const imagenes = useMemo(() => imagenesDelRecurso(vigente), [vigente])
   const marcadas = Object.keys(elegidas).filter((k) => elegidas[k])
-  const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && tieneActividad) || (partes.bibliografia && tieneBibliografia))
+  const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && aplicaActividad) || (partes.bibliografia && aplicaBibliografia))
   const faltaImagen = modo === 'partes' && partes.imagenes && modoImg === 'elegir' && !marcadas.length
   const puede = modo === 'todo' || (hayParte && !faltaImagen)
 
   const confirmar = () => {
     if (!puede) return
     if (modo === 'todo') { onConfirmar(null); return }
-    const lista = ['recurso', 'imagenes', 'actividad', 'bibliografia'].filter((k) => partes[k] && (k !== 'actividad' || tieneActividad) && (k !== 'bibliografia' || tieneBibliografia))
+    const lista = ['recurso', 'imagenes', 'actividad', 'bibliografia'].filter((k) => partes[k] && (k !== 'actividad' || aplicaActividad) && (k !== 'bibliografia' || aplicaBibliografia))
     onConfirmar({ partes: lista, ...(lista.includes('imagenes') && modoImg === 'elegir' ? { imagenes: marcadas } : {}) })
   }
   const marca = (k) => (e) => setPartes((p) => ({ ...p, [k]: e.target.checked }))
@@ -121,8 +126,8 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
                     </ul>)}
               </div>
             )}
-            {tieneActividad && <label className="rg-ck"><input type="checkbox" checked={partes.actividad} onChange={marca('actividad')} /><span>Actividad</span></label>}
-            {tieneBibliografia && <label className="rg-ck"><input type="checkbox" checked={partes.bibliografia} onChange={marca('bibliografia')} /><span>Bibliografía</span></label>}
+            {aplicaActividad && <label className="rg-ck"><input type="checkbox" checked={partes.actividad} onChange={marca('actividad')} /><span>{tieneActividad ? 'Actividad' : 'Actividad — falta, se generará'}</span></label>}
+            {aplicaBibliografia && <label className="rg-ck"><input type="checkbox" checked={partes.bibliografia} onChange={marca('bibliografia')} /><span>{tieneBibliografia ? 'Bibliografía' : 'Bibliografía — falta, se generará'}</span></label>}
           </fieldset>
         )}
         <div className="cf-texto rg-aviso">
