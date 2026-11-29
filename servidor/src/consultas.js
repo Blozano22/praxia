@@ -378,6 +378,20 @@ export const Q = Object.freeze({
                AND EXISTS (SELECT 1 FROM pipeline_matrices m WHERE m.propietario_id = r.propietario_id AND m.proyecto_id = r.proyecto_id
                              AND m.unidad = r.unidad AND m.estado IN ('reemplazada','actualizada') AND m.actualizado_en > r.actualizado_en) ) )
      ORDER BY r.unidad, r.tema, r.codigo`,
+  // «Completar actividades y bibliografías»: recursos con contenido (POR_REVISAR/GENERADO/ERROR; no en proceso ni publicando) a los que les falta
+  //  actividad (asignación 'asignada' U#-T#-A{n} para su U#-T#-R{n}, o su id de catálogo termina en -A, y actividad IS NULL) y/o
+  //  bibliografía (bibliografia IS NULL; la presentación U#-PRES y el video U#-VI no la llevan).
+  pipeFaltantes: `
+    SELECT codigo, array_remove(ARRAY[CASE WHEN falta_act THEN 'actividad' END, CASE WHEN falta_bib THEN 'bibliografia' END], NULL) AS falta FROM (
+      SELECT r.codigo, r.unidad, r.tema,
+             (r.actividad IS NULL AND (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
+                  AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1')))) AS falta_act,
+             (r.bibliografia IS NULL AND r.codigo !~ '-(PRES|VI)$') AS falta_bib
+        FROM pipeline_recursos r
+       WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND r.codigo IS NOT NULL AND r.plantilla IS NOT NULL
+         AND r.estado IN ('POR_REVISAR','GENERADO','ERROR') AND r.contenido IS NOT NULL AND r.contenido <> 'null'::jsonb
+         AND NOT COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > r.actualizado_en, false)) x
+     WHERE falta_act OR falta_bib ORDER BY unidad, tema, codigo`,
   // El contenido (JSON) de UN recurso, para editarlo: solo de esa persona y ese curso.
   pipeLeerContenido: `
     SELECT id, codigo, titulo, plantilla, estado, enlace_recurso AS "enlaceRecurso", imagen_url AS "imagenUrl", to_jsonb(r) -> 'contenido' AS contenido, actualizado_en AS "actualizadoEn",

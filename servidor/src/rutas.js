@@ -129,6 +129,8 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
       costoEstimadoUsd: Math.round((conCosto.reduce((a, b) => a + b, 0) + prom * (d.rows.length - conCosto.length)) * 10000) / 10000, sinCosto: d.rows.length - conCosto.length }
     // El plan de una corrida puede ser largo: se entrega el conteo y la lista de lo omitido con su motivo, no todos los recursos a generar.
     const ejecuciones = e.rows.map((x) => ({ ...x, plan: x.plan ? { aGenerar: (x.plan.a_generar || []).length, aGenerarClaves: (x.plan.a_generar || []).slice(0, 500).map((i) => ({ id: i.id, codigo: i.codigo || null })), omitidas: (x.plan.omitidas || []).slice(0, 500) } : null }))
+    let completar = []
+    try { completar = (await sinUsuario(Q.pipeFaltantes, p)).rows } catch { /* sin datos de asignación */ }
     let cola = []
     try { cola = (await sinUsuario(Q.colaListar, p)).rows.map((x) => x.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
     const enCola = new Set(cola)
@@ -138,7 +140,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
       recursos = recursos.map(({ consumo, ...x }) => x)
       delete desactualizados.costoEstimadoUsd; delete desactualizados.sinCosto
     }
-    res.json({ matrices: m.rows, recursos, colaRegenerar: cola.length, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
+    res.json({ matrices: m.rows, recursos, colaRegenerar: cola.length, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
   } catch (err) { next(err) }
 })
 
@@ -247,6 +249,27 @@ rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proy
     const r = await lanzarMatrices({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, unidades, forzar, conservar })
     if (r.codigo === 202) auditar(req.usuario.id, conservar ? 'matrices.actualizar' : forzar ? 'matrices.regenerar' : 'matrices.generar', 'proyecto', req.paramsOk.id, req)
     res.status(r.codigo).json(r.cuerpo)
+  } catch (err) { next(err) }
+})
+
+// Recursos H5P del curso a los que les falta la actividad y/o la bibliografía: [{codigo, falta: ['actividad','bibliografia']}].
+rutas.get('/proyectos/:id/pipeline/completar', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
+  try {
+    const f = await sinUsuario(Q.pipeFaltantes, [req.pipe.propietarioId, req.paramsOk.id])
+    res.json({ total: f.rows.length, recursos: f.rows })
+  } catch (err) { next(err) }
+})
+
+// Completa lo que falta: regenera SOLO las partes ausentes (actividad y/o bibliografía) de cada recurso; no toca texto ni imágenes. Usa la cola si hay una corrida en curso.
+rutas.post('/proyectos/:id/pipeline/completar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
+  try {
+    const f = (await sinUsuario(Q.pipeFaltantes, [req.pipe.propietarioId, req.paramsOk.id])).rows
+    if (!f.length) return res.status(409).json({ error: 'No falta ninguna actividad ni bibliografía en este curso.' })
+    const regenerar = f.map((x) => ({ codigo: x.codigo, partes: x.falta }))
+    if (await correcciones.bloqueaRegenerar(req.pipe.propietarioId, req.paramsOk.id, codigosDeRegenerar(regenerar))) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE + ': espere a que el docente la marque como corregida.', correccionPendiente: true })
+    const r = await lanzarH5p({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, regenerar, encolar: true, pedidoPor: req.usuario.id })
+    if (r.codigo === 202) auditar(req.usuario.id, 'h5p.completar', 'proyecto', req.paramsOk.id, req)
+    res.status(r.codigo).json(r.codigo === 202 ? { ...r.cuerpo, completar: f } : r.cuerpo)
   } catch (err) { next(err) }
 })
 

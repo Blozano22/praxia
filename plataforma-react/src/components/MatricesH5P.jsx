@@ -418,6 +418,25 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       cargar()
     } catch (e) { setError(e.message || 'No se pudo regenerar el curso.') }
   }
+  // Completar actividades y bibliografías: regenera SOLO la parte que falta de cada recurso (el texto y las imágenes no se tocan).
+  const completarFaltantes = async () => {
+    const lista = (d && d.completar) || []
+    if (!lista.length) return
+    const rot = { actividad: 'actividad', bibliografia: 'bibliografía' }
+    const items = lista.slice(0, 40).map((x) => x.codigo + ': falta ' + x.falta.map((p) => rot[p] || p).join(' y '))
+    if (lista.length > 40) items.push('… y ' + (lista.length - 40) + ' más')
+    if (!(await confirmar({ titulo: '¿Completar actividades y bibliografías?', texto: 'Se generará solo lo que falta en ' + lista.length + (lista.length === 1 ? ' recurso' : ' recursos') + '. El texto y las imágenes no cambian.\nAl terminar, cada recurso quedará «Por revisar» y deberá aprobarlo de nuevo para publicarlo.', items, textoConfirmar: 'Completar' }))) return
+    try {
+      const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/completar')
+      if (resp && resp.encolado) setAviso(lista.length + ' recursos quedaron en cola para completarse: empiezan apenas termine la corrida en curso.')
+      else {
+        setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([])
+        setAviso('Completando ' + lista.length + ' recursos… aparecerán como «Por revisar» cuando n8n termine.')
+      }
+      marcarRegenerando(lista.map((x) => x.codigo), !!(resp && resp.encolado))
+      cargar()
+    } catch (e) { setError(e.message || 'No se pudo completar el curso.') }
+  }
   const regenerarDesdeFila = async (r) => { try { await regenerarRecurso(r) } catch (e) { setError(e.message || 'No se pudo regenerar el recurso.') } }
   const aprobarDesdeFila = async (r) => {
     if (r.alertaActividad) {
@@ -692,6 +711,16 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
             <details><summary>Ver cuáles</summary><p style={{ margin: '6px 0 0' }}>{d.desactualizados.codigos.join(', ')}</p></details>
           </div>
           {todoAlDia && <AvisoTope e={ultimaH5P} />}
+        </section>
+      )}
+
+      {d && fase === 2 && puedeH5p && puedePublicar && d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+        <section className="mx-nada" role="status" style={{ background: '#fff7e0', border: '1px solid #e0a800', padding: '10px 14px', borderRadius: 8, margin: '10px 0' }}>
+          <p style={{ margin: 0 }}><b>Faltan actividades o bibliografías.</b> {d.completar.length} {d.completar.length === 1 ? 'recurso no tiene' : 'recursos no tienen'} alguna de esas partes. Se genera solo lo que falta, sin tocar el texto ni las imágenes.</p>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn sm" disabled={h5pOcupado} onClick={completarFaltantes}>Completar actividades y bibliografías ({d.completar.length})</button>
+            <details><summary>Ver cuáles</summary><p style={{ margin: '6px 0 0' }}>{d.completar.map((x) => x.codigo + ' (' + x.falta.map((p) => (p === 'bibliografia' ? 'bibliografía' : p)).join(' + ') + ')').join(', ')}</p></details>
+          </div>
         </section>
       )}
 
