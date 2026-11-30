@@ -1,0 +1,40 @@
+/* «Generar evaluaciones»: tarjetas de fuentes con el estilo de las unidades y los guiones (card ud, en guiones.css). Aquí solo lo propio de los campos. */
+.ge-grid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.ge .card.ud{gap:12px}
+.ge-fila{display:flex;gap:10px;flex-wrap:wrap}
+.ge-campo{display:flex;flex-direction:column;gap:5px;margin:0;min-width:0}
+.ge-campo>span{font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ge-campo input{width:100%;box-sizing:border-box;border:1.5px solid var(--line2);border-radius:12px;padding:11px 13px;font:inherit;font-size:.9rem;color:var(--nav);background:#fff}
+.ge-campo input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(10,107,92,.12)}
+.ge-campo input[aria-invalid="true"]{border-color:#c98a00}
+.ge-err{color:#7a5600;font-size:.8rem;font-weight:600}
+.ge-ayuda{color:var(--muted);font-size:.8rem}
+.ud-en .ud-num{background:#fdf1cd;color:#7a5600}
+.ge-enviar{margin-top:16px}
+.ge-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ge-chip{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 14px;border-radius:99px;border:1.5px solid var(--line2);background:#fff;color:var(--muted);font-size:.85rem;font-weight:700;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.ge-chip input{accent-color:var(--brand);margin:0}
+.ge-chip.on{border-color:var(--brand);background:#eef9f4;color:var(--brand)}
+.ge-chip:focus-within{box-shadow:0 0 0 3px rgba(10,107,92,.18)}
+.ge-btn{min-height:46px;display:inline-flex;align-items:center;gap:8px;margin-left:auto}
+.ge-docs{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:.9rem}
+.ge-docs a{font-weight:600}
+@media(max-width:640px){.ge-btn{margin-left:0;width:100%;justify-content:center}}
+.ge .ud-sub{white-space:normal;overflow:visible}
+.ge-modos{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.ge-modos button{flex:1 1 240px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;border-radius:12px;padding:12px 16px;background:transparent;color:var(--nav);font:inherit;text-align:left;cursor:pointer;transition:background .25s,color .25s}
+.ge-modos button span{font-size:.8rem;color:var(--muted)}
+.ge-modos button.on{background:var(--nav);color:#fff}.ge-modos button.on span{color:#cfd8e6}
+.ge-modos button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.ge-buscar{margin-top:0}
+.ge-buscar-in{flex:1 1 320px}
+.ge-sec{margin:22px 0 10px;color:var(--nav);font-size:1.05rem}
+.ge-opcion{text-align:left;font:inherit;cursor:pointer;width:100%}
+.ge-opcion:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.ge-docs-sel{border:0;margin:0;padding:0;display:grid;gap:8px}
+.ge-docs-sel legend{font-weight:700;color:var(--nav);font-size:.88rem;margin-bottom:6px;padding:0}
+.ge-doc{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;border-radius:12px;background:#fff;border:1.5px solid var(--line2);font-size:.88rem;cursor:pointer}
+.ge-doc.on{border-color:#cfe6dc;background:#f4fbf8}
+.ge-doc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ge-doc a{font-weight:700;font-size:.8rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}

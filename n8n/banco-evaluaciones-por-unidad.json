@@ -1,0 +1,2004 @@
+{
+  "name": "DIEPO - Banco de evaluaciones por unidad",
+  "nodes": [
+    {
+      "id": "4ba3e881-2a9a-41dd-8550-7d966ead6f7e",
+      "name": "Sticky Note 88870816",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2336,
+        704
+      ],
+      "parameters": {
+        "content": "## Banco de evaluaciones DIEPO\nEntrada: formulario o webhook POST /banco-evaluaciones con {curso, unidad, carpeta, carpeta_salida?, evaluaciones?}.\n\n1. Lee el syllabus y los guiones de la carpeta (Google Docs o Word) como Markdown.\n2. Lee la norma del Excel institucional «Estructura de Evaluaciones» (índice y hoja de cada mecanismo).\n3. Construye la base de conocimiento de la unidad (gpt-4.1).\n4. Encabezado, rúbrica y campos por banco; plan con lugares únicos (tabla «DIEPO Banco lugares usados»), cobertura y claves balanceadas.\n5. Genera por lotes de 10 (2 casos en el 11.4), valida con código (16 controles), revisa con gpt-4.1-mini (R1–R13) y corrige hasta 2 rondas.\n6. Crea un Google Doc por banco y el informe de producción en la carpeta de salida.",
+        "color": 4
+      }
+    },
+    {
+      "id": "389e8e9b-ca95-41d7-b16c-81a3d2eb689c",
+      "name": "Formulario del gestor",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        272
+      ],
+      "parameters": {
+        "formTitle": "Banco de evaluaciones DIEPO",
+        "formDescription": "Genera los bancos (Formativa 1, Formativa 2 y Sumativa) de una unidad a partir del syllabus y los guiones que están en una carpeta de Drive. El syllabus debe llevar «syllabus» en el nombre y los guiones el patrón Guion_U{n}_T{t}. Pueden ser Google Docs o Word (.docx).",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre del curso",
+              "fieldName": "curso",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Unidad",
+              "fieldName": "unidad",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "1"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "4"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Carpeta de Drive con el syllabus y los guiones",
+              "fieldName": "carpeta",
+              "fieldType": "text",
+              "placeholder": "Enlace o ID de la carpeta",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Carpeta de salida (opcional)",
+              "fieldName": "carpeta_salida",
+              "fieldType": "text",
+              "placeholder": "Si se deja vacía, se usa la misma carpeta"
+            },
+            {
+              "fieldLabel": "Evaluaciones",
+              "fieldName": "evaluaciones",
+              "fieldType": "checkbox",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Formativa 1"
+                  },
+                  {
+                    "option": "Formativa 2"
+                  },
+                  {
+                    "option": "Sumativa"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "buttonLabel": "Generar bancos",
+          "path": "banco-evaluaciones-diepo",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Recibido. Los bancos se están generando y aparecerán como Google Docs en la carpeta de salida, junto con el informe de producción. Puede tardar entre 30 y 60 minutos."
+            }
+          }
+        }
+      },
+      "webhookId": "d5238294-7ca0-4d0e-8d6a-0717480e823d"
+    },
+    {
+      "id": "975417d3-a998-4723-b9b4-6451f695b9e6",
+      "name": "Normalizar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = $input.first().json;\nconst b = (j.body && typeof j.body === 'object') ? j.body : j;\nconst val = (k, etq) => { const v = b[k] !== undefined ? b[k] : b[etq]; return (v === undefined || v === null) ? '' : v; };\nconst idDe = s => { s = String(s || '').trim(); const m = s.match(/folders[/]([A-Za-z0-9_-]+)/) || s.match(/[?&]id=([A-Za-z0-9_-]+)/) || s.match(/[/]d[/]([A-Za-z0-9_-]+)/); return m ? m[1] : s; };\nconst docId = s => { const m = String(s || '').match(/[/]document[/]d[/]([A-Za-z0-9_-]{20,})/); return m ? m[1] : ''; };\nconst curso = String(val('curso', 'Nombre del curso')).trim();\nconst unidad = parseInt(String(val('unidad', 'Unidad')).replace(/[^0-9]/g, ''), 10);\nconst carpeta = idDe(val('carpeta', 'Carpeta de Drive con el syllabus y los guiones') || val('carpeta_url'));\nconst salida = idDe(val('carpeta_salida', 'Carpeta de salida (opcional)')) || carpeta;\nlet evs = val('evaluaciones', 'Evaluaciones');\nif (typeof evs === 'string') evs = evs.split(/[,;]/);\nif (!Array.isArray(evs) || !evs.length) evs = ['F1', 'F2', 'S'];\nconst mapa = e => { const t = String(e).toUpperCase().trim(); if (t === 'F1' || t.indexOf('FORMATIVA 1') === 0) return 'F1'; if (t === 'F2' || t.indexOf('FORMATIVA 2') === 0) return 'F2'; if (t === 'S' || t.indexOf('SUMATIVA') === 0) return 'S'; return null; };\nevs = [...new Set(evs.map(mapa).filter(Boolean))];\n// Desde Praxia llegan las direcciones de los documentos: syllabus, documento de la unidad (estructura) y guiones. Con ellas no hace falta buscar en la carpeta.\nconst directos = [];\nconst syl = docId(val('syllabus_url')); if (syl) directos.push({ rol: 'syllabus', tema: 0, id: syl, name: 'Syllabus', mimeType: 'application/vnd.google-apps.document' });\nconst est = docId(val('estructura_url')); if (est) directos.push({ rol: 'estructura', tema: 0, id: est, name: String(val('nombre_unidad') || 'Unidad ' + unidad), mimeType: 'application/vnd.google-apps.document' });\nconst vistos = {};\n(Array.isArray(b.guiones) ? b.guiones : []).forEach((g, k) => { const id = docId(g && g.url); const t = Number(g && g.tema) || k + 1; if (id && !vistos[t]) { vistos[t] = true; directos.push({ rol: 'guion', tema: t, id, name: String((g && g.nombre) || 'Guion_U' + unidad + '_T' + t), mimeType: 'application/vnd.google-apps.document' }); } });\nconst aviso_url = /^https:[/][/][^ ]+[/]api[/]evaluaciones-aviso[/][0-9a-f-]{36}$/.test(String(val('aviso_url'))) ? String(val('aviso_url')) : '';\nconst aviso_token = /^[0-9a-f]{64}$/.test(String(val('aviso_token'))) ? String(val('aviso_token')) : '';\nif (!curso || !unidad || !carpeta) throw new Error('Faltan datos: el curso, la unidad y la carpeta de Drive son obligatorios.');\nif (!evs.length) throw new Error('No se indicó ninguna evaluación válida (F1, F2 o S).');\nreturn [{ json: { curso, unidad, carpeta, salida, evaluaciones: evs, directos, aviso_url, aviso_token, trabajo_id: String(val('trabajo_id') || ''), config: { modelo: 'gpt-4.1', modelo_revisor: 'gpt-4.1-mini', excel_id: '1zCdrNyGJnlaZ_1df8g9k9sspk3sDfdJi', max_rondas: 2, tam_lote: 10 } } }];"
+      }
+    },
+    {
+      "id": "9abe0cb9-4298-4d12-ba33-e62f2482ef73",
+      "name": "Webhook banco-evaluaciones",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        464
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "banco-evaluaciones",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "{\"estado\":\"recibido\",\"mensaje\":\"Generando los bancos de la unidad\"}"
+        }
+      },
+      "webhookId": "b45283da-0cde-4f4c-8e82-dfcf0c5ec860"
+    },
+    {
+      "id": "749c6f8a-fe01-4b6d-b358-ddb90bcdaf15",
+      "name": "Listar carpeta de entrada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        512
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"'\" + $('Normalizar entrada').first().json.carpeta + \"' in parents and trashed = false\") }}&fields=files(id,name,mimeType)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "33c92886-c866-4e25-80cd-893ee00909b5",
+      "name": "Clasificar fuentes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const n = $('Normalizar entrada').first().json;\nif (n.directos && n.directos.some(d => d.rol === 'syllabus')) return n.directos.map(d => ({ json: d }));\nconst files = [].concat(...$input.all().map(i => i.json.files || []));\nconst tipos = ['application/vnd.google-apps.document', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];\nconst plano = s => String(s || '').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase();\nconst out = []; let syl = null; let est = null; const vistos = {}; const ids = {};\nfor (const f of files) {\n  if (tipos.indexOf(f.mimeType) < 0 || ids[f.id]) continue; ids[f.id] = true;\n  const nm = plano(f.name);\n  if (/^tmp-banco-/.test(nm)) continue;\n  if (/syllabus|silabo/.test(nm)) { if (!syl) { syl = f; out.push({ json: { rol: 'syllabus', tema: 0, id: f.id, name: f.name, mimeType: f.mimeType } }); } continue; }\n  const m = nm.match(/u[ _-]*0?([0-9]+)[^0-9a-z]{0,3}t[ _-]*0?([0-9]+)/);\n  if (m && Number(m[1]) === n.unidad) { const t = Number(m[2]); if (!vistos[t]) { vistos[t] = true; out.push({ json: { rol: 'guion', tema: t, id: f.id, name: f.name, mimeType: f.mimeType } }); } continue; }\n  const u = nm.match(/^(?:estructura[^0-9]*)?unidad[ _-]*0?([0-9]+)([^0-9]|$)/);\n  if (u && Number(u[1]) === n.unidad && !est) { est = f; out.push({ json: { rol: 'estructura', tema: 0, id: f.id, name: f.name, mimeType: f.mimeType } }); }\n}\nif (!syl) throw new Error('No se encontró el syllabus en la carpeta ni en sus subcarpetas: el nombre del archivo debe contener «syllabus».');\nreturn out;"
+      }
+    },
+    {
+      "id": "1f57eb2a-b3e2-4def-a43a-269f05b76e0b",
+      "name": "Copiar como Google Docs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        944,
+        512
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.id }}/copy?supportsAllDrives=true&fields=id,name",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: \"tmp-banco-\" + $json.name, mimeType: \"application/vnd.google-apps.document\" }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "e7be6226-2abc-4a06-9ec0-64ddc0782678",
+      "name": "Exportar como Markdown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1168,
+        512
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.id }}/export?mimeType=text%2Fmarkdown",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "texto"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "e9f72705-4950-417f-bc0c-bf3b116a2fab",
+      "name": "Borrar copia temporal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1392,
+        512
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Copiar como Google Docs').item.json.id }}?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "13226ba5-6e3b-44e6-93ba-d5c1d104984c",
+      "name": "Reunir fuentes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst cls = $('Clasificar fuentes').all().map(i => i.json);\nconst tx = $('Exportar como Markdown').all().map(i => String(i.json.texto || ''));\nconst limpiar = t => t.replace(/data:image[^)> ]*/g, '').split(NL).filter(l => l.indexOf('[image') !== 0).join(NL);\nconst fuentes = { syllabus: '', estructura: '', guiones: {} };\ncls.forEach((c, k) => { const t = limpiar(tx[k] || ''); if (c.rol === 'syllabus') fuentes.syllabus = t; else if (c.rol === 'estructura') fuentes.estructura = t; else fuentes.guiones[c.tema] = { nombre: c.name, texto: t }; });\nif (!fuentes.syllabus.trim()) throw new Error('El syllabus llegó vacío al exportarlo.');\nreturn [{ json: { fuentes, archivos: cls.map(c => c.name) } }];"
+      }
+    },
+    {
+      "id": "8ec97ecb-85ac-455d-8a70-07b80ca27426",
+      "name": "Descargar Excel institucional",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1024,
+        512
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalizar entrada').first().json.config.excel_id }}"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "3ff11dbe-9e76-4dd9-a1a2-c60cbd3c1c9c",
+      "name": "Leer índice de mecanismos",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        512
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "data",
+        "options": {
+          "sheetName": "Índice",
+          "headerRow": false,
+          "includeEmptyCells": true
+        }
+      }
+    },
+    {
+      "id": "eab719c1-bc8a-4b2d-a0a8-f820d552555d",
+      "name": "Preparar base de conocimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst n = $('Normalizar entrada').first().json;\nconst f = $('Reunir fuentes').first().json.fuentes;\nconst celdas = j => (Array.isArray(j.row) ? j.row : Object.values(j)).map(v => String(v == null ? '' : v).trim());\nconst filas = $input.all().map(i => celdas(i.json));\nconst indice = filas.filter(r => /^[0-9]+[.][0-9]+$/.test(r[0])).map(r => ({ codigo: r[0], estrategia: r[1], mecanismo: r[2], tipo: r[3], instruccion: r[4], hoja: r[5] }));\nif (indice.length < 30) throw new Error('No se pudo leer el índice del Excel institucional (mecanismos encontrados: ' + indice.length + ').');\nconst pedidas = n.evaluaciones.join(', ');\nconst forma = '{\"curso\":{\"asignatura\":\"\",\"programa\":\"\",\"nivel\":\"\"},\"unidad\":{\"numero\":1,\"nombre\":\"\"},\"temas\":{\"1\":{\"nombre\":\"\",\"subtemas\":[\"\"],\"guion\":true}},\"indicadores\":{\"1\":{\"texto\":\"literal\",\"tema\":1,\"verbo\":\"\",\"ambito\":\"\",\"elementos\":[\"\"],\"herramientas\":[]}},\"estrategias_ensenanza\":{\"metodologia\":\"\",\"tecnicas\":[{\"nombre\":\"\",\"proposito\":\"\"}],\"implicacion\":\"\"},\"evaluaciones\":{\"F1\":{\"tipo\":\"Formativa 1\",\"peso\":\"15 % o null\",\"estrategia\":\"\",\"mecanismo\":\"\",\"mecanismo_fuente\":\"\",\"codigo\":\"x.y\",\"indicadores\":[1,2],\"temas\":[1,2],\"descripcion\":\"\",\"origen\":\"fuente|propuesta\"},\"F2\":{},\"S\":{}},\"conocimiento\":{\"1\":\"markdown\",\"2\":\"\"},\"contradicciones\":[\"… Decisión: … (confirmada automáticamente)\"],\"notas_autores\":[{\"fuente\":\"\",\"recurso\":\"\",\"error\":\"\",\"correccion\":\"\",\"decision\":\"\"}],\"guiones_faltantes\":[]}';\nconst sistema = [\n'Eres el analista curricular del flujo de bancos de evaluaciones de la DIEPO (Policía Nacional de Colombia). Lees el syllabus, la estructura metodológica de la unidad (si existe) y los guiones de UNA unidad y produces una base de conocimiento fiel a las fuentes, organizada por indicador de logro. Lo que no está en las fuentes no se escribe.',\n'1. Datos del curso y de la unidad pedida (número y nombre).',\n'2. Los indicadores de logro de la unidad (pueden ser 2, 3 o 4), con su texto LITERAL (la fuente los abrevia «Ind-01»; en todo texto visible se escribe «Indicador de logro N»). Si el guion y el syllabus difieren, manda el syllabus y se registra como contradicción.',\n'3. Descomposición de cada indicador: verbo (el desempeño), ámbito (el contexto) y elementos: TODOS los conceptos, tipos, funciones, actores, herramientas o criterios que el indicador nombra, en minúscula, cortos y sin repetir (ej.: «Identifica en documentos y casos institucionales los recursos humanos, económicos, físicos, logísticos y tecnológicos» → 5 elementos). herramientas: SOLO técnicas, instrumentos o modelos de análisis que el estudiante debe APLICAR y que el indicador o el CONTENIDO del guion enseñan explícitamente (p. ej. FODA, PESTEL, matriz de poder e interés, test de proporcionalidad, teoría del delito). NO son herramientas los tipos o formatos de recurso educativo (infografía, línea de tiempo, lectura diagramada, diagrama de flujo, mapa conceptual, esquema gráfico, manual y protocolo, caso de estudio, matriz comparativa, análisis de los 5 porqués, presentación, video) ni las técnicas pedagógicas. Si no hay herramientas en ese sentido, deja []. \"tema\" del indicador: el tema donde se trabaja principalmente.',\n'4. Temas de la unidad con sus subtemas; guion=false si no hay guion de ese tema.',\n'5. Estrategias de enseñanza literales (metodología activa y técnicas con su propósito) y, en «implicacion», 1 a 3 frases sobre qué situaciones y productos ya trabajó el estudiante.',\n'6. Evaluaciones: deben quedar TODAS las pedidas (' + pedidas + '). Tómalas de la tabla de evaluaciones de la estructura metodológica o de la celda «Estrategias evaluativas» del syllabus; una fila vacía no es evaluación. La primera formativa es F1, la segunda F2 y la sumativa S. Sus indicadores y temas son los que declara la fuente; si no los declara: con 4 indicadores, F1 = 1 y 2, F2 = 3 y 4, S = todos; con menos de 4, F1, F2 y S evaluan todos los indicadores de la unidad. peso: el porcentaje de la fuente o null. descripcion: literal. mecanismo_fuente: el nombre literal de la fuente. mecanismo y codigo: el mecanismo del índice institucional con el mismo nombre; si el de la fuente no está literal en el índice, elige el mecanismo del índice que mejor corresponda a su descripción y producto. Si una evaluación pedida NO está definida en las fuentes, propónla (origen = propuesta): un mecanismo del índice distinto de los de las otras evaluaciones, coherente con la metodología de la unidad y con el tipo de referencia del índice (formativa para F2, sumativa para S), con descripción redactada a partir de la ficha del índice y peso null. Registra cada mapeo y cada propuesta como contradicción confirmada automáticamente.',\n'7. conocimiento: por cada indicador, Markdown con estas secciones: ### Conceptos y definiciones · ### Procesos, etapas, componentes y categorías · ### Herramientas y cómo se aplican · ### Decisiones y criterios de actuación (incluye los errores frecuentes, que servirán de distractores) · ### Situaciones y ejemplos (modelo, no copiar) · ### Ideas clave para la retroalimentación · ### Ya usado en actividades de autoaprendizaje (no repetir). Cada viñeta termina con su origen [U{u}-T{t}-R{r}] (código del recurso sin la parte de plantilla), [Estructura U{u}] o [Syllabus]. Máximo unas 1.200 palabras por indicador. Solo contenido pedagógico: ignora indicaciones de diseño gráfico, voz y enlaces. Sin guiones, el contenido se limita a lo que dicen el syllabus y la estructura; no rellenes con conocimiento general.',\n'8. Si dos recursos nombran distinto lo mismo, fija un término canónico y regístralo como contradicción. Si una fuente describe un instrumento sin definir sus campos o umbrales, anótalo como «⚠ Instrumento sin definir: no evaluar detalles que dependan de él».',\n'9. Tema sin guion: incluye «⚠ Sin guion: los ítems se generan solo desde el syllabus y la estructura» y llena guiones_faltantes con los números de tema.',\n'10. Contradicciones: resuélvelas con el criterio más conservador y trazable (manda el syllabus; se conserva la estructura de la ficha del mecanismo; la parte errónea de una fuente no se usa como modelo) y márcalas «(confirmada automáticamente)».',\n'11. notas_autores: solo errores de las fuentes, en redacción neutra.',\n'Responde SOLO un objeto JSON con esta forma: ' + forma\n].join(NL);\nconst guiones = Object.keys(f.guiones).sort().map(t => '=== GUION TEMA ' + t + ' (' + f.guiones[t].nombre + ') ===' + NL + f.guiones[t].texto).join(NL + NL);\nconst usuario = ['UNIDAD PEDIDA: ' + n.unidad + ' · EVALUACIONES PEDIDAS: ' + pedidas, '', 'ÍNDICE INSTITUCIONAL DE MECANISMOS (código | estrategia | mecanismo | tipo de referencia):', indice.map(x => x.codigo + ' | ' + x.estrategia + ' | ' + x.mecanismo + ' | ' + x.tipo).join(NL), '', '=== SYLLABUS ===', f.syllabus, '', f.estructura ? ('=== ESTRUCTURA METODOLÓGICA DE LA UNIDAD ' + n.unidad + ' ===' + NL + f.estructura) : '(No hay estructura metodológica de la unidad.)', '', guiones || '(No hay guiones de esta unidad: arma la base desde el syllabus y la estructura.)'].join(NL);\nreturn [{ json: { indice, cuerpo: { model: n.config.modelo, temperature: 0.2, max_tokens: 32000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] } } }];"
+      }
+    },
+    {
+      "id": "ebe6235b-4df1-4ecc-9cdb-19426c2a2c72",
+      "name": "LLM: base de conocimiento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1696,
+        512
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "399efb6f-0f8c-428e-80b8-c86f7167ef81",
+      "name": "Leer base de conocimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const n = $('Normalizar entrada').first().json;\nconst indice = $('Preparar base de conocimiento').first().json.indice;\nconst r = $input.first().json;\nconst txt = (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';\nlet kb;\ntry { kb = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('La base de conocimiento no llegó como JSON válido: ' + (r.error ? JSON.stringify(r.error) : txt.slice(0, 300))); }\nif (!kb.indicadores || !kb.evaluaciones) throw new Error('La base de conocimiento no trae indicadores o evaluaciones.');\nconst plano = s => String(s || '').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nconst out = [];\nfor (const ev of n.evaluaciones) {\n  const e = kb.evaluaciones[ev]; if (!e) continue;\n  let m = indice.find(x => plano(x.mecanismo) === plano(e.mecanismo));\n  if (!m) m = indice.find(x => x.codigo === String(e.codigo));\n  if (!m) throw new Error('El mecanismo de ' + ev + ' («' + e.mecanismo + '») no está en el índice del Excel institucional.');\n  e.codigo = m.codigo;\n  out.push({ json: { ev, codigo: m.codigo, hoja: m.hoja, mecanismo: m.mecanismo, estrategia: m.estrategia, instruccion_modelo: m.instruccion, tipo_referencia: m.tipo, kb } });\n}\nif (!out.length) throw new Error('El syllabus no trae las evaluaciones pedidas para esta unidad.');\nreturn out;"
+      }
+    },
+    {
+      "id": "158827d7-d3cb-43ad-bd33-ceac60de6e9d",
+      "name": "Descargar Excel por mecanismo",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1552,
+        512
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalizar entrada').first().json.config.excel_id }}"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "8b830453-ae9a-4af7-b47a-90c3921cfef3",
+      "name": "Leer hoja del mecanismo",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        512
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "data",
+        "options": {
+          "sheetName": "={{ $('Leer base de conocimiento').item.json.hoja }}",
+          "headerRow": false,
+          "includeEmptyCells": true
+        }
+      }
+    },
+    {
+      "id": "c7fc2e2d-8f36-4e20-b1ed-33d85142fe58",
+      "name": "Armar fichas de mecanismo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst evs = $('Leer base de conocimiento').all().map(i => i.json);\nconst celdas = j => (Array.isArray(j.row) ? j.row : Object.values(j)).map(v => String(v == null ? '' : v).trim());\nconst porCodigo = {}; let actualCod = null;\nfor (const it of $input.all()) {\n  const r = celdas(it.json);\n  const t = r.find(Boolean) || '';\n  const mm = t.match(/^Mecanismo[ ]+([0-9]+[.][0-9]+)[ ]*:/);\n  if (mm) { actualCod = mm[1]; if (!porCodigo[actualCod]) porCodigo[actualCod] = []; continue; }\n  if (actualCod) porCodigo[actualCod].push(r);\n}\nconst plano = s => String(s || '').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nreturn evs.map(e => {\n  const filas = (porCodigo[e.codigo] || []).filter(r => r.some(Boolean));\n  const lineas = []; const ext = {}; let objetivoMax = null; const rubrica = []; let actual = null;\n  for (const r of filas) {\n    const cel = r.filter(Boolean);\n    if (cel.length === 1) { lineas.push(''); lineas.push('## ' + cel[0]); continue; }\n    const etq = cel[0]; const cont = cel.slice(1).join(' | ').split(NL).join(' · ');\n    lineas.push('- ' + etq + ': ' + cont);\n    const mx = cont.match(/Extensi[oó]n:?[ ]*(?:de[ ]*)?([0-9]+)[ ]*a[ ]*([0-9]+)[^0-9.]{0,30}palabras/i);\n    if (mx) ext[plano(etq.replace(/[(].*$/, ''))] = [Number(mx[1]), Number(mx[2])];\n    if (/^objetivo/i.test(etq)) { const mo = cont.match(/M[aá]ximo[ ]*([0-9]+)[ ]*palabras/i); if (mo) objetivoMax = Number(mo[1]); }\n    const mc = etq.match(/^Criterio[ ]*([0-9]+)[^0-9]+([0-9]+)[ ]*%/i);\n    if (mc) { actual = { criterio: cont, peso: Number(mc[2]), alto: '', medio: '', bajo: '' }; rubrica.push(actual); continue; }\n    if (actual && /^Nivel alto/i.test(etq)) actual.alto = cont;\n    if (actual && /^Nivel medio/i.test(etq)) actual.medio = cont;\n    if (actual && /^Nivel bajo/i.test(etq)) actual.bajo = cont;\n  }\n  if (!filas.length || !rubrica.length) throw new Error('No se pudo leer la hoja «' + e.hoja + '» (mecanismo ' + e.codigo + ') del Excel institucional.');\n  return { json: Object.assign({}, e, { ficha_texto: lineas.join(NL), extensiones: ext, objetivo_max: objetivoMax, rubrica_base: rubrica, estructura: e.codigo === '11.4' ? 'caso_con_preguntas' : 'simple' }) };\n});"
+      }
+    },
+    {
+      "id": "dea05c0f-43c4-4972-9cd5-e9cfd2c47410",
+      "name": "Preparar encabezado y rúbrica",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst e = $json; const n = $('Normalizar entrada').first().json; const kb = e.kb; const ev = kb.evaluaciones[e.ev];\nconst inds = (ev.indicadores || []).map(Number); const temas = (ev.temas || inds).map(Number);\nconst ctx = { evaluacion: e.ev === 'F1' ? 'Formativa 1' : e.ev === 'F2' ? 'Formativa 2' : 'Sumativa', unidad: kb.unidad, datos_syllabus: ev, indicadores: inds.map(i => Object.assign({ numero: i }, kb.indicadores[i])), temas: temas.map(t => ({ numero: t, nombre: (kb.temas[t] || {}).nombre, guion: 'Guion_U' + n.unidad + '_T' + t })), estrategias_ensenanza: kb.estrategias_ensenanza, contradicciones: kb.contradicciones, instruccion_modelo: e.instruccion_modelo, rubrica_base: e.rubrica_base, extensiones: e.extensiones, objetivo_max_palabras: e.objetivo_max, estructura: e.estructura };\nconst forma = '{\"spec\":{\"prefijo\":\"Caso\",\"campos_item\":[\"Pregunta\",\"Caso hipotético\",\"Respuesta de referencia\",\"Retroalimentación\"],\"campos_caso\":[],\"campos_pregunta\":[],\"campo_caso\":\"Caso hipotético\",\"campo_opciones\":\"\",\"tipo_clave\":\"letra|emparejamiento|orden|ubicacion|abierta\",\"opciones\":[\"A\",\"B\",\"C\"]},\"ficha_tecnica\":{\"Tipo\":\"\",\"Objetivo\":\"\",\"Estrategia\":\"\",\"Mecanismo\":\"\",\"Descripción del mecanismo\":\"\",\"Indicadores de logro que evalúa\":[\"Indicador de logro 1: texto literal\"],\"Temas que evalúa\":[\"Tema 1. Nombre (Guion_U1_T1)\"],\"Instrucciones\":\"\"},\"condiciones_generales\":[{\"campo\":\"\",\"contenido\":\"\"}],\"rubrica\":[{\"criterio\":\"\",\"peso\":25,\"indicador_elemento\":\"Indicador de logro 1 – elemento; Indicador de logro 2 – elemento\",\"alto\":\"\",\"medio\":\"\",\"bajo\":\"\"}]}';\nconst sistema = [\n'Eres el diseñador de evaluaciones de la DIEPO. Con la FICHA del mecanismo (norma institucional, se sigue al pie de la letra) y los datos del syllabus produces la especificación de los ítems, la ficha técnica, las condiciones generales y la rúbrica de un banco.',\n'spec.prefijo: prefijo del título de cada ítem según la unidad del banco de la ficha (Caso, Ejercicio, Escenario, Crucigrama, Pregunta, Situación, Temática, Problema, Consigna, Conjunto, Par de casos).',\n'spec.campos_item: etiquetas EXACTAS, en orden, de los campos que lleva CADA ítem según los «Criterios de construcción» de la ficha, sin paréntesis (p. ej. «Pregunta (enunciado)» → «Pregunta»). No incluyas campos de todo el banco (cantidad, estructura del documento, extensión y formato, tiempo estimado, producto, formato de entrega, herramienta), ni reglas de construcción (Indicador de logro y tema del ítem, Coherencia interna, Retroalimentación en todos los ítems, Numeración y rótulos, Errores a evitar), ni las filas Indicador de logro / Elemento del indicador / Tema del guion.',\n'Si estructura = caso_con_preguntas: deja campos_item vacío y llena campos_caso (campos del caso) y campos_pregunta (campos de cada una de las 5 preguntas).',\n'spec.campo_caso: etiqueta del campo con la situación hipotética. spec.campo_opciones: etiqueta del campo con las opciones o alternativas, si existe. spec.tipo_clave: letra (selección única), emparejamiento, orden, ubicacion o abierta (producto abierto con respuesta de referencia). spec.opciones: letras de las opciones si tipo_clave = letra, según la ficha.',\n'ficha_tecnica: Tipo como en el syllabus con su peso si lo trae («Formativa 1 · 15 %»); Objetivo según el criterio de redacción de la ficha y su máximo de palabras; Estrategia y Mecanismo literales; Descripción del mecanismo del syllabus; Indicadores literales con el rótulo «Indicador de logro N: …»; Temas «Tema N. Nombre (Guion_Ux_Tn)»; Instrucciones a partir del texto modelo de la ficha.',\n'condiciones_generales: solo los campos generales útiles al estudiante o al docente (producto, estructura del documento, extensión y formato, formato de entrega, herramienta, tiempo estimado), con el contenido de la ficha. Si la plataforma presenta preguntas al azar, el número por intento es fijo y equilibrado por indicador.',\n'rubrica: los criterios y pesos EXACTOS de rubrica_base, con los niveles de la ficha (sin cambiar su sentido) y, en indicador_elemento, «Indicador de logro N – elemento; …» con los elementos que evalúa cada criterio. Todo elemento de cada indicador queda en al menos un criterio; si falta alguno, agrega un criterio y redistribuye los pesos para que sumen 100. Sin doble conteo.',\n'Nunca escribas «Ind-01» ni «Indicador N».',\n'Responde SOLO un objeto JSON con esta forma: ' + forma\n].join(NL);\nconst usuario = ['# FICHA DEL MECANISMO ' + e.codigo + ' · ' + e.mecanismo, e.ficha_texto, '', '# DATOS', JSON.stringify(ctx, null, 1)].join(NL);\nreturn { json: Object.assign({}, e, { cuerpo: { model: n.config.modelo, temperature: 0.2, max_tokens: 8000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] } }) };"
+      }
+    },
+    {
+      "id": "f42352d3-d635-4aae-9e98-0a81f1a379b0",
+      "name": "LLM: encabezado y rúbrica",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2448,
+        512
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "dbb890c4-61d8-4b27-85e2-ce561510d6c5",
+      "name": "Leer encabezado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const e = $('Preparar encabezado y rúbrica').item.json; const r = $json;\nconst txt = (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';\nlet enc;\ntry { enc = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (x) { throw new Error('El encabezado de ' + e.ev + ' no llegó como JSON válido.'); }\nconst spec = enc.spec || {};\nconst fijas = /^(indicador de logro|elemento del indicador|tema del guion)$/i;\n['campos_item', 'campos_caso', 'campos_pregunta'].forEach(k => { spec[k] = (spec[k] || []).filter(c => !fijas.test(String(c).trim())); });\nif (e.estructura === 'caso_con_preguntas') { if (!spec.campos_caso.length || !spec.campos_pregunta.length) throw new Error('No se pudieron leer los campos del caso y de las preguntas para ' + e.ev + '.'); }\nelse if (!spec.campos_item.length) throw new Error('No se pudieron leer los campos del ítem para ' + e.ev + '.');\nif (!spec.prefijo) spec.prefijo = 'Ítem';\nconst suma = (enc.rubrica || []).reduce((a, c) => a + Number(c.peso || 0), 0);\n// Casos mucho más descriptivos (pedido de la DIEPO): el campo del caso o la situación va de 1,3 a 2 veces el máximo de la ficha.\nconst extensiones = Object.assign({}, e.extensiones || {});\nconst ampliados = [];\nObject.keys(extensiones).forEach(k => { if (/caso|situacion|escenario|insumo|contexto/.test(k)) { const b = extensiones[k][1]; extensiones[k] = [Math.round(b * 1.3), Math.round(b * 2)]; ampliados.push(k + ': ' + extensiones[k][0] + '–' + extensiones[k][1] + ' palabras'); } });\nconst salida = Object.assign({}, e, { spec, extensiones, extensiones_ficha: e.extensiones, aviso_extension: ampliados.length ? 'Extensión ampliada a pedido de la DIEPO (casos más descriptivos que la ficha): ' + ampliados.join('; ') + '.' : '', ficha_tecnica: enc.ficha_tecnica || {}, condiciones_generales: enc.condiciones_generales || [], rubrica: enc.rubrica || [], aviso_rubrica: suma === 100 ? '' : 'Los pesos de la rúbrica suman ' + suma + ' %.' });\ndelete salida.cuerpo;\nreturn { json: salida };"
+      }
+    },
+    {
+      "id": "35017bd7-2081-4110-a793-ac21e3e1267b",
+      "name": "Lugares usados en el curso",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2032,
+        384
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEoaJ2Qp41Jacl7G",
+          "cachedResultName": "DIEPO Banco lugares usados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "curso",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalizar entrada').first().json.curso }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "28c7a27c-0560-454d-b058-aa3662bdf1de",
+      "name": "Planificar lotes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const MUNI = \"Amazonas|Leticia;Puerto Nariño#Antioquia|Abejorral;Abriaquí;Alejandría;Amagá;Amalfi;Andes;Angelópolis;Angostura;Anorí;Anzá;Apartadó;Arboletes;Argelia;Armenia;Barbosa;Bello;Belmira;Betania;Betulia;Briceño;Buriticá;Caicedo;Caldas;Campamento;Caracolí;Caramanta;Carepa;Carolina;Caucasia;Cañasgordas;Chigorodó;Cisneros;Ciudad Bolívar;Cocorná;Concepción;Concordia;Copacabana;Cáceres;Dabeiba;Donmatías;Ebéjico;El Bagre;El Carmen de Viboral;El Santuario;Entrerríos;Envigado;Fredonia;Frontino;Giraldo;Girardota;Granada;Guadalupe;Guarne;Guatapé;Gómez Plata;Heliconia;Hispania;Itagüí;Ituango;Jardín;Jericó;La Ceja;La Estrella;La Pintada;La Unión;Liborina;Maceo;Marinilla;Medellín;Montebello;Murindó;Mutatá;Nariño;Nechí;Necoclí;Olaya;Peque;Peñol;Pueblorrico;Puerto Berrío;Puerto Nare;Puerto Triunfo;Remedios;Retiro;Rionegro;Sabanalarga;Sabaneta;Salgar;San Andrés de Cuerquía;San Carlos;San Francisco;San Jerónimo;San José de la Montaña;San Juan de Urabá;San Luis;San Pedro de Urabá;San Pedro de los Milagros;San Rafael;San Roque;San Vicente Ferrer;Santa Bárbara;Santa Fé de Antioquia;Santa Rosa de Osos;Santo Domingo;Segovia;Sonsón;Sopetrán;Tarazá;Tarso;Titiribí;Toledo;Turbo;Támesis;Uramita;Urrao;Valdivia;Valparaíso;Vegachí;Venecia;Vigía del Fuerte;Yalí;Yarumal;Yolombó;Yondó;Zaragoza#Arauca|Arauca;Arauquita;Cravo Norte;Fortul;Puerto Rondón;Saravena;Tame#Atlántico|Baranoa;Barranquilla;Campo de la Cruz;Candelaria;Galapa;Juan de Acosta;Luruaco;Malambo;Manatí;Palmar de Varela;Piojó;Polonuevo;Ponedera;Puerto Colombia;Repelón;Sabanagrande;Sabanalarga;Santa Lucía;Santo Tomás;Soledad;Suan;Tubará;Usiacurí#Bogotá D.C.|Bogotá#Bolívar|Achí;Altos del Rosario;Arenal;Arjona;Arroyohondo;Barranco de Loba;Calamar;Cantagallo;Cartagena de Indias;Cicuco;Clemencia;Córdoba;El Carmen de Bolívar;El Guamo;El Peñón;Hatillo de Loba;Magangué;Mahates;Margarita;María la Baja;Montecristo;Morales;Norosí;Pinillos;Regidor;Río Viejo;San Cristóbal;San Estanislao;San Fernando;San Jacinto;San Jacinto del Cauca;San Juan Nepomuceno;San Martín de Loba;San Pablo;Santa Catalina;Santa Cruz de Mompox;Santa Rosa;Santa Rosa del Sur;Simití;Soplaviento;Talaigua Nuevo;Tiquisio;Turbaco;Turbaná;Villanueva;Zambrano#Boyacá|Almeida;Aquitania;Arcabuco;Belén;Berbeo;Betéitiva;Boavita;Boyacá;Briceño;Buenavista;Busbanzá;Caldas;Campohermoso;Cerinza;Chinavita;Chiquinquirá;Chiscas;Chita;Chitaraque;Chivatá;Chivor;Chíquiza;Ciénega;Coper;Corrales;Covarachía;Cubará;Cucaita;Cuítiva;Cómbita;Duitama;El Cocuy;El Espino;Firavitoba;Floresta;Gachantivá;Garagoa;Guacamayas;Guateque;Guayatá;Gámeza;Güicán de la Sierra;Iza;Jenesano;Jericó;La Capilla;La Uvita;La Victoria;Labranzagrande;Macanal;Maripí;Miraflores;Mongua;Monguí;Moniquirá;Motavita;Muzo;Nobsa;Nuevo Colón;Oicatá;Otanche;Pachavita;Paipa;Pajarito;Panqueba;Pauna;Paya;Paz de Río;Pesca;Pisba;Puerto Boyacá;Páez;Quípama;Ramiriquí;Rondón;Ráquira;Saboyá;Samacá;San Eduardo;San José de Pare;San Luis de Gaceno;San Mateo;San Miguel de Sema;San Pablo de Borbur;Santa María;Santa Rosa de Viterbo;Santa Sofía;Santana;Sativanorte;Sativasur;Siachoque;Soatá;Socha;Socotá;Sogamoso;Somondoco;Sora;Soracá;Sotaquirá;Susacón;Sutamarchán;Sutatenza;Sáchica;Tasco;Tenza;Tibaná;Tibasosa;Tinjacá;Tipacoque;Toca;Togüí;Tota;Tunja;Tununguá;Turmequé;Tuta;Tutazá;Tópaga;Ventaquemada;Villa de Leyva;Viracachá;Zetaquira;Úmbita#Caldas|Aguadas;Anserma;Aranzazu;Belalcázar;Chinchiná;Filadelfia;La Dorada;La Merced;Manizales;Manzanares;Marmato;Marquetalia;Marulanda;Neira;Norcasia;Palestina;Pensilvania;Pácora;Riosucio;Risaralda;Salamina;Samaná;San José;Supía;Victoria;Villamaría;Viterbo#Caquetá|Albania;Belén de los Andaquíes;Cartagena del Chairá;Curillo;El Doncello;El Paujíl;Florencia;La Montañita;Milán;Morelia;Puerto Rico;San José del Fragua;San Vicente del Caguán;Solano;Solita;Valparaíso#Casanare|Aguazul;Chámeza;Hato Corozal;La Salina;Maní;Monterrey;Nunchía;Orocué;Paz de Ariporo;Pore;Recetor;Sabanalarga;San Luis de Palenque;Sácama;Tauramena;Trinidad;Támara;Villanueva;Yopal#Cauca|Almaguer;Argelia;Balboa;Bolívar;Buenos Aires;Cajibío;Caldono;Caloto;Corinto;El Tambo;Florencia;Guachené;Guapi;Inzá;Jambaló;La Sierra;La Vega;López de Micay;Mercaderes;Miranda;Morales;Padilla;Patía;Piamonte;Piendamó - Tunía;Popayán;Puerto Tejada;Puracé;Páez;Rosas;San Sebastián;Santa Rosa;Santander de Quilichao;Silvia;Sotará - Paispamba;Sucre;Suárez;Timbiquí;Timbío;Toribío;Totoró;Villa Rica#Cesar|Aguachica;Agustín Codazzi;Astrea;Becerril;Bosconia;Chimichagua;Chiriguaná;Curumaní;El Copey;El Paso;Gamarra;González;La Gloria;La Jagua de Ibirico;La Paz;Manaure Balcón del Cesar;Pailitas;Pelaya;Pueblo Bello;Río de Oro;San Alberto;San Diego;San Martín;Tamalameque;Valledupar#Chocó|Acandí;Alto Baudó;Atrato;Bagadó;Bahía Solano;Bajo Baudó;Bojayá;Carmen del Darién;Condoto;Cértegui;El Cantón del San Pablo;El Carmen de Atrato;El Litoral del San Juan;Istmina;Juradó;Lloró;Medio Atrato;Medio Baudó;Medio San Juan;Nuevo Belén de Bajirá;Nuquí;Nóvita;Quibdó;Riosucio;Río Iró;Río Quito;San José del Palmar;Sipí;Tadó;Unguía;Unión Panamericana#Cundinamarca|Agua de Dios;Albán;Anapoima;Anolaima;Apulo;Arbeláez;Beltrán;Bituima;Bojacá;Cabrera;Cachipay;Cajicá;Caparrapí;Carmen de Carupa;Chaguaní;Chipaque;Choachí;Chocontá;Chía;Cogua;Cota;Cucunubá;Cáqueza;El Colegio;El Peñón;El Rosal;Facatativá;Fosca;Funza;Fusagasugá;Fómeque;Fúquene;Gachalá;Gachancipá;Gachetá;Gama;Girardot;Granada;Guachetá;Guaduas;Guasca;Guataquí;Guatavita;Guayabal de Síquima;Guayabetal;Gutiérrez;Jerusalén;Junín;La Calera;La Mesa;La Palma;La Peña;La Vega;Lenguazaque;Machetá;Madrid;Manta;Medina;Mosquera;Nariño;Nemocón;Nilo;Nimaima;Nocaima;Pacho;Paime;Pandi;Paratebueno;Pasca;Puerto Salgar;Pulí;Quebradanegra;Quetame;Quipile;Ricaurte;San Antonio del Tequendama;San Bernardo;San Cayetano;San Francisco;San Juan de Rioseco;Sasaima;Sesquilé;Sibaté;Silvania;Simijaca;Soacha;Sopó;Subachoque;Suesca;Supatá;Susa;Sutatausa;Tabio;Tausa;Tena;Tenjo;Tibacuy;Tibirita;Tocaima;Tocancipá;Topaipí;Ubalá;Ubaque;Une;Venecia;Vergara;Vianí;Villa de San Diego de Ubaté;Villagómez;Villapinzón;Villeta;Viotá;Yacopí;Zipacón;Zipaquirá;Útica#Córdoba|Ayapel;Buenavista;Canalete;Cereté;Chimá;Chinú;Ciénaga de Oro;Cotorra;La Apartada;Lorica;Los Córdobas;Momil;Montelíbano;Montería;Moñitos;Planeta Rica;Pueblo Nuevo;Puerto Escondido;Puerto Libertador;Purísima de la Concepción;Sahagún;San Andrés de Sotavento;San Antero;San Bernardo del Viento;San Carlos;San José de Uré;San Pelayo;Tierralta;Tuchín;Valencia#Guainía|Barrancominas;Inírida#Guaviare|Calamar;El Retorno;Miraflores;San José del Guaviare#Huila|Acevedo;Agrado;Aipe;Algeciras;Altamira;Baraya;Campoalegre;Colombia;Elías;Garzón;Gigante;Guadalupe;Hobo;Isnos;La Argentina;La Plata;Neiva;Nátaga;Oporapa;Paicol;Palermo;Palestina;Pital;Pitalito;Rivera;Saladoblanco;San Agustín;Santa María;Suaza;Tarqui;Tello;Teruel;Tesalia;Timaná;Villavieja;Yaguará;Íquira#La Guajira|Albania;Barrancas;Dibulla;Distracción;El Molino;Fonseca;Hatonuevo;La Jagua del Pilar;Maicao;Manaure;Riohacha;San Juan del Cesar;Uribia;Urumita;Villanueva#Magdalena|Algarrobo;Aracataca;Ariguaní;Cerro de San Antonio;Chivolo;Ciénaga;Concordia;El Banco;El Piñón;El Retén;Fundación;Guamal;Nueva Granada;Pedraza;Pijiño del Carmen;Pivijay;Plato;Puebloviejo;Remolino;Sabanas de San Ángel;Salamina;San Sebastián de Buenavista;San Zenón;Santa Ana;Santa Bárbara de Pinto;Santa Marta;Sitionuevo;Tenerife;Zapayán;Zona Bananera#Meta|Acacías;Barranca de Upía;Cabuyaro;Castilla la Nueva;Cubarral;Cumaral;El Calvario;El Castillo;El Dorado;Fuente de Oro;Granada;Guamal;La Macarena;Lejanías;Mapiripán;Mesetas;Puerto Concordia;Puerto Gaitán;Puerto Lleras;Puerto López;Puerto Rico;Restrepo;San Carlos de Guaroa;San Juan de Arama;San Juanito;San Martín;Uribe;Villavicencio;Vistahermosa#Nariño|Albán;Aldana;Ancuya;Arboleda;Barbacoas;Belén;Buesaco;Chachagüí;Colón;Consacá;Contadero;Cuaspud Carlosama;Cumbal;Cumbitara;Córdoba;El Charco;El Peñol;El Rosario;El Tablón de Gómez;El Tambo;Francisco Pizarro;Funes;Guachucal;Guaitarilla;Gualmatán;Iles;Imués;Ipiales;La Cruz;La Florida;La Llanada;La Tola;La Unión;Leiva;Linares;Los Andes;Magüí;Mallama;Mosquera;Nariño;Olaya Herrera;Ospina;Pasto;Policarpa;Potosí;Providencia;Puerres;Pupiales;Ricaurte;Roberto Payán;Samaniego;San Andrés de Tumaco;San Bernardo;San Lorenzo;San Pablo;San Pedro de Cartago;Sandoná;Santa Bárbara;Santacruz;Sapuyes;Taminango;Tangua;Túquerres;Yacuanquer#Norte de Santander|Arboledas;Bochalema;Bucarasica;Chinácota;Chitagá;Convención;Cucutilla;Cáchira;Cácota;Durania;El Carmen;El Tarra;El Zulia;Gramalote;Hacarí;Herrán;La Esperanza;La Playa;Labateca;Los Patios;Lourdes;Mutiscua;Ocaña;Pamplona;Pamplonita;Puerto Santander;Ragonvalia;Salazar;San Calixto;San Cayetano;San José de Cúcuta;Santiago;Sardinata;Silos;Teorama;Tibú;Toledo;Villa Caro;Villa del Rosario;Ábrego#Putumayo|Colón;Mocoa;Orito;Puerto Asís;Puerto Caicedo;Puerto Guzmán;Puerto Leguízamo;San Francisco;San Miguel;Santiago;Sibundoy;Valle del Guamuez;Villagarzón#Quindío|Armenia;Buenavista;Calarcá;Circasia;Córdoba;Filandia;Génova;La Tebaida;Montenegro;Pijao;Quimbaya;Salento#Risaralda|Apía;Balboa;Belén de Umbría;Dosquebradas;Guática;La Celia;La Virginia;Marsella;Mistrató;Pereira;Pueblo Rico;Quinchía;Santa Rosa de Cabal;Santuario#San Andrés y Providencia|Providencia;San Andrés#Santander|Aguada;Albania;Aratoca;Barbosa;Barichara;Barrancabermeja;Betulia;Bolívar;Bucaramanga;Cabrera;California;Capitanejo;Carcasí;Cepitá;Cerrito;Charalá;Charta;Chima;Chipatá;Cimitarra;Concepción;Confines;Contratación;Coromoro;Curití;El Carmen de Chucurí;El Guacamayo;El Peñón;El Playón;Encino;Enciso;Floridablanca;Florián;Galán;Girón;Guaca;Guadalupe;Guapotá;Guavatá;Gámbita;Güepsa;Hato;Jesús María;Jordán;La Belleza;La Paz;Landázuri;Lebrija;Los Santos;Macaravita;Matanza;Mogotes;Molagavita;Málaga;Ocamonte;Oiba;Onzaga;Palmar;Palmas del Socorro;Piedecuesta;Pinchote;Puente Nacional;Puerto Parra;Puerto Wilches;Páramo;Rionegro;Sabana de Torres;San Andrés;San Benito;San Gil;San Joaquín;San José de Miranda;San Miguel;San Vicente de Chucurí;Santa Bárbara;Santa Helena del Opón;Simacota;Socorro;Suaita;Sucre;Suratá;Tona;Valle de San José;Vetas;Villanueva;Vélez;Zapatoca#Sucre|Buenavista;Caimito;Chalán;Colosó;Corozal;Coveñas;El Roble;Galeras;Guaranda;La Unión;Los Palmitos;Majagual;Morroa;Ovejas;Palmito;Sampués;San Benito Abad;San José de Toluviejo;San Juan de Betulia;San Luis de Sincé;San Marcos;San Onofre;San Pedro;Santiago de Tolú;Sincelejo;Sucre#Tolima|Alpujarra;Alvarado;Ambalema;Anzoátegui;Armero;Ataco;Cajamarca;Carmen de Apicalá;Casabianca;Chaparral;Coello;Coyaima;Cunday;Dolores;Espinal;Falan;Flandes;Fresno;Guamo;Herveo;Honda;Ibagué;Icononzo;Lérida;Líbano;Melgar;Murillo;Natagaima;Ortega;Palocabildo;Piedras;Planadas;Prado;Purificación;Rioblanco;Roncesvalles;Rovira;Saldaña;San Antonio;San Luis;San Sebastián de Mariquita;Santa Isabel;Suárez;Valle de San Juan;Venadillo;Villahermosa;Villarrica#Valle del Cauca|Alcalá;Andalucía;Ansermanuevo;Argelia;Bolívar;Buenaventura;Bugalagrande;Caicedonia;Calima;Candelaria;Cartago;Dagua;El Cairo;El Cerrito;El Dovio;El Águila;Florida;Ginebra;Guacarí;Guadalajara de Buga;Jamundí;La Cumbre;La Unión;La Victoria;Obando;Palmira;Pradera;Restrepo;Riofrío;Roldanillo;San Pedro;Santiago de Cali;Sevilla;Toro;Trujillo;Tuluá;Ulloa;Versalles;Vijes;Yotoco;Yumbo;Zarzal#Vaupés|Carurú;Mitú;Taraira#Vichada|Cumaribo;La Primavera;Puerto Carreño;Santa Rosalía\";\nconst n = $('Normalizar entrada').first().json;\nconst lista = [];\nMUNI.split('#').forEach(l => { const p = l.split('|'); (p[1] || '').split(';').forEach(m => { if (m) lista.push(m + ', ' + p[0]); }); });\nconst usados = {}; $('Lugares usados en el curso').all().forEach(i => { if (i.json && i.json.lugar) usados[i.json.lugar] = true; });\nlet semilla = 7; const sem = n.curso + '|' + n.unidad;\nfor (let i = 0; i < sem.length; i++) semilla = (semilla * 31 + sem.charCodeAt(i)) >>> 0;\nconst azar = () => { semilla = (semilla * 1664525 + 1013904223) >>> 0; return semilla / 4294967296; };\nconst barajar = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };\nconst disponibles = barajar(lista.filter(l => !usados[l]));\nlet cursor = 0; const tomarLugar = () => disponibles[(cursor++) % disponibles.length];\nconst lotes = [];\nfor (const it of $('Leer encabezado').all()) {\n  const e = it.json; const kb = e.kb; const evk = kb.evaluaciones[e.ev];\n  const inds = (evk.indicadores || []).map(Number);\n  const N = e.ev === 'S' ? 100 : 30; const minimo = e.ev === 'S' ? 5 : 3;\n  const esCaso = e.estructura === 'caso_con_preguntas';\n  const cont = {}; const herr = {}; const avisosPlan = [];\n  inds.forEach(i => { cont[i] = 0; herr[i] = ((kb.indicadores[i] || {}).herramientas || []).slice(); });\n  const asignar = i => { const I = kb.indicadores[i] || {}; const els = (I.elementos && I.elementos.length) ? I.elementos : [I.texto || ('Indicador de logro ' + i)]; const el = els[cont[i] % els.length]; cont[i]++; return { indicador: i, elemento: el, tema: Number(I.tema || i), herramienta: herr[i].length ? herr[i].shift() : '' }; };\n  const filas = [];\n  if (esCaso) {\n    let q = 0;\n    for (let c = 1; c <= N / 5; c++) { const pregs = []; for (let k = 1; k <= 5; k++) { pregs.push(Object.assign({ k }, asignar(inds[q % inds.length]))); q++; } filas.push({ n: c, lugar: tomarLugar(), preguntas: pregs }); }\n  } else {\n    for (let i = 1; i <= N; i++) filas.push(Object.assign({ n: i, lugar: tomarLugar() }, asignar(inds[(i - 1) % inds.length])));\n  }\n  const letras = e.spec.tipo_clave === 'letra' ? ((e.spec.opciones && e.spec.opciones.length) ? e.spec.opciones : ['A', 'B', 'C']) : null;\n  if (letras) {\n    const destinos = esCaso ? [].concat(...filas.map(f => f.preguntas)) : filas;\n    for (let b = 0; b < destinos.length; b += 10) { const bloque = destinos.slice(b, b + 10); const seq = []; while (seq.length < bloque.length) seq.push(...letras); seq.length = bloque.length; barajar(seq); bloque.forEach((f, i) => { f.clave = seq[i]; }); }\n  }\n  inds.forEach(i => { const els = (kb.indicadores[i] || {}).elementos || []; const total = N / inds.length; if (els.length && Math.floor(total / els.length) < minimo) avisosPlan.push(e.ev + ': el Indicador de logro ' + i + ' tiene ' + els.length + ' elementos; con ' + total + ' ítems no alcanza el mínimo de ' + minimo + ' por elemento.'); });\n  const tam = esCaso ? 2 : n.config.tam_lote;\n  const total = Math.ceil(filas.length / tam);\n  for (let l = 0; l < total; l++) lotes.push({ json: { ev: e.ev, lote: l + 1, total_lotes: total, filas: filas.slice(l * tam, (l + 1) * tam), ronda: 0, revisar_ids: [], pendientes: [], juridica: [], avisos_plan: l === 0 ? avisosPlan : [] } });\n}\nreturn lotes;"
+      }
+    },
+    {
+      "id": "aceb802f-2f26-4164-b9b0-05eba9980e84",
+      "name": "Armar bancos e informe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2704,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const NL = String.fromCharCode(10); const CRLF = String.fromCharCode(13, 10);\nconst n = $('Normalizar entrada').first().json;\nconst encs = $('Leer encabezado').all().map(i => i.json);\nconst lotes = $input.all().map(i => i.json);\nconst archivos = $('Reunir fuentes').first().json.archivos || [];\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;br *[/]?&gt;/gi, '<br>').replace(/[*][*]([^*]+)[*][*]/g, '<b>$1</b>').split(NL).join('<br>');\n// Colores del formato institucional: título #17365D con línea #4F81BD, subtítulo #366091, cabecera de tabla #1C4162 con texto blanco, rótulos #EDF2F7.\nconst F = 'font-family:Arial;';\nconst TITULO = 'style=\"' + F + 'font-size:16pt;font-weight:bold;color:#17365D;text-align:center;border-bottom:1px solid #4F81BD;padding-bottom:6pt;margin:0 0 12pt 0\"';\nconst SUB = 'style=\"' + F + 'font-size:12pt;font-weight:bold;color:#366091;margin:14pt 0 4pt 0\"';\nconst ITEM = 'style=\"' + F + 'font-size:11pt;font-weight:bold;color:#17365D;margin:14pt 0 4pt 0\"';\nconst PREG = 'style=\"' + F + 'font-size:11pt;font-weight:bold;color:#366091;margin:10pt 0 4pt 0\"';\nconst CAB = 'style=\"' + F + 'font-size:10pt;border:1px solid #9AA9B8;padding:5pt;background:#1C4162;color:#FFFFFF;font-weight:bold\"';\nconst TH = 'style=\"' + F + 'font-size:10pt;border:1px solid #9AA9B8;padding:5pt;vertical-align:top;background:#EDF2F7;color:#000000;font-weight:bold;width:28%\"';\nconst TD = 'style=\"' + F + 'font-size:10pt;border:1px solid #9AA9B8;padding:5pt;vertical-align:top;color:#000000\"';\nconst TABLA = '<table style=\"border-collapse:collapse;width:100%\">';\nconst tabla2 = filas => TABLA + '<tr><td ' + CAB + '>Dato</td><td ' + CAB + '>Descripción</td></tr>' + filas.map(f => '<tr><td ' + TH + '>' + esc(f[0]) + '</td><td ' + TD + '>' + esc(f[1]) + '</td></tr>').join('') + '</table><p></p>';\nconst tablaN = (cab, filas) => TABLA + '<tr>' + cab.map(c => '<td ' + CAB + '>' + esc(c) + '</td>').join('') + '</tr>' + filas.map(f => '<tr>' + f.map(c => '<td ' + TD + '>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table><p></p>';\nconst lista = v => Array.isArray(v) ? v.join('<br>') : (v || '');\nconst kb = encs.length ? encs[0].kb : {};\nconst nombreTema = t => 'Tema ' + t + '. ' + (((kb.temas || {})[t] || {}).nombre || '');\nconst nombreEv = { F1: 'Formativa 1', F2: 'Formativa 2', S: 'Sumativa' };\nconst B = 'banco_diepo_7f3a9c';\nconst multipart = (nombre, html) => '--' + B + CRLF + 'Content-Type: application/json; charset=UTF-8' + CRLF + CRLF + JSON.stringify({ name: nombre, mimeType: 'application/vnd.google-apps.document', parents: [n.salida] }) + CRLF + '--' + B + CRLF + 'Content-Type: text/html; charset=UTF-8' + CRLF + CRLF + html + CRLF + '--' + B + '--';\nconst envolver = cuerpo => '<html><head><meta charset=\"utf-8\"></head><body style=\"' + F + 'font-size:11pt\">' + cuerpo + '</body></html>';\nconst salida = []; const lugares = []; let informe = '';\nfor (const e of encs) {\n  const mis = lotes.filter(l => l.ev === e.ev).sort((a, b) => a.lote - b.lote);\n  const filasPlan = [].concat(...mis.map(l => l.filas || []));\n  const porN = {}; [].concat(...mis.map(l => l.items || [])).forEach(it => { porN[Number(it.n)] = it; });\n  const pendientes = [].concat(...mis.map(l => l.pendientes || []));\n  const juridica = [].concat(...mis.map(l => l.juridica || []));\n  const avisosPlan = [].concat(...mis.map(l => l.avisos_plan || []));\n  const esCaso = e.estructura === 'caso_con_preguntas';\n  const N = e.ev === 'S' ? 100 : 30; const minimo = e.ev === 'S' ? 5 : 3;\n  const problemas = []; const matriz = []; const cobertura = {}; const titulos = {}; const claves = {};\n  let items = '';\n  const fijas = p => [['Indicador de logro', 'Indicador de logro ' + p.indicador], ['Elemento del indicador', p.elemento], ['Tema del guion', nombreTema(p.tema)]];\n  filasPlan.forEach(f => {\n    const it = porN[f.n];\n    if (!it) { problemas.push('Falta el ítem ' + f.n + '.'); return; }\n    const tk = String(it.titulo || '').toLowerCase().trim();\n    if (titulos[tk]) problemas.push('Título repetido en el ítem ' + f.n + ': «' + it.titulo + '».');\n    titulos[tk] = true;\n    lugares.push({ curso: n.curso, unidad: n.unidad, evaluacion: e.ev, item: f.n, lugar: f.lugar });\n    items += '<h3 ' + ITEM + '>' + esc(e.spec.prefijo + ' ' + f.n + '. ' + (it.titulo || '')) + '</h3>';\n    if (esCaso) {\n      items += tabla2((it.campos || []).map(c => [c.campo, c.contenido]));\n      f.preguntas.forEach((p, k) => { const q = (it.preguntas || [])[k] || {}; items += '<h4 ' + PREG + '>Pregunta ' + (k + 1) + '</h4>' + tabla2((q.campos || []).map(c => [c.campo, c.contenido]).concat(fijas(p))); matriz.push([f.n + '.' + (k + 1), 'Indicador de logro ' + p.indicador, p.elemento, nombreTema(p.tema)]); const ck = p.indicador + '|' + p.elemento; cobertura[ck] = (cobertura[ck] || 0) + 1; if (q.clave) claves[q.clave] = (claves[q.clave] || 0) + 1; });\n    } else {\n      items += tabla2((it.campos || []).map(c => [c.campo, c.contenido]).concat(fijas(f)));\n      matriz.push([String(f.n), 'Indicador de logro ' + f.indicador, f.elemento, nombreTema(f.tema)]);\n      const ck = f.indicador + '|' + f.elemento; cobertura[ck] = (cobertura[ck] || 0) + 1;\n      if (it.clave && it.clave !== '-') claves[String(it.clave).charAt(0)] = (claves[String(it.clave).charAt(0)] || 0) + 1;\n    }\n  });\n  if (matriz.length !== N) problemas.push('El banco tiene ' + matriz.length + ' ítems; la norma pide ' + N + '.');\n  const inds = (kb.evaluaciones[e.ev].indicadores || []).map(Number);\n  const filasCob = [];\n  inds.forEach(i => ((kb.indicadores[i] || {}).elementos || []).forEach(el => { const c = cobertura[i + '|' + el] || 0; filasCob.push(['Indicador de logro ' + i, el, String(c), c >= minimo ? 'Cumple' : 'No cumple']); if (c < minimo) problemas.push('Indicador de logro ' + i + ' – «' + el + '» tiene ' + c + ' ítems (mínimo ' + minimo + ').'); }));\n  const borrador = problemas.length > 0;\n  const ft = e.ficha_tecnica || {};\n  const ficha = [['Tipo', ft['Tipo']], ['Objetivo', ft['Objetivo']], ['Estrategia', ft['Estrategia'] || e.estrategia], ['Mecanismo', ft['Mecanismo'] || e.mecanismo], ['Descripción del mecanismo', ft['Descripción del mecanismo']], ['Indicadores de logro que evalúa', lista(ft['Indicadores de logro que evalúa'])], ['Temas que evalúa', lista(ft['Temas que evalúa'])], ['Instrucciones', ft['Instrucciones']]];\n  const rub = []; const formula = [];\n  (e.rubrica || []).forEach((c, k) => { rub.push(['Criterio ' + (k + 1) + ' · ' + c.peso + ' %', c.criterio], ['Indicador de logro y elemento', c.indicador_elemento], ['Nivel alto (4,0–5,0)', c.alto], ['Nivel medio (3,5–3,9)', c.medio], ['Nivel bajo (0,0–3,4)', c.bajo]); formula.push('C' + (k + 1) + ' × ' + c.peso + ' %'); });\n  rub.push(['Nota final', 'Nota = ' + formula.join(' + ') + '. Cada criterio se califica de 0,0 a 5,0 según el nivel alcanzado; los pesos suman 100 %.']);\n  const nombre = 'Banco de preguntas · U' + n.unidad + ' · ' + nombreEv[e.ev] + ' - ' + e.mecanismo + (borrador ? ' (BORRADOR)' : '');\n  const html = envolver('<p ' + TITULO + '>Banco de preguntas · Unidad ' + n.unidad + ': ' + esc((kb.unidad || {}).nombre || '') + '</p>' + '<h2 ' + SUB + '>Evaluación ' + nombreEv[e.ev].toLowerCase() + ': ' + esc(e.mecanismo) + '</h2>' + tabla2(ficha) + '<h2 ' + SUB + '>Condiciones generales de la actividad</h2>' + tabla2((e.condiciones_generales || []).map(c => [c.campo, c.contenido])) + items + '<h2 ' + SUB + '>Matriz de cobertura</h2>' + tablaN(['N.º de ítem', 'Indicador de logro', 'Elemento del indicador', 'Tema del guion'], matriz) + '<h2 ' + SUB + '>Rúbrica de evaluación · ' + nombreEv[e.ev] + '</h2>' + tabla2(rub));\n  salida.push({ json: { tipo: 'banco', ev: e.ev, nombre, multipart: multipart(nombre, html) } });\n  informe += '<h2 ' + SUB + '>' + esc(nombreEv[e.ev] + ' · ' + e.codigo + ' ' + e.mecanismo) + '</h2>';\n  informe += tabla2([['Ítems', String(matriz.length) + ' de ' + N], ['Estado', borrador ? 'BORRADOR: no cumple controles estructurales' : 'Cumple los controles estructurales'], ['Posición de las claves', Object.keys(claves).sort().map(k => k + ': ' + claves[k]).join(' · ') || 'No aplica'], ['Rúbrica', e.aviso_rubrica || 'Pesos suman 100 %'], ['Rondas de corrección por lote', mis.map(l => 'L' + l.lote + ': ' + l.rondas).join(' · ')]]);\n  if (problemas.length) informe += '<h3 ' + ITEM + '>Controles que no se cumplen</h3><ul>' + problemas.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>';\n  if (avisosPlan.length) informe += '<h3 ' + ITEM + '>Avisos del plan</h3><ul>' + avisosPlan.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>';\n  informe += '<h3 ' + ITEM + '>Cobertura por elemento</h3>' + tablaN(['Indicador', 'Elemento', 'Ítems', 'Resultado'], filasCob);\n  informe += '<h3 ' + ITEM + '>Para revisar en el entregable</h3>' + (pendientes.length ? tablaN(['Ítem', 'Motivos'], pendientes.map(p => [e.spec.prefijo + ' ' + p.n, (p.motivos || []).join('<br>')])) : '<p>Ninguno.</p>');\n  informe += '<h3 ' + ITEM + '>Para validación jurídica</h3>' + (juridica.length ? tablaN(['Ítem', 'Motivo'], juridica.map(j => [e.spec.prefijo + ' ' + j.n, j.motivo])) : '<p>Ninguno.</p>');\n}\nconst notas = kb.notas_autores || [];\nconst cabecera = '<p ' + TITULO + '>Informe de producción · Unidad ' + n.unidad + ': ' + esc((kb.unidad || {}).nombre || '') + '</p>' + tabla2([['Curso', n.curso], ['Fuentes leídas', archivos.join('<br>')], ['Guiones faltantes', (kb.guiones_faltantes || []).join(', ') || 'Ninguno'], ['Modelos', n.config.modelo + ' (base, generación y corrección) · ' + n.config.modelo_revisor + ' (revisión)']]) + '<h2 ' + SUB + '>Decisiones automáticas</h2>' + ((kb.contradicciones || []).length ? '<ul>' + kb.contradicciones.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '<p>Ninguna.</p>') + '<h2 ' + SUB + '>Notas para los autores</h2>' + (notas.length ? tablaN(['Fuente', 'Recurso', 'Error', 'Corrección sugerida', 'Decisión aplicada'], notas.map(x => [x.fuente, x.recurso, x.error, x.correccion, x.decision])) : '<p>Ninguna.</p>');\nconst nombreInforme = 'Informe de producción · U' + n.unidad + ' · Banco de preguntas';\nsalida.push({ json: { tipo: 'informe', ev: '', nombre: nombreInforme, multipart: multipart(nombreInforme, envolver(cabecera + informe)), lugares } });\nreturn salida;"
+      }
+    },
+    {
+      "id": "16b53f45-b116-400b-ab00-59bbb381f054",
+      "name": "Preparar generación del lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2704,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst st = $json; const e = $('Leer encabezado').all().map(i => i.json).find(x => x.ev === st.ev);\nconst n = $('Normalizar entrada').first().json; const kb = e.kb; const evk = kb.evaluaciones[st.ev];\nconst inds = (evk.indicadores || []).map(Number);\nconst esCaso = e.estructura === 'caso_con_preguntas';\nconst REGLAS = [\n'Eres el redactor de bancos de evaluación de la DIEPO (Policía Nacional de Colombia). Español formal de Colombia; al estudiante se le trata de «usted».',\n'REGLAS OBLIGATORIAS:',\n'1. La ficha del mecanismo es la norma: campos en su orden, extensiones, requisitos del caso, opciones, respuesta y retroalimentación.',\n'2. Todo concepto, procedimiento o herramienta sale de la base de conocimiento. No inventes normas, artículos, umbrales ni instrumentos. En \"fuente\" cita los códigos de recurso que respaldan la clave (o \"Syllabus\").',\n'3. Cada ítem exige la acción del VERBO del indicador sobre datos del caso y trabaja el ELEMENTO asignado en el plan. Si el plan trae herramienta, el ítem la nombra y pide aplicarla.',\n'4. CASOS DESCRIPTIVOS: el caso (o situación, escenario, insumos) es la parte más rica del ítem. Escríbelo con una extensión entre el 70 % y el 85 % del rango de palabras de la ficha y NUNCA por debajo del mínimo. Debe narrar, en orden: el contexto (municipio del plan con barrio, vereda o sector; unidad o dependencia; momento aproximado), los actores (un funcionario con grado, nombre y apellido ficticios y su cargo, con concordancia de género: «la patrullera Ana…»; y las demás personas o instituciones involucradas), los antecedentes, los hechos con datos concretos (cifras, fechas, documentos, plazos) y la restricción o dilema que obliga a decidir. Debe traer todos los hechos que la clave necesita. Se declara hipotético una sola vez y con naturalidad («En este caso hipotético, …»); no empieza repitiendo el rótulo del campo. Sin datos personales reales ni marcas comerciales.',\n'5. El caso no nombra el concepto evaluado. Si la tarea es elegir una técnica, el caso no nombra ninguna; si es aplicar una herramienta dada, se nombra en la consigna.',\n'6. \"titulo\": único, de 3 a 8 palabras, resume el caso escrito y usa su lugar (p. ej. «Reuniones híbridas en Yumbo»). Sin prefijo ni número.',\n'7. Una sola respuesta correcta (prueba adversarial: lee cada opción como si fuera la correcta). Distractores = errores frecuentes reales de la base, plausibles, de longitud parecida a la clave, sin «siempre», «nunca», «solo», «únicamente», «sin verificar», «ignorar» ni conductas absurdas. Sin «todas/ninguna de las anteriores». La opción correcta va en la letra que fija el plan. En secuencias, verifica que el orden de la clave sea el único defendible (incluida la cronología de normas y hechos).',\n'8. Cifras: fíjalas en el caso y úsalas en todo el ítem; escribe los cálculos como A/B = P % y verifícalos.',\n'9. Retroalimentación: el dato decisivo del caso, el concepto del guion, por qué prevalece la clave y el error de cada distractor, dentro del rango de palabras de la ficha (apúntale al centro). En productos abiertos, «Respuesta de referencia» con la solución orientativa para el docente.',\n'10. Casos sensibles (amenazas, medidas de Policía, espacio público, predios, bienes, derechos no disponibles): respuesta escalonada con remisión a la autoridad competente; nunca mediación, sanción o protección como decisión automática.',\n'11. Sin afirmaciones absolutas; usa los términos canónicos de la base; no copies ejemplos ni actividades del guion (varía conflicto, actores y canal).',\n'12. En el texto visible escribe «Indicador de logro N»; nunca «Ind-01» ni «Indicador N».',\n'13. Opciones, componentes, momentos o pasos dentro de un campo van separados con <br> (p. ej. «A. …<br>B. …<br>C. …»). Sin saltos de línea reales; sin markdown salvo **negrita**.',\n'14. Los campos van EXACTAMENTE en el orden indicado. La pregunta o enunciado respeta su rango de palabras (no lo excedas). No repitas la misma combinación de elemento y operación cognitiva entre ítems.'\n].join(NL);\nconst forma = esCaso\n  ? '{\"items\":[{\"n\":1,\"titulo\":\"…\",\"lugar\":\"Municipio, Departamento\",\"fuente\":[\"U1-T1-R2\"],\"campos\":[{\"campo\":\"<campo del caso>\",\"contenido\":\"…\"}],\"preguntas\":[{\"k\":1,\"clave\":\"A\",\"campos\":[{\"campo\":\"<campo de la pregunta>\",\"contenido\":\"…\"}]}]}]}'\n  : '{\"items\":[{\"n\":1,\"titulo\":\"…\",\"lugar\":\"Municipio, Departamento\",\"fuente\":[\"U1-T1-R2\"],\"clave\":\"B (o - si es producto abierto, o la clave de emparejamiento u orden)\",\"campos\":[{\"campo\":\"<campo>\",\"contenido\":\"…\"}]}]}';\nconst campos = esCaso ? ('Campos del caso: ' + e.spec.campos_caso.join(' | ') + NL + 'Campos de cada pregunta (5 por caso): ' + e.spec.campos_pregunta.join(' | ')) : e.spec.campos_item.join(' | ');\nconst sistema = [REGLAS, '', '# FICHA DEL MECANISMO ' + e.codigo + ' · ' + e.mecanismo + ' (norma; síguela al pie de la letra)', e.ficha_texto, '', '# CAMPOS DE CADA ÍTEM (en este orden, con estas etiquetas exactas)', campos, 'Extensiones en palabras por campo (fuera de rango es error; el caso entre el 70 % y el 85 % del rango): ' + JSON.stringify(e.extensiones), 'Tipo de clave: ' + e.spec.tipo_clave + (e.spec.opciones && e.spec.opciones.length ? ' · opciones ' + e.spec.opciones.join(', ') : ''), '', '# FORMATO DE RESPUESTA', 'Responde SOLO un objeto JSON con esta forma:', forma, 'No incluyas las filas «Indicador de logro», «Elemento del indicador» ni «Tema del guion»: las agrega el sistema desde el plan.'].join(NL);\nconst conocimiento = inds.map(i => '## Indicador de logro ' + i + NL + ((kb.conocimiento || {})[i] || '')).join(NL + NL);\nconst nombreEv = st.ev === 'S' ? 'Sumativa' : st.ev === 'F1' ? 'Formativa 1' : 'Formativa 2';\nconst usuarioBase = ['Unidad ' + n.unidad + ': ' + ((kb.unidad || {}).nombre || '') + ' · ' + nombreEv + ' · ' + e.mecanismo, '', '# INDICADORES (descomposición)', JSON.stringify(inds.map(i => Object.assign({ numero: i }, kb.indicadores[i])), null, 1), '', '# ESTRATEGIAS DE ENSEÑANZA', JSON.stringify(kb.estrategias_ensenanza || {}), '', '# DECISIONES CONFIRMADAS (norma de construcción)', (kb.contradicciones || []).join(NL) || '(ninguna)', '', '# BASE DE CONOCIMIENTO (única fuente de contenido técnico)', conocimiento].join(NL);\nconst usuario = usuarioBase + NL + NL + '# PLAN DEL LOTE ' + st.lote + ' de ' + st.total_lotes + ' (obligatorio: usa exactamente estos números, lugares, indicadores, elementos, herramientas y claves)' + NL + JSON.stringify(st.filas, null, 1) + NL + NL + 'Redacta ' + st.filas.length + (esCaso ? ' casos, cada uno con sus 5 preguntas.' : ' ítems.');\nreturn { json: Object.assign({}, st, { sistema_gen: sistema, usuario_gen: usuarioBase, cuerpo: { model: n.config.modelo, temperature: 0.5, max_tokens: 30000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] } }) };"
+      }
+    },
+    {
+      "id": "f2f9a49f-c349-4bde-946f-b0e645942e20",
+      "name": "LLM: generar lote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3088,
+        384
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "910039bc-30ab-4301-a1d6-8b6bf37b0db6",
+      "name": "Leer lote generado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3456,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const st = $('Preparar generación del lote').item.json; const r = $json;\nconst txt = (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';\nlet items = [];\ntry { const o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); items = Array.isArray(o.items) ? o.items : []; } catch (x) { items = []; }\nconst salida = Object.assign({}, st, { items });\ndelete salida.cuerpo;\nreturn { json: salida };"
+      }
+    },
+    {
+      "id": "2f58d2ec-5d72-49c1-9d60-09f998a3b6a4",
+      "name": "Validar lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3680,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst st = $json; const e = $('Leer encabezado').all().map(i => i.json).find(x => x.ev === st.ev);\nconst n = $('Normalizar entrada').first().json; const kb = e.kb;\nconst esCaso = e.estructura === 'caso_con_preguntas';\nconst plano = s => String(s || '').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nconst limpio = s => String(s || '').split(NL).join(' ').replace(/<br *[/]?>/gi, ' ').replace(/[*]/g, '');\nconst palabras = s => limpio(s).split(' ').filter(w => /[A-Za-z0-9À-ÿ]/.test(w)).length;\nconst rango = campo => { const c = plano(campo); const ks = Object.keys(e.extensiones || {}); for (const k of ks) { if (c === k || c.indexOf(k) === 0 || k.indexOf(c) === 0) return e.extensiones[k]; } return null; };\nconst errores = {}; const avisos = {};\nconst err = (id, m) => { (errores[id] = errores[id] || []).push(m); };\nconst avi = (id, m) => { (avisos[id] = avisos[id] || []).push(m); };\nconst ABS = /(^| )(siempre|nunca|solo|unicamente|ignorar|sin verificar)( |$)/;\nconst revisarCampos = (id, campos, esperados, clavePlan, clave) => {\n  const nombres = (campos || []).map(c => plano(c.campo));\n  esperados.forEach((cmp, i) => { if (nombres[i] !== plano(cmp)) { if (nombres.indexOf(plano(cmp)) < 0) err(id, 'Falta el campo «' + cmp + '».'); else err(id, 'El campo «' + cmp + '» no está en su orden.'); } });\n  (campos || []).forEach(c => {\n    const t = String(c.contenido || '');\n    if (!t.trim()) err(id, 'El campo «' + c.campo + '» está vacío.');\n    const r = rango(c.campo);\n    if (r) { const w = palabras(t); if (w < Math.floor(r[0] * 0.9) || w > Math.ceil(r[1] * 1.1)) err(id, '[C16] «' + c.campo + '»: ' + w + ' palabras (rango ' + r[0] + '–' + r[1] + ').'); }\n    if (/(^|[^a-z])ind[ -]?0[0-9]/i.test(t) || /indicador(es)? [0-9]/i.test(t)) err(id, '[Control 2] Rótulo de indicador incorrecto en «' + c.campo + '»: use «Indicador de logro N».');\n    (t.match(/[0-9]+ *[/] *[0-9]+ *= *[0-9]+(,[0-9]+)? *%/g) || []).forEach(x => { const m = x.match(/([0-9]+) *[/] *([0-9]+) *= *([0-9]+(,[0-9]+)?)/); const p = Number(m[1]) / Number(m[2]) * 100; if (Math.abs(p - Number(m[3].replace(',', '.'))) > 1) err(id, '[C-01] Cálculo incorrecto: «' + x + '» (da ' + p.toFixed(1) + ' %).'); });\n  });\n  if (clavePlan && String(clave || '').trim().toUpperCase().charAt(0) !== clavePlan) err(id, 'La opción correcta debe quedar en la letra ' + clavePlan + ' (posición balanceada del plan); reordene las opciones y ajuste la retroalimentación.');\n  if (clavePlan) {\n    const co = (campos || []).find(c => (e.spec.campo_opciones && plano(c.campo) === plano(e.spec.campo_opciones)) || /opcion|alternativ/.test(plano(c.campo)));\n    if (co) String(co.contenido || '').split(/<br *[/]?>/i).forEach(o => { const m = o.trim().match(/^([A-Da-d])[.)]/); if (m && m[1].toUpperCase() !== clavePlan && ABS.test(plano(o))) avi(id, '[C-07] La opción ' + m[1].toUpperCase() + ' usa un absoluto.'); });\n  }\n};\nconst campoCaso = campos => (campos || []).find(c => e.spec.campo_caso && plano(c.campo) === plano(e.spec.campo_caso)) || (campos || []).find(c => /caso|situacion|escenario|insumo/.test(plano(c.campo)));\nconst pideGrado = /grado/.test(plano(e.ficha_texto));\nconst revisarCaso = (id, campos, lugar) => {\n  const c = campoCaso(campos); if (!c) return;\n  const tp = plano(c.contenido);\n  if (!/hipotetic|fictici/.test(tp)) err(id, '[Control 14] El caso no se declara hipotético.');\n  if (/^(caso|situacion|escenario)( hipotetic[ao])? /.test(tp) && /^[^.]{0,40}:/.test(String(c.contenido))) avi(id, '[C15] El caso empieza repitiendo el rótulo del campo.');\n  const muni = plano(String(lugar || '').split(',')[0]);\n  if (muni && tp.indexOf(muni) < 0) err(id, '[C15] El caso no menciona el municipio asignado (' + lugar + ').');\n  if (pideGrado && !/(patrullera?|subintendente|intendente|subcomisari[oa]|comisari[oa]|teniente|capitan|mayor|coronel|sargento|cabo)/.test(tp)) err(id, '[C10] El caso no trae un funcionario con grado, nombre y apellido.');\n};\nconst porN = {}; (st.items || []).forEach(it => { porN[Number(it.n)] = it; });\nconst titulos = {}; const ids = [];\nfor (const f of st.filas) {\n  const id = f.n; ids.push(id); const it = porN[id];\n  if (!it) { err(id, 'Falta el ítem ' + id + ' en la respuesta: redáctelo completo.'); continue; }\n  it.lugar = f.lugar;\n  const tk = plano(it.titulo);\n  if (!tk) err(id, 'Falta el título.'); else if (titulos[tk]) err(id, '[Control 10] Título repetido.');\n  titulos[tk] = true;\n  if (esCaso) {\n    revisarCampos(id, it.campos, e.spec.campos_caso, null, null);\n    revisarCaso(id, it.campos, f.lugar);\n    const pr = it.preguntas || [];\n    if (pr.length !== 5) err(id, 'El caso debe tener exactamente 5 preguntas (tiene ' + pr.length + ').');\n    f.preguntas.forEach((p, k) => { const q = pr[k] || {}; revisarCampos(id, q.campos, e.spec.campos_pregunta, p.clave || null, q.clave); });\n  } else {\n    revisarCampos(id, it.campos, e.spec.campos_item, f.clave || null, it.clave);\n    revisarCaso(id, it.campos, f.lugar);\n  }\n}\nconst revisar = (st.ronda === 0 ? ids : (st.revisar_ids || [])).filter(id => porN[id]);\nconst inds = (kb.evaluaciones[st.ev].indicadores || []).map(Number);\nconst sistema = [\n'Eres revisor de ítems de evaluación de la DIEPO. Señalas problemas concretos que un validador automático no ve. No reescribes ítems.',\n'Códigos: R1 más de una opción defendible o clave incorrecta (en productos abiertos, la respuesta de referencia no resuelve la tarea) · R2 distractor absurdo o evidente · R3 contenido técnico que no está en la base de conocimiento · R4 enunciado ambiguo, con pistas o el caso nombra el concepto evaluado · R5 retroalimentación sin el porqué con datos del caso · R6 no exige la acción del verbo o no evalúa el elemento declarado · R7 copia de un ejemplo del guion · R8 incoherencia interna (cifras, actores, datos) · R9 falta un requisito del caso de la ficha · R10 incoherencia editorial (título, topónimos, cronología, género del grado) · R11 actuación fuera de competencia o sin remisión a la autoridad competente · R12 redundancia con otro ítem · R13 caso insuficiente: la clave exige inferir hechos que el caso no trae.',\n'Para R1 aplica la prueba adversarial. Lo que dicen las decisiones confirmadas no es un hallazgo. Confirma o descarta los avisos automáticos.',\n'accion = rehacer para R1, R3, R6, R8, R11 y R13; revisar para los demás. Lista solo ítems con hallazgos (\"n\" es el número del ítem o del caso). En validacion_juridica, los ítems con actuaciones sensibles aunque no tengan otro hallazgo.',\n'Responde SOLO JSON: {\"hallazgos\":[{\"n\":1,\"codigo\":\"R1\",\"hallazgo\":\"máx. 25 palabras\",\"accion\":\"rehacer\"}],\"validacion_juridica\":[{\"n\":1,\"motivo\":\"…\"}]}'\n].join(NL);\nconst usuario = ['# FICHA DEL MECANISMO', e.ficha_texto, '', '# INDICADORES', JSON.stringify(inds.map(i => Object.assign({ numero: i }, kb.indicadores[i]))), '', '# DECISIONES CONFIRMADAS', (kb.contradicciones || []).join(NL) || '(ninguna)', '', '# BASE DE CONOCIMIENTO', inds.map(i => '## Indicador de logro ' + i + NL + ((kb.conocimiento || {})[i] || '')).join(NL + NL), '', '# PLAN', JSON.stringify(st.filas.filter(f => revisar.indexOf(f.n) >= 0)), '', '# AVISOS AUTOMÁTICOS', JSON.stringify(avisos), '', '# ÍTEMS A REVISAR', JSON.stringify(revisar.map(id => porN[id]))].join(NL);\nreturn { json: Object.assign({}, st, { errores, avisos, cuerpo_revisor: { model: n.config.modelo_revisor, temperature: 0, max_tokens: 6000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] } }) };"
+      }
+    },
+    {
+      "id": "dd34effc-07cf-4844-a47c-eff91e962719",
+      "name": "LLM: revisar lote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3904,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo_revisor) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "abf20b10-7d31-4c57-9b2b-fdeae5ceb7a9",
+      "name": "Decidir correcciones",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst st = $('Validar lote').item.json; const r = $json;\nconst n = $('Normalizar entrada').first().json;\nlet rev = { hallazgos: [], validacion_juridica: [] };\ntry { const t = r.choices[0].message.content; rev = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (x) {}\nconst GRAVES = ['R1', 'R3', 'R6', 'R8', 'R11', 'R13'];\nconst motivos = {};\nconst add = (id, m) => { id = Number(id); (motivos[id] = motivos[id] || []).push(m); };\nObject.keys(st.errores || {}).forEach(id => st.errores[id].forEach(m => add(id, m)));\nconst hall = rev.hallazgos || [];\nhall.forEach(h => { if (GRAVES.indexOf(String(h.codigo).toUpperCase()) >= 0 || h.accion === 'rehacer') add(h.n, h.codigo + ': ' + h.hallazgo); });\nif (Object.keys(motivos).length <= 3) hall.filter(h => !motivos[Number(h.n)]).forEach(h => add(h.n, h.codigo + ': ' + h.hallazgo));\nconst ids = Object.keys(motivos).map(Number);\nconst juridica = (st.juridica || []).filter(j => ids.indexOf(Number(j.n)) < 0).concat((rev.validacion_juridica || []).map(j => ({ ev: st.ev, n: Number(j.n), motivo: j.motivo })));\nconst corregir = ids.length > 0 && st.ronda < n.config.max_rondas;\nconst base = Object.assign({}, st, { juridica, motivos, corregir });\ndelete base.cuerpo_revisor;\nif (!corregir) {\n  const leves = hall.filter(h => !motivos[Number(h.n)]).map(h => ({ ev: st.ev, n: Number(h.n), motivos: [h.codigo + ': ' + h.hallazgo] }));\n  base.pendientes = ids.map(id => ({ ev: st.ev, n: id, motivos: motivos[id] })).concat(leves);\n  return { json: base };\n}\nconst actuales = ids.map(id => (st.items || []).find(x => Number(x.n) === id) || { n: id, faltante: true });\nconst filas = st.filas.filter(f => ids.indexOf(f.n) >= 0);\nconst usuario = st.usuario_gen + NL + NL + '# PLAN DE LOS ÍTEMS A CORREGIR' + NL + JSON.stringify(filas, null, 1) + NL + NL + '# CORRECCIÓN (ronda ' + (st.ronda + 1) + ')' + NL + 'Rehaz SOLO estos ítems conservando su número, lugar, indicador, elemento y clave del plan, y corrige cada problema señalado. Si un ítem falta, redáctalo completo. Devuelve el mismo formato JSON {\"items\":[…]} con solo estos ítems.' + NL + 'Problemas por ítem: ' + JSON.stringify(motivos, null, 1) + NL + 'Versión actual: ' + JSON.stringify(actuales);\nbase.cuerpo_corrector = { model: n.config.modelo, temperature: 0.4, max_tokens: 30000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: st.sistema_gen }, { role: 'user', content: usuario }] };\nreturn { json: base };"
+      }
+    },
+    {
+      "id": "38c0210b-1924-4f5e-90fa-eb13fcb8b734",
+      "name": "¿Corregir ítems?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4352,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.corregir }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "f94b1fc6-4395-47cd-8aba-c2b7f96547e8",
+      "name": "LLM: corregir ítems",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4576,
+        224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo_corrector) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "839060a5-341a-47d2-8723-f0281adee773",
+      "name": "Aplicar correcciones",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const st = $('Decidir correcciones').item.json; const r = $json;\nlet nuevos = [];\ntry { const t = r.choices[0].message.content; const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); nuevos = Array.isArray(o.items) ? o.items : []; } catch (x) {}\nconst items = (st.items || []).slice();\nnuevos.forEach(nv => { const k = items.findIndex(x => Number(x.n) === Number(nv.n)); if (k >= 0) items[k] = nv; else items.push(nv); });\nconst salida = Object.assign({}, st, { items, ronda: st.ronda + 1, revisar_ids: nuevos.map(x => Number(x.n)) });\ndelete salida.cuerpo_corrector; delete salida.errores; delete salida.motivos;\nreturn { json: salida };"
+      }
+    },
+    {
+      "id": "28bc925a-bab2-4548-b181-8738fb18323b",
+      "name": "Aceptar lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4576,
+        416
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const st = $json;\nreturn { json: { ev: st.ev, lote: st.lote, filas: st.filas, items: st.items || [], pendientes: st.pendientes || [], juridica: st.juridica || [], avisos_plan: st.avisos_plan || [], rondas: st.ronda } };"
+      }
+    },
+    {
+      "id": "fbee1188-049c-444d-aa97-0986dec8736b",
+      "name": "Recorrer lotes",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2480,
+        384
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "1259d6d7-cf4d-44bb-89b9-f834fd38c09a",
+      "name": "Crear Google Doc en Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2976,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=banco_diepo_7f3a9c",
+        "body": "={{ $json.multipart.split('\"parents\":[\"' + $('Normalizar entrada').first().json.salida + '\"]').join('\"parents\":[\"' + $('Carpeta de la unidad').first().json.id + '\"]') }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "81c061f3-a7a4-4e8e-946c-4feafaa3bbf8",
+      "name": "Resumen de entregables",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const armados = $('Armar bancos e informe').all().map(i => i.json);\nconst entregables = $input.all().map((i, k) => ({ tipo: (armados[k] || {}).tipo || 'banco', ev: (armados[k] || {}).ev || '', nombre: i.json.name, url: i.json.webViewLink, enlace: i.json.webViewLink }));\nconst carpeta = 'https://drive.google.com/drive/folders/' + $('Carpeta de la unidad').first().json.id;\nconst n = $('Normalizar entrada').first().json;\nreturn [{ json: { entregables, carpeta_url: carpeta, aviso_url: n.aviso_url, aviso_token: n.aviso_token, aviso: { estado: 'listo', documentos: entregables.map(e => ({ tipo: e.tipo, ev: e.ev, nombre: e.nombre, url: e.url })), carpeta_url: carpeta } } }];"
+      }
+    },
+    {
+      "id": "d89e76a3-9a36-42d0-91f5-af19ad6b51db",
+      "name": "Filas de lugares usados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3088,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const filas = [];\n$input.all().forEach(i => (i.json.lugares || []).forEach(l => filas.push({ json: l })));\nreturn filas;"
+      }
+    },
+    {
+      "id": "6b42ca81-8be1-473f-8b5f-714031adf04f",
+      "name": "Registrar lugares usados",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3456,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEoaJ2Qp41Jacl7G",
+          "cachedResultName": "DIEPO Banco lugares usados"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "curso": "={{ $json.curso }}",
+            "unidad": "={{ $json.unidad }}",
+            "evaluacion": "={{ $json.evaluacion }}",
+            "item": "={{ $json.item }}",
+            "lugar": "={{ $json.lugar }}"
+          },
+          "schema": [
+            {
+              "id": "curso",
+              "displayName": "curso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "unidad",
+              "displayName": "unidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "evaluacion",
+              "displayName": "evaluacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "item",
+              "displayName": "item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lugar",
+              "displayName": "lugar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "optimizeBulk": true
+        }
+      }
+    },
+    {
+      "id": "1b3135a2-a2e8-4487-90e5-7e24c5d429aa",
+      "name": "Carpeta Evaluaciones",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        200,
+        600
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "JboW5peJwuSUgYkR",
+          "cachedResultName": "DIEPO - Buscar o crear carpeta"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "padre_id": "={{ $('Normalizar entrada').first().json.salida }}",
+            "nombre": "Evaluaciones"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "padre_id",
+              "displayName": "padre_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "fe984617-3f03-4960-b91d-77fdf06b98ea",
+      "name": "Carpetas a revisar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const n = $('Normalizar entrada').first().json;\nconst files = $input.first().json.files || [];\nconst salida = [{ json: { id: n.carpeta } }];\nfiles.filter(f => f.mimeType === 'application/vnd.google-apps.folder' && !/^evaluaciones$/i.test(String(f.name).trim())).forEach(f => salida.push({ json: { id: f.id } }));\nreturn salida;"
+      }
+    },
+    {
+      "id": "8f217b09-7244-435c-aa6b-3ba73229537d",
+      "name": "Listar archivos de cada carpeta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        600
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"'\" + $json.id + \"' in parents and trashed = false\") }}&fields=files(id,name,mimeType)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "5ahOgfCrauTkS7pz",
+          "name": "INNOVACION EDUCATIVA"
+        }
+      }
+    },
+    {
+      "id": "0cc3e162-bc65-4a97-96fc-aa5429282977",
+      "name": "Carpeta de la unidad",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        400,
+        600
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "JboW5peJwuSUgYkR",
+          "cachedResultName": "DIEPO - Buscar o crear carpeta"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "padre_id": "={{ $json.id }}",
+            "nombre": "={{ 'Unidad ' + $('Normalizar entrada').first().json.unidad }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "padre_id",
+              "displayName": "padre_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "1e6b6324-82fd-4db3-b26e-9005e2f4dc7e",
+      "name": "¿Avisar a Praxia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3420,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.aviso_url && !!$json.aviso_token }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c926f7c9-37a2-449b-b6af-873d182502e8",
+      "name": "Avisar a Praxia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3640,
+        64
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.aviso_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-praxia-token",
+              "value": "={{ $json.aviso_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.aviso) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "66d2963c-ecd9-4dfe-80ba-251a0109ae0f",
+      "name": "Guardar aviso pendiente",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        820
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "VSDz1qU1OumcXvml",
+          "cachedResultName": "DIEPO Banco avisos pendientes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ejecucion": "={{ $execution.id }}",
+            "aviso_url": "={{ $json.aviso_url }}",
+            "aviso_token": "={{ $json.aviso_token }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ejecucion",
+              "displayName": "ejecucion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "aviso_url",
+              "displayName": "aviso_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "aviso_token",
+              "displayName": "aviso_token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "166d30e1-3e4b-4926-91ec-e441d81cc06f",
+      "name": "Si falla la ejecución",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1060
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0643bc2a-0e6e-4aa1-adeb-37e8e7466bb6",
+      "name": "Buscar aviso de la ejecución",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        1060
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "VSDz1qU1OumcXvml",
+          "cachedResultName": "DIEPO Banco avisos pendientes"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ejecucion",
+              "condition": "eq",
+              "keyValue": "={{ String($json.execution.id) }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      }
+    },
+    {
+      "id": "eb185224-f44c-470d-aa18-f53bb7386226",
+      "name": "¿Hay aviso de Praxia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        1060
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.aviso_url && !!$json.aviso_token }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b01cf8a7-b6d3-4036-adcc-41cfab28c14d",
+      "name": "Avisar error a Praxia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        1000
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.aviso_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-praxia-token",
+              "value": "={{ $json.aviso_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'error', documentos: [], error: ('La generación falló en n8n (nodo ' + ($('Si falla la ejecución').first().json.execution.lastNodeExecuted || '?') + '): ' + ($('Si falla la ejecución').first().json.execution.error?.message || 'error sin detalle') + ' · ejecución ' + $('Si falla la ejecución').first().json.execution.id).slice(0, 900) }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "3989dca2-b72f-4ebc-a91e-a2ac22db6895",
+      "name": "Reequilibrar plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2050,
+        464
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Reparte los ítems entre indicadores según lo que cada uno necesita (elementos × mínimo: 3 en formativa, 5 en sumativa), en vez de partes iguales,\n// y agrega a cada fila la meta de palabras por campo para que el caso salga muy descriptivo. Conserva lugares y claves del plan.\nconst encs = $('Leer encabezado').all().map(i => i.json);\nconst lotes = $input.all().map(i => i.json);\nconst out = [];\nfor (const e of encs) {\n  const mis = lotes.filter(l => l.ev === e.ev).sort((a, b) => a.lote - b.lote);\n  if (!mis.length) continue;\n  const kb = e.kb; const inds = (kb.evaluaciones[e.ev].indicadores || []).map(Number);\n  const esCaso = e.estructura === 'caso_con_preguntas';\n  const slots = esCaso ? [].concat(...mis.map(l => [].concat(...l.filas.map(f => f.preguntas)))) : [].concat(...mis.map(l => l.filas));\n  const N = slots.length; const minimo = e.ev === 'S' ? 5 : 3;\n  const els = {}; inds.forEach(i => { const I = kb.indicadores[i] || {}; els[i] = (I.elementos && I.elementos.length) ? I.elementos : [I.texto || ('Indicador de logro ' + i)]; });\n  const nec = inds.map(i => els[i].length * minimo); const totalNec = nec.reduce((a, b) => a + b, 0);\n  let cuota;\n  if (totalNec <= N) { const resto = N - totalNec; cuota = nec.map((x, k) => x + Math.floor(resto / inds.length) + (k < resto % inds.length ? 1 : 0)); }\n  else { cuota = nec.map(x => Math.floor(x * N / totalNec)); let falta = N - cuota.reduce((a, b) => a + b, 0); for (let k = 0; falta > 0; k = (k + 1) % inds.length) { cuota[k]++; falta--; } }\n  const usados = inds.map(() => 0); const seq = [];\n  for (let s = 0; s < N; s++) { let mejor = -1, prop = 2; inds.forEach((i, k) => { if (usados[k] < cuota[k]) { const r = usados[k] / cuota[k]; if (r < prop) { prop = r; mejor = k; } } }); usados[mejor]++; seq.push(inds[mejor]); }\n  const cont = {}; const herr = {}; inds.forEach(i => { cont[i] = 0; herr[i] = ((kb.indicadores[i] || {}).herramientas || []).slice(); });\n  slots.forEach((f, s) => { const i = seq[s]; const I = kb.indicadores[i] || {}; f.indicador = i; f.elemento = els[i][cont[i] % els[i].length]; cont[i]++; f.tema = Number(I.tema || i); f.herramienta = herr[i].length ? herr[i].shift() : ''; });\n  const ext = e.extensiones || {}; const meta = {};\n  Object.keys(ext).forEach(k => {\n    const a = ext[k][0], b = ext[k][1];\n    meta[k] = /caso|situacion|escenario|insumo|contexto/.test(k)\n      ? 'MÍNIMO ' + a + ' palabras (cuéntalas antes de responder); escribe entre ' + Math.round(a + 0.6 * (b - a)) + ' y ' + b + ': contexto, actores, antecedentes, hechos con datos y dilema'\n      : 'entre ' + a + ' y ' + b + ' palabras; escribe unas ' + Math.round(a + 0.6 * (b - a));\n  });\n  mis.forEach(l => l.filas.forEach(f => { f.palabras_por_campo = meta; }));\n  const avisos = [];\n  inds.forEach((i, k) => { if (Math.floor(cuota[k] / els[i].length) < minimo) avisos.push(e.ev + ': el Indicador de logro ' + i + ' tiene ' + els[i].length + ' elementos; con ' + cuota[k] + ' ítems no alcanza el mínimo de ' + minimo + ' por elemento.'); });\n  if (e.aviso_extension) avisos.push(e.ev + ': ' + e.aviso_extension);\n  mis.forEach((l, k) => { l.avisos_plan = k === 0 ? avisos : []; out.push({ json: l }); });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "9c063849-9162-4073-8804-9a0b39afd19f",
+      "name": "Preparar corrección de estilo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2900,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NL = String.fromCharCode(10);\nconst st = $json; const e = $('Leer encabezado').all().map(i => i.json).find(x => x.ev === st.ev);\nconst n = $('Normalizar entrada').first().json;\nconst unParrafo = /un solo p[aá]rrafo/i.test(e.ficha_texto || '');\nconst sistema = [\n'Eres corrector de estilo del español de Colombia para bancos de evaluación de la Policía Nacional. Corriges SOLO la forma; nunca el contenido ni el sentido.',\n'ORTOGRAFÍA: tildes (también en mayúsculas: Á, É, Í, Ó, Ú), diéresis, interrogativos y exclamativos con tilde (qué, cómo, cuál, cuándo, dónde), concordancia de género y número, errores de digitación.',\n'PUNTUACIÓN: punto final en cada oración y en cada ítem de lista que sea oración completa; signos de apertura ¿ y ¡; comas en incisos, vocativos y antes de pero/sino/aunque; punto y coma entre elementos largos; dos puntos antes de enumeraciones; comillas angulares «»; sin espacios antes de , . ; : ? ! ni dobles espacios; un espacio después de cada signo.',\n'MAYÚSCULAS: inicial al comienzo de cada oración, de cada línea de lista y después de punto, ¿ o ¡ iniciales; nombres propios de personas, municipios, departamentos, barrios, veredas, instituciones (Policía Nacional, Fiscalía General de la Nación), normas y documentos (Ley 906 de 2004, Constitución Política); siglas en mayúsculas. En minúscula dentro de la oración: grados y cargos (el subintendente, la patrullera, el comandante), meses, días, cargos genéricos y nombres comunes. Nunca palabras enteras en mayúscula sostenida.',\n'SALTOS DE LÍNEA con <br>: cada opción (A., B., C., D.), paso, componente, espacio, momento, criterio, acción o elemento de una lista va en su propia línea. ' + (unParrafo ? 'El caso hipotético va en un solo párrafo porque lo exige la ficha: no lo dividas.' : 'Si el caso, la situación o el escenario pasa de 120 palabras, divídelo en 2 o 3 párrafos separados con <br><br> en los cambios naturales (contexto, hechos, dilema).') + ' Nunca uses saltos de línea reales ni markdown salvo **negrita**.',\n'NO CAMBIES: cifras, fechas, porcentajes, nombres, lugares, la clave ni el orden ni las letras de las opciones, las etiquetas de los campos, los cálculos. No resumas ni alargues: la extensión debe quedar igual (±5 %).',\n'Responde SOLO un objeto JSON con la misma forma que recibes: {\"items\":[{\"n\":1,\"titulo\":\"…\",\"campos\":[{\"campo\":\"…\",\"contenido\":\"…\"}],\"preguntas\":[…]}]} con todos los ítems, corregidos.'\n].join(NL);\nconst items = (st.items || []).map(it => ({ n: it.n, titulo: it.titulo, campos: it.campos, preguntas: it.preguntas }));\nreturn { json: Object.assign({}, st, { cuerpo_estilo: { model: n.config.modelo, temperature: 0, max_tokens: 30000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: JSON.stringify({ items }) }] } }) };"
+      }
+    },
+    {
+      "id": "caa6c7e0-d1f6-4c92-9689-c7bbf64250f4",
+      "name": "LLM: corrección de estilo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo_estilo) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "GvgF7j8su8SlJyjy",
+          "name": "DIEPO"
+        }
+      }
+    },
+    {
+      "id": "9822aa18-c734-4c59-be02-aaf8f0f166d6",
+      "name": "Aplicar estilo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3340,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Toma la versión corregida solo donde es segura: mismas cifras y extensión parecida (±12 %). Si no, conserva el texto original.\nconst NL = String.fromCharCode(10);\nconst st = $('Preparar corrección de estilo').item.json; const r = $json;\nlet nuevos = [];\ntry { const t = r.choices[0].message.content; const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); nuevos = Array.isArray(o.items) ? o.items : []; } catch (x) {}\nconst pal = s => String(s || '').replace(/<br *[/]?>/gi, ' ').split(NL).join(' ').split(' ').filter(w => /[A-Za-z0-9À-ÿ]/.test(w)).length;\nconst nums = s => (String(s || '').match(/[0-9]+/g) || []).join('|');\nconst plano = s => String(s || '').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().trim();\nconst limpiar = s => String(s || '').split(NL).join('<br>').replace(/ {2,}/g, ' ').replace(/ +([,.;:?!»])/g, '$1').replace(/([«¿¡]) +/g, '$1').replace(/ *<br> */gi, '<br>').trim();\nlet aceptados = 0, rechazados = 0;\nconst fusionar = (viejos, nuevosC) => (viejos || []).map(c => {\n  const m = (nuevosC || []).find(x => plano(x && x.campo) === plano(c.campo));\n  if (!m || typeof m.contenido !== 'string' || !m.contenido.trim()) return { campo: c.campo, contenido: limpiar(c.contenido) };\n  const a = pal(c.contenido), b = pal(m.contenido);\n  if (Math.abs(b - a) > Math.max(6, a * 0.12) || nums(c.contenido) !== nums(m.contenido)) { rechazados++; return { campo: c.campo, contenido: limpiar(c.contenido) }; }\n  aceptados++;\n  return { campo: c.campo, contenido: limpiar(m.contenido) };\n});\nconst items = (st.items || []).map(it => {\n  const nv = nuevos.find(x => Number(x && x.n) === Number(it.n)) || {};\n  const out = Object.assign({}, it, { campos: fusionar(it.campos, nv.campos) });\n  if (typeof nv.titulo === 'string' && nv.titulo.trim() && plano(nv.titulo).split(' ').length <= plano(it.titulo).split(' ').length + 2) out.titulo = limpiar(nv.titulo).replace(/[.]$/, '');\n  if (Array.isArray(it.preguntas)) out.preguntas = it.preguntas.map((q, k) => Object.assign({}, q, { campos: fusionar(q.campos, ((nv.preguntas || [])[k] || {}).campos) }));\n  return out;\n});\nconst salida = Object.assign({}, st, { items, estilo: { aceptados, rechazados } });\ndelete salida.cuerpo_estilo;\nreturn { json: salida };"
+      }
+    }
+  ],
+  "connections": {
+    "Formulario del gestor": {
+      "main": [
+        [
+          {
+            "node": "Normalizar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook banco-evaluaciones": {
+      "main": [
+        [
+          {
+            "node": "Normalizar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasificar fuentes": {
+      "main": [
+        [
+          {
+            "node": "Copiar como Google Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copiar como Google Docs": {
+      "main": [
+        [
+          {
+            "node": "Exportar como Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exportar como Markdown": {
+      "main": [
+        [
+          {
+            "node": "Borrar copia temporal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Borrar copia temporal": {
+      "main": [
+        [
+          {
+            "node": "Reunir fuentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reunir fuentes": {
+      "main": [
+        [
+          {
+            "node": "Descargar Excel institucional",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar Excel institucional": {
+      "main": [
+        [
+          {
+            "node": "Leer índice de mecanismos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer índice de mecanismos": {
+      "main": [
+        [
+          {
+            "node": "Preparar base de conocimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar base de conocimiento": {
+      "main": [
+        [
+          {
+            "node": "LLM: base de conocimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: base de conocimiento": {
+      "main": [
+        [
+          {
+            "node": "Leer base de conocimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer base de conocimiento": {
+      "main": [
+        [
+          {
+            "node": "Descargar Excel por mecanismo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar Excel por mecanismo": {
+      "main": [
+        [
+          {
+            "node": "Leer hoja del mecanismo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer hoja del mecanismo": {
+      "main": [
+        [
+          {
+            "node": "Armar fichas de mecanismo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar fichas de mecanismo": {
+      "main": [
+        [
+          {
+            "node": "Preparar encabezado y rúbrica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar encabezado y rúbrica": {
+      "main": [
+        [
+          {
+            "node": "LLM: encabezado y rúbrica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: encabezado y rúbrica": {
+      "main": [
+        [
+          {
+            "node": "Leer encabezado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer encabezado": {
+      "main": [
+        [
+          {
+            "node": "Lugares usados en el curso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lugares usados en el curso": {
+      "main": [
+        [
+          {
+            "node": "Planificar lotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar bancos e informe": {
+      "main": [
+        [
+          {
+            "node": "Crear Google Doc en Drive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filas de lugares usados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar generación del lote": {
+      "main": [
+        [
+          {
+            "node": "LLM: generar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: generar lote": {
+      "main": [
+        [
+          {
+            "node": "Leer lote generado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer lote generado": {
+      "main": [
+        [
+          {
+            "node": "Validar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar lote": {
+      "main": [
+        [
+          {
+            "node": "LLM: revisar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: revisar lote": {
+      "main": [
+        [
+          {
+            "node": "Decidir correcciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir correcciones": {
+      "main": [
+        [
+          {
+            "node": "¿Corregir ítems?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Corregir ítems?": {
+      "main": [
+        [
+          {
+            "node": "LLM: corregir ítems",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar corrección de estilo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: corregir ítems": {
+      "main": [
+        [
+          {
+            "node": "Aplicar correcciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aplicar correcciones": {
+      "main": [
+        [
+          {
+            "node": "Validar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aceptar lote": {
+      "main": [
+        [
+          {
+            "node": "Recorrer lotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recorrer lotes": {
+      "main": [
+        [
+          {
+            "node": "Armar bancos e informe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar generación del lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Google Doc en Drive": {
+      "main": [
+        [
+          {
+            "node": "Resumen de entregables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas de lugares usados": {
+      "main": [
+        [
+          {
+            "node": "Registrar lugares usados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar carpeta de entrada": {
+      "main": [
+        [
+          {
+            "node": "Carpetas a revisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carpetas a revisar": {
+      "main": [
+        [
+          {
+            "node": "Listar archivos de cada carpeta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar archivos de cada carpeta": {
+      "main": [
+        [
+          {
+            "node": "Clasificar fuentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carpeta Evaluaciones": {
+      "main": [
+        [
+          {
+            "node": "Carpeta de la unidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carpeta de la unidad": {
+      "main": [
+        [
+          {
+            "node": "Listar carpeta de entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen de entregables": {
+      "main": [
+        [
+          {
+            "node": "¿Avisar a Praxia?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Avisar a Praxia?": {
+      "main": [
+        [
+          {
+            "node": "Avisar a Praxia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Si falla la ejecución": {
+      "main": [
+        [
+          {
+            "node": "Buscar aviso de la ejecución",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar aviso de la ejecución": {
+      "main": [
+        [
+          {
+            "node": "¿Hay aviso de Praxia?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay aviso de Praxia?": {
+      "main": [
+        [
+          {
+            "node": "Avisar error a Praxia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar entrada": {
+      "main": [
+        [
+          {
+            "node": "Guardar aviso pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar aviso pendiente": {
+      "main": [
+        [
+          {
+            "node": "Carpeta Evaluaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planificar lotes": {
+      "main": [
+        [
+          {
+            "node": "Reequilibrar plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reequilibrar plan": {
+      "main": [
+        [
+          {
+            "node": "Recorrer lotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar corrección de estilo": {
+      "main": [
+        [
+          {
+            "node": "LLM: corrección de estilo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: corrección de estilo": {
+      "main": [
+        [
+          {
+            "node": "Aplicar estilo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aplicar estilo": {
+      "main": [
+        [
+          {
+            "node": "Aceptar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "n8nWorkflowId": "uVn6OntR6Aq5BUhZ",
+    "versionId": "68e9ae23-153e-4966-afc5-6bfa68bd0953"
+  },
+  "nodeGroups": [
+    {
+      "id": "9a1cf5f0-7361-42b9-807c-6683180e43ea",
+      "name": "Lectura de fuentes",
+      "nodeNames": [
+        "Listar carpeta de entrada",
+        "Carpetas a revisar",
+        "Listar archivos de cada carpeta",
+        "Clasificar fuentes",
+        "Copiar como Google Docs",
+        "Exportar como Markdown",
+        "Borrar copia temporal",
+        "Reunir fuentes"
+      ],
+      "description": "Lista la carpeta, copia cada documento como Google Doc, lo exporta en Markdown y borra la copia temporal"
+    },
+    {
+      "id": "f23387c3-0e15-4830-9974-9c70daded8d3",
+      "name": "Base de conocimiento",
+      "nodeNames": [
+        "Descargar Excel institucional",
+        "Leer índice de mecanismos",
+        "Preparar base de conocimiento",
+        "LLM: base de conocimiento",
+        "Leer base de conocimiento"
+      ],
+      "description": "Lee el índice del Excel institucional y construye la base de conocimiento de la unidad con el LLM"
+    },
+    {
+      "id": "d051aa4f-51d5-45ef-944a-20095aaa5d9d",
+      "name": "Norma por mecanismo",
+      "nodeNames": [
+        "Descargar Excel por mecanismo",
+        "Leer hoja del mecanismo",
+        "Armar fichas de mecanismo",
+        "Preparar encabezado y rúbrica",
+        "LLM: encabezado y rúbrica",
+        "Leer encabezado"
+      ],
+      "description": "Lee la hoja de cada mecanismo, extrae extensiones y rúbrica, y arma ficha técnica, condiciones y campos"
+    },
+    {
+      "id": "ebc017ac-fbc5-4397-b43c-e7838da794f4",
+      "name": "Publicación",
+      "nodeNames": [
+        "Crear Google Doc en Drive",
+        "Resumen de entregables"
+      ],
+      "description": "Crea un Google Doc por banco y el informe de producción en la carpeta de salida"
+    }
+  ]
+}

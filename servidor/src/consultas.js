@@ -204,6 +204,38 @@ export const Q = Object.freeze({
   // ---- pipeline: avisos de n8n guardados ligados al curso (sin sesión: la persona sale de pipeline_origen)
   pipeCarpetaDeProyecto: `SELECT datos->>'carpetaUrl' AS carpeta FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
+  // ---- etapa «Evaluaciones» (bancos de evaluación por unidad generados por n8n). Un pedido «generando» de más de 2 horas se da por vencido.
+  evalListar: `
+    SELECT unidad, trabajo_id, estado, evaluaciones, documentos, carpeta_url, error, pedido_en, actualizado_en,
+           (estado = 'generando' AND pedido_en < now() - interval '120 minutes') AS vencido
+      FROM evaluaciones_unidad WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY unidad`,
+  evalIniciar: `
+    INSERT INTO evaluaciones_unidad (propietario_id, proyecto_id, unidad, trabajo_id, token_hash, estado, evaluaciones, pedido_por)
+    VALUES ($1, $2, $3, $4, $5, 'generando', $6::text[], $7)
+    ON CONFLICT (propietario_id, proyecto_id, unidad) DO UPDATE SET
+      trabajo_id = EXCLUDED.trabajo_id, token_hash = EXCLUDED.token_hash, estado = 'generando', evaluaciones = EXCLUDED.evaluaciones,
+      documentos = '[]'::jsonb, carpeta_url = NULL, error = NULL, pedido_por = EXCLUDED.pedido_por, pedido_en = now(), actualizado_en = now()
+    WHERE evaluaciones_unidad.estado <> 'generando' OR evaluaciones_unidad.pedido_en < now() - interval '120 minutes'
+    RETURNING unidad`,
+  evalPorTrabajo: `SELECT propietario_id, proyecto_id, unidad, token_hash, estado FROM evaluaciones_unidad WHERE trabajo_id = $1`,
+  evalTerminar: `
+    UPDATE evaluaciones_unidad SET estado = $2, documentos = $3::jsonb, carpeta_url = $4, error = $5, actualizado_en = now()
+     WHERE trabajo_id = $1 AND estado = 'generando' RETURNING unidad`,
+  evalFallar: `UPDATE evaluaciones_unidad SET estado = 'error', error = $2, actualizado_en = now() WHERE trabajo_id = $1 AND estado = 'generando'`,
+  // ---- pantalla «Generar evaluaciones» (pedidos sueltos de un docente, p. ej. para la unidad de un compañero). Mismo vencimiento de 2 horas.
+  evalPedListar: `
+    SELECT trabajo_id, curso, unidad, syllabus_url, guiones_url, estructura_url, salida_url, estado, evaluaciones, documentos, carpeta_url, error,
+           pedido_en, actualizado_en, (estado = 'generando' AND pedido_en < now() - interval '120 minutes') AS vencido
+      FROM evaluaciones_pedidos WHERE propietario_id = $1 ORDER BY pedido_en DESC LIMIT 30`,
+  evalPedEnCurso: `SELECT count(*)::int AS n FROM evaluaciones_pedidos WHERE propietario_id = $1 AND estado = 'generando' AND pedido_en >= now() - interval '120 minutes'`,
+  evalPedCrear: `
+    INSERT INTO evaluaciones_pedidos (trabajo_id, propietario_id, curso, unidad, syllabus_url, guiones_url, estructura_url, salida_url, token_hash, estado, evaluaciones)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'generando', $10::text[])`,
+  evalPedPorTrabajo: `SELECT trabajo_id, propietario_id, token_hash, estado FROM evaluaciones_pedidos WHERE trabajo_id = $1`,
+  evalPedTerminar: `
+    UPDATE evaluaciones_pedidos SET estado = $2, documentos = $3::jsonb, carpeta_url = $4, error = $5, actualizado_en = now()
+     WHERE trabajo_id = $1 AND estado = 'generando' RETURNING trabajo_id`,
+  evalPedFallar: `UPDATE evaluaciones_pedidos SET estado = 'error', error = $2, actualizado_en = now() WHERE trabajo_id = $1 AND estado = 'generando'`,
   pipeFilaPorClave: `SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeOrigenBorrar: `DELETE FROM pipeline_origen WHERE trabajo_id = $1`,
   // ¿Hay ya una generación (matrices o h5p, según $3) en este curso? Una corrida avisó hace menos de 15 min, o se lanzó hace menos de 3 y aún no terminó.

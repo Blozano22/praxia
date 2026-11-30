@@ -19,6 +19,7 @@ import { rutasPiloto } from './piloto/rutas.js'
 import { rutasImagenes } from './plantillas/imagenes.js'
 import { rutasRubricas } from './rubricas/rutas.js'
 import { rutasAuditor } from './auditor/rutas.js'
+import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
 export function crearApp() {
   const app = express()
@@ -53,6 +54,9 @@ export function crearApp() {
   app.use('/api/unidades', exigirCabecera, rutasUnidades)
   app.use('/api/piloto', exigirCabecera, rutasPiloto)
   app.use('/api/auditor', exigirCabecera, rutasAuditor) // pantalla «Auditor de guiones» (permiso guiones.auditar)
+  app.use('/api/evaluaciones-explorar', rutasConfirmarExploracion) // n8n confirma una exploración de carpeta (token de un solo uso), sin sesión ni x-ova
+  app.use('/api/evaluaciones-aviso', rutasAvisoEvaluaciones) // aviso de n8n al terminar los bancos: sin sesión ni x-ova, con token de un solo uso
+  app.use('/api/evaluaciones', exigirCabecera, rutasEvaluaciones) // etapa «Evaluaciones» del curso
   // Versión del front desplegado (la escribe `npm run build` en version.json). Sin sesión y sin caché: el front la consulta para avisar de una versión nueva.
   app.get('/api/version', (req, res) => {
     let version = 'dev'
