@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Titulo from './Titulo.jsx'
 import { api } from '../lib/api.js'
-import { cargarConfigN8n, guardarWebhook, guardarWebhookGuiones, guardarWebhookH5p, guardarWebhookMatrices, guardarWebhookPublicar, guardarPruebasPlantillas, guardarWebhookPreparacion, guardarWebhookRubricas, leerWebhookRubricas, guardarWebhookAuditor, leerWebhookAuditor, guardarWebhookCompartir, leerWebhookCompartir, leerPruebasPlantillas, leerWebhook, leerWebhookGuiones, leerWebhookH5p, leerWebhookPublicar, leerWebhookMatrices, leerWebhookPreparacion } from '../lib/syllabus.js'
+import { cargarConfigN8n, guardarWebhook, guardarWebhookGuiones, guardarWebhookH5p, guardarWebhookMatrices, guardarWebhookPublicar, guardarPruebasPlantillas, guardarWebhookPreparacion, guardarWebhookRubricas, leerWebhookRubricas, guardarWebhookAuditor, leerWebhookAuditor, guardarWebhookCompartir, leerWebhookCompartir, guardarWebhookEvaluaciones, leerWebhookEvaluaciones, leerPruebasPlantillas, leerWebhook, leerWebhookGuiones, leerWebhookH5p, leerWebhookPublicar, leerWebhookMatrices, leerWebhookPreparacion } from '../lib/syllabus.js'
 
 // Direcciones (webhooks) de n8n que usa la plataforma. Se guardan en el servidor: el cambio vale para todas las personas.
 const RE_URL = /^https:\/\/\S+$/
@@ -117,6 +117,8 @@ export default function Conexiones({ aviso }) {
             <ModoPruebas aviso={aviso} />
             <Conexion titulo="Crear los guiones de una unidad" icono="doc" ayuda="Recibe una unidad ya creada y arma sus guiones. Solo se usa al trabajar dentro de un syllabus."
               leer={leerWebhookGuiones} guardar={guardarWebhookGuiones} aviso={aviso} />
+            <Conexion titulo="Generar las evaluaciones de una unidad" icono="tabla" ayuda="Paso «Evaluaciones» del curso. Recibe por POST { trabajo_id, curso, unidad, evaluaciones, syllabus_url, estructura_url, guiones, carpeta, aviso_url, aviso_token }, responde enseguida y crea en Drive la carpeta «Evaluaciones / Unidad N» con los bancos (Formativa 1, Formativa 2, Sumativa) y el informe. Al terminar avisa a Praxia en aviso_url con la cabecera x-praxia-token."
+              leer={leerWebhookEvaluaciones} guardar={guardarWebhookEvaluaciones} aviso={aviso} />
             <Conexion titulo="Generar las matrices de recursos" icono="tabla" ayuda="Recibe la orden de crear (o volver a crear) la matriz de una unidad, con su formación y sus guiones. Responde enseguida y avisa el resultado a Praxia."
               leer={leerWebhookMatrices} guardar={guardarWebhookMatrices} aviso={aviso} opcional sinDireccion="Falta la dirección: sin ella no aparece el botón «Generar matriz»." />
             <Conexion titulo="Generar los recursos H5P" icono="codigo" ayuda="Recibe la orden de generar los recursos H5P de las matrices listas, con un máximo por corrida. Responde cuando ya planificó y avisa el avance a Praxia."

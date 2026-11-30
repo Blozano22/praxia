@@ -6,6 +6,7 @@ import EnlaceDoc from './EnlaceDoc.jsx'
 import CargarGuion from './CargarGuion.jsx'
 import Revision from './Revision.jsx'
 import MatricesH5P from './MatricesH5P.jsx'
+import Evaluaciones from './Evaluaciones.jsx'
 import CorreccionesCurso from './CorreccionesCurso.jsx'
 import { useConfirmar, IconoEnviar, IconoCandado, IconoOjo, IconoEditar } from './Confirmar.jsx'
 import { FormacionCurso, formacionDe } from './Guiones.jsx'
@@ -82,16 +83,17 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
     ['syllabus', '1', 'Syllabus', !s.syllabusUrl ? 'Sin enlace' : !sinFormacion ? 'Documento base del curso' : 'Falta la formación'],
     ['docs', '2', 'Unidades', docs.length ? aprobados + ' de ' + docs.length + ' documentos aprobados' : 'Sin documentos'],
     ['unidades', '3', 'Guiones', faltan ? 'Apruebe las unidades' : textoGuiones],
-    ['matrices', '4', 'Matrices y H5P', faltan ? 'Apruebe las unidades' : 'Recursos H5P por unidad']
+    ['evaluaciones', '4', 'Evaluaciones', faltan ? 'Apruebe las unidades' : 'Bancos F1, F2 y S por unidad'],
+    ['matrices', '5', 'Matrices y H5P', faltan ? 'Apruebe las unidades' : 'Recursos H5P por unidad']
     // El paso «Recursos» queda fuera por ahora.
   ]
   // Un paso se marca como listo (chulito) cuando su trabajo está terminado, sin importar en cuál paso se esté: así «Unidades» sigue con su chulito al volver al syllabus.
   const guionesOk = docs.length > 0 && docs.every((d) => { const a = ((s.guionesUnidad || {})[d.unidad] || {}).archivos || []; return a.length > 0 && a.every((x) => x.aprobado) })
   const motivoEnvio = !docs.length ? 'El curso no tiene unidades.' : faltan ? 'Apruebe todas las unidades.' : !guionesOk ? 'Genere y apruebe los guiones de todas las unidades.' : ''
-  const completo = { syllabus: !!s.syllabusUrl && !sinFormacion, docs: docs.length > 0 && !faltan, unidades: guionesOk, matrices: false }
-  if (faltan && (tab === 'unidades' || tab === 'recursos' || tab === 'matrices')) setTimeout(() => setTab('docs'), 0)
+  const completo = { syllabus: !!s.syllabusUrl && !sinFormacion, docs: docs.length > 0 && !faltan, unidades: guionesOk, evaluaciones: false, matrices: false }
+  if (faltan && (tab === 'unidades' || tab === 'recursos' || tab === 'evaluaciones' || tab === 'matrices')) setTimeout(() => setTab('docs'), 0)
   // Al cambiar de paso el contenido se desliza: entra por la derecha al avanzar y por la izquierda al volver.
-  const ORDEN = ['syllabus', 'docs', 'unidades', 'recursos', 'matrices']
+  const ORDEN = ['syllabus', 'docs', 'unidades', 'recursos', 'evaluaciones', 'matrices']
   const previo = useRef(tab)
   const dir = useRef('der')
   if (previo.current !== tab) { dir.current = ORDEN.indexOf(tab) >= ORDEN.indexOf(previo.current) ? 'der' : 'izq'; previo.current = tab }
@@ -187,8 +189,8 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
 
       <div className="stepper2" role="tablist">
         {pasos.map(([k, n, t, sub]) => (
-          <button key={k} role="tab" className={(tab === k ? 'on' : '') + (completo[k] ? ' hecho' : '') + (k === 'syllabus' && sinFormacion && s.syllabusUrl ? ' alerta' : '')} disabled={k === 'integracion' || ((k === 'unidades' || k === 'recursos' || k === 'matrices') && faltan)}
-            title={k === 'integracion' ? 'La integración con el syllabus se habilitará más adelante' : ((k === 'unidades' || k === 'recursos' || k === 'matrices') && faltan ? 'Apruebe todas las unidades para habilitar este paso' : '')}
+          <button key={k} role="tab" className={(tab === k ? 'on' : '') + (completo[k] ? ' hecho' : '') + (k === 'syllabus' && sinFormacion && s.syllabusUrl ? ' alerta' : '')} disabled={k === 'integracion' || ((k === 'unidades' || k === 'recursos' || k === 'evaluaciones' || k === 'matrices') && faltan)}
+            title={k === 'integracion' ? 'La integración con el syllabus se habilitará más adelante' : ((k === 'unidades' || k === 'recursos' || k === 'evaluaciones' || k === 'matrices') && faltan ? 'Apruebe todas las unidades para habilitar este paso' : '')}
             onClick={() => irA(k)}>
             <i>{completo[k] ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg> : (k === 'syllabus' && sinFormacion && s.syllabusUrl ? '!' : n)}</i><span><b>{t}</b><small>{sub}</small></span>
           </button>
@@ -255,6 +257,8 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
           )}
         </div>
       )}
+
+      {tab === 'evaluaciones' && <Evaluaciones s={s} aviso={aviso} />}
 
       {tab === 'matrices' && (
         <>

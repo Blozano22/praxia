@@ -8,15 +8,15 @@ const WEBHOOKS_ANTERIORES = ['https://n8n.americana.edu.co/webhook/syllabus-a-pl
 
 // Las direcciones de n8n son UNA para toda la plataforma: las guarda el administrador en el servidor y todas las personas las leen de allí.
 // '' = la dirección original (la del código).
-let config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', pruebas_plantillas: false }
+let config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', pruebas_plantillas: false }
 let cargaEnCurso = null
 export const cargarConfigN8n = (forzar = false) => {
   if (!cargaEnCurso || forzar) {
-    cargaEnCurso = api('GET', '/config/n8n').then((c) => { config = { syllabus: (c && c.syllabus) || '', guiones: (c && c.guiones) || '', matrices: (c && c.matrices) || '', h5p: (c && c.h5p) || '', publicar: (c && c.publicar) || '', preparacion: (c && c.preparacion) || '', rubricas: (c && c.rubricas) || '', auditor: (c && c.auditor) || '', compartir_carpeta: (c && c.compartir_carpeta) || '', pruebas_plantillas: !!(c && c.pruebas_plantillas) } }).catch(() => { cargaEnCurso = null })
+    cargaEnCurso = api('GET', '/config/n8n').then((c) => { config = { syllabus: (c && c.syllabus) || '', guiones: (c && c.guiones) || '', matrices: (c && c.matrices) || '', h5p: (c && c.h5p) || '', publicar: (c && c.publicar) || '', preparacion: (c && c.preparacion) || '', rubricas: (c && c.rubricas) || '', auditor: (c && c.auditor) || '', compartir_carpeta: (c && c.compartir_carpeta) || '', evaluaciones: (c && c.evaluaciones) || '', pruebas_plantillas: !!(c && c.pruebas_plantillas) } }).catch(() => { cargaEnCurso = null })
   }
   return cargaEnCurso
 }
-export const olvidarConfigN8n = () => { config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', pruebas_plantillas: false }; cargaEnCurso = null }
+export const olvidarConfigN8n = () => { config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', pruebas_plantillas: false }; cargaEnCurso = null }
 const guardarConfig = (campo, u) => api('PUT', '/config/n8n', { [campo]: u }).then(() => { config = { ...config, [campo]: u } })
 
 export const leerWebhook = () => (!config.syllabus || WEBHOOKS_ANTERIORES.includes(config.syllabus) ? WEBHOOK_POR_DEFECTO : config.syllabus)
@@ -36,6 +36,10 @@ export const leerWebhookAuditor = () => config.auditor
 export const guardarWebhookAuditor = (u) => guardarConfig('auditor', u)
 export const leerWebhookCompartir = () => config.compartir_carpeta
 export const guardarWebhookCompartir = (u) => guardarConfig('compartir_carpeta', u)
+// Etapa «Evaluaciones»: flujo «DIEPO - Banco de evaluaciones por unidad». Sin dirección guardada, el servidor usa esta.
+export const WEBHOOK_EVALUACIONES_POR_DEFECTO = 'https://n8n.americana.edu.co/webhook/banco-evaluaciones'
+export const leerWebhookEvaluaciones = () => config.evaluaciones || WEBHOOK_EVALUACIONES_POR_DEFECTO
+export const guardarWebhookEvaluaciones = (u) => guardarConfig('evaluaciones', u === WEBHOOK_EVALUACIONES_POR_DEFECTO ? '' : u)
 // Modo de pruebas de plantillas (solo administración): encendido, al preparar un curso se asigna cualquier plantilla subida, aprobada o no.
 export const leerPruebasPlantillas = () => !!config.pruebas_plantillas
 export const guardarPruebasPlantillas = (b) => guardarConfig('pruebas_plantillas', !!b)
