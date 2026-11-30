@@ -222,6 +222,20 @@ export const Q = Object.freeze({
     UPDATE evaluaciones_unidad SET estado = $2, documentos = $3::jsonb, carpeta_url = $4, error = $5, actualizado_en = now()
      WHERE trabajo_id = $1 AND estado = 'generando' RETURNING unidad`,
   evalFallar: `UPDATE evaluaciones_unidad SET estado = 'error', error = $2, actualizado_en = now() WHERE trabajo_id = $1 AND estado = 'generando'`,
+  // ---- pantalla «Generar evaluaciones» (pedidos sueltos de un docente, p. ej. para la unidad de un compañero). Mismo vencimiento de 2 horas.
+  evalPedListar: `
+    SELECT trabajo_id, curso, unidad, syllabus_url, guiones_url, estructura_url, salida_url, estado, evaluaciones, documentos, carpeta_url, error,
+           pedido_en, actualizado_en, (estado = 'generando' AND pedido_en < now() - interval '120 minutes') AS vencido
+      FROM evaluaciones_pedidos WHERE propietario_id = $1 ORDER BY pedido_en DESC LIMIT 30`,
+  evalPedEnCurso: `SELECT count(*)::int AS n FROM evaluaciones_pedidos WHERE propietario_id = $1 AND estado = 'generando' AND pedido_en >= now() - interval '120 minutes'`,
+  evalPedCrear: `
+    INSERT INTO evaluaciones_pedidos (trabajo_id, propietario_id, curso, unidad, syllabus_url, guiones_url, estructura_url, salida_url, token_hash, estado, evaluaciones)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'generando', $10::text[])`,
+  evalPedPorTrabajo: `SELECT trabajo_id, propietario_id, token_hash, estado FROM evaluaciones_pedidos WHERE trabajo_id = $1`,
+  evalPedTerminar: `
+    UPDATE evaluaciones_pedidos SET estado = $2, documentos = $3::jsonb, carpeta_url = $4, error = $5, actualizado_en = now()
+     WHERE trabajo_id = $1 AND estado = 'generando' RETURNING trabajo_id`,
+  evalPedFallar: `UPDATE evaluaciones_pedidos SET estado = 'error', error = $2, actualizado_en = now() WHERE trabajo_id = $1 AND estado = 'generando'`,
   pipeFilaPorClave: `SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeOrigenBorrar: `DELETE FROM pipeline_origen WHERE trabajo_id = $1`,
   // ¿Hay ya una generación (matrices o h5p, según $3) en este curso? Una corrida avisó hace menos de 15 min, o se lanzó hace menos de 3 y aún no terminó.

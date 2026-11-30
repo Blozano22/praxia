@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api as apiBase, conPropietario } from '../lib/api.js'
+import EnlaceDoc from './EnlaceDoc.jsx'
 
 // Paso «Evaluaciones» del curso (entre Guiones y Matrices y H5P). Praxia envía al flujo de n8n «Banco de evaluaciones por unidad» las direcciones del syllabus,
 // del documento de la unidad y de sus guiones; n8n crea en la carpeta «Evaluaciones» del curso un Google Doc por banco (Formativa 1, Formativa 2, Sumativa)
@@ -8,12 +9,21 @@ const EVALS = [['F1', 'Formativa 1'], ['F2', 'Formativa 2'], ['S', 'Sumativa']]
 const ESTADO = { listo: ['ok', 'Bancos listos'], generando: ['en', 'Generando…'], error: ['pe', 'Con error'], sin: ['pe', 'Sin generar'] }
 const hace = (f) => { if (!f) return ''; const m = Math.round((Date.now() - new Date(f).getTime()) / 60000); return m < 1 ? 'hace un momento' : m < 60 ? 'hace ' + m + ' min' : 'hace ' + Math.round(m / 60) + ' h' }
 
+const Ico = ({ d, s = 16 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+const I_VISTO = <path d="M5 12.5l4.5 4.5L19 7.5" />
+const I_FLECHA = <path d="M6 9l6 6 6-6" />
+const I_CARPETA = <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+const I_DOC = <><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>
+const I_RELOJ = <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
+const tipoBanco = (nombre) => { const m = /(Formativa 1|Formativa 2|Sumativa)/i.exec(String(nombre || '')); return m ? m[1] : 'Banco de preguntas' }
+
 export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
   const api = useCallback((m, r, c) => apiBase(m, conPropietario(r, propietario), c), [propietario])
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(null)
   const [elegidas, setElegidas] = useState({}) // unidad → ['F1','F2','S']
+  const [manual, setManual] = useState({}) // «unidad:índice» → abierto o cerrado por el usuario (por defecto solo el primero está abierto)
   const reloj = useRef(null)
   const docs = s.syllabus.documentos.slice().sort((a, b) => a.unidad - b.unidad)
 
@@ -63,54 +73,81 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
           <ul className="ud-leyenda"><li className="ok">Listas</li><li className="en">Generando</li><li className="pe">Pendiente</li></ul>
         </div>
       )}
-      <div className="grid ud-grid" style={{ marginTop: 14 }}>
-        {docs.map((d) => {
-          const u = deUnidad(d.unidad)
-          const [k, txt] = ESTADO[u ? u.estado : 'sin']
-          const guiones = guionesDe(d.unidad)
-          const generando = u && u.estado === 'generando'
-          const bancos = u ? (u.documentos || []).filter((x) => x.tipo === 'banco') : []
-          const informe = u ? (u.documentos || []).find((x) => x.tipo === 'informe') : null
-          const sinFuentes = !guiones.length && !d.url
-          return (
-            <div className={'card ud ud-' + k + ' fade'} key={d.unidad}>
-              <div className="ud-cab">
-                <span className="ud-num" aria-hidden="true">{k === 'ok' ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg> : d.unidad}</span>
-                <div className="ud-tt"><h3>Unidad {d.unidad}</h3><span className="ud-sub">{d.nombre}</span></div>
-                <span className={'ud-est ' + k}>{txt}</span>
+      {docs.map((d) => {
+        const u = deUnidad(d.unidad)
+        const [k, txt] = ESTADO[u ? u.estado : 'sin']
+        const guiones = guionesDe(d.unidad)
+        const generando = u && u.estado === 'generando'
+        const bancos = u ? (u.documentos || []).filter((x) => x.tipo === 'banco') : []
+        const informe = u ? (u.documentos || []).find((x) => x.tipo === 'informe') : null
+        const sinFuentes = !guiones.length && !d.url
+        const items = bancos.map((b) => ({ ...b, rotulo: tipoBanco(b.nombre) })).concat(informe ? [{ ...informe, rotulo: 'Informe de producción', nombre: 'Informe de producción' }] : [])
+        const bloqueaGenerar = generando || enviando === d.unidad || sinFuentes || !s.carpetaUrl || !s.syllabusUrl || !evalsDe(d.unidad).length || (datos && !datos.configurada)
+        return (
+          <section className="card guiones gu-hero gu-con fade" style={{ margin: '14px 0' }} key={d.unidad}>
+            <div className="gu-banda">
+              <div className="gu-tx">
+                <span className="tipo">Unidad {d.unidad}{d.nombre ? ' · ' + d.nombre : ''}</span>
+                <h3>Evaluaciones de la unidad</h3>
+                <p className="help">n8n lee el syllabus, el documento de la unidad y sus guiones, y crea los bancos de preguntas (Formativa 1, Formativa 2 y Sumativa) y el informe de producción. Ábralos para revisarlos.</p>
               </div>
-              <div className="ud-cifras">
-                <div><b>{guiones.length}</b><span>{guiones.length === 1 ? 'guion con enlace' : 'guiones con enlace'}</span></div>
-                <div className="g"><b>{bancos.length}/3</b><span>bancos</span></div>
-                <div><b>{u && u.estado === 'listo' ? hace(u.actualizado_en) : generando ? hace(u.pedido_en) : '—'}</b><span>{generando ? 'enviado' : 'actualizado'}</span></div>
+              <div className="gu-prog">
+                <b>{bancos.length} de 3 bancos · {txt}</b>
+                <div className="gu-prog-fila"><div className="bar"><i style={{ width: (Math.min(bancos.length, 3) / 3 * 100) + '%' }} /></div><span>{Math.round(Math.min(bancos.length, 3) / 3 * 100)}%</span></div>
+                <span className="help" style={{ margin: '6px 0 0', display: 'block' }}>{guiones.length} {guiones.length === 1 ? 'guion con enlace' : 'guiones con enlace'}{u && u.estado === 'listo' ? ' · actualizado ' + hace(u.actualizado_en) : generando ? ' · enviado ' + hace(u.pedido_en) : ''}</span>
               </div>
-              {u && u.estado === 'error' && u.error && <div className="msg warn" style={{ margin: '8px 0 0' }}>{u.error}</div>}
-              {bancos.length > 0 && (
-                <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'grid', gap: 6 }}>
-                  {bancos.map((b) => <li key={b.url}><a href={b.url} target="_blank" rel="noopener noreferrer">{b.nombre}</a></li>)}
-                  {informe && <li><a href={informe.url} target="_blank" rel="noopener noreferrer">Informe de producción</a></li>}
-                </ul>
-              )}
-              {!generando && (
-                <div className="row" style={{ margin: '10px 0 0', gap: 12, flexWrap: 'wrap' }}>
-                  {EVALS.map(([key, nom]) => (
-                    <label key={key} className="help" style={{ margin: 0, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                      <input type="checkbox" checked={evalsDe(d.unidad).includes(key)} onChange={() => alternar(d.unidad, key)} />{nom}
-                    </label>
-                  ))}
-                </div>
-              )}
-              <div className="ud-acc">
-                <button className={'btn ud-main ' + k} disabled={generando || enviando === d.unidad || sinFuentes || !s.carpetaUrl || !s.syllabusUrl || !evalsDe(d.unidad).length || (datos && !datos.configurada)}
-                  title={sinFuentes ? 'La unidad no tiene guiones ni documento con enlace.' : ''} onClick={() => generar(d.unidad)}>
-                  {generando ? 'Generando en n8n…' : enviando === d.unidad ? 'Enviando…' : u && u.estado === 'listo' ? 'Volver a generar' : 'Generar evaluaciones'}
+            </div>
+            {u && u.estado === 'error' && u.error && <div className="msg warn" style={{ margin: '0 0 12px' }}>{u.error}</div>}
+            {generando && (
+              <div className="msg info gv-generando" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
+                <span className="gv-spin" aria-hidden="true" />
+                <div><b>Generando las evaluaciones de la Unidad {d.unidad} en n8n… </b>Puede tardar de 10 a 30 minutos. Puede salir de esta pantalla: los bancos aparecerán aquí al terminar.</div>
+              </div>
+            )}
+            {items.length > 0 && (
+              <div className="docs">
+                {items.map((b, i) => {
+                  const clave = d.unidad + ':' + i
+                  const abierto = clave in manual ? manual[clave] : i === 0
+                  const alternarItem = () => setManual({ ...manual, [clave]: !abierto })
+                  const esInforme = b.tipo === 'informe'
+                  return (
+                    <article className={'gu-it aprobado' + (abierto ? ' abierto' : '')} key={b.url}>
+                      <button type="button" data-nav className="gu-it-cab" aria-expanded={abierto} onClick={alternarItem}>
+                        <span className="gu-it-n" aria-hidden="true">{esInforme ? <Ico d={I_DOC} s={18} /> : i + 1}</span>
+                        <span className="gu-it-tit">
+                          <b>{b.nombre}</b>
+                          <span className="gu-it-meta"><span className="gu-mini"><Ico d={I_CARPETA} s={13} />{esInforme ? 'Informe' : b.rotulo}</span></span>
+                        </span>
+                        <span className="gu-est ok"><Ico d={I_VISTO} s={15} />Listo</span>
+                        <span className="gu-chev" aria-hidden="true"><Ico d={I_FLECHA} s={20} /></span>
+                      </button>
+                      {abierto && (
+                        <div className="gu-it-cu">
+                          <div className="gu-it-izq"><EnlaceDoc compacto titulo={b.nombre} url={b.url} /></div>
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+            {!generando && (
+              <div className="row" style={{ marginTop: 14, gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                {EVALS.map(([key, nom]) => (
+                  <label key={key} className="help" style={{ margin: 0, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                    <input type="checkbox" checked={evalsDe(d.unidad).includes(key)} onChange={() => alternar(d.unidad, key)} />{nom}
+                  </label>
+                ))}
+                <button className="btn gold gu-ir" style={{ marginLeft: 'auto' }} disabled={bloqueaGenerar} title={sinFuentes ? 'La unidad no tiene guiones ni documento con enlace.' : ''} onClick={() => generar(d.unidad)}>
+                  {enviando === d.unidad ? 'Enviando…' : u && u.estado === 'listo' ? 'Volver a generar' : 'Generar evaluaciones'}
                 </button>
                 {u && u.carpeta_url && <a className="btn sec" style={{ textDecoration: 'none' }} href={u.carpeta_url} target="_blank" rel="noopener noreferrer">Ver carpeta</a>}
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }

@@ -18,6 +18,7 @@ import PipelineGlobal from './components/PipelineGlobal.jsx'
 import CursoPiloto from './components/CursoPiloto.jsx'
 import PlantillasImagenes from './components/PlantillasImagenes.jsx'
 import GenerarRubrica from './components/GenerarRubrica.jsx'
+import GenerarEvaluaciones from './components/GenerarEvaluaciones.jsx'
 import AuditorGuiones from './components/AuditorGuiones.jsx'
 import { arrancarSondeo, detenerSondeo, fijarAnfitrion } from './lib/trabajosGuiones.js'
 import { arrancarSondeoUnidades, detenerSondeoUnidades, fijarAnfitrionUnidades } from './lib/trabajosUnidades.js'
@@ -90,6 +91,7 @@ export default function App() {
       setVista('plantillas')
     } else if (p[0] === 'plantillas-imagenes' && perm('plantillas.imagenes')) setVista('plantillas-imagenes')
     else if (p[0] === 'rubricas' && perm('rubricas.generar')) setVista('rubricas')
+    else if (p[0] === 'evaluaciones' && perm('proyectos.ver_propios')) setVista('evaluaciones')
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
     else if (p[0] === 'mis-cursos-diseno' && yo.roles.includes('disenador')) setVista('mis-cursos-diseno')
@@ -125,7 +127,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', pipeline: 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear' }
+    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', pipeline: 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : 'dashboard')))))
   }, [yo, vista])
 
@@ -305,6 +307,7 @@ export default function App() {
         {veBibliografia && <ItemMenu on={vista === 'bibliografia'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z" texto="Bibliografía" onClick={() => ir('bibliografia')} />}
         {verPlantillas && <ItemMenu on={vista === 'plantillas'} icono="M8 7l-5 5 5 5M16 7l5 5-5 5" texto="Plantillas HTML" onClick={() => ir('plantillas')} />}
         {verImagenes && <ItemMenu on={vista === 'plantillas-imagenes'} icono="M4 5h16v14H4V5zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM4 17l5-5 4 4 3-3 4 4" texto="Plantillas con imágenes" onClick={() => ir('plantillas-imagenes')} />}
+        {puedeVer && <ItemMenu on={vista === 'evaluaciones'} icono="M9 4h6v3H9zM6 6h3M15 6h3v15H6V6M9 12l2 2 4-4M9 18h6" texto="Generar evaluaciones" onClick={() => ir('evaluaciones')} />}
         {verRubricas && <ItemMenu on={vista === 'rubricas'} icono="M6 3h9l4 4v14H6zM14 3v5h5M9 13l2 2 4-4M9 18h6" texto="Generar rúbrica" onClick={() => ir('rubricas')} />}
         {verAuditor && <ItemMenu on={vista === 'auditor-guiones'} icono="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M9 14l2 2 4-4" texto="Auditor de guiones" onClick={() => ir('auditor-guiones')} />}
         {esAdmin && <ItemMenu on={vista === 'conexion'} icono="M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0V7zM12 16v5" texto="Conexión n8n" onClick={() => ir('conexion')} />}
@@ -314,6 +317,7 @@ export default function App() {
       {vista === 'plantillas' && verPlantillas && <Plantillas puedeRevisar={yo.permisos.includes('plantillas.revisar')} puedeCorregir={yo.permisos.includes('plantillas.corregir')} puedeCategorias={yo.permisos.includes('plantillas.categorias')} puedeSubirVariante={yo.permisos.includes('plantillas.subir')} yo={yo} aviso={aviso} pulsoAvisos={pulsoAvisos} enlace={enlacePlant} abrirPlantilla={abrirPlantilla} onAbierto={() => setAbrirPlantilla('')} />}
       {vista === 'plantillas-imagenes' && verImagenes && <PlantillasImagenes aviso={aviso} />}
       {vista === 'rubricas' && verRubricas && <GenerarRubrica />}
+      {vista === 'evaluaciones' && puedeVer && <GenerarEvaluaciones />}
       {vista === 'auditor-guiones' && verAuditor && <AuditorGuiones />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
