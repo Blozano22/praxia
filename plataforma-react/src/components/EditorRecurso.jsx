@@ -36,7 +36,14 @@ const RE_IMG = /(IMAGEN_EJEMPLO\s*=\s*)(?:'([^']*)'|"([^"]*)")/
 let moduloEditor
 function editorMarcas() {
   if (moduloEditor === undefined) {
-    try { const g = {}; new Function('window', codigoEditor)(g); moduloEditor = g.PraxiaEditor || null } catch { moduloEditor = null }
+    // Sin new Function: la CSP del servidor no permite 'unsafe-eval' (sí scripts incrustados). Se ejecuta como <script> incrustado con un «window» propio.
+    try {
+      const g = {}; window.__praxiaEditorMod = g
+      const sc = document.createElement('script')
+      sc.textContent = '(function (window) {' + String.fromCharCode(10) + codigoEditor + String.fromCharCode(10) + '})(window.__praxiaEditorMod);'
+      document.head.appendChild(sc); sc.remove(); delete window.__praxiaEditorMod
+      moduloEditor = g.PraxiaEditor || null
+    } catch { moduloEditor = null }
   }
   return moduloEditor
 }
