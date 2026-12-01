@@ -433,17 +433,23 @@ export const Q = Object.freeze({
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad, bibliografia,
            alerta_actividad AS "alertaActividad", actividad_editado_en AS "actividadEditadoEn", bibliografia_editado_en AS "bibliografiaEditadoEn", (SELECT s.formacion FROM plantilla_subidas s WHERE s.nombre = r.plantilla) AS formacion
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
-  // Guarda el contenido editado a mano (solo si el recurso ya tenía contenido). No toca actualizado_en/secuencia: eso es del orden de los avisos de n8n.
+  // Guarda el contenido editado a mano (solo si el recurso ya tenía contenido y no está en proceso). $5 = versión esperada (editado_en como texto; '' = nunca editado; NULL = sin control): si no coincide no actualiza. No toca actualizado_en/secuencia: eso es del orden de los avisos de n8n.
   pipeContenidoGuardar: `
     UPDATE pipeline_recursos SET contenido = $4::jsonb, contenido_editado_en = now()
-     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL RETURNING id`,
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL AND estado <> 'EN_PROCESO'
+       AND ($5::text IS NULL OR date_trunc('milliseconds', contenido_editado_en) IS NOT DISTINCT FROM date_trunc('milliseconds', nullif($5::text, '')::timestamptz))
+     RETURNING id, contenido_editado_en AS "editadoEn"`,
   // Parte extra editada a mano (actividad o bibliografía).
   pipeActividadGuardar: `
     UPDATE pipeline_recursos SET actividad = $4::jsonb, actividad_editado_en = now()
-     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND actividad IS NOT NULL RETURNING id`,
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND actividad IS NOT NULL AND estado <> 'EN_PROCESO'
+       AND ($5::text IS NULL OR date_trunc('milliseconds', actividad_editado_en) IS NOT DISTINCT FROM date_trunc('milliseconds', nullif($5::text, '')::timestamptz))
+     RETURNING id, actividad_editado_en AS "editadoEn"`,
   pipeBibliografiaGuardar: `
     UPDATE pipeline_recursos SET bibliografia = $4::jsonb, bibliografia_editado_en = now()
-     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND bibliografia IS NOT NULL RETURNING id`,
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND bibliografia IS NOT NULL AND estado <> 'EN_PROCESO'
+       AND ($5::text IS NULL OR date_trunc('milliseconds', bibliografia_editado_en) IS NOT DISTINCT FROM date_trunc('milliseconds', nullif($5::text, '')::timestamptz))
+     RETURNING id, bibliografia_editado_en AS "editadoEn"`,
   // Aprobar = pedir la publicación en Drive. Atómico: solo marca si hay contenido y no se está publicando ya (o la última orden lleva más de 15 minutos sin respuesta).
   pipeAprobar: `
     UPDATE pipeline_recursos SET aprobado_en = now()

@@ -21,12 +21,21 @@ export function imagenesDelContenido(contenido, prefijo = '', excluir = '') {
   return salida
 }
 
-// Campos de imagen vacíos (imagen nueva sin generar): misma regla de clave, valor vacío. Son rutas válidas para «imagenes» si el contenido ya está guardado.
+// Campos de imagen vacíos (imagen nueva sin generar). Criterio conservador: un campo vacío cuenta solo si (a) su clave es inequívocamente de imagen
+// (imagen_url, image_url, img, img_url, image, imageUrl, imagenUrl) o (b) la misma ruta genérica (a[].b) ya tiene en otro elemento una imagen https real.
+// Nunca cuentan url, video_url, enlace_url, link, href ni «imagen» vacía (suele ser la descripción de la imagen, un texto).
+const RE_CLAVE_IMG_VACIA = /^(imagen_url|image_url|img_url|imagenUrl|imageUrl|img|image)$/i
+const RE_CLAVE_NO_IMG = /^(url|video_url|enlace_url|link|href)$/i
+const genericaRuta = (r) => r.replace(/\[\d+\]/g, '[]')
 export function imagenesVaciasDelContenido(contenido, prefijo = '') {
+  const reales = new Set(imagenesDelContenido(contenido).map((x) => genericaRuta(x.ruta)))
   const salida = []
   const ir = (v, ruta, clave, prof) => {
     if (prof > 12 || salida.length >= 50) return
-    if (typeof v === 'string') { if (ruta && RE_CLAVE_IMG.test(clave) && !v.trim()) salida.push({ ruta: prefijo + ruta, url: '', vacia: true }); return }
+    if (typeof v === 'string') {
+      if (ruta && !v.trim() && !RE_CLAVE_NO_IMG.test(clave) && (RE_CLAVE_IMG_VACIA.test(clave) || (RE_CLAVE_IMG.test(clave) && reales.has(genericaRuta(ruta))))) salida.push({ ruta: prefijo + ruta, url: '', vacia: true })
+      return
+    }
     if (Array.isArray(v)) { v.forEach((x, i) => ir(x, ruta + '[' + i + ']', clave, prof + 1)); return }
     if (v && typeof v === 'object') for (const k of Object.keys(v)) ir(v[k], ruta ? ruta + '.' + k : k, k, prof + 1)
   }

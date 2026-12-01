@@ -86,6 +86,21 @@ function clonarVacio(v, ruta, esEditable, hermanos, indice) {
   return v
 }
 
+// Completa `destino` con los campos de `origen` que le faltan (vacíos según clonarVacio), a cualquier profundidad. Así el esquema del servidor
+// (arrays colapsados a ruta[]) no pierde rutas que solo tenía algún elemento de la lista.
+function completarFaltantes(destino, origen, ruta, esEditable) {
+  if (esObjeto(destino) && esObjeto(origen)) {
+    Object.keys(origen).forEach((k) => {
+      const r = ruta ? ruta + '.' + k : k
+      if (!(k in destino)) destino[k] = clonarVacio(JSON.parse(JSON.stringify(origen[k])), r, esEditable, null, 0)
+      else completarFaltantes(destino[k], origen[k], r, esEditable)
+    })
+  } else if (Array.isArray(destino) && Array.isArray(origen)) {
+    if (!destino.length && origen.length) origen.forEach((x, i) => destino.push(clonarVacio(JSON.parse(JSON.stringify(x)), ruta + '[' + i + ']', esEditable, null, 0)))
+    else if (destino.length) origen.forEach((x, i) => completarFaltantes(destino[0], x, ruta + '[0]', esEditable))
+  }
+}
+
 function lista(contenido, ruta, o) {
   const l = leerRuta(contenido, ruta)
   if (!Array.isArray(l) || !l.length) return { error: 'No se encontró esa lista.' }
@@ -101,6 +116,7 @@ export function agregarElemento(contenido, ruta, indice, o) {
   const despues = Number.isInteger(indice) && indice >= 0 && indice < l.length ? indice : l.length - 1
   const base = l.length - 1 // se clona el último (su forma es la más reciente)
   const nuevo = clonarVacio(JSON.parse(JSON.stringify(l[base])), ruta + '[' + base + ']', o.esEditable, l, base)
+  l.forEach((otro, i) => { if (i !== base) completarFaltantes(nuevo, otro, ruta + '[' + base + ']', o.esEditable) }) // unión de campos de todos los elementos
   l.splice(despues + 1, 0, nuevo)
   return { ok: true, indice: despues + 1 }
 }
@@ -109,6 +125,9 @@ export function quitarElemento(contenido, ruta, indice, o) {
   const { l, lim } = x
   if (!Number.isInteger(indice) || indice < 0 || indice >= l.length) return { ok: false, error: 'Ese elemento no existe.' }
   if (l.length <= lim.min) return { ok: false, error: 'Esta lista necesita al menos ' + lim.min + (lim.min === 1 ? ' elemento.' : ' elementos.') }
+  // Las rutas que solo tenía el elemento quitado pasan (vacías) a otro, para que el esquema de la plantilla no pierda campos.
+  const vecino = indice > 0 ? l[indice - 1] : l[indice + 1]
+  completarFaltantes(vecino, l[indice], ruta + '[' + (indice > 0 ? indice - 1 : 1) + ']', o.esEditable)
   l.splice(indice, 1)
   return { ok: true }
 }

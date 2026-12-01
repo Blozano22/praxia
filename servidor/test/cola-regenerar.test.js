@@ -186,10 +186,14 @@ test('regenerar por partes: la orden lleva el ítem objeto con «actual» (conte
   sec++
   assert.equal((await firmado({ evento_id: 'cp-act-001', evento: 'h5p_recurso', etapa: 'h5p', trabajo_id: t, proyecto_id: 'curso-partes', ejecucion_id: 'ej-curso-partes', secuencia: sec, fecha_evento: f(sec), unidad: 1, id: 'r1', codigo: 'U1-T1-R1',
     estado: 'POR_REVISAR', plantilla: 'quiz', contenido: { v: 1, diapositivas: [{ imagen: { src: img } }] }, imagen_url: img,
-    actividad: { plantilla: 'quiz', contenido: { pregunta: 'A' }, imagen_url: imgAct }, bibliografia: { plantilla: 'biblio', contenido: { refs: ['x'] } } })).status, 200)
-  await pool.query('UPDATE pipeline_recursos SET contenido = $1::jsonb WHERE proyecto_id = $2 AND id = $3', [JSON.stringify({ v: 1, editado: true }), 'curso-partes', 'r1'])
+    actividad: { plantilla: 'quiz', contenido: { pregunta: 'A', items: [{ imagen: '' }] }, imagen_url: imgAct }, bibliografia: { plantilla: 'biblio', contenido: { refs: ['x'] } } })).status, 200)
+  await pool.query('UPDATE pipeline_recursos SET contenido = $1::jsonb WHERE proyecto_id = $2 AND id = $3', [JSON.stringify({ v: 1, editado: true, diapositivas: [{}, {}, { imagen: { src: '' } }] }), 'curso-partes', 'r1'])
   assert.equal((await fin('curso-partes', t, 1)).status, 200)
   const antes = recibidas.length
+  // una ruta de imagen que no existe en el contenido vigente se rechaza (400) y no se lanza nada
+  const inexistente = await ana('POST', '/proyectos/curso-partes/pipeline/h5p', { regenerar: [{ codigo: 'U1-T1-R1', partes: ['imagenes'], imagenes: ['diapositivas[9].imagen.src'] }] })
+  assert.equal(inexistente.status, 400); assert.match((await inexistente.json()).error, /no existen en el contenido vigente/)
+  assert.equal((await ana('POST', '/proyectos/curso-partes/pipeline/h5p', { regenerar: [{ codigo: 'U1-T1-R1', partes: ['imagenes'], imagenes: ['actividad:otra.ruta'] }] })).status, 400)
   // validaciones
   for (const mal of [{ codigo: 'U1-T1-R1', partes: ['otra'] }, { codigo: 'U1-T1-R1', partes: [] }, { codigo: 'U1-T1-R1', imagenes: ['a.b'] }, { codigo: 'U1-T1-R1', partes: ['imagenes'], imagenes: ['a b;drop'] },
     { codigo: 'U1-T1-R1', partes: ['imagenes'], imagenes: ['x'.repeat(201)] }, { codigo: 'U1-T1-R1', partes: ['imagenes'], imagenes: Array.from({ length: 51 }, (_, i) => 'a[' + i + '].b') }, { codigo: 'U1-T1-R1', partes: ['imagenes'], extra: 1 }]) {
@@ -204,8 +208,8 @@ test('regenerar por partes: la orden lleva el ítem objeto con «actual» (conte
   const it = orden.regenerar[0]
   assert.deepEqual(it.partes, ['imagenes', 'actividad'])
   assert.deepEqual(it.imagenes, ['diapositivas[2].imagen.src', 'actividad:items[0].imagen', 'IMAGEN_EJEMPLO'])
-  assert.deepEqual(it.actual.contenido, { v: 1, editado: true })
-  assert.deepEqual(it.actual.actividad, { plantilla: 'quiz', contenido: { pregunta: 'A' } })
+  assert.deepEqual(it.actual.contenido, { v: 1, editado: true, diapositivas: [{}, {}, { imagen: { src: '' } }] })
+  assert.deepEqual(it.actual.actividad, { plantilla: 'quiz', contenido: { pregunta: 'A', items: [{ imagen: '' }] } })
   assert.deepEqual(it.actual.bibliografia, { plantilla: 'biblio', contenido: { refs: ['x'] } })
   assert.equal(it.actual.imagen_url, img)
   assert.equal(it.actual.imagen_url_actividad, imgAct)
@@ -229,6 +233,7 @@ test('cola por partes: encolar guarda partes, combina (todo gana; si no, unión)
   assert.equal((await fin('curso-cola3', t, 1)).status, 200)
   const t2 = (await (await ana('POST', '/proyectos/curso-cola3/pipeline/h5p', { regenerar: ['U1-T1-R1'] })).json()).trabajo_id
   const post = (regenerar) => ana('POST', '/proyectos/curso-cola3/pipeline/h5p', { regenerar })
+  await pool.query('UPDATE pipeline_recursos SET contenido = $1::jsonb WHERE proyecto_id = $2 AND id = $3', [JSON.stringify({ a: { b: '' }, c: [{}, { d: '' }] }), 'curso-cola3', 'r3'])
   assert.equal((await post([{ codigo: 'U1-T1-R2', partes: ['recurso'] }, { codigo: 'U1-T1-R3', partes: ['imagenes'], imagenes: ['a.b'] }, { codigo: 'U1-T1-R4', partes: ['actividad'] }])).status, 202)
   assert.equal((await post([{ codigo: 'U1-T1-R2', partes: ['bibliografia'] }, { codigo: 'U1-T1-R3', partes: ['imagenes'], imagenes: ['c[1].d'] }, 'U1-T1-R4'])).status, 202)
   const cola = (await pool.query('SELECT codigo, partes, imagenes FROM regenerar_cola WHERE proyecto_id = $1 ORDER BY codigo', ['curso-cola3'])).rows
@@ -237,6 +242,7 @@ test('cola por partes: encolar guarda partes, combina (todo gana; si no, unión)
   assert.deepEqual(cola[1].imagenes.sort(), ['a.b', 'c[1].d'])
   assert.equal(cola[2].partes, null) // todo gana
   await pool.query('UPDATE pipeline_recursos SET contenido = $1::jsonb WHERE proyecto_id = $2 AND id = $3', [JSON.stringify({ ed: 1 }), 'curso-cola3', 'r2'])
+  await pool.query('UPDATE pipeline_recursos SET contenido = $1::jsonb WHERE proyecto_id = $2 AND id = $3', [JSON.stringify({ a: { b: '' } }), 'curso-cola3', 'r3']) // c[1].d dejó de existir mientras esperaba
   const antes = recibidas.length
   assert.equal((await fin('curso-cola3', t2, 2, 'ej-c3')).status, 200)
   assert.ok(await esperar(async () => recibidas.length === antes + 1))
@@ -245,6 +251,7 @@ test('cola por partes: encolar guarda partes, combina (todo gana; si no, unión)
   assert.deepEqual([...r2.partes].sort(), ['bibliografia', 'recurso'])
   assert.deepEqual(r2.actual.contenido, { ed: 1 })
   assert.equal(orden.find((x) => x.codigo === 'U1-T1-R3').actual.imagen_url, null)
+  assert.deepEqual(orden.find((x) => x.codigo === 'U1-T1-R3').imagenes, ['a.b']) // la ruta que ya no existe se descartó
   assert.ok(orden.includes('U1-T1-R4'))
   assert.ok(await esperar(async () => (await colaDe('curso-cola3')).length === 0))
 })

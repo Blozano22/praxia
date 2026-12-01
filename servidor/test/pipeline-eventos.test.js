@@ -364,6 +364,19 @@ test('editar el contenido de un recurso: solo textos, solo el propio curso; y el
   assert.equal((await put(ana, { contenido: { titulo: 'Título corregido', bloques: [] } })).status, 200)
   const j = await (await fetch(base + url, { headers: ana })).json()
   assert.equal(j.contenido.titulo, 'Título corregido'); assert.ok(j.editadoEn); assert.equal(typeof j.formacion === 'string' || j.formacion === null, true)
+  // control de versión: actualizadoEn / editadoEn viejos → 409; vigentes → 200 y devuelve la versión nueva; sin ellos se comporta como antes
+  const obsoleto = await put(ana, { contenido: { titulo: 'Con versión vieja', bloques: [] }, actualizadoEn: '2020-01-01T00:00:00.000Z' })
+  assert.equal(obsoleto.status, 409); assert.match((await obsoleto.json()).error, /cambió desde que lo abrió/)
+  assert.equal((await put(ana, { contenido: { titulo: 'Con versión vieja', bloques: [] }, editadoEn: '2020-01-01T00:00:00.000Z' })).status, 409)
+  const buena = await put(ana, { contenido: { titulo: 'Con versión', bloques: [] }, actualizadoEn: j.actualizadoEn, editadoEn: j.editadoEn })
+  assert.equal(buena.status, 200); const nueva = await buena.json(); assert.ok(nueva.editadoEn); assert.equal(nueva.actualizadoEn, j.actualizadoEn)
+  assert.equal((await put(ana, { contenido: { titulo: 'Reutiliza la vieja', bloques: [] }, editadoEn: j.editadoEn })).status, 409) // ya no es la vigente
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [] }, editadoEn: nueva.editadoEn })).status, 200)
+  // en proceso: no se guarda
+  await pool.query("UPDATE pipeline_recursos SET estado = 'EN_PROCESO' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])
+  const enProceso = await put(ana, { contenido: { titulo: 'Durante', bloques: [] } })
+  assert.equal(enProceso.status, 409); assert.equal((await enProceso.json()).enProceso, true)
+  await pool.query("UPDATE pipeline_recursos SET estado = 'POR_REVISAR' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])
   // un recurso sin contenido no se puede «crear» por esta vía
   assert.equal((await fetch(base + '/api/proyectos/curso-a/pipeline/recursos/trabajando/contenido', { method: 'PUT', headers: ana, body: JSON.stringify({ contenido: { a: 'b' } }) })).status, 404)
   // el aviso siguiente de n8n sigue mandando (una regeneración reemplaza lo editado)

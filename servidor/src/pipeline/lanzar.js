@@ -52,6 +52,17 @@ export function normalizarRegenerar(lista) {
   return [...m.values()]
 }
 export const codigosDeRegenerar = (lista) => (lista || []).map((x) => (typeof x === 'string' ? x : x.codigo))
+// ¿La ruta de imagen existe (como texto) en lo vigente de la fila? IMAGEN_EJEMPLO es la imagen principal y siempre es válida; «actividad:» mira el contenido de la actividad.
+function rutaImagenExiste(f, ruta) {
+  if (ruta === 'IMAGEN_EJEMPLO') return true
+  const act = ruta.startsWith('actividad:')
+  let v = act ? f && f.actividad && f.actividad.contenido : f && f.contenido
+  for (const k of (act ? ruta.slice(10) : ruta).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) {
+    if (v === null || typeof v !== 'object' || !Object.prototype.hasOwnProperty.call(v, k)) return false
+    v = v[k]
+  }
+  return typeof v === 'string'
+}
 const parteDe = (p) => (p && typeof p === 'object' ? { plantilla: p.plantilla, contenido: p.contenido } : null)
 
 export const EsquemaLanzarH5p = z.object({
@@ -179,6 +190,12 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     const porCodigo = new Map(filasReg.map((f) => [f.codigo, f]))
     const invalidos = codigosReg.filter((c) => { const f = porCodigo.get(c); return !f || !(['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) || !f.plantilla })
     if (invalidos.length) return falla(409, 'No se pueden regenerar estos recursos (no existen en el curso, siguen pendientes o en proceso, o no tienen plantilla): ' + invalidos.join(', ') + '.', { invalidos })
+    const conImg = itemsReg.filter((x) => x.imagenes)
+    if (conImg.length) {
+      const vig = new Map((await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conImg.map((x) => x.codigo)])).rows.map((f) => [f.codigo, f]))
+      const malas = conImg.flatMap((x) => x.imagenes.filter((r) => !rutaImagenExiste(vig.get(x.codigo), r)).map((r) => x.codigo + ': ' + r))
+      if (malas.length) return falla(400, 'Estas imágenes no existen en el contenido vigente: ' + malas.slice(0, 5).join(', ') + '.')
+    }
     unidades = [...new Set(filasReg.map((f) => f.unidad).filter((u) => Number.isInteger(u)))].sort((a, b) => a - b)
     if (!unidades.length) unidades = undefined
   }
@@ -237,9 +254,20 @@ export async function drenarColaRegenerar({ propietarioId, proyectoId, publicarF
     if (!cola.length) return
     const usuario = { id: propietarioId, permisos: new Set(['proyectos.ver_propios']), roles: [] }
     let lote = []
+    const vig = new Map((await sinUsuario(Q.pipeRegenerarActual, [propietarioId, proyectoId, cola.filter((e) => e.imagenes).map((e) => e.codigo)])).rows.map((f) => [f.codigo, f]))
     for (const e of cola) {
       const c = e.codigo
       if ((await sinUsuario(Q.corrAbiertasDeCodigos, [propietarioId, proyectoId, [c]])).rows.length) { await sinUsuario(Q.colaQuitar, [propietarioId, proyectoId, [c]]); continue } // corrección abierta: no se regenera
+      if (e.partes && Array.isArray(e.imagenes)) { // rutas de imagen que ya no existen (el contenido cambió mientras esperaba): se descartan
+        const ok = e.imagenes.filter((r) => rutaImagenExiste(vig.get(c), r))
+        if (ok.length !== e.imagenes.length) console.error('[cola-regenerar] ' + c + ': se descartan rutas de imagen que ya no existen: ' + e.imagenes.filter((r) => !ok.includes(r)).join(', '))
+        if (!ok.length) {
+          const resto = e.partes.filter((x) => x !== 'imagenes')
+          if (!resto.length) { await sinUsuario(Q.colaQuitar, [propietarioId, proyectoId, [c]]); continue }
+          lote.push({ codigo: c, partes: resto }); continue
+        }
+        e.imagenes = ok
+      }
       lote.push(e.partes ? { codigo: c, partes: e.partes, ...(e.imagenes ? { imagenes: e.imagenes } : {}) } : c) // el «actual» se arma al enviar
     }
     for (let intento = 0; intento < 2 && lote.length; intento++) {

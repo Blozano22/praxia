@@ -19,6 +19,9 @@
  *        enPantalla: hay un elemento visible con ese texto (por mapa o, si no hay, por comparación de textos); mapeado: tiene entrada exacta en el mapa
  *   { tipo: 'resaltado', ruta, encontrado }                            respuesta a { tipo: 'resaltar' }
  *   { tipo: 'mapa', entradas: [...], error }                           (solo del iframe oculto de marcas; el padre lo reenvía al visible)
+ * Todos los mensajes del iframe llevan además `token`: el identificador de pintado que el padre puso en iniciar({ token }) o mapear({ token }); el padre
+ * ignora los que no son del pintado vigente (un srcdoc anterior puede seguir enviando mensajes un instante).
+ *   { tipo: 'edicion', abierta }                                       la caja de edición del iframe se abrió o se cerró
  * Mensajes del padre al iframe (event.source debe ser window.parent):
  *   { fuente: 'praxia-editor', tipo: 'modo', activo: true|false }
  *   { fuente: 'praxia-editor', tipo: 'actualizar', ruta, valor }       cambia un campo (por ejemplo desde un formulario de respaldo)
@@ -42,7 +45,7 @@
     if (SEGUN_CONTENIDO.test(clave)) return t.split(' ').length >= 2 && /\p{L}{2}/u.test(t);   // valor cerrado («tipo»: «reto») no; texto del guion (≥2 palabras) sí
     return true;
   }
-  var est = { mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false };
+  var est = { mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '' };
 
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function plano(s) { return norm(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -99,6 +102,7 @@
   // En la página marcada: recorre el DOM ya pintado y envía el mapa. Si la plantilla dio error de JS no hay mapa (el visible usa el respaldo por texto).
   function mapear(op) {
     var rutas = (op && op.rutas) || [], hecho = false;
+    est.token = (op && typeof op.token === 'string') ? op.token : '';
     function recorrer() {
       var ent = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
       for (var n = w.nextNode(); n; n = w.nextNode()) {
@@ -126,8 +130,8 @@
     function esperar() {                       // espera a que la plantilla termine de pintar: DOM quieto 350 ms (máximo 4 s)
       var t = setTimeout(fin, 600), mo = global.MutationObserver ? new MutationObserver(function () { clearTimeout(t); t = setTimeout(fin, 350); }) : null;
       if (mo) mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
-      setTimeout(fin, 4000);
     }
+    setTimeout(fin, 4000);                     // tope de 4 s: corre aunque nunca llegue «load»
     if (document.readyState === 'complete') esperar(); else global.addEventListener('load', esperar);
   }
   function hojaDe(ruta) { for (var i = 0; i < est.hojas.length; i++) if (est.hojas[i].ruta === ruta) return est.hojas[i]; return null; }
@@ -264,9 +268,10 @@
     c.querySelector('small').textContent = etiqueta(res.hoja.ruta) + (res.ambiguo ? ' (el mismo texto aparece en más de un campo)' : '');
     var ta = c.querySelector('textarea'); ta.value = leer(res.hoja.ruta);
     c.style.display = 'block'; colocarCaja(); ta.focus(); ta.select();
+    emitir({ tipo: 'edicion', abierta: true });
   }
   function alDesplazar() { if (est.elemento) { resaltar(est.elemento); colocarCaja(); } else if (est.resalteEl) resaltar(est.resalteEl); }
-  function cerrar() { if (est.caja) est.caja.style.display = 'none'; est.elemento = null; est.hoja = null; resaltar(null); }
+  function cerrar() { var estaba = !!est.elemento; if (est.caja) est.caja.style.display = 'none'; est.elemento = null; est.hoja = null; if (est.resalte) resaltar(null); if (estaba) emitir({ tipo: 'edicion', abierta: false }); }
 
   // ---------- aplicar el cambio ----------
   function parchar(el, viejo, nuevo) {            // cambia el texto en pantalla sin recargar, solo si es seguro (un elemento con solo texto)
@@ -295,7 +300,7 @@
     cerrar();
     if (nuevo !== leer(h.hoja.ruta)) aplicar(h.hoja.ruta, nuevo, el, h.ambiguo);
   }
-  function emitir(m) { try { global.parent.postMessage(Object.assign({ fuente: FUENTE }, m), '*'); } catch (e) { /* sin padre */ } }
+  function emitir(m) { try { global.parent.postMessage(Object.assign({ fuente: FUENTE, token: est.token }, m), '*'); } catch (e) { /* sin padre */ } }
 
   // ---------- lista de campos de respaldo y cobertura ----------
   function etiqueta(ruta) {
@@ -433,11 +438,11 @@
     e.preventDefault(); e.stopPropagation(); abrir(r);
   }
   function alMensaje(e) {
-    if (e.source !== global.parent && e.source !== global) return;
+    if (e.source !== global.parent) return;     // la propia ventana no se envía mensajes: solo vale lo que viene del padre
     var d = e.data; if (!d || d.fuente !== FUENTE) return;
     if (d.tipo === 'modo') modo(!!d.activo);
     else if (d.tipo === 'actualizar') { if (typeof d.ruta === 'string' && typeof d.valor === 'string') aplicar(d.ruta, d.valor, null, false); }
-    else if (d.tipo === 'mapa') recibirMapa(d.entradas);
+    else if (d.tipo === 'mapa') { if (d.token === undefined || d.token === est.token) recibirMapa(d.entradas); }
     else if (d.tipo === 'resaltar') { if (typeof d.ruta === 'string') resaltarRuta(d.ruta); }
     else if (d.tipo === 'lista') emitir({ tipo: 'lista', campos: listaCampos() });
   }
@@ -447,6 +452,7 @@
     op = op || {};
     var c = op.contenido;
     if (!c) { try { var t = document.getElementById('contenido').textContent; c = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { c = {}; } }
+    est.token = typeof op.token === 'string' ? op.token : '';
     est.contenido = JSON.parse(JSON.stringify(c)); indexar();
     est.imagenes = (op.imagenes || []).filter(function (u) { return typeof u === 'string' && u; });
     est.imagenNueva = typeof op.imagenNueva === 'string' && /^https:\/\//i.test(op.imagenNueva) ? op.imagenNueva : '';

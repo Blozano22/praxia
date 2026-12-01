@@ -173,7 +173,9 @@ const limiteLanzar = rateLimit({ windowMs: 60 * 1000, limit: Number(process.env.
 const limiteEditarRecurso = rateLimit({ windowMs: 60 * 1000, limit: Number(process.env.LIMITE_EDITAR_RECURSO || 90), keyGenerator: (req) => (req.usuario ? 'u:' + req.usuario.id : ipKeyGenerator(req.ip)), standardHeaders: true, legacyHeaders: false })
 // Edición del contenido de un recurso desde la pantalla del curso. Solo se cambian TEXTOS: la estructura (campos y tipos) debe ser la misma que ya tenía.
 const MAX_CONTENIDO_EDITADO = 400 * 1024
-const EsquemaContenidoEditado = z.object({ contenido: z.record(z.string(), z.any()), parte: z.enum(['recurso', 'actividad', 'bibliografia']).default('recurso') })
+const EsquemaContenidoEditado = z.object({ contenido: z.record(z.string(), z.any()), parte: z.enum(['recurso', 'actividad', 'bibliografia']).default('recurso'),
+  // Control de versión (opcional): lo que el cliente tenía al cargar o guardar por última vez. Sin ellos, el PUT se comporta como antes.
+  actualizadoEn: z.string().max(64).nullable().optional(), editadoEn: z.string().max(64).nullable().optional() })
 rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, pipelineCurso('proyectos.crear'), limiteEditarRecurso,
   validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), validar(EsquemaContenidoEditado, 'body'), async (req, res, next) => {
     try {
@@ -185,12 +187,22 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       if (!f || !actual) return res.status(404).json({ error: parte === 'recurso' ? 'Este recurso no tiene contenido guardado para editar.' : 'Este recurso no tiene esa parte guardada para editar.' })
       const cmp = compararEsquemas(esquemaDe(actual), esquemaDe(nuevo))
       if (!cmp.coincide) return res.status(400).json({ error: 'Solo se pueden editar textos: el contenido cambió de estructura (' + [...cmp.faltan.map((x) => 'falta ' + x.split(':')[0]), ...cmp.sobran.map((x) => 'sobra ' + x.split(':')[0])].slice(0, 5).join(', ') + ').' })
+      // Se está regenerando (EN_PROCESO) o espera en la cola de regenerar: guardar ahora se perdería o pisaría el resultado nuevo.
+      let enCola = false
+      try { enCola = (await sinUsuario(Q.colaListar, [req.pipe.propietarioId, req.paramsOk.id])).rows.some((x) => x.codigo === f.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
+      if (f.estado === 'EN_PROCESO' || enCola) return res.status(409).json({ error: 'Este recurso se está regenerando o espera en la cola: espere a que termine para guardar sus cambios.', enProceso: true })
+      const ms = (v) => (v == null || v === '' ? null : new Date(v).getTime())
+      const MSG_VERSION = 'Este recurso cambió desde que lo abrió (alguien lo editó o se regeneró). Recargue la versión nueva antes de guardar.'
+      if (req.bodyOk.actualizadoEn != null && ms(req.bodyOk.actualizadoEn) !== ms(f.actualizadoEn)) return res.status(409).json({ error: MSG_VERSION, version: true })
+      const editadoActual = parte === 'recurso' ? f.editadoEn : f[parte + 'EditadoEn']
+      if (req.bodyOk.editadoEn !== undefined && ms(req.bodyOk.editadoEn) !== ms(editadoActual)) return res.status(409).json({ error: MSG_VERSION, version: true })
+      const esperada = req.bodyOk.editadoEn === undefined ? null : (req.bodyOk.editadoEn || '')
       const r = parte === 'recurso'
-        ? await sinUsuario(Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo)])
-        : await sinUsuario(parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo })])
-      if (!r.rowCount) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado para editar.' })
+        ? await sinUsuario(Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo), esperada])
+        : await sinUsuario(parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])
+      if (!r.rowCount) return res.status(409).json({ error: MSG_VERSION, version: true }) // cambió entre la lectura y el guardado
       auditar(req.usuario.id, 'recurso.contenido_editar', 'proyecto', req.paramsOk.id, req)
-      res.json({ ok: true })
+      res.json({ ok: true, actualizadoEn: f.actualizadoEn, editadoEn: r.rows[0].editadoEn })
     } catch (err) { next(err) }
   })
 

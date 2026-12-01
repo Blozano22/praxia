@@ -19,7 +19,8 @@ import './editor-recurso.css'
 
 const NIVEL = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
-const json = (o) => JSON.stringify(o).replace(/<\//g, '<\\/') // dentro de un <script>
+const json = (o) => JSON.stringify(o).replace(/<\//g, '<\\/').replace(/<!--/g, '\\u003c!--') // dentro de un <script> (\u003c vale tanto en JSON como en JS)
+let secToken = 0 // identificador de cada pintado (vista y mapa): los mensajes del iframe que no lo traigan vigente se ignoran
 
 function ponerRuta(obj, ruta, valor) {
   const ks = ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
@@ -49,7 +50,7 @@ function editorMarcas() {
   return moduloEditor
 }
 // marcado: { rutas } → página para el iframe oculto (contenido ya marcado); calcula el mapa ruta → posición en el DOM y lo envía al padre.
-function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl, marcado) {
+function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl, marcado, token) {
   const marca = NIVEL[formacion] ? '<script>window.__NIVEL=' + JSON.stringify(NIVEL[formacion]) + '</script>' : ''
   let h = esqueleto.replace('{{TITULO}}', () => esc(titulo || 'Recurso')).replace('/*CONTENIDO*/', () => json(contenido))
   const original = (RE_IMG.exec(h) || [])[2] ?? (RE_IMG.exec(h) || [])[3]
@@ -62,10 +63,10 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   if (marcado) {
     const err = '<script>window.__praxiaErr=0;window.addEventListener("error",function(){window.__praxiaErr++});window.addEventListener("unhandledrejection",function(){window.__praxiaErr++})</script>'
     h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + err) : err + h
-    const mapeo = '<script>' + codigoEditor + '</script><script>PraxiaEditor.mapear({ rutas: ' + json(marcado.rutas) + ' })</script>'
+    const mapeo = '<script>' + codigoEditor + '</script><script>PraxiaEditor.mapear({ rutas: ' + json(marcado.rutas) + ', token: ' + json(token || '') + ' })</script>'
     return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => mapeo + '</body>') : h + mapeo
   }
-  const editor = '<script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ' })</script>'
+  const editor = '<script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ' })</script>'
   return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => editor + '</body>') : h + editor
 }
 
@@ -363,6 +364,18 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, li
     })
     return [...m.entries()]
   }, [campos, q, conListas, listas])
+  // Al agregar, quitar o mover elementos las tarjetas cambian de índice: se reubican las colapsadas de esa lista (y se sueltan las de listas anidadas, que cambian de ruta).
+  const reindexar = (ruta, f) => setColapsadas((p) => {
+    const x = {}
+    Object.keys(p).forEach((k) => {
+      const m = k.lastIndexOf('|'), lr = k.slice(0, m)
+      if (lr === ruta) { const j = f(Number(k.slice(m + 1))); if (j != null && p[k]) x[ruta + '|' + j] = true } else if (!lr.startsWith(ruta + '[')) x[k] = p[k]
+    })
+    return x
+  })
+  const alAgregar = (r, i) => { const x = onAgregar(r, i); if (x && x.ok !== false) { const k = Number.isInteger(x.indice) ? x.indice : null; if (k != null) reindexar(r, (j) => (j >= k ? j + 1 : j)) } return x }
+  const alQuitar = (r, i) => { const x = onQuitar(r, i); if (x && x.ok !== false) reindexar(r, (j) => (j === i ? null : j > i ? j - 1 : j)); return x }
+  const alMover = (r, i, d) => { const x = onMover(r, i, d); if (x && x.ok !== false) reindexar(r, (j) => (j === i ? i + d : j === i + d ? i : j)); return x }
   const claves = []
   if (conListas) listas.forEach((l) => { for (let i = 0; i < l.n; i++) claves.push(l.ruta + '|' + i) })
   const secs = grupos.map(([sec]) => sec)
@@ -393,7 +406,7 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, li
       <div className="er-tx-lista">
         {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
         {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
-        {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} colapsadas={colapsadas} onColapsar={(k) => setColapsadas((p) => ({ ...p, [k]: !p[k] }))} />}
+        {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={alAgregar} onQuitar={alQuitar} onMover={alMover} colapsadas={colapsadas} onColapsar={(k) => setColapsadas((p) => ({ ...p, [k]: !p[k] }))} />}
         {activo && grupos.map(([sec, lista]) => {
           const cerrada = !!plegadas[sec] && !q.trim()
           return (
@@ -478,7 +491,15 @@ function MenuAcciones({ items }) {
 export default function EditorRecurso({ proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmar, dialogo] = useConfirmar()
   const [veGestion, setVeGestion] = useState(false) // quien ve «Plantillas HTML» abre la plantilla ahí; el resto, la vista pública
-  useEffect(() => { apiBase('GET', '/auth/yo').then((y) => setVeGestion(!!(y && y.permisos && y.permisos.includes('plantillas.ver')))).catch(() => {}) }, [])
+  const [puedeGenerar, setPuedeGenerar] = useState(false) // permiso recursos.generar: regenerar y generar lo que falta lo exigen en el servidor
+  useEffect(() => { apiBase('GET', '/auth/yo').then((y) => { setVeGestion(!!(y && y.permisos && y.permisos.includes('plantillas.ver'))); setPuedeGenerar(!!(y && y.permisos && y.permisos.includes('recursos.generar'))) }).catch(() => {}) }, [])
+  const raiz = useRef(null)
+  const actual = recursos.find((x) => x.id === recurso.id) || recurso
+  const publicandoAhora = !!actual.publicando && !actual.publicandoSinRespuesta
+  // Mientras se regenera, espera en la cola o se publica, el contenido cambiará o ya está en manos de n8n: no se edita ni se guarda (el servidor también lo rechaza).
+  const bloqueado = actual.estado === 'EN_PROCESO' || !!actual.enColaRegenerar || publicandoAhora
+  const lecturaRef = useRef(false)
+  lecturaRef.current = soloLectura || bloqueado
   const api = useCallback((metodo, ruta, cuerpo) => apiBase(metodo, conPropietario(ruta, propietario), cuerpo), [propietario])
   const [estado, setEstado] = useState('cargando') // cargando | listo | error
   const [error, setError] = useState('')
@@ -500,7 +521,12 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const cambiarLado = (v) => { setLadoVista(v); try { localStorage.setItem(CLAVE_LADO, v) } catch { /* sin almacenamiento */ } }
   const abrirTextos = (v) => { setTextosAbierto(v); try { localStorage.setItem(CLAVE_TEXTOS, v ? '1' : '0') } catch { /* sin almacenamiento */ } }
   const marcoMapa = useRef(null) // iframe oculto con el contenido marcado
-  const [marcada, setMarcada] = useState(null) // { parte, html } de la página marcada que se está mapeando
+  const marcadaRef = useRef(null)
+  const ediciones = useRef({}) // contador de ediciones por parte: guardar() solo da por guardada la parte si nadie la tocó mientras iba el PUT
+  const tocar = (k) => { ediciones.current[k] = (ediciones.current[k] || 0) + 1 }
+  const versiones = useRef({ actualizadoEn: '', partes: {} }) // versión que se cargó o se guardó por última vez (control de versión del PUT)
+  const cajaAbierta = useRef(false) // hay una caja de edición abierta dentro de la vista previa
+  const [marcada, setMarcada] = useState(null) // { parte, html, token } de la página marcada que se está mapeando
   const parteDeseada = useRef(parteInicial) // parte a abrir al terminar de cargar (la de la dirección, o la que se tenía al recargar la versión nueva)
   const versionCargada = useRef('') // «actualizadoEn» del recurso que se cargó (para detectar una regeneración nueva)
   const [recarga, setRecarga] = useState(0)
@@ -520,22 +546,28 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     const url = r.parte === 'recurso' ? imgUrlRef.current : p.imagenUrl
     pintadaImg.current = imgUrlRef.current
     setImgEstado(null)
-    setPagina(armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, activoAhora, url))
+    setCampos([]) // la lista de textos es de la parte que se pinta: la de la parte anterior no debe verse
+    cajaAbierta.current = false
+    r.tokenVista = 't' + (++secToken)
+    setPagina(armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, activoAhora, url, null, r.tokenVista))
     if (!r.mapas) r.mapas = {}
     if (remapear) r.mapas[r.parte] = undefined // cambió la estructura (lista con otros elementos u otro orden): el mapa por marcas se calcula de nuevo
-    if (r.mapas[r.parte] === undefined) { // una sola vez por parte: el mapa no cambia al editar textos
+    const enCurso = !!(marcadaRef.current && marcadaRef.current.parte === r.parte)
+    // undefined = nunca; null = pendiente (si al volver a esta parte no hay un mapeo en curso, se recalcula); false = la plantilla dio error de JS (no se reintenta); array = listo
+    if (r.mapas[r.parte] === undefined || (r.mapas[r.parte] === null && !enCurso)) { // una sola vez por parte: el mapa no cambia al editar textos
       r.mapas[r.parte] = null
       try {
         const mk = editorMarcas() && editorMarcas().marcar(p.contenido)
-        if (mk && mk.rutas.length) setMarcada({ parte: r.parte, html: armarPagina(p.esqueleto, mk.contenido, p.titulo, r.formacion, false, url, { rutas: mk.rutas }) })
-        else r.pendiente = null // sin marcas no hay comprobación del repintado
-      } catch { r.pendiente = null /* sin mapa: queda la comparación por texto */ }
+        if (mk && mk.rutas.length) { const tm = 'm' + (++secToken); setMarcada({ parte: r.parte, token: tm, html: armarPagina(p.esqueleto, mk.contenido, p.titulo, r.formacion, false, url, { rutas: mk.rutas }, tm) }) }
+        else { r.mapas[r.parte] = false; r.pendiente = null } // sin marcas no hay comprobación del repintado
+      } catch { r.mapas[r.parte] = false; r.pendiente = null /* sin mapa: queda la comparación por texto */ }
     }
   }, [])
 
   useEffect(() => {
     let vivo = true
     setEstado('cargando'); setError(''); setSucio(false); setMsg(null); setPagina(''); setParte('recurso'); setPartesDisp(['recurso']); setHayNueva(false)
+    setMarcada(null); setCampos([]); ref.current.pendiente = null; cajaAbierta.current = false // nada del recurso anterior debe seguir vivo
     if (recurso.conContenido === false) { setEstado('sinContenido'); return () => { vivo = false } }
     ;(async () => {
       try {
@@ -560,6 +592,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const deseada = partes[parteDeseada.current] ? parteDeseada.current : 'recurso'
         parteDeseada.current = ''
         versionCargada.current = String(c.actualizadoEn || '')
+        ediciones.current = {}
+        versiones.current = { actualizadoEn: c.actualizadoEn || '', partes: { recurso: c.editadoEn || '', actividad: c.actividadEditadoEn || '', bibliografia: c.bibliografiaEditadoEn || '' } }
         ref.current = { mapas: {}, partes, parte: deseada, formacion: c.formacion || null, activo: soloLectura ? false : ref.current.activo, sucias: new Set() } // conserva «Editar con clic» al cambiar de recurso
         setParte(deseada); if (onParte) onParte(deseada)
         setPartesDisp(['recurso', 'actividad', 'bibliografia'].filter((k) => partes[k]))
@@ -571,27 +605,34 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     return () => { vivo = false }
   }, [ruta, pintar, recurso.conContenido, recarga]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const marcadaRef = useRef(null)
   marcadaRef.current = marcada
   const enviarMapa = () => {
     const m = ref.current.mapas && ref.current.mapas[ref.current.parte]
-    if (m) try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'mapa', entradas: m }, '*') } catch { /* iframe aún sin cargar */ }
+    if (m) try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'mapa', entradas: m, token: ref.current.tokenVista }, '*') } catch { /* iframe aún sin cargar */ }
   }
+  const enviarModo = () => { try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'modo', activo: !!ref.current.activo && !lecturaRef.current }, '*') } catch { /* iframe aún sin cargar */ } }
+  useEffect(() => { enviarModo() }, [bloqueado, soloLectura]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mensajes del módulo del iframe
   useEffect(() => {
     const alMensaje = (e) => {
       const d = e.data
       if (marcoMapa.current && e.source === marcoMapa.current.contentWindow) { // el iframe oculto terminó de mapear
         if (!d || d.fuente !== 'praxia-editor' || d.tipo !== 'mapa') return
+        if (!marcadaRef.current || d.token !== marcadaRef.current.token) return // de una página marcada anterior (mismo iframe, otro srcdoc)
         const r = ref.current, k = marcadaRef.current && marcadaRef.current.parte
         if (!k || !r.mapas) return
-        r.mapas[k] = d.error || !Array.isArray(d.entradas) ? null : d.entradas
+        r.mapas[k] = d.error || !Array.isArray(d.entradas) ? false : d.entradas
         setMarcada(null)
         const pen = r.pendiente
         if (pen && pen.parte === k) { // comprobación de un cambio de lista: si la plantilla dio error de JS (y antes pintaba bien), se revierte
           r.pendiente = null
           if (d.error && pen.mapaOk && r.partes[k]) {
+            if ((ediciones.current[k] || 0) !== pen.edicion) { // hubo ediciones después de la operación: revertir devolvería el contenido anterior y pisaría esos textos
+              setMsg({ tipo: 'warn', texto: 'Esta plantilla no admite esa cantidad de elementos. No se deshizo el cambio automáticamente (hay textos editados después): ajuste la lista a mano antes de guardar.' })
+              return
+            }
             r.partes[k].contenido = pen.anterior
+            tocar(k)
             if (!pen.sucioAntes) r.sucias.delete(k)
             setSucio(r.sucias.size > 0)
             setMsg({ tipo: 'warn', texto: 'Esta plantilla no admite esa cantidad. Se deshizo el cambio.' })
@@ -604,13 +645,15 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       }
       if (!marco.current || e.source !== marco.current.contentWindow) return
       if (!d || d.fuente !== 'praxia-editor') return
+      if (d.token !== ref.current.tokenVista) return // de un pintado anterior de la vista
+      if (d.tipo === 'edicion') { cajaAbierta.current = !!d.abierta; return }
       if ((d.tipo === 'listo' || d.tipo === 'lista') && Array.isArray(d.campos)) setCampos(d.campos.filter((c) => c && typeof c.ruta === 'string'))
-      if (d.tipo === 'listo') { enviarMapa(); return }
+      if (d.tipo === 'listo') { enviarMapa(); enviarModo(); return }
       if (d.tipo === 'lista') return
-      if (soloLectura && (d.tipo === 'campo' || d.tipo === 'imagen_clic')) return
+      if (lecturaRef.current && (d.tipo === 'campo' || d.tipo === 'imagen_clic')) return
       if (d.tipo === 'campo' && typeof d.ruta === 'string' && typeof d.valor === 'string') {
         if (!ponerRuta(ref.current.partes[ref.current.parte].contenido, d.ruta, d.valor)) return
-        ref.current.sucias.add(ref.current.parte)
+        ref.current.sucias.add(ref.current.parte); tocar(ref.current.parte)
         setSucio(true); setMsg(null)
         if (!d.parchado) pintar(ref.current.activo) // el texto no se pudo cambiar en pantalla: se vuelve a pintar con el JSON nuevo
       } else if (d.tipo === 'imagenes_estado') {
@@ -623,13 +666,13 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     }
     window.addEventListener('message', alMensaje)
     return () => window.removeEventListener('message', alMensaje)
-  }, [pintar, soloLectura])
+  }, [pintar])
 
   // Edición desde el panel: mismo camino que el clic (JSON de la parte + marca de cambios sin guardar); se avisa al iframe para que lo cambie en pantalla.
   const editarCampo = (rutaCampo, valor) => {
-    if (soloLectura || !ref.current.partes[ref.current.parte]) return
+    if (lecturaRef.current || !ref.current.partes[ref.current.parte]) return
     if (!ponerRuta(ref.current.partes[ref.current.parte].contenido, rutaCampo, valor)) return
-    ref.current.sucias.add(ref.current.parte)
+    ref.current.sucias.add(ref.current.parte); tocar(ref.current.parte)
     setSucio(true); setMsg(null)
     setCampos((l) => l.map((c) => (c.ruta === rutaCampo ? { ...c, valor, largo: valor.length } : c)))
     try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'actualizar', ruta: rutaCampo, valor }, '*') } catch { /* iframe aún sin cargar */ }
@@ -640,13 +683,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [, setVersionListas] = useState(0)
   const cambiarLista = (op) => {
     const r = ref.current, p = r.partes[r.parte]
-    if (soloLectura || !p) return { ok: false, error: 'No se puede editar.' }
+    if (lecturaRef.current || !p) return { ok: false, error: 'No se puede editar.' }
     const copia = JSON.parse(JSON.stringify(p.contenido))
+    const antes = p.contenido, sucioAntes = r.sucias.has(r.parte)
     const res = op(copia, { esEditable: editorMarcas() && editorMarcas().esEditable })
     if (!res.ok) { setMsg({ tipo: 'warn', texto: res.error }); return res }
-    r.pendiente = { parte: r.parte, anterior: p.contenido, sucioAntes: r.sucias.has(r.parte), mapaOk: !!(r.mapas && Array.isArray(r.mapas[r.parte])) }
     p.contenido = copia
-    r.sucias.add(r.parte)
+    r.sucias.add(r.parte); tocar(r.parte)
+    r.pendiente = { parte: r.parte, anterior: JSON.parse(JSON.stringify(antes)), sucioAntes: r.sucias.has(r.parte) && sucioAntes, edicion: ediciones.current[r.parte] || 0, mapaOk: !!(r.mapas && Array.isArray(r.mapas[r.parte])) }
     setSucio(true); setMsg(null); setVersionListas((n) => n + 1)
     pintar(r.activo, true)
     return res
@@ -664,12 +708,33 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   }
 
 
+  // Guarda las partes con cambios. Cada PUT lleva la versión que se tenía (el servidor responde 409 si el recurso cambió o se está regenerando) y devuelve la nueva.
+  // Una parte solo se da por guardada si nadie la editó mientras iba el PUT; si hubo ediciones, queda sucia. Devuelve true solo si ya no queda nada sin guardar.
   const guardar = async () => {
+    let forzar = false
+    if (hayNueva) {
+      if (!(await confirmar({ titulo: '¿Guardar sobre la versión nueva?', texto: 'Hay una versión nueva de este recurso (se regeneró o alguien la cambió). Si guarda ahora, sus cambios reemplazarán esa versión nueva.', tono: 'aviso', textoConfirmar: 'Guardar y reemplazar' }))) return false
+      forzar = true
+    }
     setOcupado('guardar'); setMsg(null)
     try {
-      for (const k of [...ref.current.sucias]) { await api('PUT', ruta, { contenido: ref.current.partes[k].contenido, ...(k === 'recurso' ? {} : { parte: k }) }); ref.current.sucias.delete(k) }
-      setSucio(false); setMsg({ tipo: 'ok', texto: 'Cambios guardados.' }); return true }
-    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo guardar.' }); return false }
+      for (const k of [...ref.current.sucias]) {
+        const enviada = ediciones.current[k] || 0
+        const cuerpo = { contenido: ref.current.partes[k].contenido, ...(k === 'recurso' ? {} : { parte: k }) }
+        if (forzar) cuerpo.actualizadoEn = String(actual.actualizadoEn || versiones.current.actualizadoEn || '') // ya vio la versión nueva y decidió pisarla
+        else { cuerpo.editadoEn = versiones.current.partes[k] || ''; if (versiones.current.actualizadoEn) cuerpo.actualizadoEn = String(versiones.current.actualizadoEn) }
+        const resp = await api('PUT', ruta, cuerpo)
+        if (resp && resp.editadoEn !== undefined) versiones.current.partes[k] = resp.editadoEn || ''
+        if ((ediciones.current[k] || 0) === enviada) ref.current.sucias.delete(k)
+      }
+      if (forzar) { versiones.current.actualizadoEn = actual.actualizadoEn || versiones.current.actualizadoEn; versionCargada.current = String(actual.actualizadoEn || versionCargada.current); setHayNueva(false) }
+      const quedan = ref.current.sucias.size > 0
+      setSucio(quedan)
+      setMsg(quedan ? { tipo: 'warn', texto: 'Se guardó, pero hubo cambios mientras se guardaba: quedan cambios sin guardar.' } : { tipo: 'ok', texto: 'Cambios guardados.' })
+      return !quedan }
+    catch (e) {
+      if (e && e.estado === 409 && e.datos && e.datos.version) setHayNueva(true) // otra persona o una regeneración cambió el recurso: se ofrece cargar la versión nueva
+      setMsg({ tipo: 'bad', texto: e.message || 'No se pudo guardar.' }); return false }
     finally { setOcupado('') }
   }
 
@@ -709,10 +774,10 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
 
   const cerrar = async () => { if (sucio && !(await confirmar({ titulo: '¿Cerrar sin guardar?', texto: 'Hay cambios sin guardar. Si cierra ahora se perderán.', tono: 'aviso', textoConfirmar: 'Cerrar sin guardar' }))) return; onCerrar() }
   useEffect(() => {
-    const tecla = (e) => { if (e.key === 'Escape' && !sucio) onCerrar() }
+    const tecla = (e) => { if (e.key === 'Escape' && !sucio && !ocupado && !dialogo && dlgImg === null && !e.defaultPrevented) onCerrar() }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [sucio, onCerrar])
+  }, [sucio, onCerrar, ocupado, dialogo, dlgImg])
 
 
   // ---- Distribución de la pantalla (solo aspecto): dividida, panel flotante o solo recurso. El iframe NO cambia de sitio en el árbol: solo cambian clases y medidas,
@@ -756,12 +821,19 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const ptr = { onPointerMove: mover, onPointerUp: soltar, onPointerCancel: soltar, onLostPointerCapture: () => setArrastre(null) }
   const pesos = [['Vista 30%', 0.3], ['50 / 50', 0.5], ['Vista 70%', 0.7]]
   const estiloLado = modo === 'flotante' ? { left: flota.x, top: flota.y, width: flota.w, height: flota.min ? 64 : flota.h } : undefined
-  const actual = recursos.find((x) => x.id === recurso.id) || recurso
   // Lo que le falta a este recurso (mismas reglas que el servidor): actividad asignada sin actividad; bibliografía en todo salvo PRES y VI.
   const faltantes = [!actual.tieneBibliografia && !/-(PRES|VI)$/.test(actual.codigo || '') && 'bibliografia', !actual.tieneActividad && actual.aplicaActividad && 'actividad'].filter(Boolean)
   const textoFalta = faltantes.length === 2 ? 'Generar bibliografía y actividad' : faltantes[0] === 'actividad' ? 'Generar actividad' : 'Generar bibliografía'
+  // Regenerar usa lo GUARDADO en el servidor: con cambios sin guardar se pregunta si se guardan antes (true = seguir).
+  const antesDeLanzar = async (que) => {
+    if (!sucio) return true
+    const dec = await confirmar({ titulo: 'Hay cambios sin guardar', texto: 'Para ' + que + ' se usa la versión guardada del recurso. ¿Guardar sus cambios antes de continuar?', tono: 'aviso', textoConfirmar: 'Guardar y continuar', textoSecundario: 'Continuar sin guardar' })
+    if (!dec) return false
+    return dec === 'otro' ? true : guardar()
+  }
   const generarFalta = async () => {
     if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
+    if (!(await antesDeLanzar('generar lo que falta'))) return
     setOcupado('regenerar'); setMsg(null)
     try { const hecho = await onRegenerar(actual, { partes: faltantes }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando lo que falta… el recurso aparecerá como «Por revisar».' }) }
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar lo que falta.' }) }
@@ -778,6 +850,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     finally { setOcupado('') }
   }
   const regenerarEste = async () => {
+    if (!(await antesDeLanzar('regenerar'))) return
     setOcupado('regenerar'); setMsg(null)
     try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo regenerar el recurso.' }) }
@@ -792,10 +865,12 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const cargarNueva = () => { parteDeseada.current = ref.current.parte; setRecarga((n) => n + 1) }
   useEffect(() => {
     if (!nuevaVersion) return
-    if (sucio) setHayNueva(true)
+    // Sin cambios sin guardar se recarga sola, salvo que la persona esté escribiendo (campo del panel, caja de edición de la vista) o haya un diálogo abierto: entonces, el aviso de siempre.
+    const ae = document.activeElement
+    const escribiendo = !!(ae && raiz.current && raiz.current.contains(ae) && /^(TEXTAREA|INPUT)$/.test(ae.tagName)) || cajaAbierta.current || !!dialogo || dlgImg !== null
+    if (sucio || escribiendo) setHayNueva(true)
     else cargarNueva()
   }, [nuevaVersion, actual.actualizadoEn]) // eslint-disable-line react-hooks/exhaustive-deps
-  const publicandoAhora = !!actual.publicando && !actual.publicandoSinRespuesta
   // Imagen del recurso: se cambia con un clic sobre ella en la vista previa (enlace https; cadena vacía = quitarla).
   const [imgGuardada, setImgGuardada] = useState({}) // id → URL guardada en esta sesión (hasta que la lista del curso se refresque)
   const imgActual = actual.id in imgGuardada ? imgGuardada[actual.id] : actual.imagenUrl || ''
@@ -803,16 +878,18 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
   const guardarImagen = async (valor) => {
     const v = (valor || '').trim()
+    const parte = ref.current.parte === 'actividad' ? 'actividad' : 'recurso', id = actual.id // se toman antes del await: la persona puede cambiar de parte o de recurso mientras se guarda
     setOcupado('imagen'); setMsg(null)
     try {
-      await api('PUT', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/imagen', { recursoId: actual.id, imagenUrl: v, parte: ref.current.parte === 'actividad' ? 'actividad' : 'recurso' })
-      if (ref.current.parte === 'actividad') { ref.current.partes.actividad.imagenUrl = v; pintar(ref.current.activo) } else setImgGuardada((g) => ({ ...g, [actual.id]: v })); setDlgImg(null); setMsg({ tipo: 'ok', texto: v ? 'Imagen guardada. Se usará al publicar.' : 'Imagen quitada.' })
+      await api('PUT', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/imagen', { recursoId: id, imagenUrl: v, parte })
+      if (parte === 'actividad') { if (ref.current.partes.actividad) { ref.current.partes.actividad.imagenUrl = v; if (ref.current.parte === 'actividad') pintar(ref.current.activo) } } else setImgGuardada((g) => ({ ...g, [id]: v })); setDlgImg(null); setMsg({ tipo: 'ok', texto: v ? 'Imagen guardada. Se usará al publicar.' : 'Imagen quitada.' })
     } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo guardar la imagen.' }) }
     finally { setOcupado('') }
   }
   // Al guardar otro enlace, la vista previa se vuelve a armar con la imagen nueva (el texto editado sin guardar se conserva en memoria).
   useEffect(() => { if (estado === 'listo' && pintadaImg.current !== imgUrlRef.current) pintar(ref.current.activo) }, [imgActual, estado, pintar])
   useEffect(() => { setDlgImg(null) }, [recurso.id])
+  useEffect(() => { setImgGuardada({}) }, [actual.imagenUrl, actual.actualizadoEn, recarga]) // la lista ya trae lo vigente (una versión nueva o una imagen distinta): lo guardado en esta sesión deja de valer
   const elegirRecurso = async (r) => {
     if (r.id === recurso.id || !onElegir) return
     if (sucio && !(await confirmar({ titulo: '¿Pasar a otro recurso?', texto: 'Hay cambios sin guardar en este recurso. Si pasa a otro se perderán.', tono: 'aviso', textoConfirmar: 'Pasar sin guardar' }))) return
@@ -824,7 +901,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
 
   // Se pinta en <body>: así ocupa toda la ventana aunque la pantalla de abajo tenga transformaciones o se haya desplazado
   return createPortal(
-    <div className="er-fondo" role="dialog" aria-modal="true" aria-label={'Editar ' + (recurso.codigo || recurso.id)}>
+    <div className="er-fondo" ref={raiz} role="dialog" aria-modal="true" aria-label={'Editar ' + (recurso.codigo || recurso.id)}>
       {dialogo}
       <div className="er-caja">
         <header className="er-cab">
@@ -842,12 +919,12 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           })()}{actual.consumo && /* el servidor solo envía el consumo a administradores */ <small className="er-cons" title="Consumo de la generación de este recurso">{miles(tokensDe(actual.consumo))} tokens · {imagenesDe(actual.consumo)} img · {usd(costoDe(actual.consumo))}{actual.consumo.costo_parcial ? ' (parcial)' : ''}</small>}</div>
           {estado === 'listo' && (
             <div className="er-cab-acc">
-              {!soloLectura && sucio && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
+              {!soloLectura && sucio && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
               {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title="Aprobar este contenido: n8n arma el H5P y lo sube a Drive">{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
               <MenuAcciones items={[
-                puedePublicar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
-                puedePublicar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
-                puedePublicar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
+                puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
+                puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
+                puedePublicar && puedeGenerar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
                 actual.plantilla && { k: 'plant', texto: 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => { const v = String(actual.plantilla).toLowerCase(); const m = v.match(/^([a-z]-\d+)/i); window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(actual.plantilla), '_blank', 'noopener') }, titulo: 'Abre en otra pestaña la variante con la que se generó este recurso' },
                 { k: 'h5p', texto: ocupado === 'h5p' ? 'Armando el H5P…' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: descargar, deshab: !!ocupado }
@@ -861,7 +938,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         <div className="er-main">
         {msg && <p className={'er-msg ' + msg.tipo} role="status"><i className="er-msg-ic" aria-hidden="true">{msg.tipo === 'ok' ? '✓' : msg.tipo === 'bad' ? '!' : '!'}</i><span>{msg.texto}</span></p>}
         {publicandoAhora && <p className="er-msg info" role="status"><i className="er-gira" aria-hidden="true" /><span>Publicando en Drive. Este aviso se quita solo cuando n8n termina; puede seguir revisando otros recursos mientras tanto.</span></p>}
-        {hayNueva && sucio && <p className="er-msg warn" role="status"><span>Hay una versión nueva de este recurso. </span><button type="button" className="er-b" onClick={cargarNueva}>Cargar la versión nueva</button><span> (se perderán los cambios sin guardar)</span></p>}
+        {bloqueado && estado === 'listo' && <p className="er-msg info" role="status"><span>{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'Está en la cola para regenerar' : 'Se está regenerando'}: la edición está desactivada hasta que termine.</span></p>}
+        {hayNueva && <p className="er-msg warn" role="status"><span>Hay una versión nueva de este recurso. </span><button type="button" className="er-b" onClick={cargarNueva}>Cargar la versión nueva</button>{sucio && <span> (se perderán los cambios sin guardar; si guarda, pisará la versión nueva)</span>}</p>}
         {ocupado === 'h5p' && <p className="er-msg info" role="status"><i className="er-gira" aria-hidden="true" /><span>Armando el H5P con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</span></p>}
 
         {propietario && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
@@ -919,7 +997,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <div className="er-vista">
                 {estado === 'listo' && marcada && <iframe key={marcada.parte} ref={marcoMapa} title="Mapa de textos" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" srcDoc={marcada.html} style={{ position: 'absolute', left: -10000, top: 0, width: 1024, height: 768, border: 0, visibility: 'hidden', pointerEvents: 'none' }} />}
                 {estado === 'listo' && <iframe ref={marco} className="er-marco" title="Vista del recurso" sandbox="allow-scripts" srcDoc={pagina} />}
-                {estado === 'listo' && !(ladoVista === 'textos' && modo !== 'recurso') && <PanelTextos n={campos.length} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} campos={campos} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} />}
+                {estado === 'listo' && !(ladoVista === 'textos' && modo !== 'recurso') && <PanelTextos n={campos.length} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} />}
                 {estado === 'sinContenido' && <div className="er-estado">{actual.esperando || actual.estado === 'EN_PROCESO' || actual.publicando ? <CargaRecurso tam="grande" /> : <i className="er-estado-ic info" aria-hidden="true">{actual.estado === 'PENDIENTE' ? '…' : 'i'}</i>}<b>{actual.esperando ? 'Los recursos se están generando' : actual.publicando ? 'Este recurso se está publicando' : actual.estado === 'EN_PROCESO' ? 'Este recurso se está generando' : actual.estado === 'PENDIENTE' ? 'Este recurso todavía no se genera' : 'Este recurso no se puede editar aquí'}</b><span>{actual.esperando ? 'Se irán habilitando en la lista a medida que se generen; el primero se abrirá solo.' : actual.publicando ? 'n8n está armando el H5P y subiéndolo a Drive. Cuando termine, el recurso aparecerá como «Generado».' : actual.estado === 'EN_PROCESO' || actual.estado === 'PENDIENTE' ? 'Cuando n8n termine, aparecerá en la lista como «Por revisar» y podrá abrirlo para corregir sus textos.' : 'Se generó antes de que Praxia guardara su contenido, así que sus textos no se pueden corregir desde esta pantalla.'}</span></div>}
                 {estado === 'cargando' && <div className="er-estado"><CargaRecurso tam="grande" etiqueta="Abriendo el recurso" /><b>Abriendo el recurso…</b><span>Se está preparando la plantilla con su contenido.</span></div>}
                 {estado === 'error' && <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>No se pudo abrir el editor</b><span>{error}</span></div>}
@@ -943,7 +1021,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   {modo === 'flotante' && <button type="button" className="er-mini" aria-label={flota.min ? 'Expandir el panel' : 'Minimizar el panel'} onClick={() => setFlota((f) => ({ ...f, min: !f.min }))}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={flota.min ? 'M5 12h14M12 5v14' : 'M5 12h14'} /></svg></button>}
                 </div>
                 {ladoVista === 'guion' && urlGuion && guionEdita && <p className="er-guion-nota">Edita el documento original. Necesita sesión de Google con permiso de edición.</p>}
-                {ladoVista === 'textos' && <div className="er-lado-cuerpo er-lado-textos">{estado === 'listo' ? <CuerpoTextos campos={campos} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} /> : <p className="er-vacio">Los textos estarán disponibles cuando se abra el recurso.</p>}</div>}
+                {ladoVista === 'textos' && <div className="er-lado-cuerpo er-lado-textos">{estado === 'listo' ? <CuerpoTextos campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} /> : <p className="er-vacio">Los textos estarán disponibles cuando se abra el recurso.</p>}</div>}
                 {ladoVista === 'guion' && <div className="er-lado-cuerpo guion">
                   {urlGuion
                     ? <iframe key={guionEdita ? 'e' : 'l'} className="er-guion-marco" title="Guion del recurso" src={urlGuion} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />
