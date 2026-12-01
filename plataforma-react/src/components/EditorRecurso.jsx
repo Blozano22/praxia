@@ -4,6 +4,7 @@ import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
+import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
@@ -11,6 +12,8 @@ import './editor-recurso.css'
 // Editor de un recurso H5P ya generado: se pinta la plantilla con el contenido (JSON) que guardó el flujo, dentro de un iframe aislado (sandbox sin
 // allow-same-origin: sus scripts no pueden usar la sesión de Praxia), y con un clic en un texto se edita ese campo del JSON. Solo se cambian textos:
 // el servidor rechaza cualquier cambio de estructura. «Descargar .h5p» lo arma el servidor con el servicio de plantillas (la clave no llega al navegador).
+// Listas del contenido (agregar, quitar y reordenar elementos): lógica y límites min/max en src/lib/listas-contenido.js; aquí, cambiarLista (comprobación del
+// repintado y reversión si la plantilla falla) y la API para el panel: listasContenido (lista de listas con límites) + agregarEnLista / quitarDeLista / moverEnLista.
 // El módulo del iframe (src/lib/editor-campos.js) viene del servicio de H5P; habla con esta pantalla por postMessage ({ fuente: 'praxia-editor', … }).
 
 const NIVEL = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
@@ -232,7 +235,32 @@ function CampoTexto({ c, soloLectura, onGuardar, onVer }) {
   )
 }
 
-function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuardar, onVer }) {
+// Controles mínimos de listas (botones de texto; el diseño visual se afina después): por cada lista, sus elementos con subir, bajar, quitar y agregar después.
+function ListasEditables({ listas, onAgregar, onQuitar, onMover }) {
+  if (!listas.length) return null
+  return (
+    <section className="er-tx-sec" aria-label="Listas del recurso">
+      <b>Listas</b>
+      {listas.map((l) => (
+        <div key={l.ruta} className="er-tx-lista-ed">
+          <div><span>{l.etiqueta}</span> <small>({l.n}{l.max != null ? ' de ' + l.max : ''}, mínimo {l.min})</small>
+            <button type="button" disabled={l.max != null && l.n >= l.max} onClick={() => onAgregar(l.ruta)}>Agregar al final</button></div>
+          {Array.from({ length: l.n }, (_, i) => (
+            <div key={i}>
+              <small>Elemento {i + 1}</small>
+              <button type="button" disabled={i === 0} onClick={() => onMover(l.ruta, i, -1)} aria-label={'Subir el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Subir</button>
+              <button type="button" disabled={i === l.n - 1} onClick={() => onMover(l.ruta, i, 1)} aria-label={'Bajar el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Bajar</button>
+              <button type="button" disabled={l.n <= l.min} onClick={() => onQuitar(l.ruta, i)} aria-label={'Quitar el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Quitar</button>
+              <button type="button" disabled={l.max != null && l.n >= l.max} onClick={() => onAgregar(l.ruta, i)} aria-label={'Agregar después del elemento ' + (i + 1) + ' de ' + l.etiqueta}>Agregar después</button>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuardar, onVer, listas = [], onAgregar, onQuitar, onMover }) {
   const [q, setQ] = useState('')
   const [plegadas, setPlegadas] = useState({})
   const n = campos.length
@@ -270,6 +298,7 @@ function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuarda
         <div className="er-tx-lista">
           {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
           {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
+          {abierto && !soloLectura && !q.trim() && <ListasEditables listas={listas} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} />}
           {abierto && grupos.map(([sec, lista]) => {
             const cerrada = !!plegadas[sec] && !q.trim()
             return (
@@ -368,7 +397,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/contenido'
 
-  const pintar = useCallback((activoAhora) => {
+  const pintar = useCallback((activoAhora, remapear) => {
     const r = ref.current
     const p = r.partes[r.parte]
     const url = r.parte === 'recurso' ? imgUrlRef.current : p.imagenUrl
@@ -376,12 +405,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     setImgEstado(null)
     setPagina(armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, activoAhora, url))
     if (!r.mapas) r.mapas = {}
+    if (remapear) r.mapas[r.parte] = undefined // cambió la estructura (lista con otros elementos u otro orden): el mapa por marcas se calcula de nuevo
     if (r.mapas[r.parte] === undefined) { // una sola vez por parte: el mapa no cambia al editar textos
       r.mapas[r.parte] = null
       try {
         const mk = editorMarcas() && editorMarcas().marcar(p.contenido)
         if (mk && mk.rutas.length) setMarcada({ parte: r.parte, html: armarPagina(p.esqueleto, mk.contenido, p.titulo, r.formacion, false, url, { rutas: mk.rutas }) })
-      } catch { /* sin mapa: queda la comparación por texto */ }
+        else r.pendiente = null // sin marcas no hay comprobación del repintado
+      } catch { r.pendiente = null /* sin mapa: queda la comparación por texto */ }
     }
   }, [])
 
@@ -439,6 +470,18 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         if (!k || !r.mapas) return
         r.mapas[k] = d.error || !Array.isArray(d.entradas) ? null : d.entradas
         setMarcada(null)
+        const pen = r.pendiente
+        if (pen && pen.parte === k) { // comprobación de un cambio de lista: si la plantilla dio error de JS (y antes pintaba bien), se revierte
+          r.pendiente = null
+          if (d.error && pen.mapaOk && r.partes[k]) {
+            r.partes[k].contenido = pen.anterior
+            if (!pen.sucioAntes) r.sucias.delete(k)
+            setSucio(r.sucias.size > 0)
+            setMsg({ tipo: 'warn', texto: 'Esta plantilla no admite esa cantidad. Se deshizo el cambio.' })
+            if (k === r.parte) pintar(r.activo, true)
+            return
+          }
+        }
         if (r.mapas[k] && k === r.parte) enviarMapa()
         return
       }
@@ -475,6 +518,28 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'actualizar', ruta: rutaCampo, valor }, '*') } catch { /* iframe aún sin cargar */ }
   }
   const resaltarCampo = (rutaCampo) => { try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', tipo: 'resaltar', ruta: rutaCampo }, '*') } catch { /* iframe aún sin cargar */ } }
+  // ---- Listas del contenido. Cada operación trabaja sobre una copia; si es válida reemplaza el JSON de la parte activa, marca sucio y repinta con el mapa
+  // recalculado. Ese cálculo (iframe oculto) cuenta los errores de JS de la plantilla: si hay y antes no los había, se restaura el JSON anterior y se avisa.
+  const [, setVersionListas] = useState(0)
+  const cambiarLista = (op) => {
+    const r = ref.current, p = r.partes[r.parte]
+    if (soloLectura || !p) return { ok: false, error: 'No se puede editar.' }
+    const copia = JSON.parse(JSON.stringify(p.contenido))
+    const res = op(copia, { esEditable: editorMarcas() && editorMarcas().esEditable })
+    if (!res.ok) { setMsg({ tipo: 'warn', texto: res.error }); return res }
+    r.pendiente = { parte: r.parte, anterior: p.contenido, sucioAntes: r.sucias.has(r.parte), mapaOk: !!(r.mapas && Array.isArray(r.mapas[r.parte])) }
+    p.contenido = copia
+    r.sucias.add(r.parte)
+    setSucio(true); setMsg(null); setVersionListas((n) => n + 1)
+    pintar(r.activo, true)
+    return res
+  }
+  // API para el panel: listasContenido (cada una { ruta, etiqueta, n, min, max, tipo, plantillaElemento }), agregarEnLista(ruta, indice?), quitarDeLista(ruta, indice), moverEnLista(ruta, indice, delta)
+  const parteActual = ref.current.partes[ref.current.parte]
+  const listasContenido = estado === 'listo' && parteActual ? listasDe(parteActual.contenido, { esEditable: editorMarcas() && editorMarcas().esEditable }) : []
+  const agregarEnLista = (rutaLista, indice) => cambiarLista((c, o) => agregarElemento(c, rutaLista, indice, o))
+  const quitarDeLista = (rutaLista, indice) => cambiarLista((c, o) => quitarElemento(c, rutaLista, indice, o))
+  const moverEnLista = (rutaLista, indice, delta) => cambiarLista((c, o) => moverElemento(c, rutaLista, indice, delta, o))
   const cambiarParte = (k) => { if (k === ref.current.parte || !ref.current.partes[k]) return; ref.current.parte = k; setParte(k); if (onParte) onParte(k); pintar(ref.current.activo) }
   const cambiarModo = (v) => {
     ref.current.activo = v; setActivo(v)
@@ -726,7 +791,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <div className="er-vista">
                 {estado === 'listo' && marcada && <iframe key={marcada.parte} ref={marcoMapa} title="Mapa de textos" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" srcDoc={marcada.html} style={{ position: 'absolute', left: -10000, top: 0, width: 1024, height: 768, border: 0, visibility: 'hidden', pointerEvents: 'none' }} />}
                 {estado === 'listo' && <iframe ref={marco} className="er-marco" title="Vista del recurso" sandbox="allow-scripts" srcDoc={pagina} />}
-                {estado === 'listo' && <PanelTextos campos={campos} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} />}
+                {estado === 'listo' && <PanelTextos campos={campos} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} />}
                 {estado === 'sinContenido' && <div className="er-estado">{actual.esperando || actual.estado === 'EN_PROCESO' || actual.publicando ? <CargaRecurso tam="grande" /> : <i className="er-estado-ic info" aria-hidden="true">{actual.estado === 'PENDIENTE' ? '…' : 'i'}</i>}<b>{actual.esperando ? 'Los recursos se están generando' : actual.publicando ? 'Este recurso se está publicando' : actual.estado === 'EN_PROCESO' ? 'Este recurso se está generando' : actual.estado === 'PENDIENTE' ? 'Este recurso todavía no se genera' : 'Este recurso no se puede editar aquí'}</b><span>{actual.esperando ? 'Se irán habilitando en la lista a medida que se generen; el primero se abrirá solo.' : actual.publicando ? 'n8n está armando el H5P y subiéndolo a Drive. Cuando termine, el recurso aparecerá como «Generado».' : actual.estado === 'EN_PROCESO' || actual.estado === 'PENDIENTE' ? 'Cuando n8n termine, aparecerá en la lista como «Por revisar» y podrá abrirlo para corregir sus textos.' : 'Se generó antes de que Praxia guardara su contenido, así que sus textos no se pueden corregir desde esta pantalla.'}</span></div>}
                 {estado === 'cargando' && <div className="er-estado"><CargaRecurso tam="grande" etiqueta="Abriendo el recurso" /><b>Abriendo el recurso…</b><span>Se está preparando la plantilla con su contenido.</span></div>}
                 {estado === 'error' && <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>No se pudo abrir el editor</b><span>{error}</span></div>}
