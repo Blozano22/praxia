@@ -235,46 +235,115 @@ function CampoTexto({ c, soloLectura, onGuardar, onVer }) {
   )
 }
 
-// Controles mínimos de listas (botones de texto; el diseño visual se afina después): por cada lista, sus elementos con subir, bajar, quitar y agregar después.
-function ListasEditables({ listas, onAgregar, onQuitar, onMover }) {
+// Listas editables: cada lista es un grupo; cada elemento, una tarjeta con sus campos de texto y una barra de acciones (subir, bajar, quitar con confirmación inline, agregar después).
+const normRuta = (r) => r.replace(/\[(\d+)\]/g, '.$1')
+function elementoDe(campo, listas) { // lista más específica a la que pertenece el campo y su índice
+  const rc = normRuta(campo.ruta)
+  let mejor = null
+  listas.forEach((l) => {
+    const rl = normRuta(l.ruta) + '.'
+    if (rc.startsWith(rl) && (!mejor || rl.length > mejor.rl.length)) { const m = /^(\d+)/.exec(rc.slice(rl.length)); if (m) mejor = { ruta: l.ruta, i: Number(m[1]), rl } }
+  })
+  return mejor
+}
+const IcoLista = ({ d }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+const ICO = {
+  subir: <path d="M12 19V5M5 12l7-7 7 7" />, bajar: <path d="M12 5v14M19 12l-7 7-7-7" />,
+  quitar: <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />, mas: <path d="M12 5v14M5 12h14" />,
+}
+function ListasEditables({ listas, campos, soloLectura, onGuardar, onVer, onAgregar, onQuitar, onMover, aviso }) {
+  const [conf, setConf] = useState(null) // { ruta, i } esperando «¿Quitar?»
+  const [err, setErr] = useState({})
+  const [nuevo, setNuevo] = useState(null) // { ruta, i } recién agregado: resaltar y enfocar
   if (!listas.length) return null
+  const porElem = new Map()
+  campos.forEach((c) => { const e = elementoDe(c, listas); if (!e) return; const k = e.ruta + '|' + e.i; if (!porElem.has(k)) porElem.set(k, []); porElem.get(k).push(c) })
+  const ejecutar = (ruta, f) => { const r = f(); setErr((x) => ({ ...x, [ruta]: r && r.ok === false ? r.error : null })); setConf(null); return r }
+  const agregar = (l, despuesDe) => {
+    const r = ejecutar(l.ruta, () => onAgregar(l.ruta, despuesDe))
+    if (r && r.ok !== false) setNuevo({ ruta: l.ruta, i: despuesDe == null ? l.n : despuesDe + 1 })
+  }
   return (
-    <section className="er-tx-sec" aria-label="Listas del recurso">
-      <b>Listas</b>
-      {listas.map((l) => (
-        <div key={l.ruta} className="er-tx-lista-ed">
-          <div><span>{l.etiqueta}</span> <small>({l.n}{l.max != null ? ' de ' + l.max : ''}, mínimo {l.min})</small>
-            <button type="button" disabled={l.max != null && l.n >= l.max} onClick={() => onAgregar(l.ruta)}>Agregar al final</button></div>
-          {Array.from({ length: l.n }, (_, i) => (
-            <div key={i}>
-              <small>Elemento {i + 1}</small>
-              <button type="button" disabled={i === 0} onClick={() => onMover(l.ruta, i, -1)} aria-label={'Subir el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Subir</button>
-              <button type="button" disabled={i === l.n - 1} onClick={() => onMover(l.ruta, i, 1)} aria-label={'Bajar el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Bajar</button>
-              <button type="button" disabled={l.n <= l.min} onClick={() => onQuitar(l.ruta, i)} aria-label={'Quitar el elemento ' + (i + 1) + ' de ' + l.etiqueta}>Quitar</button>
-              <button type="button" disabled={l.max != null && l.n >= l.max} onClick={() => onAgregar(l.ruta, i)} aria-label={'Agregar después del elemento ' + (i + 1) + ' de ' + l.etiqueta}>Agregar después</button>
+    <section className="er-tx-sec er-ls" aria-label="Listas del recurso">
+      {aviso && <p className="er-ls-aviso" role="alert">{aviso}</p>}
+      {listas.map((l) => {
+        const lleno = l.max != null && l.n >= l.max, enMin = l.n <= l.min
+        return (
+          <div key={l.ruta} className="er-ls-grupo">
+            <div className="er-ls-cab">
+              <b>{l.etiqueta}</b>
+              <span className="er-ls-cnt">{l.n} {l.n === 1 ? 'elemento' : 'elementos'}</span>
+              {(l.min > 0 || l.max != null) && <small className="er-ls-lim">{l.min > 0 ? 'mín. ' + l.min : ''}{l.min > 0 && l.max != null ? ' · ' : ''}{l.max != null ? 'máx. ' + l.max : ''}</small>}
             </div>
-          ))}
-        </div>
-      ))}
+            {err[l.ruta] && <p className="er-ls-err" role="alert">{err[l.ruta]}</p>}
+            {Array.from({ length: l.n }, (_, i) => (
+              <ElementoLista key={l.ruta + '-' + i} l={l} i={i} cs={porElem.get(l.ruta + '|' + i) || []}
+                es={!!nuevo && nuevo.ruta === l.ruta && nuevo.i === i} pide={!!conf && conf.ruta === l.ruta && conf.i === i}
+                lleno={lleno} enMin={enMin} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer}
+                onListo={() => setNuevo(null)} onPedir={() => setConf({ ruta: l.ruta, i })} onNo={() => setConf(null)}
+                onQuitar={() => ejecutar(l.ruta, () => onQuitar(l.ruta, i))} onMover={(dl) => ejecutar(l.ruta, () => onMover(l.ruta, i, dl))} onAgregar={() => agregar(l, i)} />
+            ))}
+            <button type="button" className="er-ls-fin" disabled={lleno} title={lleno ? 'Máximo alcanzado' : 'Agregar un elemento al final'} onClick={() => agregar(l)}>
+              <IcoLista d={ICO.mas} /> Agregar elemento
+            </button>
+          </div>
+        )
+      })}
     </section>
   )
 }
+function ElementoLista({ l, i, cs, es, pide, lleno, enMin, soloLectura, onGuardar, onVer, onListo, onPedir, onNo, onQuitar, onMover, onAgregar }) {
+  const caja = useRef(null)
+  const etq = ' el elemento ' + (i + 1) + ' de ' + l.etiqueta
+  const hayCampos = cs.length > 0
+  useEffect(() => {
+    if (!es || !caja.current) return undefined
+    const t = caja.current.querySelector('textarea')
+    if (t) { t.focus(); t.select(); caja.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }
+    const id = setTimeout(onListo, 1800)
+    return () => clearTimeout(id)
+  }, [es, hayCampos])
+  return (
+    <div ref={caja} className={'er-ls-el' + (es ? ' nuevo' : '')}>
+      <div className="er-ls-barra">
+        <span className="er-ls-num">{i + 1}</span>
+        {pide ? (
+          <span className="er-ls-conf" role="group" aria-label={'Confirmar quitar' + etq}>
+            <span>¿Quitar?</span>
+            <button type="button" className="er-ls-si" onClick={onQuitar} autoFocus>Sí</button>
+            <button type="button" className="er-ls-no" onClick={onNo}>No</button>
+          </span>
+        ) : (
+          <span className="er-ls-acc">
+            <button type="button" disabled={i === 0} onClick={() => onMover(-1)} aria-label={'Subir' + etq} title="Subir"><IcoLista d={ICO.subir} /></button>
+            <button type="button" disabled={i === l.n - 1} onClick={() => onMover(1)} aria-label={'Bajar' + etq} title="Bajar"><IcoLista d={ICO.bajar} /></button>
+            <button type="button" className="er-ls-q" disabled={enMin} onClick={onPedir} aria-label={'Quitar' + etq} title={enMin ? 'Mínimo alcanzado' : 'Quitar'}><IcoLista d={ICO.quitar} /></button>
+            <button type="button" disabled={lleno} onClick={onAgregar} aria-label={'Agregar después de' + etq} title={lleno ? 'Máximo alcanzado' : 'Agregar después'}><IcoLista d={ICO.mas} /></button>
+          </span>
+        )}
+      </div>
+      {cs.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
+    </div>
+  )
+}
 
-function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuardar, onVer, listas = [], onAgregar, onQuitar, onMover }) {
+function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuardar, onVer, listas = [], onAgregar, onQuitar, onMover, aviso }) {
   const [q, setQ] = useState('')
   const [plegadas, setPlegadas] = useState({})
   const n = campos.length
+  const conListas = abierto && !soloLectura && !q.trim() && listas.length > 0
   const grupos = useMemo(() => {
     const t = q.trim().toLowerCase()
     const m = new Map()
     campos.forEach((c) => {
+      if (conListas && elementoDe(c, listas)) return
       if (t && !((c.etiqueta || '') + ' ' + c.ruta + ' ' + (c.valor || '')).toLowerCase().includes(t)) return
       const k = c.seccion || 'General'
       if (!m.has(k)) m.set(k, [])
       m.get(k).push(c)
     })
     return [...m.entries()]
-  }, [campos, q])
+  }, [campos, q, conListas, listas])
   return (
     <>
       {!abierto && (
@@ -298,7 +367,7 @@ function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuarda
         <div className="er-tx-lista">
           {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
           {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
-          {abierto && !soloLectura && !q.trim() && <ListasEditables listas={listas} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} />}
+          {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} />}
           {abierto && grupos.map(([sec, lista]) => {
             const cerrada = !!plegadas[sec] && !q.trim()
             return (
@@ -791,7 +860,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <div className="er-vista">
                 {estado === 'listo' && marcada && <iframe key={marcada.parte} ref={marcoMapa} title="Mapa de textos" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" srcDoc={marcada.html} style={{ position: 'absolute', left: -10000, top: 0, width: 1024, height: 768, border: 0, visibility: 'hidden', pointerEvents: 'none' }} />}
                 {estado === 'listo' && <iframe ref={marco} className="er-marco" title="Vista del recurso" sandbox="allow-scripts" srcDoc={pagina} />}
-                {estado === 'listo' && <PanelTextos campos={campos} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} />}
+                {estado === 'listo' && <PanelTextos campos={campos} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} />}
                 {estado === 'sinContenido' && <div className="er-estado">{actual.esperando || actual.estado === 'EN_PROCESO' || actual.publicando ? <CargaRecurso tam="grande" /> : <i className="er-estado-ic info" aria-hidden="true">{actual.estado === 'PENDIENTE' ? '…' : 'i'}</i>}<b>{actual.esperando ? 'Los recursos se están generando' : actual.publicando ? 'Este recurso se está publicando' : actual.estado === 'EN_PROCESO' ? 'Este recurso se está generando' : actual.estado === 'PENDIENTE' ? 'Este recurso todavía no se genera' : 'Este recurso no se puede editar aquí'}</b><span>{actual.esperando ? 'Se irán habilitando en la lista a medida que se generen; el primero se abrirá solo.' : actual.publicando ? 'n8n está armando el H5P y subiéndolo a Drive. Cuando termine, el recurso aparecerá como «Generado».' : actual.estado === 'EN_PROCESO' || actual.estado === 'PENDIENTE' ? 'Cuando n8n termine, aparecerá en la lista como «Por revisar» y podrá abrirlo para corregir sus textos.' : 'Se generó antes de que Praxia guardara su contenido, así que sus textos no se pueden corregir desde esta pantalla.'}</span></div>}
                 {estado === 'cargando' && <div className="er-estado"><CargaRecurso tam="grande" etiqueta="Abriendo el recurso" /><b>Abriendo el recurso…</b><span>Se está preparando la plantilla con su contenido.</span></div>}
                 {estado === 'error' && <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>No se pudo abrir el editor</b><span>{error}</span></div>}
