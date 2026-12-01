@@ -214,6 +214,7 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
 
 // Panel «Todos los textos»: cajón sobre la vista previa con todos los campos de la parte activa (lista que envía el iframe). Edita por el mismo camino que el clic.
 const CLAVE_TEXTOS = 'praxia.editor.textos'
+const CLAVE_LADO = 'praxia.editor.lado'
 function CampoTexto({ c, soloLectura, onGuardar, onVer }) {
   const [v, setV] = useState(c.valor)
   const [foco, setFoco] = useState(false)
@@ -259,7 +260,7 @@ const ICO = {
   subir: <path d="M12 19V5M5 12l7-7 7 7" />, bajar: <path d="M12 5v14M19 12l-7 7-7-7" />,
   quitar: <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />, mas: <path d="M12 5v14M5 12h14" />,
 }
-function ListasEditables({ listas, campos, soloLectura, onGuardar, onVer, onAgregar, onQuitar, onMover, aviso }) {
+function ListasEditables({ listas, campos, soloLectura, onGuardar, onVer, onAgregar, onQuitar, onMover, aviso, colapsadas, onColapsar }) {
   const [conf, setConf] = useState(null) // { ruta, i } esperando «¿Quitar?»
   const [err, setErr] = useState({})
   const [nuevo, setNuevo] = useState(null) // { ruta, i } recién agregado: resaltar y enfocar
@@ -287,7 +288,7 @@ function ListasEditables({ listas, campos, soloLectura, onGuardar, onVer, onAgre
             {Array.from({ length: l.n }, (_, i) => (
               <ElementoLista key={l.ruta + '-' + i} l={l} i={i} cs={porElem.get(l.ruta + '|' + i) || []}
                 es={!!nuevo && nuevo.ruta === l.ruta && nuevo.i === i} pide={!!conf && conf.ruta === l.ruta && conf.i === i}
-                lleno={lleno} enMin={enMin} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer}
+                lleno={lleno} enMin={enMin} colapsada={!!colapsadas[l.ruta + '|' + i]} onColapsar={() => onColapsar(l.ruta + '|' + i)} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer}
                 onListo={() => setNuevo(null)} onPedir={() => setConf({ ruta: l.ruta, i })} onNo={() => setConf(null)}
                 onQuitar={() => ejecutar(l.ruta, () => onQuitar(l.ruta, i))} onMover={(dl) => ejecutar(l.ruta, () => onMover(l.ruta, i, dl))} onAgregar={() => agregar(l, i)} />
             ))}
@@ -300,7 +301,7 @@ function ListasEditables({ listas, campos, soloLectura, onGuardar, onVer, onAgre
     </section>
   )
 }
-function ElementoLista({ l, i, cs, es, pide, lleno, enMin, soloLectura, onGuardar, onVer, onListo, onPedir, onNo, onQuitar, onMover, onAgregar }) {
+function ElementoLista({ l, i, cs, es, pide, lleno, enMin, colapsada, onColapsar, soloLectura, onGuardar, onVer, onListo, onPedir, onNo, onQuitar, onMover, onAgregar }) {
   const caja = useRef(null)
   const etq = ' el elemento ' + (i + 1) + ' de ' + l.etiqueta
   const hayCampos = cs.length > 0
@@ -312,9 +313,13 @@ function ElementoLista({ l, i, cs, es, pide, lleno, enMin, soloLectura, onGuarda
     return () => clearTimeout(id)
   }, [es, hayCampos])
   return (
-    <div ref={caja} className={'er-ls-el' + (es ? ' nuevo' : '')}>
+    <div ref={caja} className={'er-ls-el' + (es ? ' nuevo' : '') + (colapsada ? ' colapsada' : '')}>
       <div className="er-ls-barra">
+        <button type="button" className="er-ls-chev" aria-expanded={!colapsada} onClick={onColapsar} aria-label={(colapsada ? 'Abrir' : 'Colapsar') + etq} title={colapsada ? 'Abrir' : 'Colapsar'}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: colapsada ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
+        </button>
         <span className="er-ls-num">{i + 1}</span>
+        {colapsada && <span className="er-ls-resumen">{(cs[0] && cs[0].valor) || 'Sin texto'}</span>}
         {pide ? (
           <span className="er-ls-conf" role="group" aria-label={'Confirmar quitar' + etq}>
             <span>¿Quitar?</span>
@@ -330,16 +335,22 @@ function ElementoLista({ l, i, cs, es, pide, lleno, enMin, soloLectura, onGuarda
           </span>
         )}
       </div>
-      {cs.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
+      {!colapsada && cs.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
     </div>
   )
 }
 
-function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuardar, onVer, listas = [], onAgregar, onQuitar, onMover, aviso }) {
+function useEstadoTextos() {
   const [q, setQ] = useState('')
   const [plegadas, setPlegadas] = useState({})
+  const [colapsadas, setColapsadas] = useState({}) // por ruta|índice, mientras dure la sesión del editor
+  return { q, setQ, plegadas, setPlegadas, colapsadas, setColapsadas }
+}
+// Cuerpo del panel de textos: se pinta en el cajón sobre la vista previa o en el lado del guion
+function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, listas = [], onAgregar, onQuitar, onMover, aviso, estado, cabeza }) {
+  const { q, setQ, plegadas, setPlegadas, colapsadas, setColapsadas } = estado
   const n = campos.length
-  const conListas = abierto && !soloLectura && !q.trim() && listas.length > 0
+  const conListas = activo && !soloLectura && !q.trim() && listas.length > 0
   const grupos = useMemo(() => {
     const t = q.trim().toLowerCase()
     const m = new Map()
@@ -352,6 +363,55 @@ function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuarda
     })
     return [...m.entries()]
   }, [campos, q, conListas, listas])
+  const claves = []
+  if (conListas) listas.forEach((l) => { for (let i = 0; i < l.n; i++) claves.push(l.ruta + '|' + i) })
+  const secs = grupos.map(([sec]) => sec)
+  const todoCerrado = (claves.length + secs.length) > 0 && claves.every((k) => colapsadas[k]) && secs.every((k) => plegadas[k])
+  const alternarTodo = () => {
+    const v = !todoCerrado
+    setColapsadas((p) => { const x = { ...p }; claves.forEach((k) => { x[k] = v }); return x })
+    setPlegadas((p) => { const x = { ...p }; secs.forEach((k) => { x[k] = v }); return x })
+  }
+  return (
+    <>
+      <header className="er-tx-cab">
+        <b>Todos los textos <span>{n}</span></b>
+        <span className="er-tx-acc">
+          {(claves.length + secs.length) > 0 && !q.trim() && (
+            <button type="button" className="er-tx-todo" onClick={alternarTodo} tabIndex={activo ? 0 : -1} title={todoCerrado ? 'Abrir todas las tarjetas y secciones' : 'Colapsar todas las tarjetas y secciones'}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={todoCerrado ? 'M7 8l5-5 5 5M7 16l5 5 5-5' : 'M7 4l5 5 5-5M7 20l5-5 5 5'} /></svg>
+              {todoCerrado ? 'Abrir todo' : 'Colapsar todo'}
+            </button>
+          )}
+          {cabeza}
+        </span>
+      </header>
+      <div className="er-tx-busca">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en los textos…" aria-label="Buscar en los textos" tabIndex={activo ? 0 : -1} />
+        {soloLectura && <small>Solo lectura: no se pueden editar.</small>}
+      </div>
+      <div className="er-tx-lista">
+        {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
+        {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
+        {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} colapsadas={colapsadas} onColapsar={(k) => setColapsadas((p) => ({ ...p, [k]: !p[k] }))} />}
+        {activo && grupos.map(([sec, lista]) => {
+          const cerrada = !!plegadas[sec] && !q.trim()
+          return (
+            <section key={sec} className="er-tx-sec">
+              <button type="button" className="er-tx-sec-t" aria-expanded={!cerrada} onClick={() => setPlegadas((p) => ({ ...p, [sec]: !p[sec] }))}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cerrada ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
+                <b>{sec}</b><span>{lista.length}</span>
+              </button>
+              {!cerrada && lista.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
+            </section>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+// Cajón superpuesto sobre la vista previa
+function PanelTextos({ abierto, onAbrir, onCerrar, n, ...resto }) {
   return (
     <>
       {!abierto && (
@@ -361,34 +421,11 @@ function PanelTextos({ campos, abierto, onAbrir, onCerrar, soloLectura, onGuarda
         </button>
       )}
       <aside id="er-tx-panel" className={'er-tx' + (abierto ? ' abierto' : '')} aria-label="Todos los textos" aria-hidden={!abierto}>
-        <header className="er-tx-cab">
-          <b>Todos los textos <span>{n}</span></b>
+        <CuerpoTextos {...resto} activo={abierto} cabeza={
           <button type="button" className="er-tx-cerrar" onClick={onCerrar} aria-label="Cerrar el panel de textos" tabIndex={abierto ? 0 : -1}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             <span>Cerrar</span>
-          </button>
-        </header>
-        <div className="er-tx-busca">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en los textos…" aria-label="Buscar en los textos" tabIndex={abierto ? 0 : -1} />
-          {soloLectura && <small>Solo lectura: no se pueden editar.</small>}
-        </div>
-        <div className="er-tx-lista">
-          {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
-          {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
-          {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={onAgregar} onQuitar={onQuitar} onMover={onMover} />}
-          {abierto && grupos.map(([sec, lista]) => {
-            const cerrada = !!plegadas[sec] && !q.trim()
-            return (
-              <section key={sec} className="er-tx-sec">
-                <button type="button" className="er-tx-sec-t" aria-expanded={!cerrada} onClick={() => setPlegadas((p) => ({ ...p, [sec]: !p[sec] }))}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cerrada ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
-                  <b>{sec}</b><span>{lista.length}</span>
-                </button>
-                {!cerrada && lista.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
-              </section>
-            )
-          })}
-        </div>
+          </button>} />
       </aside>
     </>
   )
@@ -458,6 +495,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const marco = useRef(null)
   const [campos, setCampos] = useState([]) // lista de textos de la parte activa (la envía el iframe)
   const [textosAbierto, setTextosAbierto] = useState(() => { try { return localStorage.getItem(CLAVE_TEXTOS) === '1' } catch { return false } })
+  const estadoTextos = useEstadoTextos()
+  const [ladoVista, setLadoVista] = useState(() => { try { return localStorage.getItem(CLAVE_LADO) === 'textos' ? 'textos' : 'guion' } catch { return 'guion' } })
+  const cambiarLado = (v) => { setLadoVista(v); try { localStorage.setItem(CLAVE_LADO, v) } catch { /* sin almacenamiento */ } }
   const abrirTextos = (v) => { setTextosAbierto(v); try { localStorage.setItem(CLAVE_TEXTOS, v ? '1' : '0') } catch { /* sin almacenamiento */ } }
   const marcoMapa = useRef(null) // iframe oculto con el contenido marcado
   const [marcada, setMarcada] = useState(null) // { parte, html } de la página marcada que se está mapeando
@@ -879,7 +919,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <div className="er-vista">
                 {estado === 'listo' && marcada && <iframe key={marcada.parte} ref={marcoMapa} title="Mapa de textos" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" srcDoc={marcada.html} style={{ position: 'absolute', left: -10000, top: 0, width: 1024, height: 768, border: 0, visibility: 'hidden', pointerEvents: 'none' }} />}
                 {estado === 'listo' && <iframe ref={marco} className="er-marco" title="Vista del recurso" sandbox="allow-scripts" srcDoc={pagina} />}
-                {estado === 'listo' && <PanelTextos campos={campos} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} />}
+                {estado === 'listo' && !(ladoVista === 'textos' && modo !== 'recurso') && <PanelTextos n={campos.length} abierto={textosAbierto} onAbrir={() => abrirTextos(true)} onCerrar={() => abrirTextos(false)} campos={campos} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} />}
                 {estado === 'sinContenido' && <div className="er-estado">{actual.esperando || actual.estado === 'EN_PROCESO' || actual.publicando ? <CargaRecurso tam="grande" /> : <i className="er-estado-ic info" aria-hidden="true">{actual.estado === 'PENDIENTE' ? '…' : 'i'}</i>}<b>{actual.esperando ? 'Los recursos se están generando' : actual.publicando ? 'Este recurso se está publicando' : actual.estado === 'EN_PROCESO' ? 'Este recurso se está generando' : actual.estado === 'PENDIENTE' ? 'Este recurso todavía no se genera' : 'Este recurso no se puede editar aquí'}</b><span>{actual.esperando ? 'Se irán habilitando en la lista a medida que se generen; el primero se abrirá solo.' : actual.publicando ? 'n8n está armando el H5P y subiéndolo a Drive. Cuando termine, el recurso aparecerá como «Generado».' : actual.estado === 'EN_PROCESO' || actual.estado === 'PENDIENTE' ? 'Cuando n8n termine, aparecerá en la lista como «Por revisar» y podrá abrirlo para corregir sus textos.' : 'Se generó antes de que Praxia guardara su contenido, así que sus textos no se pueden corregir desde esta pantalla.'}</span></div>}
                 {estado === 'cargando' && <div className="er-estado"><CargaRecurso tam="grande" etiqueta="Abriendo el recurso" /><b>Abriendo el recurso…</b><span>Se está preparando la plantilla con su contenido.</span></div>}
                 {estado === 'error' && <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>No se pudo abrir el editor</b><span>{error}</span></div>}
@@ -891,19 +931,24 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                     <b>Guion del recurso</b>
                     <span>{urlGuion ? 'Para leerlo y compararlo con el recurso' : 'Sin guion para mostrar'}</span>
                   </div>
-                  {urlGuion && <div className="er-guion-modo" role="group" aria-label="Modo del guion">
+                  <div className="er-lado-sel" role="tablist" aria-label="Contenido del panel">
+                    <button type="button" role="tab" aria-selected={ladoVista === 'guion'} className={ladoVista === 'guion' ? 'on' : ''} onClick={() => cambiarLado('guion')}>Guion</button>
+                    <button type="button" role="tab" aria-selected={ladoVista === 'textos'} className={ladoVista === 'textos' ? 'on' : ''} onClick={() => cambiarLado('textos')}>Textos</button>
+                  </div>
+                  {urlGuion && ladoVista === 'guion' && <div className="er-guion-modo" role="group" aria-label="Modo del guion">
                     <button type="button" className={guionEdita ? '' : 'on'} aria-pressed={!guionEdita} onClick={() => cambiarModoGuion(false)}>Solo lectura</button>
                     <button type="button" className={guionEdita ? 'on' : ''} aria-pressed={guionEdita} onClick={() => cambiarModoGuion(true)}>Editar</button>
                   </div>}
-                  {actual.enlaceGuion && <a className="er-link" href={actual.enlaceGuion} target="_blank" rel="noopener noreferrer">Abrir en otra pestaña ↗</a>}
+                  {ladoVista === 'guion' && actual.enlaceGuion && <a className="er-link" href={actual.enlaceGuion} target="_blank" rel="noopener noreferrer">Abrir en otra pestaña ↗</a>}
                   {modo === 'flotante' && <button type="button" className="er-mini" aria-label={flota.min ? 'Expandir el panel' : 'Minimizar el panel'} onClick={() => setFlota((f) => ({ ...f, min: !f.min }))}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={flota.min ? 'M5 12h14M12 5v14' : 'M5 12h14'} /></svg></button>}
                 </div>
-                {urlGuion && guionEdita && <p className="er-guion-nota">Edita el documento original. Necesita sesión de Google con permiso de edición.</p>}
-                <div className="er-lado-cuerpo guion">
+                {ladoVista === 'guion' && urlGuion && guionEdita && <p className="er-guion-nota">Edita el documento original. Necesita sesión de Google con permiso de edición.</p>}
+                {ladoVista === 'textos' && <div className="er-lado-cuerpo er-lado-textos">{estado === 'listo' ? <CuerpoTextos campos={campos} soloLectura={soloLectura} onGuardar={editarCampo} onVer={resaltarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} /> : <p className="er-vacio">Los textos estarán disponibles cuando se abra el recurso.</p>}</div>}
+                {ladoVista === 'guion' && <div className="er-lado-cuerpo guion">
                   {urlGuion
                     ? <iframe key={guionEdita ? 'e' : 'l'} className="er-guion-marco" title="Guion del recurso" src={urlGuion} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />
                     : <p className="er-vacio">{actual.enlaceGuion ? 'El guion de este recurso no es un documento de Google que se pueda mostrar aquí. Ábralo con el enlace de arriba.' : 'Este recurso no tiene enlace al guion todavía.'}</p>}
-                </div>
+                </div>}
                 {modo === 'flotante' && !flota.min && <span className="er-redim" aria-hidden="true" onPointerDown={(e) => empezar('redim', e)} {...ptr}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 1L1 11M11 6L6 11" /></svg></span>}
               </aside>
               {arrastre && <div className={'er-capa ' + arrastre.tipo} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} />}

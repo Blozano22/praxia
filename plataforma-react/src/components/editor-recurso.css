@@ -358,3 +358,20 @@
 .er-ls-fin:hover:not(:disabled){background:#e4f5ec}
 .er-ls-acc button:focus-visible,.er-ls-conf button:focus-visible,.er-ls-fin:focus-visible{outline:3px solid #f5b301;outline-offset:2px}
 @media (max-width:600px){.er-ls-acc button{width:40px;height:40px}.er-ls-conf button{min-height:40px}.er-ls-fin{min-height:44px}}
+
+/* Colapsar tarjetas, selector Guion|Textos y textos en el lado */
+.er-ls-chev{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #c3ccdc;border-radius:8px;background:#fff;color:var(--nav);cursor:pointer}
+.er-ls-chev:hover{background:#f3f6fb;border-color:var(--nav)}
+.er-ls-chev:focus-visible,.er-tx-todo:focus-visible,.er-lado-sel button:focus-visible{outline:3px solid #f5b301;outline-offset:2px}
+.er-ls-barra{justify-content:flex-start}.er-ls-barra .er-ls-acc,.er-ls-barra .er-ls-conf{margin-left:auto}
+.er-ls-resumen{flex:1 1 80px;min-width:0;font-size:.8rem;color:#44506b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er-ls-el.colapsada .er-ls-barra{border-bottom:0;padding-bottom:0}
+.er-tx-acc{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.er-tx-todo{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid #c3ccdc;border-radius:9px;background:#fff;color:var(--nav);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.er-tx-todo:hover{background:#f3f6fb;border-color:var(--nav)}
+.er-lado-sel{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;flex:none}
+.er-lado-sel button{border:0;background:#fff;color:#334155;font:inherit;font-size:12px;font-weight:700;padding:4px 12px;cursor:pointer}
+.er-lado-sel button.on{background:var(--nav);color:#fff}
+.er-lado-cuerpo.er-lado-textos{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.er-lado-textos .er-tx-cab{padding-left:14px}
+@media (max-width:640px){.er-tx-todo{height:44px}.er-ls-chev{width:36px;height:36px}.er-lado-sel button{padding:8px 14px}}
