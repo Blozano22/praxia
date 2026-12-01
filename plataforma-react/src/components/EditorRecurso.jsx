@@ -5,6 +5,7 @@ import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
+import { imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
@@ -726,6 +727,16 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar lo que falta.' }) }
     finally { setOcupado('') }
   }
+  // Imágenes vacías (elementos nuevos): se piden por ruta; el servidor arma lo vigente desde lo guardado, así que primero se guardan los cambios.
+  const rutasVacias = estado === 'listo' ? [...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta) : []
+  const generarImagenesFaltan = async () => {
+    if (!(await confirmar({ titulo: 'Generar imágenes que faltan (' + rutasVacias.length + ')?', texto: 'Se generarán solo las imágenes vacías' + (sucio ? ' (antes se guardan los cambios)' : '') + '; las demás no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
+    if (sucio && !(await guardar())) return
+    setOcupado('regenerar'); setMsg(null)
+    try { const hecho = await onRegenerar(actual, { partes: ['imagenes'], imagenes: rutasVacias }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando imágenes… el recurso aparecerá como «Por revisar».' }) }
+    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudieron generar las imágenes.' }) }
+    finally { setOcupado('') }
+  }
   const regenerarEste = async () => {
     setOcupado('regenerar'); setMsg(null)
     try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
@@ -796,6 +807,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <MenuAcciones items={[
                 puedePublicar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
+                puedePublicar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
                 actual.plantilla && { k: 'plant', texto: 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => { const v = String(actual.plantilla).toLowerCase(); const m = v.match(/^([a-z]-\d+)/i); window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(actual.plantilla), '_blank', 'noopener') }, titulo: 'Abre en otra pestaña la variante con la que se generó este recurso' },
                 { k: 'h5p', texto: ocupado === 'h5p' ? 'Armando el H5P…' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: descargar, deshab: !!ocupado }

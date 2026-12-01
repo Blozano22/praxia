@@ -15,6 +15,12 @@
 
 export const TEXTO_NUEVO = 'Texto nuevo'
 
+// Campos de imagen (misma regla que RegenerarPartes.imagenesDelContenido). Un elemento nuevo no hereda la imagen del que se clonó: la URL https o el marcador
+// np_N de estos campos se vacían (''), que es el estado «imagen sin generar» (la plantilla muestra su figura vacía y «Generar imágenes que faltan» la completa).
+// El campo de descripción (p. ej. `imagen` con texto) es un texto editable normal y queda en TEXTO_NUEVO.
+const RE_CLAVE_IMG = /(^|_)(url|src|imagen|image)$|(Url|Src)$/
+const esImagenFuente = (clave, v) => RE_CLAVE_IMG.test(clave || '') && (/^https?:\/\//i.test(v) || /^np_\d+$/.test(v))
+
 const partes = (ruta) => ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
 export function leerRuta(obj, ruta) { return partes(ruta).reduce((a, k) => (a == null ? a : a[k]), obj) }
 const generica = (ruta) => ruta.replace(/\[\d+\]/g, '[]')
@@ -67,7 +73,7 @@ function idNuevo(valor, hermanos, clave) {
   return cand
 }
 function clonarVacio(v, ruta, esEditable, hermanos, indice) {
-  if (typeof v === 'string') return esEditable(ruta, v) ? TEXTO_NUEVO : v
+  if (typeof v === 'string') return esImagenFuente(ruta.split('.').pop().replace(/\[\d+\]/g, ''), v) ? '' : esEditable(ruta, v) ? TEXTO_NUEVO : v
   if (Array.isArray(v)) return v.map((x, i) => clonarVacio(x, ruta + '[' + i + ']', esEditable, v, i))
   if (esObjeto(v)) {
     const o = {}

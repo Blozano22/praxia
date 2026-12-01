@@ -21,6 +21,19 @@ export function imagenesDelContenido(contenido, prefijo = '', excluir = '') {
   return salida
 }
 
+// Campos de imagen vacíos (imagen nueva sin generar): misma regla de clave, valor vacío. Son rutas válidas para «imagenes» si el contenido ya está guardado.
+export function imagenesVaciasDelContenido(contenido, prefijo = '') {
+  const salida = []
+  const ir = (v, ruta, clave, prof) => {
+    if (prof > 12 || salida.length >= 50) return
+    if (typeof v === 'string') { if (ruta && RE_CLAVE_IMG.test(clave) && !v.trim()) salida.push({ ruta: prefijo + ruta, url: '', vacia: true }); return }
+    if (Array.isArray(v)) { v.forEach((x, i) => ir(x, ruta + '[' + i + ']', clave, prof + 1)); return }
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) ir(v[k], ruta ? ruta + '.' + k : k, k, prof + 1)
+  }
+  ir(contenido, '', '', 0)
+  return salida
+}
+
 // Lo que el docente puede elegir regenerar del recurso, según lo vigente: contenido (c.contenido), actividad y bibliografía (con su contenido) y la imagen principal.
 export function imagenesDelRecurso(c) {
   const lista = []
@@ -28,6 +41,8 @@ export function imagenesDelRecurso(c) {
   if (principal) lista.push({ ruta: 'IMAGEN_EJEMPLO', url: principal, etiqueta: 'Imagen principal' })
   if (c && c.contenido) lista.push(...imagenesDelContenido(c.contenido, '', principal).map((x, i) => ({ ...x, etiqueta: 'Imagen del recurso ' + (i + 1) })))
   if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesDelContenido(c.actividad.contenido, 'actividad:').map((x, i) => ({ ...x, etiqueta: 'Imagen de la actividad ' + (i + 1) })))
+  if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva sin generar ' + (i + 1) })))
+  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').map((x, i) => ({ ...x, etiqueta: 'Imagen nueva de la actividad ' + (i + 1) })))
   return lista
 }
 
@@ -77,6 +92,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
   const aplicaActividad = tieneActividad || !!recurso.aplicaActividad
   const aplicaBibliografia = tieneBibliografia || !/-(PRES|VI)$/.test(recurso.codigo || '')
   const imagenes = useMemo(() => imagenesDelRecurso(vigente), [vigente])
+  useEffect(() => { const v = imagenes.filter((x) => x.vacia); if (v.length) setElegidas((e) => (Object.keys(e).length ? e : Object.fromEntries(v.map((x) => [x.ruta, true])))) }, [imagenes]) // preselecciona las que faltan
   const marcadas = Object.keys(elegidas).filter((k) => elegidas[k])
   const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && aplicaActividad) || (partes.bibliografia && aplicaBibliografia))
   const faltaImagen = modo === 'partes' && partes.imagenes && modoImg === 'elegir' && !marcadas.length
@@ -118,7 +134,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
                       {imagenes.map((im) => (
                         <li key={im.ruta}>
                           <label className={'rg-mini' + (elegidas[im.ruta] ? ' on' : '')} title={im.ruta}>
-                            <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                            {im.vacia ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: '#6b7280' }}>Sin generar</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" />}
                             <span className="rg-mini-pie"><input type="checkbox" checked={!!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{im.etiqueta}</span></span>
                           </label>
                         </li>
