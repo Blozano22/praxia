@@ -459,8 +459,22 @@ export const Q = Object.freeze({
   // Regenerar: filas del curso (por código de posición) con su estado y plantilla, para validar la petición.
   pipeRegenerarLeer: `
     SELECT id, codigo, unidad, estado, plantilla, actualizado_en AS "actualizadoEn",
-           (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS vencida
-      FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+           (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS vencida,
+           to_jsonb(r) ->> 'plantilla_pendiente' AS "plantillaPendiente" -- sin la columna (migración 035 pendiente) queda NULL
+      FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+  // «Cambiar variante» (sql/035): estado de los recursos que se van a cambiar, la marca de plantilla pendiente y su limpieza cuando n8n confirma la plantilla nueva.
+  varRecursosDe: `
+    SELECT codigo, id, estado,
+           (estado = 'EN_PROCESO' AND actualizado_en > now() - interval '30 minutes') AS "enProceso",
+           COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz > now() - interval '15 minutes', false) AS publicando
+      FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+  varMarcar: `UPDATE pipeline_recursos SET plantilla_pendiente = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3 RETURNING id`,
+  varLimpiar: `UPDATE pipeline_recursos SET plantilla_pendiente = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND plantilla_pendiente = $4`,
+  // Cambio de variante en dos pasos dentro de una transacción (la unicidad por unidad no es diferible: un intercambio exige liberar antes de asignar).
+  varLiberar: `UPDATE asignacion_variantes SET plantilla_anterior = plantilla, plantilla = NULL, estado = 'pendiente', motivo = 'cambio_de_variante', repetida = false, actualizado = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[]) AND plantilla IS NOT NULL`,
+  varAsignar: `UPDATE asignacion_variantes SET plantilla = $4, estado = 'asignada', motivo = NULL, repetida = false, asignada_en = now(), actualizado = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3`,
   // Marca EN_PROCESO sin tocar enlace_recurso, imagen_url, consumo ni contenido; actualizado_en = ahora para que el vencimiento (30 min) cuente desde aquí.
   pipeRegenerarMarcar: `
     UPDATE pipeline_recursos SET estado_previo = CASE WHEN estado <> 'EN_PROCESO' THEN estado WHEN contenido IS NOT NULL THEN 'POR_REVISAR'

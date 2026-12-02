@@ -247,9 +247,18 @@ async function aplicar(c, ev, o, fecha, sec) {
       }
       return n
     case 'h5p_recurso': {
-      const r = await c.query(Q.pipeRecursoGuardar, [P, Y, await claveFila(c, P, Y, ev.id, ev.codigo), ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
+      const claveR = await claveFila(c, P, Y, ev.id, ev.codigo)
+      const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
         (ev.partes_regeneradas && ev.partes_regeneradas.length ? ((ev.observaciones ? ev.observaciones + ' ' : '') + 'Regenerado: ' + ev.partes_regeneradas.map((x) => ETIQUETA_PARTE[x]).join(', ') + '.').slice(0, 2000) : ev.observaciones || null), null, ev.enlace_recurso || null, null, fecha, sec, ev.plantilla || null, ev.contenido ? JSON.stringify(ev.contenido) : null, ev.revision_pendiente ?? null, ev.imagen_url || null, ev.consumo ? JSON.stringify(ev.consumo) : null,
         ev.tipo_actividad || null, ev.actividad_guion ? JSON.stringify(ev.actividad_guion) : null, ev.actividad ? JSON.stringify(ev.actividad) : null, ev.bibliografia ? JSON.stringify(ev.bibliografia) : null, ev.alerta_actividad ?? null])
+      // «Cambiar variante»: n8n ya confirmó la plantilla elegida (aviso final con esa plantilla): la hoja ya la tiene y se quita la marca. Sin la columna (migración 035 pendiente) se ignora.
+      if (r.rowCount && ev.plantilla && (ev.estado === 'POR_REVISAR' || ev.estado === 'GENERADO')) {
+        await c.query('SAVEPOINT plantilla_pendiente')
+        try { await c.query(Q.varLimpiar, [P, Y, claveR, ev.plantilla]); await c.query('RELEASE SAVEPOINT plantilla_pendiente') } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT plantilla_pendiente')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
       // Un recurso que termina (GENERADO/ERROR) solo avanza una corrida que ya existe; si no hay corrida es una publicación tras aprobar y no debe aparecer como «generando».
       if (ev.estado === 'GENERADO' || ev.estado === 'ERROR') await c.query(Q.pipeEjecucionTocarExistente, [P, Y, ev.etapa, eje, fecha])
       else await c.query(Q.pipeEjecucionTocar, [...base, fecha])

@@ -226,6 +226,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-lk{font-weight:700;font-size:.85rem}
 .mx4-q{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:#44506b;font:inherit;font-weight:600;font-size:.82rem;cursor:pointer}
 .mx4-q:hover:not(:disabled){background:#eef1f7;color:var(--nav)}.mx4-q:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:600px){.mx4-paso .mx4-q{white-space:normal;text-align:left;min-height:40px}}
 .mx4-conf{margin:0 22px 14px;padding:14px 16px;border-radius:12px;background:#fdf3f2;border:1px solid #f0cbc7;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .mx4-conf p{margin:0;flex:1 1 320px;font-size:.85rem;line-height:1.5;color:#7a1f19}
 .mx4-card .mx-detalle{margin:0 22px 14px}

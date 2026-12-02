@@ -14,6 +14,7 @@ import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
+import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
 import { bloqueoDiseno, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
@@ -303,6 +304,28 @@ rutas.delete('/proyectos/:id/pipeline/cola-regenerar', exigirSesion, exigirPermi
     const quitados = (await sinUsuario(Q.colaReclamar, [req.pipe.propietarioId, req.paramsOk.id, pedidos])).rows.map((x) => x.codigo)
     if (quitados.length) auditar(req.usuario.id, 'h5p.cola_quitar', 'proyecto', req.paramsOk.id, req)
     res.json({ quitados, noEstaban: pedidos.filter((c) => !quitados.includes(c)) })
+  } catch (err) { next(err) }
+})
+
+// Cambiar la variante de plantilla de un recurso (src/pipeline/variantes.js): opciones de su categoría, cambio de uno y «usar las variantes de los guiones» de una unidad.
+rutas.get('/proyectos/:id/pipeline/variantes/:codigo', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto, codigo: z.string().regex(RE_CODIGO_VARIANTE) }), 'params'), async (req, res, next) => {
+  try {
+    const r = await opcionesVariante({ propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, codigo: req.paramsOk.codigo })
+    res.status(r.codigo).json(r.cuerpo)
+  } catch (err) { next(err) }
+})
+rutas.post('/proyectos/:id/pipeline/variantes/cambiar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaCambiarVariante, 'body'), async (req, res, next) => {
+  try {
+    const r = await cambiarVariante({ usuario: req.pipe.usuario, propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, codigo: req.bodyOk.codigo, plantilla: req.bodyOk.plantilla, pedidoPor: req.usuario.id })
+    if (r.codigo === 200 && r.cuerpo.resultado === 'cambiada') auditar(req.usuario.id, 'recurso.variante_cambiar', 'proyecto', req.paramsOk.id, req)
+    res.status(r.codigo).json(r.cuerpo)
+  } catch (err) { next(err) }
+})
+rutas.post('/proyectos/:id/pipeline/variantes/desde-guiones', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaVariantesGuiones, 'body'), async (req, res, next) => {
+  try {
+    const r = await usarVariantesDeGuiones({ usuario: req.pipe.usuario, propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, unidad: req.bodyOk.unidad, pedidoPor: req.usuario.id })
+    if (r.codigo === 200 && r.cuerpo.resumen.cambiadas > 0) auditar(req.usuario.id, 'recurso.variantes_guiones', 'proyecto', req.paramsOk.id, req)
+    res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
 

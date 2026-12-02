@@ -1,0 +1,226 @@
+// Cambiar la variante de plantilla de un recurso ya asignado (también de los ya generados) y «usar las variantes de los guiones» de una unidad.
+//   GET  /api/proyectos/:id/pipeline/variantes/:codigo        opciones: variantes elegibles de la categoría del recurso, cuáles usa ya otro recurso de la unidad
+//   POST /api/proyectos/:id/pipeline/variantes/cambiar        { codigo, plantilla }
+//   POST /api/proyectos/:id/pipeline/variantes/desde-guiones  { unidad }
+// Los cambios se validan y se aplican juntos, bajo el mismo candado que reparte variantes (asign:<persona>:<curso>), validando el ESTADO FINAL de la unidad (un intercambio
+// entre dos recursos es válido aunque uno a uno chocaría). Lo que ya estaba generado se manda a regenerar COMPLETO con la plantilla nueva (ver «plantilla_pendiente» en
+// sql/035 y lanzarH5p): la hoja de la matriz sigue con la variante vieja hasta que n8n la reescribe. Solo recursos (R) y presentación (PRES): las actividades (A) quedan fuera.
+import { z } from 'zod'
+import { conTransaccion, sinUsuario } from '../db.js'
+import { Q } from '../consultas.js'
+import * as correcciones from '../correcciones.js'
+import { exportarDocHtml } from '../piloto/google.js'
+import { bloquesDeHtml } from '../piloto/documento.js'
+import { guionEstructurado } from '../piloto/guion.js'
+import { elegibles } from './asignaciones.js'
+import { lanzarH5p, leerCurso } from './lanzar.js'
+import { modoPruebasPlantillas } from './preparacion.js'
+
+const RE_PLANTILLA = /^[a-z0-9-]{1,80}$/
+const RE_ACTIVIDAD = /^U\d{1,3}-T\d{1,3}-A\d{1,3}$/
+export const RE_CODIGO_VARIANTE = /^U\d{1,3}-(?:PRES|T\d{1,3}-[RA]\d{1,3})$/
+export const EsquemaCambiarVariante = z.object({ codigo: z.string().regex(RE_CODIGO_VARIANTE), plantilla: z.string().regex(RE_PLANTILLA) }).strict()
+export const EsquemaVariantesGuiones = z.object({ unidad: z.number().int().min(1).max(200) }).strict()
+
+const falla = (codigo, error, extra = {}) => ({ codigo, cuerpo: { error, ...extra } })
+const MENSAJES = {
+  no_existe: () => 'Este recurso no tiene una variante asignada en el curso.',
+  actividad_no_soportada: () => 'Por ahora solo se puede cambiar la variante de recursos y presentaciones; las actividades quedan fuera.',
+  categoria_no_cambiable: () => 'La categoría de este recurso ya no existe o no es de recursos.',
+  plantilla_inexistente: () => 'Esa plantilla no existe.',
+  otra_categoria: (x) => 'Esa plantilla no es de la misma categoría del recurso' + (x.categoria ? ' (' + x.categoria + ')' : '') + '.',
+  no_elegible: () => 'Esa plantilla no está disponible para este curso (no está aprobada o es de otra formación).',
+  repetida: (x) => 'Esa variante ya la usa ' + (x.usadaPor || 'otro recurso') + ' en esta unidad.',
+  en_proceso: () => 'El recurso se está generando: espere a que termine.',
+  en_cola: () => 'El recurso espera en la cola de regenerar: quítelo de la cola o espere.',
+  publicandose: () => 'El recurso se está publicando: espere a que termine.',
+  correccion_abierta: () => 'El recurso tiene una corrección pendiente del docente.',
+  guion_sin_plantilla: () => 'El guion de este recurso no indica una plantilla.'
+}
+const ESTADO_HTTP = { no_existe: 404, actividad_no_soportada: 400, categoria_no_cambiable: 400, plantilla_inexistente: 400, otra_categoria: 400, no_elegible: 400 } // el resto, 409
+const mensajeDe = (motivo, extra = {}) => (MENSAJES[motivo] || (() => 'No se pudo cambiar la variante.'))(extra)
+const ESTADOS_REGENERABLES = ['POR_REVISAR', 'GENERADO', 'ERROR']
+const mismaUnidad = (a, b) => (a ?? -1) === (b ?? -1)
+
+// Qué impide tocar hoy cada recurso (se lee ANTES de la transacción: son otras tablas): en proceso, en la cola, publicándose o con corrección abierta.
+async function bloqueosDe(propietarioId, proyectoId, codigos) {
+  const bloqueos = new Map()
+  const filas = new Map((await sinUsuario(Q.varRecursosDe, [propietarioId, proyectoId, codigos])).rows.map((f) => [f.codigo, f]))
+  let cola = new Set()
+  try { cola = new Set((await sinUsuario(Q.colaListar, [propietarioId, proyectoId])).rows.map((x) => x.codigo)) } catch { /* sin la tabla de la cola (migración pendiente) */ }
+  for (const c of codigos) {
+    const f = filas.get(c)
+    if (f && f.enProceso) bloqueos.set(c, 'en_proceso')
+    else if (cola.has(c)) bloqueos.set(c, 'en_cola')
+    else if (f && f.publicando) bloqueos.set(c, 'publicandose')
+    else if (await correcciones.bloqueaRegenerar(propietarioId, proyectoId, [c])) bloqueos.set(c, 'correccion_abierta')
+  }
+  return { bloqueos, filas }
+}
+
+export async function opcionesVariante({ propietarioId, proyectoId, codigo }) {
+  if (RE_ACTIVIDAD.test(codigo)) return falla(400, mensajeDe('actividad_no_soportada'), { motivo: 'actividad_no_soportada' })
+  const todas = (await sinUsuario(Q.asignConsultar, [propietarioId, proyectoId, null, null])).rows
+  const ex = todas.find((f) => f.codigo === codigo)
+  if (!ex) return falla(404, mensajeDe('no_existe'), { motivo: 'no_existe' })
+  const tipos = new Map((await sinUsuario(Q.categoriasListar)).rows.map((k) => [k.id, k.tipo]))
+  if (tipos.get(ex.categoria) !== 'recurso') return falla(400, mensajeDe('categoria_no_cambiable'), { motivo: 'categoria_no_cambiable' })
+  const formaciones = (await sinUsuario(Q.formacionesListar)).rows.filter((x) => x.categoria === ex.categoria).map((x) => x.formacion)
+  const pruebas = await modoPruebasPlantillas()
+  const vars = (await sinUsuario(Q.asignElegibles, [ex.categoria])).rows
+  const { lista, motivo } = elegibles(vars, ex.formacion, formaciones, true, pruebas)
+  const usadas = new Map() // plantilla → código que la tiene en esta unidad (solo las originales: las repetidas no bloquean)
+  for (const f of todas) if (f.plantilla && !f.repetida && f.categoria === ex.categoria && mismaUnidad(f.unidad, ex.unidad)) usadas.set(f.plantilla, f.codigo)
+  const { bloqueos } = await bloqueosDe(propietarioId, proyectoId, [codigo])
+  const bloqueo = bloqueos.get(codigo) || null
+  return { codigo: 200, cuerpo: {
+    codigo, categoria: ex.categoria, unidad: ex.unidad, formacion: ex.formacion, plantillaActual: ex.plantilla || null, ...(pruebas ? { modoPruebas: true } : {}),
+    ...(motivo ? { motivo } : {}), bloqueo: bloqueo ? { motivo: bloqueo, mensaje: mensajeDe(bloqueo) } : null,
+    opciones: lista.map((v) => ({ plantilla: v.nombre, formacion: v.formacion || null, actual: v.nombre === ex.plantilla, usadaPor: usadas.get(v.nombre) && usadas.get(v.nombre) !== codigo ? usadas.get(v.nombre) : null })) } }
+}
+
+// Aplica varios cambios {codigo, plantilla} de un mismo curso a la vez. Devuelve { resultados (en el orden pedido), regeneracion, pendientes } o { error: {codigo, cuerpo} }.
+// resultado: 'cambiada' | 'igual' | 'omitida' (+ motivo y mensaje). «pendientes»: cambiadas cuyo recurso aún no se generó (solo cambian; la hoja sigue con la variante anterior).
+export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedidos, pedidoPor = null, publicarFn }) {
+  const unicos = [...new Map(pedidos.map((p) => [p.codigo, p])).values()]
+  const codigos = unicos.map((p) => p.codigo)
+  const { bloqueos, filas } = await bloqueosDe(propietarioId, proyectoId, codigos)
+  const pruebas = await modoPruebasPlantillas()
+  const resultados = new Map()
+  const omitir = (codigo, motivo, extra = {}) => resultados.set(codigo, { codigo, resultado: 'omitida', motivo, mensaje: mensajeDe(motivo, extra), ...extra })
+  let cambios
+  try {
+    cambios = await conTransaccion(async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['asign:' + propietarioId + ':' + proyectoId])
+      const tipos = new Map((await c.query(Q.categoriasListar)).rows.map((k) => [k.id, k.tipo]))
+      const formDe = {}
+      for (const x of (await c.query(Q.formacionesListar)).rows) (formDe[x.categoria] ||= []).push(x.formacion)
+      const todas = (await c.query(Q.asignConsultar, [propietarioId, proyectoId, null, null])).rows
+      const ex = new Map(todas.map((f) => [f.codigo, f]))
+      const varsDe = new Map()
+      const cargar = async (cat) => { if (!varsDe.has(cat)) varsDe.set(cat, (await c.query(Q.asignElegibles, [cat])).rows); return varsDe.get(cat) }
+      const aceptados = new Map() // código → plantilla nueva
+      for (const p of unicos) {
+        const f = ex.get(p.codigo)
+        if (RE_ACTIVIDAD.test(p.codigo)) { omitir(p.codigo, 'actividad_no_soportada'); continue }
+        if (!f) { omitir(p.codigo, 'no_existe'); continue }
+        if (tipos.get(f.categoria) !== 'recurso') { omitir(p.codigo, 'categoria_no_cambiable'); continue }
+        const vars = await cargar(f.categoria)
+        if (!vars.some((v) => v.nombre === p.plantilla)) {
+          const existe = (await c.query(Q.subidaDueno, [p.plantilla])).rows.length > 0
+          omitir(p.codigo, existe ? 'otra_categoria' : 'plantilla_inexistente', { categoria: f.categoria, plantilla: p.plantilla }); continue
+        }
+        const { lista } = elegibles(vars, f.formacion, formDe[f.categoria] || [], true, pruebas)
+        if (!lista.some((v) => v.nombre === p.plantilla)) { omitir(p.codigo, 'no_elegible', { plantilla: p.plantilla }); continue }
+        if (f.estado === 'asignada' && f.plantilla === p.plantilla) { resultados.set(p.codigo, { codigo: p.codigo, resultado: 'igual', plantilla: p.plantilla }); continue }
+        if (bloqueos.has(p.codigo)) { omitir(p.codigo, bloqueos.get(p.codigo)); continue }
+        aceptados.set(p.codigo, p.plantilla)
+      }
+      // Estado final de cada unidad y categoría: ninguna variante en dos recursos originales (las repetidas no cuentan, como en la base). Si hay choque, el cambio
+      // que choca se descarta y se vuelve a calcular (un descarte puede liberar o provocar otro choque).
+      for (;;) {
+        const grupos = new Map()
+        for (const f of todas) {
+          const pl = aceptados.has(f.codigo) ? aceptados.get(f.codigo) : (f.repetida ? null : f.plantilla)
+          if (!pl) continue
+          const k = (f.unidad ?? -1) + '|' + f.categoria + '|' + pl
+          ;(grupos.get(k) || grupos.set(k, []).get(k)).push(f.codigo)
+        }
+        let hubo = false
+        for (const lista of grupos.values()) {
+          if (lista.length < 2) continue
+          const fijos = lista.filter((x) => !aceptados.has(x))
+          const nuevos = lista.filter((x) => aceptados.has(x))
+          for (const x of (fijos.length ? nuevos : nuevos.slice(1))) {
+            omitir(x, 'repetida', { usadaPor: fijos[0] || nuevos[0], plantilla: aceptados.get(x) })
+            aceptados.delete(x); hubo = true
+          }
+        }
+        if (!hubo) break
+      }
+      const lista = [...aceptados].map(([codigo, hasta]) => ({ codigo, desde: ex.get(codigo).plantilla || null, hasta }))
+      if (lista.length) {
+        // En dos pasos: la unicidad por unidad no es diferible, así que un intercambio exige liberar las variantes antes de asignarlas.
+        await c.query(Q.varLiberar, [propietarioId, proyectoId, lista.map((x) => x.codigo)])
+        for (const x of lista) await c.query(Q.varAsignar, [propietarioId, proyectoId, x.codigo, x.hasta])
+        for (const x of lista) if (filas.has(x.codigo)) await c.query(Q.varMarcar, [propietarioId, proyectoId, x.codigo, x.hasta])
+      }
+      return lista
+    })
+  } catch (e) {
+    if (e && e.code === '23505') return { error: falla(409, 'Otra petición cambió variantes a la vez; repita la acción.', { motivo: 'conflicto_concurrente' }) }
+    throw e
+  }
+  const regenerables = cambios.filter((x) => ESTADOS_REGENERABLES.includes((filas.get(x.codigo) || {}).estado)).map((x) => x.codigo)
+  const pendientes = cambios.filter((x) => !regenerables.includes(x.codigo)).map((x) => x.codigo)
+  let regeneracion = null
+  if (regenerables.length) {
+    const r = await lanzarH5p({ usuario, proyectoId, regenerar: regenerables, encolar: true, pedidoPor, ...(publicarFn ? { publicarFn } : {}) })
+    regeneracion = r.codigo === 202
+      ? { lanzada: true, codigos: regenerables, ...(r.cuerpo.encolado ? { encolado: true, en_cola: r.cuerpo.en_cola } : { trabajo_id: r.cuerpo.trabajo_id }) }
+      : { lanzada: false, codigos: regenerables, estado: r.codigo, error: r.cuerpo.error }
+  }
+  for (const x of cambios) resultados.set(x.codigo, { codigo: x.codigo, resultado: 'cambiada', desde: x.desde, hasta: x.hasta, regenerando: !!(regeneracion && regeneracion.lanzada && regenerables.includes(x.codigo)) })
+  return { resultados: codigos.map((c) => resultados.get(c)), regeneracion, pendientes }
+}
+
+export async function cambiarVariante({ usuario, propietarioId, proyectoId, codigo, plantilla, pedidoPor, publicarFn }) {
+  const r = await aplicarCambios({ usuario, propietarioId, proyectoId, pedidos: [{ codigo, plantilla }], pedidoPor, publicarFn })
+  if (r.error) return r.error
+  const x = r.resultados[0]
+  if (x.resultado === 'omitida') return falla(ESTADO_HTTP[x.motivo] || 409, x.mensaje, { motivo: x.motivo, ...(x.usadaPor ? { usadaPor: x.usadaPor } : {}) })
+  return { codigo: 200, cuerpo: { ok: true, ...x, pendiente: r.pendientes.includes(codigo), regeneracion: r.regeneracion } }
+}
+
+// ---- Variantes que indican los guiones de la unidad
+const RE_DOC = /\/document\/d\/([A-Za-z0-9_-]{10,100})/
+export const leerGuionGoogle = async (id) => guionEstructurado(bloquesDeHtml(await exportarDocHtml(id)))
+const normalizarCodigo = (t) => {
+  const m = /^U0*(\d+)(?:-T0*(\d+)-R0*(\d+)|-(PRES))$/.exec(String(t || '').trim())
+  return m ? (m[4] ? 'U' + m[1] + '-PRES' : 'U' + m[1] + '-T' + m[2] + '-R' + m[3]) : null
+}
+
+// «leerGuion(id)» (inyectable en las pruebas) devuelve lo que produce guionEstructurado: { presentacion, recursos[] } con la plantilla de cada uno.
+export async function usarVariantesDeGuiones({ usuario, propietarioId, proyectoId, unidad, pedidoPor, leerGuion = leerGuionGoogle, publicarFn }) {
+  const curso = await leerCurso(usuario, proyectoId)
+  if (curso.codigo) return curso
+  const archivos = ((((curso.datos || {}).guionesUnidad || {})[unidad] || {}).archivos) || []
+  const docs = []
+  for (const a of (Array.isArray(archivos) ? archivos : []).slice(0, 60)) {
+    const id = RE_DOC.exec(String((a && a.url) || ''))
+    if (id) docs.push({ id: id[1], nombre: String(a.nombre || '').slice(0, 200), tema: Number.parseInt(a.tema, 10) || null })
+  }
+  if (!docs.length) return falla(409, 'La unidad ' + unidad + ' no tiene guiones generados con enlace a un documento de Google.')
+  const delGuion = new Map() // código → plantilla que dice el guion (null = el guion no la indica)
+  const guiones = []
+  for (let i = 0; i < docs.length; i += 4) {
+    await Promise.all(docs.slice(i, i + 4).map(async (d) => {
+      try {
+        const est = (await leerGuion(d.id)) || {}
+        guiones.push({ nombre: d.nombre, tema: d.tema, leido: true, _est: est })
+      } catch (e) { guiones.push({ nombre: d.nombre, tema: d.tema, leido: false, motivo: (e && e.codigo) || 'error' }) }
+    }))
+  }
+  guiones.sort((a, b) => (a.tema ?? 0) - (b.tema ?? 0) || a.nombre.localeCompare(b.nombre))
+  for (const g of guiones) {
+    const est = g._est; delete g._est
+    if (!est) continue
+    for (const it of [est.presentacion, ...(est.recursos || [])].filter(Boolean)) {
+      const codigo = normalizarCodigo(it.id)
+      if (!codigo || !codigo.startsWith('U' + unidad + '-')) continue
+      const pl = typeof it.plantilla === 'string' && RE_PLANTILLA.test(it.plantilla) ? it.plantilla : null
+      if (!delGuion.has(codigo) || (!delGuion.get(codigo) && pl)) delGuion.set(codigo, pl)
+    }
+  }
+  if (!guiones.some((g) => g.leido)) return falla(502, 'No se pudo leer ningún guion de la unidad ' + unidad + ' (¿el documento es público?).', { guiones })
+  const pedidos = [...delGuion].filter(([, pl]) => pl).map(([codigo, plantilla]) => ({ codigo, plantilla }))
+  const sinPlantilla = [...delGuion].filter(([, pl]) => !pl).map(([codigo]) => ({ codigo, resultado: 'omitida', motivo: 'guion_sin_plantilla', mensaje: mensajeDe('guion_sin_plantilla') }))
+  let aplicado = { resultados: [], regeneracion: null, pendientes: [] }
+  if (pedidos.length) {
+    aplicado = await aplicarCambios({ usuario, propietarioId, proyectoId, pedidos, pedidoPor, publicarFn })
+    if (aplicado.error) return aplicado.error
+  }
+  const resultados = [...aplicado.resultados, ...sinPlantilla].sort((a, b) => a.codigo.localeCompare(b.codigo, undefined, { numeric: true }))
+  const cuenta = (x) => resultados.filter((r) => r.resultado === x).length
+  return { codigo: 200, cuerpo: { ok: true, unidad, guiones, resultados, resumen: { cambiadas: cuenta('cambiada'), iguales: cuenta('igual'), omitidas: cuenta('omitida') }, regeneracion: aplicado.regeneracion, pendientes: aplicado.pendientes } }
+}

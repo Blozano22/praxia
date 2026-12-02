@@ -100,7 +100,7 @@ function detalleUnidad(datos, numero, asignadas = []) {
 }
 
 // Valida que el curso sea de la persona y tenga carpeta; devuelve { datos, carpeta } o una falla.
-async function leerCurso(usuario, proyectoId) {
+export async function leerCurso(usuario, proyectoId) {
   // El curso se lee con la sesión de la persona: la política de filas (RLS) garantiza que sea suyo.
   const f = (await conUsuario(usuario, (cx) => cx.query(Q.pipeProyectoDatos, [usuario.id, proyectoId]))).rows[0]
   if (!f) return falla(404, 'No se encontró el curso.')
@@ -192,6 +192,10 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     const porCodigo = new Map(filasReg.map((f) => [f.codigo, f]))
     const invalidos = codigosReg.filter((c) => { const f = porCodigo.get(c); return !f || !(['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) || !f.plantilla })
     if (invalidos.length) return falla(409, 'No se pueden regenerar estos recursos (no existen en el curso, siguen pendientes o en proceso, o no tienen plantilla): ' + invalidos.join(', ') + '.', { invalidos })
+    // Variante cambiada (plantilla_pendiente): la hoja aún tiene la anterior, así que el ítem va COMPLETO y con la plantilla ({codigo, plantilla}): con otra plantilla cambia la estructura
+    // del contenido, no se puede regenerar por partes ni conservar contenido o imágenes. Vale también para lo que venía por partes o desde la cola.
+    const pendiente = new Map(filasReg.filter((f) => f.plantillaPendiente).map((f) => [f.codigo, f.plantillaPendiente]))
+    if (pendiente.size) itemsReg = itemsReg.map((x) => (pendiente.has(x.codigo) ? { codigo: x.codigo, partes: null, imagenes: null, plantilla: pendiente.get(x.codigo) } : x))
     const conImg = itemsReg.filter((x) => x.imagenes)
     if (conImg.length) {
       const vig = new Map((await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conImg.map((x) => x.codigo)])).rows.map((f) => [f.codigo, f]))
@@ -229,6 +233,7 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     const conPartes = itemsReg.filter((x) => x.partes).map((x) => x.codigo)
     const actuales = new Map(conPartes.length ? (await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conPartes])).rows.map((f) => [f.codigo, f]) : [])
     ordenReg = itemsReg.map((x) => {
+      if (x.plantilla) return { codigo: x.codigo, plantilla: x.plantilla }
       if (!x.partes) return x.codigo
       const f = actuales.get(x.codigo) || {}
       return { codigo: x.codigo, partes: x.partes, ...(x.imagenes ? { imagenes: x.imagenes } : {}),

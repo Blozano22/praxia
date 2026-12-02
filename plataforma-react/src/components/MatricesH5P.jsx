@@ -199,7 +199,7 @@ function Cronometro({ desde }) {
 
 // Unidades cuya lista de recursos H5P abrió la persona durante la sesión (la lista sale cerrada por defecto).
 const listasAbiertas = {}
-function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanzar, actualizar, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, puedePublicar, fase }) {
+function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, puedePublicar, fase }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -262,6 +262,11 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanza
         {fase === 1 && puede && actualizar && !matrizMal && ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(matriz.estado) && (
           <button type="button" className="mx4-q" disabled={ocupado || actualizando} onClick={async () => { setActualizando(true); try { await actualizar(unidad) } finally { setActualizando(false) } }} aria-label={'Actualizar las actividades asignadas de la Unidad ' + unidad} title="Asigna las actividades nuevas o corregidas de la estructura y las escribe en la matriz">
             {actualizando ? 'Actualizando actividades…' : 'Actualizar actividades asignadas'}
+          </button>
+        )}
+        {usarVariantes && !matrizMal && ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(matriz.estado) && (
+          <button type="button" className="mx4-q" disabled={ocupado || actualizando} onClick={async () => { setActualizando(true); try { await usarVariantes(unidad) } finally { setActualizando(false) } }} aria-label={'Usar las variantes de los guiones en la Unidad ' + unidad} title="Lee los guiones de la unidad y cambia la variante de los recursos donde el guion indica otra plantilla">
+            {actualizando ? 'Trabajando…' : 'Usar variantes de los guiones'}
           </button>
         )}
         {fase === 1 && puede && !matrizMal && ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(matriz.estado) && !confirmar && (
@@ -532,6 +537,29 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     setLanzando(false)
   }
 
+  // «Usar variantes de los guiones»: el servidor lee los guiones de la unidad y, donde indican una plantilla distinta a la asignada, la cambia (todos los cambios juntos);
+  // lo ya generado se regenera completo con la plantilla nueva. Responde por código: cambiada / igual / omitida + motivo.
+  const usarVariantesGuiones = async (n) => {
+    if (!(await confirmar({ titulo: '¿Usar las variantes de los guiones en la Unidad ' + n + '?', texto: 'Se leen los guiones de la unidad y, donde indican una plantilla distinta a la asignada, se cambia la variante.\nLos recursos ya generados se regenerarán completos con la plantilla nueva: se pierden las ediciones hechas a mano y volverán a «Por revisar».', tono: 'peligro', icono: IconoAviso, textoConfirmar: 'Usar variantes de los guiones' }))) return
+    setLanzando(true); setError(''); setAviso('')
+    try {
+      const r = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/variantes/desde-guiones', { unidad: n })
+      const res = (r && r.resultados) || []
+      const cambiadas = res.filter((x) => x.resultado === 'cambiada')
+      const omitidas = res.filter((x) => x.resultado === 'omitida' && x.motivo !== 'guion_sin_plantilla')
+      const g = r && r.regeneracion
+      let t = 'Unidad ' + n + ': ' + cambiadas.length + (cambiadas.length === 1 ? ' variante cambiada' : ' variantes cambiadas') + ' (' + cambiadas.map((x) => x.codigo + ' → ' + String(x.hasta).toUpperCase()).join(', ') + '), ' + ((r && r.resumen && r.resumen.iguales) || 0) + ' sin cambio'
+      if (omitidas.length) t += ', ' + omitidas.length + ' omitidas: ' + omitidas.slice(0, 6).map((x) => x.codigo + ' (' + x.mensaje + ')').join('; ') + (omitidas.length > 6 ? '; …' : '')
+      t += '.'
+      if (g && g.lanzada) { t += g.encolado ? ' Los ya generados quedaron en cola para regenerarse.' : ' Regenerando los ya generados con la plantilla nueva…'; if (!g.encolado) { setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]) } marcarRegenerando(g.codigos || [], !!g.encolado) }
+      else if (g) t += ' No se pudo lanzar la regeneración (' + (g.error || 'error') + '): use «Regenerar» en cada recurso.'
+      if (r && r.pendientes && r.pendientes.length) t += ' ' + r.pendientes.join(', ') + ' aún no se generaron: solo se cambió la variante.'
+      setAviso(t)
+      await cargar()
+    } catch (e) { setError(e.message || 'No se pudieron usar las variantes de los guiones de la unidad ' + n + '.') }
+    setLanzando(false)
+  }
+
   const lanzarH5p = useCallback(async (reintentar) => {
     setLanzando(true); setError(''); setAviso('')
     try {
@@ -763,7 +791,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           <h4 className="mx2-h mx3-h">Unidades</h4>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} puede={puede} ocupado={ocupado} lanzar={lanzar} actualizar={actualizarActividades} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} puede={puede} ocupado={ocupado} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} />
             ))}
           </div>
         </>
