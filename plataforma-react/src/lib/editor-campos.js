@@ -39,8 +39,12 @@
   var INTERNOS = /^(icono|id|codigo|variante|plantilla|nombre_plantilla|altura|nivel|imagen_url|url|enlace|color|colores)$/;
   var SEGUN_CONTENIDO = /^(encabezado|nombre|tipo)$/;
   var RE_ENLACE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|data:|mailto:)/i, RE_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(.*\))$/i;
+  // Textos del encabezado de la plantilla: claves de primer nivel (rótulo «INFOGRAFÍA», título, subtema, instrucción…). Siempre editables aunque tengan una sola palabra.
+  var ENCABEZADO = /^(titulo|subtitulo|subtema|kicker|tipo|tipo_recurso|encabezado|rotulo|instruccion|instrucciones|descripcion|intro)$/;
+  function esEncabezado(ruta) { return ENCABEZADO.test(ruta); }
   function esEditable(ruta, v) {
     var m = /([^.\[\]]+)(?:\[\d+\])*$/.exec(ruta), clave = m ? m[1] : '', t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (esEncabezado(ruta)) return /\p{L}/u.test(t) && !RE_ENLACE.test(t) && !RE_COLOR.test(t);
     if (t.length < 2 || /^np_[0-9]+$/.test(t) || INTERNOS.test(clave) || RE_ENLACE.test(t) || RE_COLOR.test(t)) return false;
     if (SEGUN_CONTENIDO.test(clave)) return t.split(' ').length >= 2 && /\p{L}{2}/u.test(t);   // valor cerrado («tipo»: «reto») no; texto del guion (≥2 palabras) sí
     return true;
@@ -311,7 +315,7 @@
     var visibles = coberturaDom();
     return est.hojas.map(function (h) {
       var mapeado = est.mapa.some(function (x) { return x.ruta === h.ruta && x.ok; });
-      return { ruta: h.ruta, etiqueta: etiqueta(h.ruta), seccion: h.ruta.split(/[.\[]/)[0], valor: leer(h.ruta), largo: palabras(h.valor) > 25, enPantalla: mapeado ? !!elementoDe(h.ruta) : !!visibles[h.ruta], mapeado: mapeado };
+      return { ruta: h.ruta, etiqueta: etiqueta(h.ruta), seccion: esEncabezado(h.ruta) ? 'Encabezado' : h.ruta.split(/[.\[]/)[0], valor: leer(h.ruta), largo: palabras(h.valor) > 25, enPantalla: mapeado ? !!elementoDe(h.ruta) : !!visibles[h.ruta], mapeado: mapeado };
     });
   }
   function coberturaDom() {                      // qué campos tienen un texto equivalente en algún lugar de la página (visible u oculto)

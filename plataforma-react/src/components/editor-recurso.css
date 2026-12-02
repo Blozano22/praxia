@@ -375,3 +375,15 @@
 .er-lado-cuerpo.er-lado-textos{padding:0;display:flex;flex-direction:column;overflow:hidden}
 .er-lado-textos .er-tx-cab{padding-left:14px}
 @media (max-width:640px){.er-tx-todo{height:44px}.er-ls-chev{width:36px;height:36px}.er-lado-sel button{padding:8px 14px}}
+
+/* Cabecera del panel del guion: compacta, texto en una línea y selectores apilados a la derecha */
+.er-lado:not(.min) .er-lado-cab{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-auto-flow:row;column-gap:10px;row-gap:4px;align-items:center;padding:8px 12px}
+.er-lado:not(.min) .er-lado-tt{grid-column:1;grid-row:1;min-width:0;display:block}
+.er-lado:not(.min) .er-lado-tt b,.er-lado:not(.min) .er-lado-tt span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er-lado:not(.min) .er-lado-sel{grid-column:2;grid-row:1;justify-self:end}
+.er-lado:not(.min) .er-guion-modo{grid-column:2;grid-row:2;justify-self:end}
+.er-lado:not(.min) .er-lado-cab .er-link{grid-column:1;grid-row:2;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.74rem}
+.er-lado:not(.min) .er-mini{grid-column:3;grid-row:1 / span 2}
+.er-lado:not(.min) .er-lado-sel button{padding:3px 10px;font-size:11.5px}
+.er-lado:not(.min) .er-guion-modo button{padding:2px 9px;font-size:11.5px}
+@media (max-width:640px){.er-lado:not(.min) .er-lado-sel button{padding:6px 12px}.er-lado:not(.min) .er-guion-modo button{padding:5px 10px}}

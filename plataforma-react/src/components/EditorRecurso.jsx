@@ -74,8 +74,8 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
 // con un botón rápido para aprobar cada uno y otro para aprobar todos los de una unidad. Solo lee `recursos` (ya vienen de la pantalla de Matrices y H5P).
 // Tema de un recurso: el que avisó n8n o, si falta, el del código («U1-T4-R6» → 4). 0 = sin tema.
 const temaDe = (r) => { if (r.tema != null && Number.isFinite(Number(r.tema))) return Number(r.tema); const m = /-T(\d+)-/i.exec(r.codigo || ''); return m ? Number(m[1]) : 0 }
-// El guion (Google Doc) se muestra incrustado en modo de solo lectura (/preview) para leerlo y compararlo con el recurso; si no es un Doc de Google no se incrusta.
-const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/preview') : '' }
+// El guion (Google Doc) se muestra incrustado en modo de solo lectura (/mobilebasic: HTML simple, se puede seleccionar y copiar; /preview no lo permitía) para leerlo y compararlo con el recurso; si no es un Doc de Google no se incrusta.
+const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/mobilebasic') : '' }
 const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
@@ -362,7 +362,7 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, li
       if (!m.has(k)) m.set(k, [])
       m.get(k).push(c)
     })
-    return [...m.entries()]
+    return [...m.entries()].sort((a, b) => (a[0] === 'Encabezado' ? -1 : 0) - (b[0] === 'Encabezado' ? -1 : 0)) // «Encabezado» siempre primero (el resto conserva su orden)
   }, [campos, q, conListas, listas])
   // Al agregar, quitar o mover elementos las tarjetas cambian de índice: se reubican las colapsadas de esa lista (y se sueltan las de listas anidadas, que cambian de ruta).
   const reindexar = (ruta, f) => setColapsadas((p) => {
