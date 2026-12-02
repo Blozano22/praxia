@@ -507,6 +507,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [activo, setActivo] = useState(!soloLectura)
   const [sucio, setSucio] = useState(false)
   const [msg, setMsg] = useState(null) // { tipo: 'ok' | 'bad' | 'warn', texto }
+  useEffect(() => { // los avisos de éxito (flotantes) se cierran solos; los de alerta o error se quedan hasta cerrarlos
+    if (!msg || msg.tipo !== 'ok') return undefined
+    const t = setTimeout(() => setMsg((m) => (m === msg ? null : m)), 8000)
+    return () => clearTimeout(t)
+  }, [msg])
   const [ocupado, setOcupado] = useState('')
   const [navAbierta, setNavAbierta] = useState(() => typeof window === 'undefined' || window.innerWidth > 860) // en pantallas angostas la lista de recursos se abre a demanda
   const [parte, setParte] = useState('recurso') // parte abierta: recurso | actividad | bibliografia
@@ -936,11 +941,27 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
         {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} />}
         <div className="er-main">
-        {msg && <p className={'er-msg ' + msg.tipo} role="status"><i className="er-msg-ic" aria-hidden="true">{msg.tipo === 'ok' ? '✓' : msg.tipo === 'bad' ? '!' : '!'}</i><span>{msg.texto}</span></p>}
-        {publicandoAhora && <p className="er-msg info" role="status"><i className="er-gira" aria-hidden="true" /><span>Publicando en Drive. Este aviso se quita solo cuando n8n termina; puede seguir revisando otros recursos mientras tanto.</span></p>}
-        {bloqueado && estado === 'listo' && <p className="er-msg info" role="status"><span>{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'Está en la cola para regenerar' : 'Se está regenerando'}: la edición está desactivada hasta que termine.</span></p>}
-        {hayNueva && <p className="er-msg warn" role="status"><span>Hay una versión nueva de este recurso. </span><button type="button" className="er-b" onClick={cargarNueva}>Cargar la versión nueva</button>{sucio && <span> (se perderán los cambios sin guardar; si guarda, pisará la versión nueva)</span>}</p>}
-        {ocupado === 'h5p' && <p className="er-msg info" role="status"><i className="er-gira" aria-hidden="true" /><span>Armando el H5P con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</span></p>}
+        <div className="er-toasts">
+          {msg && (
+            <div className={'er-toast ' + msg.tipo} role={msg.tipo === 'bad' ? 'alert' : 'status'}>
+              <i className="er-toast-ic" aria-hidden="true">{msg.tipo === 'ok'
+                ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7v6M12 17h.01" /></svg>}</i>
+              <p className="er-toast-tx">{msg.texto}</p>
+              <button type="button" className="er-toast-x" aria-label="Cerrar aviso" onClick={() => setMsg(null)}>×</button>
+            </div>
+          )}
+          {publicandoAhora && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Publicando en Drive. Este aviso se quita solo cuando n8n termina; puede seguir revisando otros recursos mientras tanto.</p></div>}
+          {bloqueado && estado === 'listo' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'Está en la cola para regenerar' : 'Se está regenerando'}: la edición está desactivada hasta que termine.</p></div>}
+          {hayNueva && (
+            <div className="er-toast warn" role="status">
+              <i className="er-toast-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7v6M12 17h.01" /></svg></i>
+              <div className="er-toast-tx"><b>Hay una versión nueva de este recurso.</b>{sucio && <span> Se perderán los cambios sin guardar; si guarda, pisará la versión nueva.</span>}
+                <div className="er-toast-acc"><button type="button" className="er-b" onClick={cargarNueva}>Cargar la versión nueva</button></div></div>
+            </div>
+          )}
+          {ocupado === 'h5p' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Armando el H5P con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</p></div>}
+        </div>
 
         {propietario && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
         {actual.alertaActividad && (() => {

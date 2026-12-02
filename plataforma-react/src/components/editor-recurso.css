@@ -110,6 +110,25 @@
 }
 @media (prefers-reduced-motion:reduce){.er-gira{animation:none}}
 
+/* Avisos flotantes (mismo lenguaje que AvisoVersion): abajo a la derecha, sobre la barra de estado, sin mover el contenido */
+.er-toasts{position:fixed;right:18px;bottom:58px;z-index:1010;width:min(400px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.er-toast{position:relative;pointer-events:auto;display:flex;align-items:flex-start;gap:12px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 18px;box-shadow:0 14px 34px rgba(19,35,91,.22);overflow:hidden;animation:er-toast-entra .28s ease-out}
+.er-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#2a448f}
+.er-toast-ic{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e8eefb;color:#2a448f}
+.er-toast-ic svg{width:17px;height:17px}
+.er-toast-tx{flex:1;min-width:0;margin:0;font-size:.88rem;line-height:1.4;font-weight:600;color:var(--ink)}
+.er-toast-tx span{font-weight:500;color:var(--muted)}
+.er-toast-acc{margin-top:10px}
+.er-toast-x{flex:none;border:0;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1;width:28px;height:28px;border-radius:8px;cursor:pointer}
+.er-toast-x:hover{background:#eef1f7;color:var(--ink)}
+.er-toast-x:focus-visible,.er-toast .er-b:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.er-toast.ok::before{background:#145c3b}.er-toast.ok .er-toast-ic{background:#e4f5ec;color:#145c3b}
+.er-toast.warn::before{background:#e0a100}.er-toast.warn .er-toast-ic{background:#fff4d6;color:#8a5d00}
+.er-toast.bad::before{background:#c43b32}.er-toast.bad .er-toast-ic{background:#fdeceb;color:#c43b32}
+@keyframes er-toast-entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.er-toast{animation:none}}
+@media (max-width:600px){.er-toasts{left:12px;right:12px;bottom:52px;width:auto}.er-toast .er-b{min-height:44px}}
+
 .er-b.ok{background:var(--brand);border-color:var(--brand);color:#fff}.er-b.ok:disabled{opacity:.45}
 
 /* ---------- El editor como página completa, con la lista de recursos a la izquierda ---------- */
