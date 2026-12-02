@@ -41,9 +41,13 @@
   var RE_ENLACE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|data:|mailto:)/i, RE_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(.*\))$/i;
   // Textos del encabezado de la plantilla: claves de primer nivel (rótulo «INFOGRAFÍA», título, subtema, instrucción…). Siempre editables aunque tengan una sola palabra.
   var ENCABEZADO = /^(titulo|subtitulo|subtema|kicker|tipo|tipo_recurso|encabezado|rotulo|instruccion|instrucciones|indicacion|descripcion|intro|unidad)$/;
+  // Claves que no son texto aunque estén vacías (misma regla de imágenes/enlaces/colores de las listas): URL, src, imagen, color, href…
+  var RE_CLAVE_NO_TEXTO = /(^|_)(url|src|imagen|image|href|link|enlace|color|colores|fondo|icono|id|codigo)$|(Url|Src|Href|Color)$/i;
   function esEncabezado(ruta) { return ENCABEZADO.test(ruta); }
   function esEditable(ruta, v) {
     var m = /([^.\[\]]+)(?:\[\d+\])*$/.exec(ruta), clave = m ? m[1] : '', t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    // Vacío: es un texto que se dejó en blanco solo si la ruta es de texto (no URL/imagen/enlace/color/id/valor cerrado); así sigue en el panel para volver a escribirlo.
+    if (t === '') return !INTERNOS.test(clave) && !RE_CLAVE_NO_TEXTO.test(clave) && !/(^|\.)meta(\.|\[|$)/.test(ruta) && (esEncabezado(ruta) ? clave !== 'tipo' : !SEGUN_CONTENIDO.test(clave));
     if (esEncabezado(ruta)) return /\p{L}/u.test(t) && !RE_ENLACE.test(t) && !RE_COLOR.test(t);
     if (t.length < 2 || /^np_[0-9]+$/.test(t) || INTERNOS.test(clave) || RE_ENLACE.test(t) || RE_COLOR.test(t)) return false;
     if (SEGUN_CONTENIDO.test(clave)) return t.split(' ').length >= 2 && /\p{L}{2}/u.test(t);   // valor cerrado («tipo»: «reto») no; texto del guion (≥2 palabras) sí
@@ -95,7 +99,7 @@
   function marcar(contenido) {
     var rutas = [];
     function ir(v, ruta) {
-      if (typeof v === 'string') { if (esEditable(ruta, v)) { rutas.push(ruta); return centinela(rutas.length - 1) + v; } return v; }
+      if (typeof v === 'string') { if (v.trim() !== '' && esEditable(ruta, v)) { rutas.push(ruta); return centinela(rutas.length - 1) + v; } return v; }
       if (Array.isArray(v)) return v.map(function (x, i) { return ir(x, ruta + '[' + i + ']'); });
       if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = ir(v[k], ruta ? ruta + '.' + k : k); }); return o; }
       return v;
@@ -174,6 +178,7 @@
       var texto = String(nuevo).split(/\n{2,}/).join(' ');
       if (en.attr) { en.el.setAttribute(en.attr, texto); return true; }
       var t = en.nd.nodeValue, i = t.indexOf(anterior);
+      if (anterior === '' && norm(t) !== '') return false;   // campo que estaba vacío: solo se parcha un nodo vacío; si no, se repinta
       if (i < 0) { if (norm(t) !== norm(anterior)) return false; en.nd.nodeValue = texto; return true; }
       en.nd.nodeValue = t.slice(0, i) + texto + t.slice(i + anterior.length);
       var delta = texto.length - anterior.length;
@@ -291,7 +296,7 @@
     if (typeof anterior !== 'string' || !poner(ruta, valor)) return false;
     var ents = est.mapa.filter(function (x) { return x.ruta === ruta; }), parchado = false;
     if (ents.length) { est.mapa.forEach(enlazar); parchado = ents.every(function (x) { return x.ok && parcharEntrada(x, anterior, valor); }); }
-    if (!parchado && elemento && !ents.length) parchado = parchar(elemento, anterior, valor);
+    if (!parchado && elemento && !ents.length && anterior !== '') parchado = parchar(elemento, anterior, valor);
     var tag = document.getElementById('contenido'); if (tag) { try { tag.textContent = JSON.stringify(est.contenido); } catch (e) { /* sin etiqueta de contenido */ } }
     indexar();
     emitir({ tipo: 'campo', ruta: ruta, valor: valor, anterior: anterior, parchado: parchado, ambiguo: !!ambiguo });

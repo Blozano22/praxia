@@ -364,6 +364,11 @@
 .er-tx-ver{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid #c3ccdc;border-radius:8px;background:#fff;color:var(--nav);cursor:pointer}
 .er-tx-ver:hover:not(:disabled){background:#f3f6fb;border-color:var(--nav)}
 .er-tx-ver:disabled{opacity:.4;cursor:not-allowed}
+.er-tx-vacio{flex:none;font-size:.72rem;font-style:italic;color:#6b7280}
+.er-tx-vaciar{opacity:0;color:#6b7280}
+.er-tx-vaciar:hover:not(:disabled){color:#b91c1c;border-color:#b91c1c;background:#fef2f2}
+.er-tx-campo:hover .er-tx-vaciar,.er-tx-campo.foco .er-tx-vaciar,.er-tx-vaciar:focus-visible{opacity:1}
+@media (hover:none){.er-tx-vaciar{opacity:1}}
 .er-tx-campo textarea{display:block;width:100%;box-sizing:border-box;resize:none;padding:8px 10px;border:1.5px solid #d3dae8;border-radius:10px;font:inherit;font-size:.86rem;line-height:1.4;color:#1f2937;background:#fff;overflow-y:auto}
 .er-tx-campo textarea:disabled{background:#f3f5f9;color:#4b5563;cursor:not-allowed}
 .er-tx-cnt{display:block;margin-top:3px;font-size:.7rem;color:#6b7280}
