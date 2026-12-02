@@ -74,8 +74,9 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
 // con un botón rápido para aprobar cada uno y otro para aprobar todos los de una unidad. Solo lee `recursos` (ya vienen de la pantalla de Matrices y H5P).
 // Tema de un recurso: el que avisó n8n o, si falta, el del código («U1-T4-R6» → 4). 0 = sin tema.
 const temaDe = (r) => { if (r.tema != null && Number.isFinite(Number(r.tema))) return Number(r.tema); const m = /-T(\d+)-/i.exec(r.codigo || ''); return m ? Number(m[1]) : 0 }
-// El guion (Google Doc) se muestra incrustado en modo de solo lectura (/mobilebasic: HTML simple, se puede seleccionar y copiar; /preview no lo permitía) para leerlo y compararlo con el recurso; si no es un Doc de Google no se incrusta.
-const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/mobilebasic') : '' }
+// El guion (Google Doc) se muestra incrustado para leerlo y compararlo con el recurso; si no es un Doc de Google no se incrusta.
+// Solo lectura = /view?rm=minimal: el editor de Google en modo «Ver» (se puede seleccionar, copiar y buscar con Ctrl+F, sin editar). /preview no dejaba copiar y /mobilebasic perdía el formato y la búsqueda.
+const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/view?rm=minimal') : '' }
 const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
