@@ -80,13 +80,16 @@ const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
 
-function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onAprobar }) {
+function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, antesDeLanzar }) {
   const [filtro, setFiltro] = useState(() => (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
   const [ocupados, setOcupados] = useState({}) // id → true mientras se aprueba
   const [unidadBusy, setUnidadBusy] = useState(null)
   const [aviso, setAviso] = useState(null) // { tipo, texto }
+  const [modoSel, setModoSel] = useState(false)
+  const [sel, setSel] = useState(() => new Set()) // ids marcados para regenerar
+  const [enviando, setEnviando] = useState(false)
   const conteo = useMemo(() => {
     const c = { total: recursos.length, revisar: 0, generando: 0, generados: 0, errores: 0, pendientes: 0, enCola: 0 }
     recursos.forEach((r) => {
@@ -107,6 +110,29 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
     return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([u, mt]) => [u, [...mt.entries()].sort((a, b) => a[0] - b[0]).map(([t, l]) => [t, l.sort(orden)])])
   }, [recursos, filtro]) // eslint-disable-line react-hooks/exhaustive-deps
   const aprobable = (r) => puedePublicar && onAprobar && !r.correccion && r.conContenido && !r.publicando && !r.enCola && (r.estado === 'POR_REVISAR' || r.estado === 'ERROR')
+
+  // Misma regla que el botón «Regenerar» individual: con plantilla, no publicándose ni en cola, ya generado (o sin avisos), sin regeneración en cola ni corrección abierta.
+  const regenerable = (r) => !!onRegenerarVarios && !!r.plantilla && !r.publicando && !r.enCola && !r.enColaRegenerar && r.estado !== 'EN_PROCESO' && r.estado !== 'PENDIENTE' && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || !!r.sinRespuesta) && !(r.correccion && r.correccion.estado === 'abierta')
+  const alternar = (ids, poner) => setSel((s0) => { const n = new Set(s0); ids.forEach((i) => (poner ? n.add(i) : n.delete(i))); return n })
+  const salirSel = () => { setModoSel(false); setSel(new Set()) }
+  const casillaGrupo = (lista, etiqueta) => {
+    const ids = lista.filter(regenerable).map((r) => r.id)
+    if (!ids.length) return null
+    const n = ids.filter((i) => sel.has(i)).length
+    return <input type="checkbox" className="er-sel-ck" aria-label={'Marcar todos los regenerables de ' + etiqueta} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }} onChange={(e) => alternar(ids, e.target.checked)} />
+  }
+  const regenerarSel = async () => {
+    const lista = recursos.filter((r) => sel.has(r.id) && regenerable(r))
+    if (!lista.length) return
+    if (sucio && lista.some((r) => r.id === actualId) && antesDeLanzar && !(await antesDeLanzar('regenerar'))) return
+    const n = lista.length
+    if (!(await confirmar({ titulo: '¿Regenerar ' + n + (n === 1 ? ' recurso?' : ' recursos?'), texto: 'Se regenerarán ' + n + (n === 1 ? ' recurso' : ' recursos') + ' con su actividad y su bibliografía (si la tienen).\nSe perderán las ediciones hechas a mano; cada archivo .h5p publicado se reemplazará solo cuando usted vuelva a aprobarlo.', tono: 'peligro', textoConfirmar: 'Regenerar' }))) return
+    setEnviando(true); setAviso(null)
+    try { const r = await onRegenerarVarios(lista.map((x) => x.codigo || x.id)); if (r !== false) salirSel() }
+    catch (e) { setAviso({ tipo: 'bad', texto: e.message || 'No se pudo regenerar.' }) }
+    setEnviando(false)
+  }
+  const nSel = recursos.filter((r) => sel.has(r.id) && regenerable(r)).length
 
   const aprobarUno = async (r) => {
     if (sucio && r.id === actualId) { setAviso({ tipo: 'warn', texto: 'Guarde o descarte los cambios del recurso abierto antes de aprobarlo.' }); return }
@@ -141,6 +167,11 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
       {dialogo}
       <div className="er-nav-cab">
         <b>Recursos del curso</b>
+        {onRegenerarVarios && !modoSel && (
+          <button type="button" className="er-sel-tog" onClick={() => setModoSel(true)} title="Seleccionar recursos para regenerarlos" aria-label="Seleccionar para regenerar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>Seleccionar
+          </button>
+        )}
         <span>{conteo.revisar > 0 ? conteo.revisar + (conteo.revisar === 1 ? ' por revisar' : ' por revisar') : 'Nada por revisar'} · {conteo.generando} generándose{conteo.enCola > 0 ? ' · ' + conteo.enCola + ' en cola' : ''} · {conteo.generados} publicados</span>
       </div>
       <div className="er-nav-filtros" role="tablist" aria-label="Filtrar">
@@ -161,6 +192,7 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                   <b>{u === 0 ? 'Sin unidad' : 'Unidad ' + u}</b>
                   <span>{lista.length}</span>
                 </button>
+                {modoSel && casillaGrupo(lista, u === 0 ? 'Sin unidad' : 'la unidad ' + u)}
                 {puedePublicar && nRev > 0 && (
                   <button type="button" className="er-un-ok" disabled={unidadBusy !== null} onClick={() => aprobarUnidad(u, lista)} title={'Aprobar y publicar los ' + nRev + ' recursos por revisar de esta unidad'}>
                     {unidadBusy === u ? <><i className="er-gira" aria-hidden="true" />Aprobando…</> : <>Aprobar la unidad <em>{nRev}</em></>}
@@ -173,10 +205,13 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                 const nRevT = sub.filter((x) => x.estado === 'POR_REVISAR').length
                 return (
                 <div key={kT} className="er-tm">
+                  <div className="er-tm-fila">
                   <button type="button" className="er-tm-t" aria-expanded={!cT} onClick={() => setCerradas((c) => ({ ...c, [kT]: !c[kT] }))}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cT ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
                     <b>{t === 0 ? 'Sin tema' : 'Tema ' + t}</b><span>{sub.length}</span>{nRevT > 0 && <em>{nRevT} por revisar</em>}
                   </button>
+                  {modoSel && casillaGrupo(sub, t === 0 ? 'Sin tema' : 'el tema ' + t)}
+                  </div>
                   {!cT && (
                 <ul>
                   {sub.map((r) => {
@@ -186,6 +221,7 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                     const k = cr ? 'en' : sin ? 'er' : pub || r.estado === 'EN_PROCESO' ? 'en' : r.estado === 'POR_REVISAR' ? 'prev' : r.estado === 'GENERADO' ? 'ok' : r.estado === 'ERROR' ? 'er' : 'pe'
                     return (
                       <li key={r.id} className={'er-rec ' + k + (r.id === actualId ? ' on' : '')}>
+                        {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!regenerable(r) || enviando} checked={sel.has(r.id) && regenerable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={regenerable(r) ? undefined : 'No se puede regenerar ahora (en proceso, en cola, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId ? 'true' : undefined} onClick={() => onElegir(r)}>
                           <span className={'er-rec-ic ' + k} aria-hidden="true">{cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span>
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && 'Con actividad', r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
@@ -208,6 +244,13 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
           )
         })}
       </div>
+      {onRegenerarVarios && modoSel && (
+        <div className="er-sel-barra" role="group" aria-label="Regenerar recursos seleccionados">
+          <button type="button" className="er-sel-b pel" disabled={nSel === 0 || enviando} onClick={regenerarSel}>{enviando ? <><i className="er-gira" aria-hidden="true" />Enviando…</> : <span>Regenerar seleccionados ({nSel})</span>}</button>
+          <button type="button" className="er-sel-b" disabled={sel.size === 0 || enviando} onClick={() => setSel(new Set())} aria-label="Quitar selección" title="Quitar selección">Quitar</button>
+          <button type="button" className="er-sel-b" disabled={enviando} onClick={salirSel}>Listo</button>
+        </div>
+      )}
       <p className="er-nav-pie">{conteo.pendientes > 0 ? conteo.pendientes + (conteo.pendientes === 1 ? ' recurso espera' : ' recursos esperan') + ' su generación.' : 'Todos los recursos ya se generaron.'}</p>
     </nav>
   )
@@ -488,7 +531,7 @@ function MenuAcciones({ items }) {
   )
 }
 
-export default function EditorRecurso({ proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
+export default function EditorRecurso({ proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmar, dialogo] = useConfirmar()
   const [veGestion, setVeGestion] = useState(false) // quien ve «Plantillas HTML» abre la plantilla ahí; el resto, la vista pública
   const [puedeGenerar, setPuedeGenerar] = useState(false) // permiso recursos.generar: regenerar y generar lo que falta lo exigen en el servidor
@@ -861,6 +904,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo regenerar el recurso.' }) }
     finally { setOcupado('') }
   }
+  const regenerarVarios = async (codigos) => {
+    const r = await onRegenerarVarios(codigos)
+    setMsg({ tipo: r && r.encolado ? 'warn' : 'ok', texto: r && r.encolado ? codigos.length + ' quedaron en cola para regenerar: empiezan apenas termine la corrida en curso.' : 'Regenerando ' + codigos.length + ' recursos… aparecerán como «Por revisar».' })
+    return true
+  }
   const puedePedirCorr = !!propietario && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
@@ -939,7 +987,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} antesDeLanzar={antesDeLanzar} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (

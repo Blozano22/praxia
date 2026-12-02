@@ -401,6 +401,15 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     cargar()
     return true
   }
+  // Regenerar varios recursos elegidos en el editor: un solo envío; si hay corrida en curso el servidor los encola.
+  const regenerarVarios = async (codigos) => {
+    const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: codigos })
+    if (resp && resp.encolado) setAviso(codigos.length + ' recursos quedaron en cola para regenerar: empiezan apenas termine la corrida en curso.')
+    else { setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]); setAviso('Regenerando ' + codigos.length + ' recursos… aparecerán como «Por revisar» cuando n8n termine.') }
+    marcarRegenerando(codigos, !!(resp && resp.encolado))
+    cargar()
+    return { encolado: !!(resp && resp.encolado) }
+  }
   // Regenerar todo el curso: manda los códigos desactualizados; n8n omite lo que pase de su máximo por corrida y Praxia restaura esos (AvisoTope avisa cuántos quedan).
   const regenerarDesactualizados = async () => {
     const x = d && d.desactualizados
@@ -753,7 +762,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           </div>
         </>
       )}
-      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} parteInicial={parteEd} onParte={setParteEd} onElegir={(r) => { setParteEd('recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
+      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} parteInicial={parteEd} onParte={setParteEd} onElegir={(r) => { setParteEd('recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
     </div>
   )
 }

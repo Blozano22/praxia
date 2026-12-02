@@ -124,6 +124,7 @@
 .er-toast-x:focus-visible,.er-toast .er-b:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .er-toast.ok::before{background:#145c3b}.er-toast.ok .er-toast-ic{background:#e4f5ec;color:#145c3b}
 .er-toast.warn::before{background:#e0a100}.er-toast.warn .er-toast-ic{background:#fff4d6;color:#8a5d00}
+.er-toast.info::before{background:#2a6fd0}.er-toast.info .er-toast-ic{background:#e3eefc;color:#2a6fd0}
 .er-toast.bad::before{background:#c43b32}.er-toast.bad .er-toast-ic{background:#fdeceb;color:#c43b32}
 @keyframes er-toast-entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.er-toast{animation:none}}
@@ -406,3 +407,22 @@
 .er-lado:not(.min) .er-lado-sel button{padding:3px 10px;font-size:11.5px}
 .er-lado:not(.min) .er-guion-modo button{padding:2px 9px;font-size:11.5px}
 @media (max-width:640px){.er-lado:not(.min) .er-lado-sel button{padding:6px 12px}.er-lado:not(.min) .er-guion-modo button{padding:5px 10px}}
+
+/* Selección múltiple para regenerar */
+.er-nav-cab{position:relative}.er-nav-cab b{padding-right:104px}
+.er-sel-tog{position:absolute;top:10px;right:12px;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1.5px solid #d3dae8;border-radius:99px;background:#fff;color:var(--nav);font:inherit;font-weight:700;font-size:.74rem;cursor:pointer}
+.er-sel-tog:hover{background:#f3f6fb}.er-sel-tog:focus-visible{outline:3px solid #2a448f;outline-offset:2px}
+.er-sel-barra{flex:none;display:flex;gap:6px;padding:8px 12px;background:#fff;border-top:1px solid #dde3ec;box-shadow:0 -6px 14px rgba(19,35,91,.08)}
+.er-sel-b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:34px;padding:0 10px;border:1.5px solid #cfd7e6;border-radius:9px;background:#fff;color:var(--nav);font:inherit;font-weight:800;font-size:.76rem;white-space:nowrap;cursor:pointer}
+.er-sel-b span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.er-sel-b.pel{flex:1 1 auto}
+.er-sel-b:hover:not(:disabled){background:#f3f6fb}.er-sel-b:disabled{opacity:.55;cursor:not-allowed}
+.er-sel-b.pel{background:var(--brand);border-color:var(--brand);color:#fff}.er-sel-b.pel:hover:not(:disabled){background:#0c7d6b}
+.er-sel-b .er-gira{border-color:rgba(255,255,255,.35);border-top-color:#fff}
+.er-sel-ck{width:20px;height:20px;margin:0;accent-color:var(--brand);cursor:pointer;flex:none}
+.er-sel-ck:disabled{cursor:not-allowed;opacity:.4}
+.er-sel-ck:focus-visible,.er-sel-b:focus-visible{outline:3px solid #2a448f;outline-offset:2px}
+.er-sel-fila{flex:none;display:grid;place-items:center;min-width:34px;padding-left:6px;cursor:pointer}
+.er-tm-fila{display:flex;align-items:center;padding-right:12px}.er-tm-fila .er-tm-t{flex:1;min-width:0}
+.er-un-cab .er-sel-ck{margin-left:auto}
+@media (max-width:640px){.er-sel-b{min-height:42px}.er-sel-tog{height:36px}.er-nav-cab b{padding-right:120px}.er-sel-ck{width:24px;height:24px}.er-sel-fila{min-width:42px}}
