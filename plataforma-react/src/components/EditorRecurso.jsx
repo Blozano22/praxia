@@ -578,6 +578,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [partesDisp, setPartesDisp] = useState(['recurso'])
   // partes: por cada una { contenido, esqueleto, titulo }; sucias: las partes con cambios sin guardar
   const ref = useRef({ partes: {}, parte: 'recurso', formacion: null, activo: !soloLectura, sucias: new Set() })
+  // Plantilla de la pestaña abierta (para «Abrir la plantilla usada»): la del recurso o la de su actividad / bibliografía.
+  const plantillaVista = parte === 'recurso' ? actual.plantilla : ((ref.current.partes || {})[parte] || {}).plantilla || null
   const marco = useRef(null)
   const [campos, setCampos] = useState([]) // lista de textos de la parte activa (la envía el iframe)
   const [textosAbierto, setTextosAbierto] = useState(() => { try { return localStorage.getItem(CLAVE_TEXTOS) === '1' } catch { return false } })
@@ -642,7 +644,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         if (!r.ok) throw new Error('No se encontró la plantilla ' + c.plantilla.toUpperCase() + '.')
         const esqueleto = await r.text()
         if (!vivo) return
-        const partes = { recurso: { contenido: c.contenido, esqueleto, titulo: (c.contenido && c.contenido.titulo) || c.titulo } }
+        const partes = { recurso: { plantilla: c.plantilla, contenido: c.contenido, esqueleto, titulo: (c.contenido && c.contenido.titulo) || c.titulo } }
         const faltan = []
         for (const k of ['actividad', 'bibliografia']) {
           const x = c[k]
@@ -650,7 +652,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           try {
             const rp = await fetch(RUTA_API.replace(/\/api$/, '') + '/plantillas-html/' + encodeURIComponent(x.plantilla) + '.html')
             if (!rp.ok) throw new Error('sin plantilla')
-            partes[k] = { contenido: x.contenido, imagenUrl: typeof x.imagen_url === 'string' ? x.imagen_url : (x.contenido && x.contenido.imagen_url) || '', esqueleto: await rp.text(), titulo: (x.contenido && x.contenido.titulo) || c.titulo }
+            partes[k] = { plantilla: x.plantilla, contenido: x.contenido, imagenUrl: typeof x.imagen_url === 'string' ? x.imagen_url : (x.contenido && x.contenido.imagen_url) || '', esqueleto: await rp.text(), titulo: (x.contenido && x.contenido.titulo) || c.titulo }
           } catch { faltan.push(k === 'actividad' ? 'la actividad' : 'la bibliografía') }
         }
         if (!vivo) return
@@ -1021,7 +1023,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 puedePublicar && puedeGenerar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
                 puedePublicar && puedeGenerar && onActualizar && !soloLectura && /-(PRES|T\d+-R\d+)$/.test(actual.codigo || '') && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'var', texto: 'Cambiar variante', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto(true), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante de plantilla de la misma categoría y regenerar el recurso completo con ella' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
-                actual.plantilla && { k: 'plant', texto: 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => { const v = String(actual.plantilla).toLowerCase(); const m = v.match(/^([a-z]-\d+)/i); window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(actual.plantilla), '_blank', 'noopener') }, titulo: 'Abre en otra pestaña la variante con la que se generó este recurso' },
+                plantillaVista && { k: 'plant', texto: parte === 'actividad' ? 'Abrir la plantilla de la actividad' : parte === 'bibliografia' ? 'Abrir la plantilla de la bibliografía' : 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => {
+                  // La plantilla de la pestaña abierta (recurso, actividad o bibliografía). Categoría: en el recurso «g-08» del nombre; en actividad y bibliografía, el nombre sin la versión («act-g-01-v02» → «ACT-G-01»).
+                  const v = String(plantillaVista).toLowerCase(); const m = parte === 'recurso' ? v.match(/^([a-z]-\d+)/i) : v.match(/^(.+?)-v\d+$/i)
+                  window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(plantillaVista), '_blank', 'noopener')
+                }, titulo: 'Abre en otra pestaña la variante con la que se generó ' + (parte === 'actividad' ? 'esta actividad' : parte === 'bibliografia' ? 'esta bibliografía' : 'este recurso') },
                 { k: 'h5p', texto: ocupado === 'h5p' ? 'Armando el H5P…' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: descargar, deshab: !!ocupado }
               ].filter(Boolean)} />
             </div>
