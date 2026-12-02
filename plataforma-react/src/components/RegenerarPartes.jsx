@@ -130,7 +130,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
           <fieldset className="rg-grupo rg-partes">
             <legend className="rg-sr">Partes</legend>
             <label className="rg-ck"><input type="checkbox" checked={partes.recurso} onChange={marca('recurso')} /><span>Texto del recurso</span></label>
-            {partes.recurso && <small className="rg-nota">Regenerar el texto crea el contenido de nuevo: también se rehacen todas sus imágenes.</small>}
+            {partes.recurso && <small className="rg-nota">Se conservan las imágenes actuales; solo se generan las que falten (por ejemplo, campos nuevos de la plantilla).</small>}
             <label className="rg-ck"><input type="checkbox" checked={partes.imagenes} onChange={marca('imagenes')} /><span>Imágenes</span></label>
             {partes.imagenes && (
               <div className="rg-sub">
