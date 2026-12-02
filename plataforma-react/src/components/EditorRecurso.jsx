@@ -449,8 +449,13 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, li
       <div className="er-tx-lista">
         {n === 0 && <p className="er-vacio">Todavía no hay textos para mostrar.</p>}
         {n > 0 && grupos.length === 0 && <p className="er-vacio">Ningún texto coincide con la búsqueda.</p>}
+        {activo && grupos.filter(([sec]) => sec === 'Encabezado').map(([sec, lista]) => seccion(sec, lista))}
         {conListas && <ListasEditables listas={listas} campos={campos} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} aviso={aviso} onAgregar={alAgregar} onQuitar={alQuitar} onMover={alMover} colapsadas={colapsadas} onColapsar={(k) => setColapsadas((p) => ({ ...p, [k]: !p[k] }))} />}
-        {activo && grupos.map(([sec, lista]) => {
+        {activo && grupos.filter(([sec]) => sec !== 'Encabezado').map(([sec, lista]) => seccion(sec, lista))}
+      </div>
+    </>
+  )
+  function seccion(sec, lista) {
           const cerrada = !!plegadas[sec] && !q.trim()
           return (
             <section key={sec} className="er-tx-sec">
@@ -461,10 +466,7 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, li
               {!cerrada && lista.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} />)}
             </section>
           )
-        })}
-      </div>
-    </>
-  )
+  }
 }
 // Cajón superpuesto sobre la vista previa
 function PanelTextos({ abierto, onAbrir, onCerrar, n, ...resto }) {

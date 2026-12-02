@@ -40,7 +40,7 @@
   var SEGUN_CONTENIDO = /^(encabezado|nombre|tipo)$/;
   var RE_ENLACE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|data:|mailto:)/i, RE_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(.*\))$/i;
   // Textos del encabezado de la plantilla: claves de primer nivel (rótulo «INFOGRAFÍA», título, subtema, instrucción…). Siempre editables aunque tengan una sola palabra.
-  var ENCABEZADO = /^(titulo|subtitulo|subtema|kicker|tipo|tipo_recurso|encabezado|rotulo|instruccion|instrucciones|descripcion|intro)$/;
+  var ENCABEZADO = /^(titulo|subtitulo|subtema|kicker|tipo|tipo_recurso|encabezado|rotulo|instruccion|instrucciones|indicacion|descripcion|intro|unidad)$/;
   function esEncabezado(ruta) { return ENCABEZADO.test(ruta); }
   function esEditable(ruta, v) {
     var m = /([^.\[\]]+)(?:\[\d+\])*$/.exec(ruta), clave = m ? m[1] : '', t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
