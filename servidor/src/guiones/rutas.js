@@ -21,6 +21,7 @@ import { exigirEditable } from '../diseno.js'
 import { bloquesDeHtml } from '../piloto/documento.js'
 import { guionEstructurado } from '../piloto/guion.js'
 import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
+import { textoEntregaDetenida } from './entrega.js'
 import { asegurarAsignacion, ErrorPropio, exigirAprobadas } from '../pipeline/preparacion.js'
 
 export const rutasGuiones = Router()
@@ -85,6 +86,8 @@ export function publicar(urlTexto, cuerpo, minutos = config.n8nMinutosMaximo) {
 }
 
 const resumenError = (estado, texto) => {
+  const detenida = textoEntregaDetenida(texto)
+  if (detenida) return detenida
   let detalle = ''
   try { const j = JSON.parse(texto); detalle = j.message || j.error || j.mensaje || '' } catch { detalle = String(texto || '').replace(/\s+/g, ' ').slice(0, 200) }
   return ('n8n respondió con HTTP ' + estado + (detalle ? ': ' + detalle : '')).slice(0, 580)
