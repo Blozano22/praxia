@@ -64,7 +64,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
   const [modo, setModo] = useState('todo')
   const faltaAct0 = !!recurso.aplicaActividad && !recurso.tieneActividad
   const faltaBib0 = !/-(PRES|VI)$/.test(recurso.codigo || '') && !recurso.tieneBibliografia
-  const [partes, setPartes] = useState({ recurso: !(faltaAct0 || faltaBib0), imagenes: false, actividad: faltaAct0, bibliografia: faltaBib0 })
+  const [partes, setPartes] = useState({ recurso: false, imagenes: false, actividad: faltaAct0, bibliografia: faltaBib0 })
   const [modoImg, setModoImg] = useState('faltan')
   const [elegidas, setElegidas] = useState({})
   const caja = useRef(null)
@@ -130,6 +130,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
           <fieldset className="rg-grupo rg-partes">
             <legend className="rg-sr">Partes</legend>
             <label className="rg-ck"><input type="checkbox" checked={partes.recurso} onChange={marca('recurso')} /><span>Texto del recurso</span></label>
+            {partes.recurso && <small className="rg-nota">Regenerar el texto crea el contenido de nuevo: también se rehacen todas sus imágenes.</small>}
             <label className="rg-ck"><input type="checkbox" checked={partes.imagenes} onChange={marca('imagenes')} /><span>Imágenes</span></label>
             {partes.imagenes && (
               <div className="rg-sub">
