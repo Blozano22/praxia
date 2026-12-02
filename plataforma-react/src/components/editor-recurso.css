@@ -119,6 +119,10 @@
 .er-toast-tx{flex:1;min-width:0;margin:0;font-size:.88rem;line-height:1.4;font-weight:600;color:var(--ink)}
 .er-toast-tx span{font-weight:500;color:var(--muted)}
 .er-toast-acc{margin-top:10px}
+.er-toast-b{flex:none;align-self:center;border:1px solid var(--line);background:#fff;color:#2a448f;font:inherit;font-size:.8rem;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer}
+.er-toast-b:hover:not(:disabled){background:#eef1f7}.er-toast-b:disabled{opacity:.55;cursor:default}
+.er-toast-b:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){.er-toast-b{min-height:44px}}
 .er-toast-x{flex:none;border:0;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1;width:28px;height:28px;border-radius:8px;cursor:pointer}
 .er-toast-x:hover{background:#eef1f7;color:var(--ink)}
 .er-toast-x:focus-visible,.er-toast .er-b:focus-visible{outline:3px solid var(--gold);outline-offset:2px}

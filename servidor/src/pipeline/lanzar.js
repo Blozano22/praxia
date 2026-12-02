@@ -72,6 +72,8 @@ export const EsquemaLanzarH5p = z.object({
   regenerar: z.array(z.union([z.string().regex(RE_CODIGO), ItemRegenerar])).min(1).max(200).optional() // códigos de posición (o {codigo, partes, imagenes}) de recursos ya creados que se vuelven a generar
 }).strict()
 
+export const EsquemaQuitarCola = z.object({ codigos: z.array(z.string().regex(RE_CODIGO)).min(1).max(200) }).strict()
+
 // En pruebas locales (túnel): la dirección pública de esta Praxia, para que n8n le responda a ella y no a producción. Sin ella, no se envía nada.
 const enlacePublico = () => (config.praxiaUrlPublica ? { praxia_url: config.praxiaUrlPublica } : {})
 const falla = (codigo, error, extra = {}) => ({ codigo, cuerpo: { error, ...extra } })
@@ -270,14 +272,20 @@ export async function drenarColaRegenerar({ propietarioId, proyectoId, publicarF
       }
       lote.push(e.partes ? { codigo: c, partes: e.partes, ...(e.imagenes ? { imagenes: e.imagenes } : {}) } : c) // el «actual» se arma al enviar
     }
+    // Se reclaman los códigos de forma atómica (DELETE ... RETURNING): lo que alguien quitó de la cola mientras tanto ya no se lanza,
+    // y quien intente cancelar después recibe «noEstaban». Si el lanzamiento falla, lo reclamado vuelve a la cola.
+    const cod = (x) => (typeof x === 'string' ? x : x.codigo)
+    const reclamados = new Set((await sinUsuario(Q.colaReclamar, [propietarioId, proyectoId, lote.map(cod)])).rows.map((f) => f.codigo))
+    lote = lote.filter((x) => reclamados.has(cod(x)))
+    const devolver = async (items) => { if (items.length) await sinUsuario(Q.colaAgregar, [propietarioId, proyectoId, JSON.stringify(items.map((x) => (typeof x === 'string' ? { codigo: x } : x))), propietarioId]).catch(() => {}) }
     for (let intento = 0; intento < 2 && lote.length; intento++) {
       const r = await lanzarH5p({ usuario, proyectoId, regenerar: lote, reintentarErrores: false, publicarFn })
-      if (r.codigo === 202) { await sinUsuario(Q.colaQuitar, [propietarioId, proyectoId, codigosDeRegenerar(lote)]); return }
+      if (r.codigo === 202) return
       const invalidos = r.codigo === 409 && Array.isArray(r.cuerpo.invalidos) ? r.cuerpo.invalidos : null
-      if (!invalidos) { console.error('[cola-regenerar] no se pudo lanzar (' + r.codigo + '): ' + (r.cuerpo.error || '')); return }
-      await sinUsuario(Q.colaQuitar, [propietarioId, proyectoId, invalidos]) // ya no se pueden regenerar (cambiaron de estado)
-      lote = lote.filter((c) => !invalidos.includes(typeof c === 'string' ? c : c.codigo))
+      if (!invalidos) { console.error('[cola-regenerar] no se pudo lanzar (' + r.codigo + '): ' + (r.cuerpo.error || '')); await devolver(lote); return }
+      lote = lote.filter((x) => !invalidos.includes(cod(x))) // los inválidos ya no se pueden regenerar (cambiaron de estado): se descartan
     }
+    await devolver(lote)
   } catch (e) { console.error('[cola-regenerar] error: ' + ((e && e.message) || e)) }
 }
 

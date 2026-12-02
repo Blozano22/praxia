@@ -497,6 +497,7 @@ export const Q = Object.freeze({
     SELECT codigo, contenido, actividad, bibliografia, imagen_url AS "imagenUrl"
       FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
   colaQuitar: `DELETE FROM regenerar_cola WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+  colaReclamar: `DELETE FROM regenerar_cola WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[]) RETURNING codigo`,
   pipeRegenerarPendientes: `
     SELECT id, codigo FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'EN_PROCESO' AND estado_previo IS NOT NULL`,
   pipeAprobarRevertir: `UPDATE pipeline_recursos SET aprobado_en = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,

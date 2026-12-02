@@ -410,6 +410,12 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     cargar()
     return { encolado: !!(resp && resp.encolado) }
   }
+  // Quitar de la cola de regenerar lo que aún espera (lo que ya empezó a generarse no se puede cancelar): devuelve { quitados, noEstaban }.
+  const quitarDeCola = async (codigos) => {
+    const resp = await api('DELETE', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/cola-regenerar', { codigos })
+    await cargar()
+    return { quitados: (resp && resp.quitados) || [], noEstaban: (resp && resp.noEstaban) || [] }
+  }
   // Regenerar todo el curso: manda los códigos desactualizados; n8n omite lo que pase de su máximo por corrida y Praxia restaura esos (AvisoTope avisa cuántos quedan).
   const regenerarDesactualizados = async () => {
     const x = d && d.desactualizados
@@ -762,7 +768,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           </div>
         </>
       )}
-      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} parteInicial={parteEd} onParte={setParteEd} onElegir={(r) => { setParteEd('recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
+      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r) => { setParteEd('recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
     </div>
   )
 }

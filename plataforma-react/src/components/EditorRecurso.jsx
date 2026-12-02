@@ -81,7 +81,7 @@ const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
 
-function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, antesDeLanzar }) {
+function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar }) {
   const [filtro, setFiltro] = useState(() => (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
@@ -114,13 +114,15 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
 
   // Misma regla que el botón «Regenerar» individual: con plantilla, no publicándose ni en cola, ya generado (o sin avisos), sin regeneración en cola ni corrección abierta.
   const regenerable = (r) => !!onRegenerarVarios && !!r.plantilla && !r.publicando && !r.enCola && !r.enColaRegenerar && r.estado !== 'EN_PROCESO' && r.estado !== 'PENDIENTE' && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || !!r.sinRespuesta) && !(r.correccion && r.correccion.estado === 'abierta')
+  const quitable = (r) => !!onQuitarCola && !!r.enColaRegenerar && !r.publicando && !!r.codigo // espera en la cola de regenerar (los EN_PROCESO no se cancelan)
+  const marcable = (r) => regenerable(r) || quitable(r)
   const alternar = (ids, poner) => setSel((s0) => { const n = new Set(s0); ids.forEach((i) => (poner ? n.add(i) : n.delete(i))); return n })
   const salirSel = () => { setModoSel(false); setSel(new Set()) }
   const casillaGrupo = (lista, etiqueta) => {
-    const ids = lista.filter(regenerable).map((r) => r.id)
+    const ids = lista.filter(marcable).map((r) => r.id)
     if (!ids.length) return null
     const n = ids.filter((i) => sel.has(i)).length
-    return <input type="checkbox" className="er-sel-ck" aria-label={'Marcar todos los regenerables de ' + etiqueta} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }} onChange={(e) => alternar(ids, e.target.checked)} />
+    return <input type="checkbox" className="er-sel-ck" aria-label={'Marcar todos los regenerables o en cola de ' + etiqueta} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }} onChange={(e) => alternar(ids, e.target.checked)} />
   }
   const regenerarSel = async () => {
     const lista = recursos.filter((r) => sel.has(r.id) && regenerable(r))
@@ -134,6 +136,14 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
     setEnviando(false)
   }
   const nSel = recursos.filter((r) => sel.has(r.id) && regenerable(r)).length
+  const enColaSel = recursos.filter((r) => sel.has(r.id) && quitable(r))
+  const quitarSel = async () => {
+    if (!enColaSel.length) return
+    setEnviando(true); setAviso(null)
+    try { const ok = await onQuitarCola(enColaSel.map((x) => x.codigo)); if (ok !== false) salirSel() }
+    catch (e) { setAviso({ tipo: 'bad', texto: e.message || 'No se pudo quitar de la cola.' }) }
+    setEnviando(false)
+  }
 
   const aprobarUno = async (r) => {
     if (sucio && r.id === actualId) { setAviso({ tipo: 'warn', texto: 'Guarde o descarte los cambios del recurso abierto antes de aprobarlo.' }); return }
@@ -222,7 +232,7 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                     const k = cr ? 'en' : sin ? 'er' : pub || r.estado === 'EN_PROCESO' ? 'en' : r.estado === 'POR_REVISAR' ? 'prev' : r.estado === 'GENERADO' ? 'ok' : r.estado === 'ERROR' ? 'er' : 'pe'
                     return (
                       <li key={r.id} className={'er-rec ' + k + (r.id === actualId ? ' on' : '')}>
-                        {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!regenerable(r) || enviando} checked={sel.has(r.id) && regenerable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={regenerable(r) ? undefined : 'No se puede regenerar ahora (en proceso, en cola, sin generar o con corrección abierta)'} /></label>}
+                        {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId ? 'true' : undefined} onClick={() => onElegir(r)}>
                           <span className={'er-rec-ic ' + k} aria-hidden="true">{cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span>
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && 'Con actividad', r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
@@ -248,6 +258,7 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
       {onRegenerarVarios && modoSel && (
         <div className="er-sel-barra" role="group" aria-label="Regenerar recursos seleccionados">
           <button type="button" className="er-sel-b pel" disabled={nSel === 0 || enviando} onClick={regenerarSel}>{enviando ? <><i className="er-gira" aria-hidden="true" />Enviando…</> : <span>Regenerar seleccionados ({nSel})</span>}</button>
+          {enColaSel.length > 0 && <button type="button" className="er-sel-b" disabled={enviando} onClick={quitarSel}>Quitar de la cola ({enColaSel.length})</button>}
           <button type="button" className="er-sel-b" disabled={sel.size === 0 || enviando} onClick={() => setSel(new Set())} aria-label="Quitar selección" title="Quitar selección">Quitar</button>
           <button type="button" className="er-sel-b" disabled={enviando} onClick={salirSel}>Listo</button>
         </div>
@@ -534,7 +545,7 @@ function MenuAcciones({ items }) {
   )
 }
 
-export default function EditorRecurso({ proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
+export default function EditorRecurso({ proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmar, dialogo] = useConfirmar()
   const [veGestion, setVeGestion] = useState(false) // quien ve «Plantillas HTML» abre la plantilla ahí; el resto, la vista pública
   const [puedeGenerar, setPuedeGenerar] = useState(false) // permiso recursos.generar: regenerar y generar lo que falta lo exigen en el servidor
@@ -912,6 +923,18 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     setMsg({ tipo: r && r.encolado ? 'warn' : 'ok', texto: r && r.encolado ? codigos.length + ' quedaron en cola para regenerar: empiezan apenas termine la corrida en curso.' : 'Regenerando ' + codigos.length + ' recursos… aparecerán como «Por revisar».' })
     return true
   }
+  // Quita de la cola de regenerar (solo lo que aún espera; lo que ya empezó en n8n no se cancela). El servidor responde cuáles no estaban.
+  const quitarCola = async (codigos) => {
+    if (!(await confirmar({ titulo: '¿Quitar de la cola?', texto: codigos.length === 1 ? 'Dejará de esperar para regenerarse y volverá a poder editarse.' : 'Dejarán de esperar ' + codigos.length + ' recursos para regenerarse.', textoConfirmar: 'Quitar de la cola' }))) return false
+    setOcupado('cola'); setMsg(null)
+    try {
+      const r = await onQuitarCola(codigos)
+      if (r.quitados.length) setMsg({ tipo: r.noEstaban.length ? 'warn' : 'ok', texto: r.noEstaban.length ? 'Se quitaron ' + r.quitados.length + ' de la cola; ' + r.noEstaban.join(', ') + ' ya empezó a generarse o ya no estaba en cola.' : 'Se quitó de la cola.' })
+      else setMsg({ tipo: 'warn', texto: codigos.length === 1 ? 'Ya empezó a generarse (o ya no estaba en cola): no se puede cancelar.' : 'Ya empezaron a generarse (o ya no estaban en cola): no se pueden cancelar.' })
+      return true
+    } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo quitar de la cola.' }); return false }
+    finally { setOcupado('') }
+  }
   const puedePedirCorr = !!propietario && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
@@ -990,7 +1013,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} antesDeLanzar={antesDeLanzar} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (
@@ -1003,7 +1026,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
             </div>
           )}
           {publicandoAhora && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Publicando en Drive. Este aviso se quita solo cuando n8n termina; puede seguir revisando otros recursos mientras tanto.</p></div>}
-          {bloqueado && estado === 'listo' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'Está en la cola para regenerar' : 'Se está regenerando'}: la edición está desactivada hasta que termine.</p></div>}
+          {bloqueado && estado === 'listo' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Generando'}: la edición está desactivada hasta que termine.</p>{!publicandoAhora && !!actual.enColaRegenerar && !soloLectura && puedeGenerar && onQuitarCola && <button type="button" className="er-toast-b" disabled={!!ocupado} onClick={() => quitarCola([actual.codigo])}>Quitar de la cola</button>}</div>}
           {hayNueva && (
             <div className="er-toast warn" role="status">
               <i className="er-toast-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7v6M12 17h.01" /></svg></i>

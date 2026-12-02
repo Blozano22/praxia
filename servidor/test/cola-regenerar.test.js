@@ -256,6 +256,31 @@ test('cola por partes: encolar guarda partes, combina (todo gana; si no, unión)
   assert.ok(await esperar(async () => (await colaDe('curso-cola3')).length === 0))
 })
 
+test('quitar de la cola: desaparece y deja de marcarse; lo que no está va en noEstaban; sin permiso 403; el drenado no lanza lo quitado', async () => {
+  const ana = await entrar('ana@u.co')
+  const beto = await entrar('beto@u.co')
+  const t = await prepararCurso(ana, 'curso-cola4', 4)
+  assert.equal((await fin('curso-cola4', t, 1)).status, 200)
+  const t2 = (await (await ana('POST', '/proyectos/curso-cola4/pipeline/h5p', { regenerar: ['U1-T1-R1'] })).json()).trabajo_id
+  assert.equal((await ana('POST', '/proyectos/curso-cola4/pipeline/h5p', { regenerar: ['U1-T1-R2', 'U1-T1-R3'] })).status, 202)
+  const url = '/proyectos/curso-cola4/pipeline/cola-regenerar'
+  assert.equal((await beto('DELETE', url, { codigos: ['U1-T1-R2'] })).status, 403)
+  assert.equal((await ana('DELETE', url, { codigos: [] })).status, 400)
+  assert.equal((await ana('DELETE', url, { codigos: ['malo'] })).status, 400)
+  const q = await (await ana('DELETE', url, { codigos: ['U1-T1-R2', 'U1-T1-R1', 'U1-T1-R4'] })).json()
+  assert.deepEqual(q, { quitados: ['U1-T1-R2'], noEstaban: ['U1-T1-R1', 'U1-T1-R4'] })
+  const g = await (await ana('GET', '/proyectos/curso-cola4/pipeline')).json()
+  assert.equal(g.recursos.find((x) => x.codigo === 'U1-T1-R2').enColaRegenerar, undefined)
+  assert.equal(g.recursos.find((x) => x.codigo === 'U1-T1-R3').enColaRegenerar, true)
+  const antes = recibidas.length
+  assert.equal((await fin('curso-cola4', t2, 2, 'ej-c4')).status, 200)
+  assert.ok(await esperar(async () => recibidas.length === antes + 1))
+  assert.deepEqual(recibidas.at(-1).regenerar, ['U1-T1-R3'])
+  assert.ok(await esperar(async () => (await colaDe('curso-cola4')).length === 0))
+  // ya se lanzó: no se puede quitar
+  assert.deepEqual((await (await ana('DELETE', url, { codigos: ['U1-T1-R3'] })).json()).noEstaban, ['U1-T1-R3'])
+})
+
 test('actualizar actividades: preparación sin forzar y luego matrices con conservar:true; si la preparación falla no hay matriz; el docente no puede', async () => {
   const ana = await entrar('ana@u.co') // docente y admin
   const beto = await entrar('beto@u.co') // docente

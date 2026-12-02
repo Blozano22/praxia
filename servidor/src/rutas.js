@@ -10,7 +10,7 @@ import { config } from './config.js'
 import { extraerEnlaces } from './enlaces.js'
 import { armarSubida, compararEsquemas, esquemaDe, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
 import { crearZip, sanear } from './plantillas/zip.js'
-import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
+import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
@@ -293,6 +293,16 @@ rutas.post('/proyectos/:id/pipeline/h5p', exigirSesion, exigirPermiso('recursos.
     const r = await lanzarH5p({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, maximo, unidades, reintentarErrores, regenerar, encolar: true, pedidoPor: req.usuario.id })
     if (r.codigo === 202) auditar(req.usuario.id, regenerar ? 'h5p.regenerar' : reintentarErrores ?'h5p.reintentar' : 'recursos.generar', 'proyecto', req.paramsOk.id, req)
     res.status(r.codigo).json(r.cuerpo)
+  } catch (err) { next(err) }
+})
+
+// Quita recursos de la cola de regenerar. Solo los que siguen esperando: lo que ya se lanzó (EN_PROCESO en n8n) o nunca estuvo en cola va en «noEstaban».
+rutas.delete('/proyectos/:id/pipeline/cola-regenerar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaQuitarCola, 'body'), async (req, res, next) => {
+  try {
+    const pedidos = [...new Set(req.bodyOk.codigos)]
+    const quitados = (await sinUsuario(Q.colaReclamar, [req.pipe.propietarioId, req.paramsOk.id, pedidos])).rows.map((x) => x.codigo)
+    if (quitados.length) auditar(req.usuario.id, 'h5p.cola_quitar', 'proyecto', req.paramsOk.id, req)
+    res.json({ quitados, noEstaban: pedidos.filter((c) => !quitados.includes(c)) })
   } catch (err) { next(err) }
 })
 
