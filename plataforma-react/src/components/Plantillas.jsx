@@ -278,7 +278,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
     const ro = new ResizeObserver(medir)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [full, vista])
+  }, [full, vista, cargando]) // «cargando»: mientras carga se pinta el esqueleto y la caja real aún no existe; al aparecer hay que medirla
 
   useEffect(() => {
     if (!full) return
