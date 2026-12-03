@@ -620,11 +620,18 @@ const errorFormacionDelId = (id, otras) => ({ error: id + ' es una categoría de
 const NombrePlantilla = z.string().regex(/^[a-z0-9-]{1,80}$/)
 const NombreCategoria = z.string().trim().min(1).max(120)
 const TipoPlantilla = z.enum(['recurso', 'actividad', 'bibliografia'])
+// plantillas.json se guarda en memoria y se vuelve a leer solo si cambió (fecha de modificación o tamaño).
+const cachePublicadas = { f: null, firma: null, nombres: [] }
 export const nombresPlantillasPublicadas = () => {
   try {
     const f = path.join(config.carpetaWeb, 'plantillas-html', 'plantillas.json')
+    const st = fs.statSync(f)
+    const firma = st.mtimeMs + ':' + st.size
+    if (cachePublicadas.f === f && cachePublicadas.firma === firma) return cachePublicadas.nombres
     const j = JSON.parse(fs.readFileSync(f, 'utf8'))
-    return (j.plantillas || []).map((p) => p.nombre).filter((n) => typeof n === 'string')
+    const nombres = (j.plantillas || []).map((p) => p.nombre).filter((n) => typeof n === 'string')
+    Object.assign(cachePublicadas, { f, firma, nombres })
+    return nombres
   } catch { return [] }
 }
 const FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado']

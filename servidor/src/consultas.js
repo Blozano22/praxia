@@ -589,7 +589,8 @@ export const Q = Object.freeze({
   categoriaQuitar: `DELETE FROM plantilla_categoria WHERE plantilla = $1`,
   // ---- plantillas HTML subidas desde la pantalla
   // «calificable» se lee con to_jsonb para que el índice público y la pantalla sigan respondiendo aunque se reinicie el servidor antes de correr npm run db:migrar (sin la columna sale null).
-  subidasListar: `SELECT nombre, subida_nombre AS por, subida_por, creado, esquema, formacion, (to_jsonb(s) ->> 'calificable')::boolean AS calificable, (to_jsonb(s) ->> 'archivada_en')::timestamptz AS archivada_en, to_jsonb(s) ->> 'archivada_por' AS archivada_por, actualizado, to_jsonb(s) ->> 'reemplazada_nombre' AS reemplazada_por_nombre, (to_jsonb(s) ->> 'reemplazada_en')::timestamptz AS reemplazada_en, position('/*FIN-CONTENIDO*/' in html_crudo) > 0 AS ejemplo FROM plantilla_subidas s ORDER BY nombre`,
+  // Rendimiento: j = la fila sin html ni html_crudo (se calcula una vez); «ejemplo» sale de es_ejemplo (migración 036) y, si aún no existe, de lo que haya (false).
+  subidasListar: `SELECT s.nombre, s.subida_nombre AS por, s.subida_por, s.creado, s.esquema, s.formacion, (j.v ->> 'calificable')::boolean AS calificable, (j.v ->> 'archivada_en')::timestamptz AS archivada_en, j.v ->> 'archivada_por' AS archivada_por, s.actualizado, j.v ->> 'reemplazada_nombre' AS reemplazada_por_nombre, (j.v ->> 'reemplazada_en')::timestamptz AS reemplazada_en, coalesce((j.v ->> 'es_ejemplo')::boolean, false) AS ejemplo FROM plantilla_subidas s CROSS JOIN LATERAL (SELECT (to_jsonb(s) - 'html' - 'html_crudo') AS v) j ORDER BY s.nombre`,
   subidaHtml: `SELECT html FROM plantilla_subidas WHERE nombre = $1`,
   subidaCrudo: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1`,
   // Descarga masiva: cada subida con su original, categoría, formación, tipo de actividad y último estado de revisión.

@@ -126,9 +126,15 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   const [esc, setEsc] = useState(0.6)
   const caja = useRef(null)
   const [cats, setCats] = useState(null) // categorías (ID del catálogo) y a cuál pertenece cada plantilla publicada
-  useEffect(() => { if (vista === 'galeria') api('GET', '/plantillas/categorias').then(setCats).catch(() => {}) }, [vista])
+  const [catsFallo, setCatsFallo] = useState(false) // la carga de categorías falló: no se queda el esqueleto para siempre
+  // Al volver a la galería se refresca en silencio: el último resultado queda en cats y no se vuelve a mostrar el esqueleto.
+  useEffect(() => { if (vista === 'galeria') api('GET', '/plantillas/categorias').then((d) => { setCats(d); setCatsFallo(false) }).catch(() => setCatsFallo(true)) }, [vista])
   const [revisiones, setRevisiones] = useState([]) // de la más nueva a la más antigua
-  useEffect(() => { api('GET', '/plantillas/revisiones').then(setRevisiones).catch(() => {}) }, [])
+  const [revRecibidas, setRevRecibidas] = useState(false) // [] es una respuesta válida: hace falta saber si ya llegó
+  const [revFallo, setRevFallo] = useState(false)
+  useEffect(() => { api('GET', '/plantillas/revisiones').then((d) => { setRevisiones(d); setRevRecibidas(true) }).catch(() => setRevFallo(true)) }, [])
+  const cargando = (!cats && !catsFallo) || (!revRecibidas && !revFallo) // hasta tener datos reales no se dibuja nada que dependa de ellos
+  const [seleccionRestaurada, setSeleccionRestaurada] = useState(!enlace) // sin enlace profundo no hay nada que restaurar
   const deTipo = (k) => revisiones.filter((r) => r.plantilla === k)
 
   const ruta = CATALOGO[tipo] && Object.values(CATALOGO[tipo])[0]
@@ -235,11 +241,14 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
     } catch { if (aviso) aviso('No se pudo copiar el enlace.') }
   }
   const publica = tipo.startsWith('pub-') ? tipo.slice(4) : '' // variante activa sin ejemplo: se carga la plantilla publicada tal cual
+  // Solo se carga HTML cuando ya llegaron los datos y el diseño a mostrar está decidido (así no se carga uno y se salta a otro).
+  const tipoListo = !cargando && (seleccionRestaurada || !cats) && grupos.some(([, l]) => l.some(([k]) => k === tipo))
+  const tieneEjSubido = !!(cats && cats.subidas && cats.subidas[publica] && cats.subidas[publica].ejemplo)
   useEffect(() => {
-    if (!publica) return undefined
+    if (!publica || !tipoListo) return undefined
     let vivo = true
     setHtml(''); setError(''); setEjSubido(false)
-    if (cats && cats.subidas && cats.subidas[publica] && cats.subidas[publica].ejemplo) {
+    if (tieneEjSubido) {
       api('GET', '/plantillas/subidas/' + encodeURIComponent(publica) + '/ejemplo')
         .then((d) => { if (vivo) { if (d && d.html) { setHtml(d.html); setEjSubido(true) } else setError('No se pudo cargar el ejemplo.') } })
         .catch(() => { if (vivo) setError('No se pudo cargar el ejemplo.') })
@@ -250,14 +259,14 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
       .then((t) => { if (vivo) setHtml(t.replace('{{TITULO}}', () => publica).replace('/*CONTENIDO*/', () => '{}')) })
       .catch(() => { if (vivo) setError('No se pudo cargar la plantilla.') })
     return () => { vivo = false }
-  }, [publica, cats])
+  }, [publica, tieneEjSubido, tipoListo]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!ruta) return
+    if (!ruta || !tipoListo) return
     let vivo = true
     setHtml(''); setError('')
     CARGA[ruta]().then((t) => { if (vivo) setHtml(t) }).catch(() => { if (vivo) setError('No se pudo cargar la plantilla.') })
     return () => { vivo = false }
-  }, [ruta])
+  }, [ruta, tipoListo])
 
   // La plantilla se dibuja a 1280 × 720 (su tamaño real) y se escala al ancho disponible.
   useEffect(() => {
@@ -321,7 +330,6 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   }, [abrirPlantilla, itemsRev, cats])
   // Enlace profundo (#/plantillas?categoria=…&variante=…): se elige en la galería como si el usuario lo hiciera a mano (clase, formación «Todas», categoría y variante).
   const enlaceHecho = useRef(null)
-  const [seleccionRestaurada, setSeleccionRestaurada] = useState(!enlace) // sin enlace profundo no hay nada que restaurar
   const [resaltar, setResaltar] = useState('')
   useEffect(() => {
     if (!enlace || !cats || enlaceHecho.current === enlace) return
@@ -447,7 +455,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
           <h1>Plantillas HTML</h1>
           <p className="lead">Así se ven los recursos que genera la plataforma. Elija la categoría y el diseño; puede abrirlo en una pestaña o descargarlo.</p>
         </Titulo>
-        {itemsClase.length > 0 && (slotRev ? createPortal(<RevisionResumen key={clase} clase={clase} enHeader items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />, slotRev) : <RevisionResumen key={clase} clase={clase} items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />)}
+        {!cargando && itemsClase.length > 0 && (slotRev ? createPortal(<RevisionResumen key={clase} clase={clase} enHeader items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />, slotRev) : <RevisionResumen key={clase} clase={clase} items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />)}
         <div className="pg-acc">
         {puedeSubir && (
           <button type="button" className="btn pg-subir" onClick={() => setSubiendo(true)}>
@@ -468,6 +476,39 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
         </label>
       </div>
 
+      {cargando && (
+        <>
+          <div className="card pg-filtro pl-sk-caja" aria-busy="true" aria-label="Cargando plantillas">
+            <div><span className="pg-lb">Clase de HTML</span><div className="pl-sk pl-sk-seg" /></div>
+            <div className="pg-forma"><span className="pg-lb">Formación</span><div className="pl-sk-fila"><div className="pl-sk pl-sk-pill" /><div className="pl-sk pl-sk-pill" /><div className="pl-sk pl-sk-pill" /><div className="pl-sk pl-sk-pill" /><div className="pl-sk pl-sk-pill" /></div></div>
+            <div className="pg-cat"><span className="pg-lb">Categoría</span><div className="pl-sk-cat"><div className="pl-sk pl-sk-flecha" /><div className="pl-sk pl-sk-select" /><div className="pl-sk pl-sk-flecha" /></div></div>
+          </div>
+          <div className="pl2-cuerpo" aria-busy="true">
+            <section className="pl2-prev" aria-label="Vista previa">
+              <div className="pl2-barra">
+                <div className="pl2-tit"><div className="pl-sk pl-sk-txt" style={{ width: '30%', height: 12 }} /><div className="pl-sk pl-sk-txt" style={{ width: '60%', height: 22, marginTop: 6 }} /></div>
+                <div className="pl-sk pl-sk-flecha chica" />
+                <div className="pl-sk pl-sk-txt" style={{ width: 44, height: 16 }} />
+                <div className="pl-sk pl-sk-flecha chica" />
+                <div className="pl-sk pl-sk-btn" />
+              </div>
+              <div className="pl2-caja"><div className="pl-sk pl-sk-visor" /></div>
+              <div className="pl-sk pl-sk-txt pl-sk-pie" />
+            </section>
+            <aside className="pl2-lado">
+              <div className="card pl2-lista">
+                <div className="pl-sk pl-sk-txt" style={{ width: '55%', height: 12, marginBottom: 4 }} />
+                <div className="pl-sk pl-sk-caja-rev" />
+                <div className="pl-sk pl-sk-caja-cod" />
+                <div className="pl-sk pl-sk-txt" style={{ width: '80%', height: 12, margin: '4px 0 8px' }} />
+                {[0, 1, 2, 3, 4].map((i) => <div key={i} className="pl-sk pl-sk-item" />)}
+              </div>
+            </aside>
+          </div>
+        </>
+      )}
+      {!cargando && catsFallo && !cats && <div className="msg bad" role="alert">No se pudieron cargar las categorías: se muestran los diseños de ejemplo, sin su estado.</div>}
+      {!cargando && <>
       <div className="card pg-filtro">
         <div>
           <span className="pg-lb">Clase de HTML</span>
@@ -528,7 +569,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
           {error && <div className="msg bad" role="alert">{error}</div>}
           {publica && html && !ejSubido && <p className="vp-nota aviso">Esta variante <b>no tiene un ejemplo con contenido</b>: sola se ve vacía, porque n8n le pone el título y el contenido de cada recurso. Esto es la plantilla tal cual.</p>}
           <div className="pl2-caja" ref={caja} style={full ? { maxWidth: 'calc((100vh - 130px) * 16 / 9)' } : undefined}>
-            {!html && !error && <p className="help" style={{ padding: 18 }}>Cargando…</p>}
+            {!html && !error && <div className="pl-sk pl-sk-visor" aria-busy="true" aria-label="Cargando la plantilla" />}
             {html && <iframe sandbox="allow-scripts" title={'Plantilla ' + verNombre(titulo)} srcDoc={conFormacion(html, formacion)} style={marcoPlantilla(esc)} />}
           </div>
           {!full && <p className="help pl2-pie">{formacion ? 'Se ve con los colores de ' + NOMBRE_FORMACION[formacion] + '. Los diseños antiguos, que traen su propio ejemplo fijo, no cambian de color.' : 'Se ve a 1280 × 720, sin barras de desplazamiento, con la paleta de la institución.'}</p>}
@@ -595,6 +636,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
         </aside>
       </div>
       )}
+      </>}
       {masivo && cats && codigoActual && <ReemplazoMasivo categoria={codigoActual.id} formacion={formacion} cats={cats} onCerrar={() => setMasivo(false)} onHecho={async (n) => { await recargarCats(); if (aviso) aviso(n + ' variantes reemplazadas') }} />}
       {subiendo && cats && <SubirVariante cats={cats} clase={clase} formacion={formacion} puedeRevisar={puedeRevisar} categoriaInicial={codigoActual ? codigoActual.id : ''} onCerrar={() => setSubiendo(false)} onSubida={async (r) => { await recargarCats(); if (aviso && r) aviso(r.subidos === 1 && !r.errores ? 'Plantilla subida' : r.subidos + (r.subidos === 1 ? ' plantilla subida' : ' plantillas subidas') + (r.errores ? ', ' + r.errores + ' con error' : '')) }} />}
     </div>
