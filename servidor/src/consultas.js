@@ -456,6 +456,12 @@ export const Q = Object.freeze({
   pipeEntregableGuardar: `
     UPDATE pipeline_recursos SET entregable_estado = $4, enlace_entregable = coalesce($5, enlace_entregable), entregable_observaciones = $6, entregable_actualizado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  // Plantilla correcta del recurso (la de su asignación, que no sea de actividad ni de bibliografía); se usa si la fila quedó con la plantilla de la actividad.
+  pipePlantillaAsignada: `
+    SELECT a.plantilla FROM asignacion_variantes a
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.codigo = $3 AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND a.plantilla !~ '^(act|bib)-'
+     LIMIT 1`,
+  pipePlantillaCorregir: `UPDATE pipeline_recursos SET plantilla = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeEntregableEnlace: `SELECT to_jsonb(r) ->> 'enlace_entregable' AS enlace FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeEntregableEnCurso: `UPDATE pipeline_recursos SET entregable_estado = 'EN_PROCESO', entregable_actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeAprobar: `

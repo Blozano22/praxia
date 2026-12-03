@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -678,6 +678,30 @@ test('partes del recurso (actividad y bibliografía): guardado con COALESCE, par
   ordenesPublicar.length = 0
   assert.equal((await ana('/proyectos/curso-a/pipeline/recursos/' + lista.id + '/aprobar', 'POST')).status, 202)
   assert.equal('actividad' in ordenesPublicar[0], false); assert.equal('bibliografia' in ordenesPublicar[0], false)
+})
+
+test('entregable: un aviso sin «parte» con plantilla de actividad no pisa el recurso; al publicar, una plantilla act- se corrige con la de la asignación', async () => {
+  const h = (estado, seg, extra = {}) => aviso('h5p_recurso', 'h5p', { ejecucion_id: 'ent0', unidad: 4, id: 'en1', codigo: 'U4-T1-R2', estado, ...extra }, 0)
+  const fut = (seg) => ({ fecha_evento: new Date(Date.now() + 600000 + seg * 1000).toISOString(), secuencia: 7000 + seg })
+  assert.equal((await enviar(h('POR_REVISAR', 0, { plantilla: 'g-08-tec-p-v1', contenido: { titulo: 'R', bloques: [] }, ...fut(0) }))).datos.aplicados, 1)
+  // (a) aviso del entregable sin «parte»: solo cambia las columnas del entregable
+  assert.equal((await enviar(h('GENERADO', 1, { plantilla: 'act-g-08-tec-p-v2', enlace_recurso: 'https://drive.google.com/file/d/entx/view', observaciones: 'Entregable publicado', ...fut(1) }))).datos.aplicados, 1)
+  let f = (await una('ana', 'pipeline_recursos', "id = 'en1'"))[0]
+  assert.equal(f.plantilla, 'g-08-tec-p-v1'); assert.equal(f.estado, 'POR_REVISAR'); assert.equal(f.enlace_recurso, null)
+  assert.equal(f.entregable_estado, 'GENERADO'); assert.equal(f.enlace_entregable, 'https://drive.google.com/file/d/entx/view')
+  // (b) la fila con plantilla de actividad (dato dañado) se corrige con la asignación al publicar; sin asignación se rechaza antes de marcar «publicando»
+  const entrar = async (correo) => { const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo, clave: CLAVE }) }); return { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1', 'content-type': 'application/json' } }
+  const ana = await entrar('ana@u.co')
+  const aprobar = () => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/en1/aprobar', { method: 'POST', headers: ana })
+  await pool.query("UPDATE pipeline_recursos SET plantilla = 'act-g-08-tec-p-v2', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'en1'", [ids.ana])
+  ordenesPublicar.length = 0
+  assert.equal((await aprobar()).status, 409)
+  assert.equal(ordenesPublicar.length, 0)
+  assert.equal((await una('ana', 'pipeline_recursos', "id = 'en1'"))[0].aprobado_en, null)
+  await pool.query("INSERT INTO asignacion_variantes (propietario_id, proyecto_id, codigo, unidad, categoria, formacion, plantilla, estado) VALUES ($1, 'curso-a', 'U4-T1-R2', 4, 'G-08', 'tecnologico', 'g-08-tec-p-v1', 'asignada')", [ids.ana])
+  assert.equal((await aprobar()).status, 202)
+  assert.equal(ordenesPublicar[0].plantilla, 'g-08-tec-p-v1')
+  assert.equal((await una('ana', 'pipeline_recursos', "id = 'en1'"))[0].plantilla, 'g-08-tec-p-v1')
 })
 
 test('regenerar ignorado por n8n: la fila vuelve a su estado previo con observación (inicio con omitidas, fin sin procesar, vencidas) y un aviso normal limpia estado_previo', async () => {

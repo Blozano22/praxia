@@ -249,7 +249,11 @@ async function aplicar(c, ev, o, fecha, sec) {
       return n
     case 'h5p_recurso': {
       const claveR = await claveFila(c, P, Y, ev.id, ev.codigo)
-      if (ev.parte === 'entregable') { // H5P aparte de la actividad entregable: solo sus columnas (migración 037)
+      // H5P aparte de la actividad entregable: solo sus columnas (migración 037). Red de seguridad: si el aviso no trae «parte» pero es evidentemente del entregable
+      // (plantilla de actividad u observaciones propias del entregable), tampoco debe tocar plantilla/enlace/estado del recurso.
+      const esAvisoEntregable = ev.parte === 'entregable' || /^act-/.test(ev.plantilla || '')
+        || /^(Entregable |Error al publicar el entregable|Error al generar el H5P del entregable)/.test(ev.observaciones || '')
+      if (esAvisoEntregable) {
         const re = await c.query(Q.pipeEntregableGuardar, [P, Y, claveR, ev.estado, ev.enlace_recurso || null, ev.observaciones || null])
         return re.rowCount
       }

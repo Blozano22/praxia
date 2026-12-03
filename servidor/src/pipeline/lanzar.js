@@ -317,6 +317,12 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   if (!previo.contenido) return falla(409, 'Este recurso todavía no tiene contenido para aprobar.')
   if (!previo.plantilla) return falla(409, 'Este recurso no tiene plantilla registrada.')
   if (!['POR_REVISAR', 'GENERADO', 'ERROR'].includes(previo.estado)) return falla(409, 'Este recurso todavía se está generando: espere a que quede por revisar.')
+  // La fila quedó con la plantilla de su actividad/bibliografía (aviso del entregable mal aplicado): se busca la del recurso en su asignación.
+  if (/^(act|bib)-/.test(previo.plantilla)) {
+    const asig = previo.codigo ? (await sinUsuario(Q.pipePlantillaAsignada, [usuario.id, proyectoId, previo.codigo])).rows[0] : null
+    if (!asig) return falla(409, `La plantilla guardada de este recurso es la de su actividad (${previo.plantilla}) y no se encontró la del recurso. Regenera el recurso o reasigna su variante.`)
+    await sinUsuario(Q.pipePlantillaCorregir, [usuario.id, proyectoId, recursoId, asig.plantilla])
+  }
   const marcado = (await sinUsuario(Q.pipeAprobar, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!marcado) return falla(409, 'Este recurso ya se está publicando. Espere a que termine.', { ya: true })
   const trabajoId = randomUUID()
