@@ -133,7 +133,8 @@ async function entregar({ url, cuerpo, minutos, trabajoId, publicarFn, nombre })
     if (r.estado === 400) {
       await olvidar()
       let motivo = ''
-      try { const j = JSON.parse(r.texto); motivo = texto(j.error || j.motivo || j.message || j.mensaje, 300) } catch { motivo = texto(String(r.texto || '').replace(/\s+/g, ' '), 300) }
+      // n8n responde { ok:false, errores:[...] } cuando la orden no pasa su validación.
+      try { const j = JSON.parse(r.texto); motivo = texto(j.error || j.motivo || j.message || j.mensaje || (Array.isArray(j.errores) ? j.errores.join('; ') : ''), 300) } catch { motivo = texto(String(r.texto || '').replace(/\s+/g, ' '), 300) }
       return falla(400, 'n8n rechazó la orden' + (motivo ? ': ' + motivo : '.'))
     }
     if (r.estado < 200 || r.estado >= 300) { await olvidar(); return falla(502, 'n8n no aceptó la orden (HTTP ' + r.estado + ').') }
