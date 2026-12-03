@@ -1,6 +1,6 @@
 // Normalizador de SVG del banco de íconos. Recibe el SVG que sube una persona y devuelve uno limpio y seguro, o el motivo (en español) por el que se rechaza.
 //
-// Reglas (ver ESTRUCTURA-ICONOS-Y-VARIANTES.md):
+// Reglas (ver servidor/LEEME.md, sección «Banco de íconos»):
 //  · un solo <svg> con viewBox cuadrado; sin width/height propios; sin texto;
 //  · solo formas y degradados: nada de script, image, use, foreignObject, style, class, on*, ni referencias externas;
 //  · sin colores fijos: el color principal es currentColor y el secundario var(--ico-2, currentColor). El relieve se hace con capas blancas o negras

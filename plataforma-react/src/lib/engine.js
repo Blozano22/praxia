@@ -1,4 +1,4 @@
-// El motor que lee guiones se comparte con la versión HTML (src/plataforma/engine.js).
+// El motor que lee guiones vive en src/plataforma/engine.js (raíz); lo usan este build y build-ejemplos.js.
 import '../../../src/plataforma/engine.js'
 
 export const E = globalThis.OVA.engine

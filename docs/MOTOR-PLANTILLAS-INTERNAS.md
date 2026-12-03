@@ -1,69 +1,6 @@
-# OVA · 6 recursos HTML tipo plantilla
+# Motor de plantillas internas (src/plataforma)
 
-Tema de ejemplo: *Gestión de solicitudes de clientes* (cámbielo editando el JSON).
-
-| # | Recurso | Actividad asignada (sin repetir) | Prioridad |
-|---|---|---|---|
-| 1 | Infografía interactiva | Taller aplicado | Prioritaria |
-| 2 | Línea de tiempo dinámica | Tarea evaluativa | Prioritaria |
-| 3 | Mapa conceptual interactivo | Clasificaciones | Complementaria |
-| 4 | Video de microlearning | Cuestionarios con retroalimentación | Complementaria |
-| 5 | Presentación multimedia interactiva | Toma de decisiones | Prioritaria |
-| 6 | Laboratorio virtual | Simulaciones de caso | Prioritaria |
-
-## Uso
-- Abrir cualquier archivo de `recursos/` en el navegador (no requiere internet ni librerías).
-- **Plantilla:** cada HTML guarda su contenido en `<script id="contenido" type="application/json">`. Cambie solo ese JSON.
-- Para editar con el flujo completo: modifique `src/contenido/NN.json` y ejecute `node build.js`.
-- Para comprobar los rangos de las fichas (palabras, nodos, hitos, pares, etc.): `node validar.js`.
-
----
-
-## Plataforma de recursos (`plataforma/index.html`)
-
-Abra `plataforma/index.html` con doble clic (Chrome o Edge). No necesita internet ni servidor; los proyectos se guardan en el navegador.
-
-1. **Cargar el guion** (Word `.docx`, `.txt`, `.md` o texto pegado). La plataforma busca cada recurso por su código (`U2-T1-OVA1 Nombre del recurso`) y lee su contenido: título, escenas, nodos y conexiones, bloques, secciones, actividad (materiales, pasos, evidencia, criterios) y la tabla de información general.
-2. **Revisar**: muestra qué recursos encontró, qué texto no pudo ubicar y los avisos. Solo usa texto del guion; no inventa preguntas, respuestas ni contenido.
-3. **Tarjetas** con vista previa de cada recurso. Al abrir una: editor con vista previa en vivo (Contenido · Colores y letra · Orden y opciones · Ayuda), deshacer/rehacer, vista «Ver todo» / «Como estudiante» y «Descargar recurso» (un .html independiente).
-
-Tipos de recurso: Presentación, Diagrama de flujo, Video explicativo, Micro-video, Podcast y Lectura diagramada.
-
-Para reconstruir después de tocar el código: `node build-plataforma.js`.
-
----
-
-## Plataforma en React (`plataforma-react/`)
-
-Misma plataforma, ahora hecha con **React + Vite**. Los recursos que genera siguen siendo archivos `.html` independientes.
-
-- Para desarrollar: `cd plataforma-react` → `npm install` (una sola vez) → `npm run dev`.
-- Para generar la versión final: `npm run build` → queda **`plataforma-react/dist/index.html`**, un solo archivo que se abre con doble clic.
-- Comparte con la versión anterior el lector de guiones (`src/plataforma/engine.js`), las plantillas de los recursos (`src/plataforma/plantillas/`) y los estilos.
-- Estructura: `src/App.jsx` (pantallas), `src/components/` (Inicio, Revision, Galeria, Editor, Paneles, Fields), `src/lib/` (render del recurso, tema, almacenamiento).
-
-### Organización por syllabus (versión React)
-
-1. **Dashboard:** lista los syllabus agrupados por **programa** (filtro lateral, totales de programas, syllabus, documentos y recursos).
-2. **Nuevo syllabus:** idéntico al portal `syllabus-portal.html` (que no se modifica): solo URL del syllabus y URL de la carpeta de destino. Envía los mismos datos al mismo webhook de n8n (configurable en «Conexión con n8n») y muestra los documentos por unidad con «Abrir documento» y «Copiar ruta». La plataforma solo guarda el resultado; ponerle programa y curso es opcional y sirve para agrupar el dashboard.
-3. **Espacio de trabajo del syllabus:** pasos 1 Syllabus · 2 Recursos (cargar el guion y crear los recursos de ESE curso) · 3 Integración (pendiente).
-
-Si n8n no responde por CORS, se puede guardar el syllabus y agregar los enlaces de los documentos a mano.
-
-### Revisión de documentos antes de crear recursos
-
-Dentro del syllabus (paso 1) los documentos por unidad se revisan **uno por uno**: se abre el documento, se aprueba y recién ahí se habilita el siguiente. Al aprobarlos todos se habilita el paso 2 (Recursos). Si n8n no devuelve los enlaces, se pueden agregar a mano.
-
-### n8n: que responda con los enlaces de las unidades
-
-El portal mostró «El flujo terminó. Revisa tu carpeta» porque la respuesta no traía la lista de documentos. En `n8n/` están:
-- `preparar-respuesta-con-enlaces.js`: código del nodo **Preparar respuesta con enlace** (modo *Run Once for All Items*): junta todas las unidades en un solo ítem con `documentos_generados` (unidad, nombre y URL).
-- `nodo-preparar-respuesta-con-enlace.json`: el mismo nodo para pegar en n8n.
-El nodo «Responder enlaces de plantillas» (Respond to Webhook) debe ir después y responder con *First Incoming Item*.
-
-### Unidades, temas y recursos (paso 2)
-
-Al aprobar los documentos se habilita **Unidades y recursos**: una tarjeta por cada unidad que devolvió n8n. Al abrir una unidad se ven sus **temas** (con los recursos de cada uno) y la «Introducción de la unidad». El guion se carga **dentro de cada unidad**; cada recurso se ubica solo en su tema según su código: `U2-T1-OVA1` → Unidad 2, Tema 1; `U2-PRES` → Unidad 2, introducción. En la revisión se puede cambiar la unidad y el tema de cada recurso. Los temas se pueden nombrar y agregar a mano; si n8n devuelve los temas dentro de cada unidad (campo `temas`), aparecen solos.
+Plantillas propias de Praxia (no las variantes subidas desde «Plantillas HTML»): las arma `plataforma-react` en cada build a partir de `src/base.css`, `src/lib.js` y `src/plataforma/` (engine.js = lector de guiones, plantillas/*.html, tec.css). Los ejemplos de la galería salen de `ejemplos/*.html` (regenerar con `node build-ejemplos.js` desde la raíz).
 
 ## Plantillas públicas para n8n
 
@@ -92,7 +29,7 @@ En la unidad hay un bloque **Creemos los guiones**: envía el enlace del documen
 (`unidad-a-guiones`, dato `unidad_url`), muestra un guion por tema, se revisan y aprueban uno por uno y, con todos
 aprobados, el botón **Crear los recursos** los genera en su tema y baja a la vista de recursos.
 
-- Dirección del webhook: Dashboard → «Conexión con n8n» (por defecto `https://n8n.americana.edu.co/webhook/unidad-a-guiones`).
+- Dirección del webhook: «Conexión n8n» (por defecto `https://n8n.americana.edu.co/webhook/unidad-a-guiones`).
 - Para que la plataforma pueda construir los recursos, el último nodo del flujo debe responder también con el
   **contenido** de cada guion, no solo el enlace. Use `n8n/preparar-respuesta-con-enlaces2-guiones.js`
   (nodo Code, modo «Run Once for All Items», entre «Subir DOCX a Google Drive2» y «Responder JSON4»).
@@ -168,8 +105,8 @@ La plataforma **no elige** qué recurso ni qué actividad usar: todo viene en el
 
 ### Guion en formato de tablas («Recurso educativo N»)
 
-Además del formato con códigos en párrafos (`U2-T1-OVA1 …`), la plataforma lee guiones donde cada recurso viene en tablas: `Recurso de presentación` / `Recurso educativo N` con la tabla **Dato | Detalle** (Código, Formato, Título, Subtemas), la tabla **Guion estructurado** (Escena / Sección | Contenido; para el diagrama de flujo «Nodo N: Nombre» y «Relaciones entre nodos»), la tabla **Actividad de autoaprendizaje** (Consigna, Materiales, Pasos, Evidencia, Criterios) y **Cómo se visualiza el recurso** (duración y accesibilidad). El tipo sale del *Formato*; es OVA si trae actividad y OVI si no. Para ver los HTML de un guion fuera de la plataforma: `node build-guion.js "ruta\Guion.docx"` (crea `ejemplos/guion-<nombre>/`). Si el guion pide una actividad especial (cuestionario, clasificación…) pero no trae sus datos, se muestra como actividad general y se avisa en las notas del recurso.
+Además del formato con códigos en párrafos (`U2-T1-OVA1 …`), la plataforma lee guiones donde cada recurso viene en tablas: `Recurso de presentación` / `Recurso educativo N` con la tabla **Dato | Detalle** (Código, Formato, Título, Subtemas), la tabla **Guion estructurado** (Escena / Sección | Contenido; para el diagrama de flujo «Nodo N: Nombre» y «Relaciones entre nodos»), la tabla **Actividad de autoaprendizaje** (Consigna, Materiales, Pasos, Evidencia, Criterios) y **Cómo se visualiza el recurso** (duración y accesibilidad). El tipo sale del *Formato*; es OVA si trae actividad y OVI si no. Si el guion pide una actividad especial (cuestionario, clasificación…) pero no trae sus datos, se muestra como actividad general y se avisa en las notas del recurso.
 
-Formato completo que debe tener el guion para cada recurso y cada actividad: ver **FORMATO-GUION.md**.
+Formato completo que debe tener el guion para cada recurso y cada actividad: ver **[FORMATO-GUION.md](FORMATO-GUION.md)**.
 
 - **Ejemplos que faltaban:** `build-ejemplos.js` ahora también genera `infografia-diepo.html` (vertical con fotos), `portada-diepo.html`, `video-diepo.html` y `podcast-diepo.html`, con texto de prueba y la paleta DIEPO. Así la galería los muestra llenos. Si vuelve a correr el script reescribe todos los ejemplos; para añadir solo los nuevos, restaure los demás con git.
