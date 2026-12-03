@@ -136,14 +136,15 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     let cola = []
     try { cola = (await sinUsuario(Q.colaListar, p)).rows.map((x) => x.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
     const enCola = new Set(cola)
+    const colaRep = colasRepublicar.get(req.pipe.propietarioId + ':' + req.paramsOk.id)
     let recursos = (await correcciones.conCorrecciones(req.pipe.propietarioId, req.paramsOk.id, r.rows)).map((x) => (x.codigo && enCola.has(x.codigo) ? { ...x, enColaRegenerar: true } : x))
-      .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && esEntregable(x.actividadPlantilla)) }))
+      .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && esEntregable(x.actividadPlantilla)), ...(colaRep && colaRep.has(x.id) ? { enColaPublicar: true } : {}) }))
     // Tokens y costos solo los ve un administrador.
     if (!req.usuario.roles.includes('admin')) {
       recursos = recursos.map(({ consumo, ...x }) => x)
       delete desactualizados.costoEstimadoUsd; delete desactualizados.sinCosto
     }
-    res.json({ matrices: m.rows, recursos, colaRegenerar: cola.length, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
+    res.json({ matrices: m.rows, recursos, colaRegenerar: cola.length, republicandoPendientes: colaRep ? colaRep.size : 0, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
   } catch (err) { next(err) }
 })
 
@@ -223,9 +224,14 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
 // «Volver a publicar lo aprobado»: vuelve a pedir la publicación de cada recurso ya publicado (GENERADO con archivo en Drive), uno tras otro;
 // cada uno reemplaza su archivo y, si su actividad es entregable, sale también el H5P aparte. Lo que no está aprobado no se toca.
 const PAUSA_REPUBLICAR_MS = 4000 // entre una orden y la siguiente (el doble si lleva entregable, que son dos órdenes)
+// Republicaciones en curso por curso («propietario:proyecto» → ids que aún no se han enviado). En memoria: si el servidor se reinicia, la cola se pierde con su envío.
+const colasRepublicar = new Map()
 rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('proyectos.crear'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
     try {
+      const clave = req.pipe.propietarioId + ':' + req.paramsOk.id
+      const pendiente = colasRepublicar.get(clave)
+      if (pendiente && pendiente.size) return res.status(409).json({ error: 'Ya se está volviendo a publicar este curso: faltan ' + pendiente.size + ' recursos. Espere a que termine.' })
       const filas = (await sinUsuario(Q.pipeLeerRecursos, [req.pipe.propietarioId, req.paramsOk.id])).rows
         .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(x.enlaceRecurso || ''))
       const omitidos = []
@@ -240,14 +246,20 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
       // (cada una con su .h5p en memoria) dejaban ejecuciones caídas sin aviso y recursos o entregables en «Publicando…».
       const { usuario } = req.pipe
       const proyectoId = req.paramsOk.id
+      // La cola se ve en la lista («En cola para publicar») hasta que sale la orden de cada recurso; luego lo muestra su estado («Publicando…»).
+      const cola = new Set(enviar.map((f) => f.id))
+      if (cola.size) colasRepublicar.set(clave, cola)
       ;(async () => {
-        for (const [i, f] of enviar.entries()) {
-          if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * ((f.tieneActividad && esEntregable(f.actividadPlantilla)) ? 2 : 1)))
-          try {
-            const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id })
-            if (r.codigo !== 202) console.warn('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ': ' + (r.cuerpo && r.cuerpo.error))
-          } catch (e) { console.error('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ':', e && e.message) }
-        }
+        try {
+          for (const [i, f] of enviar.entries()) {
+            if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * ((f.tieneActividad && esEntregable(f.actividadPlantilla)) ? 2 : 1)))
+            try {
+              const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id })
+              if (r.codigo !== 202) console.warn('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ': ' + (r.cuerpo && r.cuerpo.error))
+            } catch (e) { console.error('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ':', e && e.message) }
+            cola.delete(f.id)
+          }
+        } finally { if (colasRepublicar.get(clave) === cola) colasRepublicar.delete(clave) }
       })()
       res.status(202).json({ enviados: enviar.length, entregables, omitidos: omitidos.length, errores: omitidos.slice(0, 100), segundos: Math.ceil((enviar.length + entregables) * PAUSA_REPUBLICAR_MS / 1000) })
     } catch (err) { next(err) }

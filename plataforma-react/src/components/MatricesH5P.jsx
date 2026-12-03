@@ -186,9 +186,10 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
   const mal = r.sinRespuesta || r.estado === 'ERROR'
   const hecho = r.estado === 'GENERADO' && !r.sinRespuesta
   const porRevisar = r.estado === 'POR_REVISAR' && !r.sinRespuesta
-  const publicando = !!r.publicando && !r.publicandoSinRespuesta
+  const enColaPub = !!r.enColaPublicar && !(r.publicando && !r.publicandoSinRespuesta) // «Volver a publicar lo aprobado»: aún no sale su orden
+  const publicando = (!!r.publicando && !r.publicandoSinRespuesta) || enColaPub
   const k = publicando ? 'en' : hecho ? 'ok' : mal ? 'er' : porRevisar ? 'prev' : r.estado === 'EN_PROCESO' ? 'en' : 'pe'
-  const texto = publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? 'En cola para regenerar' : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : hecho ? 'Generado' : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
+  const texto = enColaPub ? 'En cola para publicar' : publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? 'En cola para regenerar' : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : hecho ? 'Generado' : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
   const nota = porRevisar ? '' : r.estado === 'ERROR' ? r.observaciones : r.omision ? 'Se omitió: ' + motivoTexto(r.omision) : hecho ? '' : r.observaciones
   return (
     <>
@@ -514,7 +515,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/republicar', {})
       const errs = (resp && resp.errores) || []
       const min = Math.max(1, Math.ceil(((resp && resp.segundos) || 0) / 60))
-      setAviso('Se están enviando ' + ((resp && resp.enviados) || 0) + ' recursos y ' + ((resp && resp.entregables) || 0) + ' entregables, de uno en uno (unos ' + min + ' min). Vuelve a cargar la lista al terminar para ver el resultado.' + (errs.length ? ' No se enviaron: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : ''))
+      setAviso('Se están enviando ' + ((resp && resp.enviados) || 0) + ' recursos y ' + ((resp && resp.entregables) || 0) + ' entregables, de uno en uno (unos ' + min + ' min). Cada uno queda «En cola para publicar» hasta que sale su orden.' + (errs.length ? ' No se enviaron: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : ''))
       cargar()
     } catch (e) { setError(e.message || 'No se pudo volver a publicar.') } finally { setRepublicando(false) }
   }
@@ -557,7 +558,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     return !!m && m.estado !== 'generando' && new Date(m.actualizadoEn).getTime() >= lanzadoEn - 15000
   })
   const lanzadoReciente = !pedidasTerminadas && ((lanzadoEn > 0 && Date.now() - lanzadoEn < 120000) || (yaEnCurso > 0 && Date.now() - yaEnCurso < 600000))
-  const enProgreso = lanzadoReciente || !!d && (d.matrices.some((m) => m.estado === 'generando' && !m.sinRespuesta) || d.ejecuciones.some((e) => e.estado === 'en_curso' && !e.sinRespuesta) || d.recursos.some((r) => (r.publicando && !r.publicandoSinRespuesta) || r.estado === 'EN_PROCESO' && !r.sinRespuesta || r.enColaRegenerar))
+  const enProgreso = lanzadoReciente || !!d && (d.matrices.some((m) => m.estado === 'generando' && !m.sinRespuesta) || d.ejecuciones.some((e) => e.estado === 'en_curso' && !e.sinRespuesta) || d.republicandoPendientes > 0 || d.recursos.some((r) => (r.publicando && !r.publicandoSinRespuesta) || r.enColaPublicar || r.estado === 'EN_PROCESO' && !r.sinRespuesta || r.enColaRegenerar))
   // Mientras algo esté en proceso se refresca solo (consulta a Praxia, no a n8n); además, al volver a la pestaña.
   useEffect(() => {
     if (!enProgreso) return undefined
@@ -830,7 +831,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
 
       {d && fase === 2 && puedeH5p && puedePublicar && d.recursos.some((r) => r.estado === 'GENERADO' && r.enlaceRecurso) && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '10px 0' }}>
-          <button type="button" className="btn sm" disabled={republicando || h5pOcupado} onClick={republicarTodo} title="Reenvía a Drive los recursos ya aprobados y sus entregables">{republicando ? 'Enviando…' : 'Volver a publicar lo aprobado'}</button>
+          <button type="button" className="btn sm" disabled={republicando || h5pOcupado || (d && d.republicandoPendientes > 0)} onClick={republicarTodo} title="Reenvía a Drive los recursos ya aprobados y sus entregables">{republicando ? 'Enviando…' : d && d.republicandoPendientes > 0 ? 'Publicando… faltan ' + d.republicandoPendientes : 'Volver a publicar lo aprobado'}</button>
         </div>
       )}
 
