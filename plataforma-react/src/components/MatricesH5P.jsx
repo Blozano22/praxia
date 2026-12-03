@@ -170,7 +170,7 @@ function FilaEntregable({ r, k, texto, abierto }) {
         <div className={'mx4-ent ' + k}>
           <span className="mx4-act">Entregable</span>
           <span className="mx4-rt" title={nombre}>{nombre}</span>
-          <span className="mx4-re">{r.entregableEstado === 'EN_PROCESO' ? 'Publicando…' : r.entregableEstado === 'ERROR' ? 'Error al publicar' : texto}</span>
+          <span className="mx4-re">{r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta al publicar' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error al publicar' : texto}</span>
           {r.enlaceEntregable && <a className="mx4-ed" href={r.enlaceEntregable} target="_blank" rel="noopener noreferrer" tabIndex={abierto ? 0 : -1}>Abrir en Drive</a>}
           <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .h5p'}</button>
           {err && <p className="mx4-nota" role="alert">{err}</p>}
@@ -513,7 +513,8 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     try {
       const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/republicar', {})
       const errs = (resp && resp.errores) || []
-      setAviso('Se enviaron ' + ((resp && resp.enviados) || 0) + ' recursos y ' + ((resp && resp.entregables) || 0) + ' entregables a publicar' + (errs.length ? '. No se pudo enviar: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : '.'))
+      const min = Math.max(1, Math.ceil(((resp && resp.segundos) || 0) / 60))
+      setAviso('Se están enviando ' + ((resp && resp.enviados) || 0) + ' recursos y ' + ((resp && resp.entregables) || 0) + ' entregables, de uno en uno (unos ' + min + ' min). Vuelve a cargar la lista al terminar para ver el resultado.' + (errs.length ? ' No se enviaron: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : ''))
       cargar()
     } catch (e) { setError(e.message || 'No se pudo volver a publicar.') } finally { setRepublicando(false) }
   }

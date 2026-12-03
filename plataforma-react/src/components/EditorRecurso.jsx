@@ -232,8 +232,8 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                     const cr = !!r.enColaRegenerar && !pub
                     const k = cr ? 'en' : sin ? 'er' : pub || r.estado === 'EN_PROCESO' ? 'en' : r.estado === 'POR_REVISAR' ? 'prev' : r.estado === 'GENERADO' ? 'ok' : r.estado === 'ERROR' ? 'er' : 'pe'
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
-                    const kE = r.entregableEstado === 'EN_PROCESO' ? 'en' : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? 'ok' : k
-                    const etE = r.entregableEstado === 'EN_PROCESO' ? 'Publicando…' : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? 'Generado' : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
+                    const kE = r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? 'ok' : k
+                    const etE = r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? 'Generado' : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
                     return (
                       <Fragment key={r.id}>
                       <li className={'er-rec ' + k + (r.id === actualId && !enActEnt ? ' on' : '')}>

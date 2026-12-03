@@ -222,22 +222,34 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
 
 // «Volver a publicar lo aprobado»: vuelve a pedir la publicación de cada recurso ya publicado (GENERADO con archivo en Drive), uno tras otro;
 // cada uno reemplaza su archivo y, si su actividad es entregable, sale también el H5P aparte. Lo que no está aprobado no se toca.
+const PAUSA_REPUBLICAR_MS = 4000 // entre una orden y la siguiente (el doble si lleva entregable, que son dos órdenes)
 rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('proyectos.crear'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
     try {
       const filas = (await sinUsuario(Q.pipeLeerRecursos, [req.pipe.propietarioId, req.paramsOk.id])).rows
         .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(x.enlaceRecurso || ''))
-      let enviados = 0, entregables = 0
-      const errores = []
+      const omitidos = []
+      const enviar = []
       for (const f of filas) {
-        try {
-          if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) { errores.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE }); continue }
-          const r = await lanzarPublicar({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, recursoId: f.id })
-          if (r.codigo === 202) { enviados++; if (r.cuerpo.entregable) entregables++ } else errores.push({ codigo: f.codigo || f.id, error: r.cuerpo.error || 'No se pudo enviar.' })
-        } catch (e) { errores.push({ codigo: f.codigo || f.id, error: 'Error inesperado al enviar.' }) }
+        if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) omitidos.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE })
+        else enviar.push(f)
       }
-      if (enviados) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
-      res.status(202).json({ enviados, entregables, omitidos: errores.length, errores: errores.slice(0, 100) })
+      const entregables = enviar.filter((x) => x.tieneActividad && esEntregable(x.actividadPlantilla)).length
+      if (enviar.length) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
+      // Se responde ya y las órdenes salen en segundo plano, de una en una y con pausa: decenas de publicaciones a la vez en n8n
+      // (cada una con su .h5p en memoria) dejaban ejecuciones caídas sin aviso y recursos o entregables en «Publicando…».
+      const { usuario } = req.pipe
+      const proyectoId = req.paramsOk.id
+      ;(async () => {
+        for (const [i, f] of enviar.entries()) {
+          if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * ((f.tieneActividad && esEntregable(f.actividadPlantilla)) ? 2 : 1)))
+          try {
+            const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id })
+            if (r.codigo !== 202) console.warn('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ': ' + (r.cuerpo && r.cuerpo.error))
+          } catch (e) { console.error('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ':', e && e.message) }
+        }
+      })()
+      res.status(202).json({ enviados: enviar.length, entregables, omitidos: omitidos.length, errores: omitidos.slice(0, 100), segundos: Math.ceil((enviar.length + entregables) * PAUSA_REPUBLICAR_MS / 1000) })
     } catch (err) { next(err) }
   })
 
