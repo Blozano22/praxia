@@ -230,10 +230,13 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                     const pub = !!r.publicando && !r.publicandoSinRespuesta
                     const sin = !!r.sinRespuesta && !pub // lleva mucho sin avisos: no es «generando», es un aviso que no llegó
                     const cr = !!r.enColaRegenerar && !pub
-                    const k = cr ? 'en' : sin ? 'er' : pub || r.estado === 'EN_PROCESO' ? 'en' : r.estado === 'POR_REVISAR' ? 'prev' : r.estado === 'GENERADO' ? 'ok' : r.estado === 'ERROR' ? 'er' : 'pe'
+                    // Regenerando solo la actividad entregable: el recurso conserva su estado anterior y el entregable dice «Regenerando…».
+                    const soloAct = r.estado === 'EN_PROCESO' && !sin && !!r.entregable && Array.isArray(r.regenerandoPartes) && r.regenerandoPartes.length > 0 && r.regenerandoPartes.every((p) => p === 'actividad')
+                    const est = soloAct ? (r.estadoPrevio || 'POR_REVISAR') : r.estado
+                    const k = cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
-                    const kE = r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? 'ok' : k
-                    const etE = r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? 'Generado' : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
+                    const kE = soloAct ? 'en' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? 'ok' : k
+                    const etE = soloAct ? 'Regenerando…' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? 'Generado' : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
                     return (
                       <Fragment key={r.id}>
                       <li className={'er-rec ' + k + (r.id === actualId && !enActEnt ? ' on' : '')}>
@@ -241,7 +244,7 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'recurso')}>
                           <span className={'er-rec-ic ' + k} aria-hidden="true">{cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span>
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
-                          <span className={'er-rec-et ' + k}>{pub ? 'Publicando…' : cr ? 'En cola para regenerar' : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[r.estado] || r.estado}</span>
+                          <span className={'er-rec-et ' + k}>{pub ? 'Publicando…' : cr ? 'En cola para regenerar' : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
                         </button>
                         {aprobable(r) && (
                           <button type="button" className="er-rec-ok" disabled={!!ocupados[r.id] || unidadBusy !== null} onClick={() => aprobarUno(r)} aria-label={'Aprobar y publicar ' + (r.codigo || r.id)} title="Aprobar y publicar">

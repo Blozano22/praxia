@@ -242,6 +242,9 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
         actual: { contenido: f.contenido ?? null, actividad: parteDe(f.actividad), bibliografia: parteDe(f.bibliografia), imagen_url: f.imagenUrl || null, imagen_url_actividad: (f.actividad && f.actividad.imagen_url) || null } }
     })
     await sinUsuario(Q.pipeRegenerarMarcar, [usuario.id, proyectoId, ids])
+    // Para la pantalla: qué partes se regeneran (p. ej. solo la actividad entregable no debe verse como «regenerando el recurso»).
+    const partesDe = new Map(itemsReg.map((x) => [x.codigo, x.partes && !x.plantilla ? x.partes : null]))
+    await sinUsuario(Q.pipeRegenerarPartes, [usuario.id, proyectoId, ids, filasReg.map((f) => JSON.stringify(partesDe.get(f.codigo) ?? null))]).catch(() => { /* sin la columna (migración 039 pendiente) */ })
   }
   // El orquestador responde después de planificar (lee las matrices): se le da más margen que a una simple confirmación.
   const r = await entregar({ url, minutos: 5, trabajoId, publicarFn, nombre: 'recursos H5P',

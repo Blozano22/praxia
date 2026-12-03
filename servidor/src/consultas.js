@@ -385,6 +385,7 @@ export const Q = Object.freeze({
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
+           to_jsonb(r) -> 'regenerando_partes' AS "regenerandoPartes", to_jsonb(r) ->> 'estado_previo' AS "estadoPrevio",
            COALESCE(to_jsonb(r) ->> 'entregable_estado' = 'EN_PROCESO' AND (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz < now() - interval '15 minutes', false) AS "entregableSinRespuesta", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
               AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1'))) AS "aplicaActividad",
@@ -496,6 +497,11 @@ export const Q = Object.freeze({
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = ANY($3::text[])
        AND (estado IN ('POR_REVISAR','GENERADO','ERROR') OR (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes'))
     RETURNING id`,
+  // Qué partes se regeneran de cada fila ($3 ids, $4 partes de cada una como JSON: un arreglo o null = todo). Sin la columna (migración 039 pendiente) falla y se ignora.
+  pipeRegenerarPartes: `
+    UPDATE pipeline_recursos r SET regenerando_partes = CASE WHEN jsonb_typeof(x.p) = 'array' THEN ARRAY(SELECT jsonb_array_elements_text(x.p)) ELSE NULL END
+      FROM (SELECT unnest($3::text[]) AS id, unnest($4::text[])::jsonb AS p) x
+     WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND r.id = x.id`,
   pipeRegenerarRevertir: `
     UPDATE pipeline_recursos r SET estado = x.estado, actualizado_en = x.act, estado_previo = NULL
       FROM (SELECT unnest($3::text[]) AS id, unnest($4::text[]) AS estado, unnest($5::timestamptz[]) AS act) x

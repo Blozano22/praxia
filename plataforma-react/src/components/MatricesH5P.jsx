@@ -183,9 +183,12 @@ function FilaEntregable({ r, k, texto, abierto }) {
 
 function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, etiqueta }) {
   const [abierto, setAbierto] = useState(false)
-  const mal = r.sinRespuesta || r.estado === 'ERROR'
-  const hecho = r.estado === 'GENERADO' && !r.sinRespuesta
-  const porRevisar = r.estado === 'POR_REVISAR' && !r.sinRespuesta
+  // Regenerando solo la actividad entregable: el recurso muestra su estado anterior y es la fila del entregable la que dice «Regenerando…».
+  const soloAct = r.estado === 'EN_PROCESO' && !r.sinRespuesta && r.entregable && Array.isArray(r.regenerandoPartes) && r.regenerandoPartes.length > 0 && r.regenerandoPartes.every((p) => p === 'actividad')
+  const estadoVis = soloAct ? (r.estadoPrevio || 'POR_REVISAR') : r.estado
+  const mal = r.sinRespuesta || estadoVis === 'ERROR'
+  const hecho = estadoVis === 'GENERADO' && !r.sinRespuesta
+  const porRevisar = estadoVis === 'POR_REVISAR' && !r.sinRespuesta
   const enColaPub = !!r.enColaPublicar && !(r.publicando && !r.publicandoSinRespuesta) // «Volver a publicar lo aprobado»: aún no sale su orden
   const publicando = (!!r.publicando && !r.publicandoSinRespuesta) || enColaPub
   const k = publicando ? 'en' : hecho ? 'ok' : mal ? 'er' : porRevisar ? 'prev' : r.estado === 'EN_PROCESO' ? 'en' : 'pe'
@@ -216,7 +219,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       </span>
       {nota && <p className="mx4-nota">{nota}</p>}
     </li>
-    {r.entregable && <FilaEntregable r={r} k={k} texto={texto} abierto={abierto} />}
+    {r.entregable && <FilaEntregable r={r} k={soloAct ? 'en' : k} texto={soloAct ? 'Regenerando…' : texto} abierto={abierto} />}
     </>
   )
 }
