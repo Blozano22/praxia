@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -186,6 +186,11 @@ test('orden: un aviso más antiguo que lo guardado no lo pisa (inicio tardío tr
   assert.equal((await enviar(h('EN_PROCESO', 19))).datos.ignorados, 1) // llegó tarde: ya estaba generado
   const f1 = (await una('ana', 'pipeline_recursos', "id = 'f1'"))[0]
   assert.equal(f1.estado, 'GENERADO'); assert.equal(f1.enlace_recurso, 'https://drive.google.com/file/d/h5pf1/view')
+  // el H5P aparte del entregable solo toca sus columnas: el recurso conserva estado y enlace
+  assert.equal((await enviar(h('ERROR', 22, { parte: 'entregable', enlace_recurso: 'https://drive.google.com/file/d/entf1/view', observaciones: 'Entregable publicado' }))).datos.aplicados, 1)
+  const f1e = (await una('ana', 'pipeline_recursos', "id = 'f1'"))[0]
+  assert.equal(f1e.estado, 'GENERADO'); assert.equal(f1e.enlace_recurso, 'https://drive.google.com/file/d/h5pf1/view')
+  assert.equal(f1e.entregable_estado, 'ERROR'); assert.equal(f1e.enlace_entregable, 'https://drive.google.com/file/d/entf1/view')
   // recuperación de una fila atascada: un aviso posterior sí puede devolverla a PENDIENTE
   assert.equal((await enviar(h('PENDIENTE', 40, { observaciones: 'Se volvió a tomar: llevaba 30 min en proceso' }))).datos.aplicados, 1)
   assert.equal((await una('ana', 'pipeline_recursos', "id = 'f1'"))[0].estado, 'PENDIENTE')

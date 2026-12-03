@@ -384,7 +384,7 @@ export const Q = Object.freeze({
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
-           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
+           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
               AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1'))) AS "aplicaActividad",
            (to_jsonb(r) ->> 'aprobado_en')::timestamptz AS "aprobadoEn",
@@ -451,6 +451,12 @@ export const Q = Object.freeze({
        AND ($5::text IS NULL OR date_trunc('milliseconds', bibliografia_editado_en) IS NOT DISTINCT FROM date_trunc('milliseconds', nullif($5::text, '')::timestamptz))
      RETURNING id, bibliografia_editado_en AS "editadoEn"`,
   // Aprobar = pedir la publicación en Drive. Atómico: solo marca si hay contenido y no se está publicando ya (o la última orden lleva más de 15 minutos sin respuesta).
+  // Resultado de publicar el entregable (H5P aparte): solo toca sus columnas, nunca el estado ni el enlace del recurso.
+  pipeEntregableGuardar: `
+    UPDATE pipeline_recursos SET entregable_estado = $4, enlace_entregable = coalesce($5, enlace_entregable), entregable_observaciones = $6, entregable_actualizado_en = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  pipeEntregableEnlace: `SELECT to_jsonb(r) ->> 'enlace_entregable' AS enlace FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  pipeEntregableEnCurso: `UPDATE pipeline_recursos SET entregable_estado = 'EN_PROCESO', entregable_actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeAprobar: `
     UPDATE pipeline_recursos SET aprobado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL

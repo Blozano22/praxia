@@ -170,9 +170,11 @@ function FilaEntregable({ r, k, texto, abierto }) {
         <div className={'mx4-ent ' + k}>
           <span className="mx4-act">Entregable</span>
           <span className="mx4-rt" title={nombre}>{nombre}</span>
-          <span className="mx4-re">{texto}</span>
+          <span className="mx4-re">{r.entregableEstado === 'EN_PROCESO' ? 'Publicando…' : r.entregableEstado === 'ERROR' ? 'Error al publicar' : texto}</span>
+          {r.enlaceEntregable && <a className="mx4-ed" href={r.enlaceEntregable} target="_blank" rel="noopener noreferrer" tabIndex={abierto ? 0 : -1}>Abrir en Drive</a>}
           <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .h5p'}</button>
           {err && <p className="mx4-nota" role="alert">{err}</p>}
+          {r.entregableEstado === 'ERROR' && r.entregableObservaciones && <p className="mx4-nota" role="alert">{r.entregableObservaciones}</p>}
         </div>
       </div>
     </li>

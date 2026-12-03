@@ -10,6 +10,7 @@ import { conTransaccion, conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
+import { esEntregable } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
@@ -320,11 +321,30 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   const trabajoId = randomUUID()
   await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoId, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
   const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
+  // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
+  const act = marcado.actividad
+  const entregable = !!(act && act.contenido && esEntregable(act.plantilla))
+  const cuerpoRecurso = cuerpoServicioH5p(marcado)
+  if (entregable) delete cuerpoRecurso.actividad
   const r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
     cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null,
-      ...cuerpoServicioH5p(marcado), enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar } })
+      ...cuerpoRecurso, enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar } })
   if (r.codigo !== 202) { await sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId]).catch(() => {}); return r }
-  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, id: marcado.id, reemplazar } }
+  let entregableEnviado = false
+  if (entregable) {
+    let enlaceEnt = null
+    try { enlaceEnt = (await sinUsuario(Q.pipeEntregableEnlace, [usuario.id, proyectoId, recursoId])).rows[0]?.enlace || null } catch { /* sin la columna (migración 037 pendiente) */ }
+    const reemplazarEnt = /^https:\/\/(?:drive|docs)\.google\.com\//.test(enlaceEnt || '')
+    const trabajoEnt = randomUUID()
+    await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoEnt, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
+    const re = await entregar({ url, minutos: 2, trabajoId: trabajoEnt, publicarFn, nombre: 'la publicación del entregable',
+      cuerpo: { trabajo_id: trabajoEnt, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null, parte: 'entregable',
+        plantilla: act.plantilla, contenido: act.contenido, ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
+        enlace_recurso: reemplazarEnt ? enlaceEnt : null, reemplazar: reemplazarEnt } })
+    entregableEnviado = re.codigo === 202
+    if (entregableEnviado) await sinUsuario(Q.pipeEntregableEnCurso, [usuario.id, proyectoId, recursoId]).catch(() => {})
+  }
+  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, id: marcado.id, reemplazar, ...(entregable ? { entregable: entregableEnviado } : {}) } }
 }
 
 // «Actualizar actividades asignadas» de una unidad: (1) el flujo de preparación (sin forzar) pide y guarda las actividades nuevas o corregidas de la estructura sin tocar lo ya asignado;
