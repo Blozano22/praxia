@@ -384,7 +384,7 @@ export const Q = Object.freeze({
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
-           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
+           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
               AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1'))) AS "aplicaActividad",
            (to_jsonb(r) ->> 'aprobado_en')::timestamptz AS "aprobadoEn",

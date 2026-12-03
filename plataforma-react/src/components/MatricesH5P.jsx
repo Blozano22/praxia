@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api as apiBase, conPropietario } from '../lib/api.js'
+import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -154,7 +154,33 @@ const I_ALERTA = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" str
 const I_RELOJ = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2" /></svg>
 
 // Una línea por recurso: generado (verde), por generar (círculo vacío), en proceso o con error.
+let descargaEntregable = null // la fija MatricesH5P (conoce el curso y el propietario)
+function FilaEntregable({ r, k, texto, abierto }) {
+  const [bus, setBus] = useState(false)
+  const [err, setErr] = useState('')
+  const nombre = (r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje'
+  const bajar = async () => {
+    if (!descargaEntregable) return
+    setBus(true); setErr('')
+    try { await descargaEntregable(r) } catch (e) { setErr(e.message || 'No se pudo descargar el entregable.') } finally { setBus(false) }
+  }
+  return (
+    <li className={'mx4-entw' + (abierto ? ' abierto' : '')} aria-hidden={!abierto}>
+      <div className="mx4-entin">
+        <div className={'mx4-ent ' + k}>
+          <span className="mx4-act">Entregable</span>
+          <span className="mx4-rt" title={nombre}>{nombre}</span>
+          <span className="mx4-re">{texto}</span>
+          <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .h5p'}</button>
+          {err && <p className="mx4-nota" role="alert">{err}</p>}
+        </div>
+      </div>
+    </li>
+  )
+}
+
 function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, etiqueta }) {
+  const [abierto, setAbierto] = useState(false)
   const mal = r.sinRespuesta || r.estado === 'ERROR'
   const hecho = r.estado === 'GENERADO' && !r.sinRespuesta
   const porRevisar = r.estado === 'POR_REVISAR' && !r.sinRespuesta
@@ -163,13 +189,16 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
   const texto = publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? 'En cola para regenerar' : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : hecho ? 'Generado' : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
   const nota = porRevisar ? '' : r.estado === 'ERROR' ? r.observaciones : r.omision ? 'Se omitió: ' + motivoTexto(r.omision) : hecho ? '' : r.observaciones
   return (
-    <li className={'mx4-r ' + k + (hija ? ' hija' : '')}>
+    <>
+    <li className={'mx4-r ' + k + (hija ? ' hija' : '') + (r.entregable ? ' conent' : '')}>
       <span className={'mx4-pt ' + k} aria-hidden="true">{hecho ? I_CHECK : mal ? I_ALERTA : null}</span>
       <span className="mx4-cod">{r.codigo || r.id}</span>
       {esUrlImagen(r.imagenUrl) && <a className="mx4-img" href={r.imagenUrl} target="_blank" rel="noopener noreferrer" title="Imagen del recurso (abrir)"><img src={r.imagenUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /></a>}
       {etiqueta && <span className="mx4-act">Actividad</span>}
       <span className="mx4-rt" title={r.titulo || ''}>{r.titulo || 'Sin título'}</span>
       <span className="mx4-re">{texto}</span>
+      {r.entregable && <span className="mx4-chipent">Con entregable</span>}
+      {r.entregable && <button type="button" className="mx4-chev" aria-expanded={abierto} aria-label={(abierto ? 'Ocultar' : 'Mostrar') + ' el entregable de ' + (r.codigo || r.id)} onClick={() => setAbierto((v) => !v)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>}
       {r.alertaActividad && <span className="mx4-alerta" title={r.alertaActividad}>Alerta de actividad</span>}
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
       <span className="mx4-rl">
@@ -184,6 +213,8 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       </span>
       {nota && <p className="mx4-nota">{nota}</p>}
     </li>
+    {r.entregable && <FilaEntregable r={r} k={k} texto={texto} abierto={abierto} />}
+    </>
   )
 }
 
@@ -373,6 +404,19 @@ function marcarEnCola(data) {
 export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   const [confirmar, dialogo] = useConfirmar()
   const [pedirRegenerar, dialogoRegenerar] = usePedirRegenerar()
+  descargaEntregable = async (r) => {
+    const resp = await fetch(RUTA_API + conPropietario('/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/h5p?parte=entregable', propietario), { method: 'POST', credentials: 'same-origin', headers: { 'x-ova': '1' } })
+    if (!resp.ok) { let d = null; try { d = await resp.json() } catch { /* sin cuerpo */ } throw new Error((d && d.error) || 'No se pudo armar el entregable (' + resp.status + ').') }
+    const cd = resp.headers.get('content-disposition') || ''
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd)
+    let nombre = ''
+    try { nombre = m ? decodeURIComponent(m[1]) : '' } catch { nombre = m ? m[1] : '' }
+    if (!nombre) nombre = String(r.codigo || r.id).replace(/[^A-Za-z0-9_-]+/g, '_') + '-ENTREGABLE.h5p'
+    const url = URL.createObjectURL(await resp.blob())
+    const a = document.createElement('a')
+    a.href = url; a.download = nombre
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
   const api = (metodo, ruta, cuerpo) => apiBase(metodo, conPropietario(ruta, propietario), cuerpo) // con propietario: el diseñador actúa en nombre del dueño del curso
   const [d, setD] = useState(null)
   const [error, setError] = useState('')

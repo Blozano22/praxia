@@ -367,6 +367,23 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-lista .mx4-r.hija:before{content:"";position:absolute;left:26px;top:0;height:calc(50% + 1px);width:14px;border-left:2px solid #c9d3e3;border-bottom:2px solid #c9d3e3;border-bottom-left-radius:8px;pointer-events:none}
 .mx4-lista .mx4-r.hija:not(:last-child):after{content:"";position:absolute;left:26px;top:50%;bottom:0;border-left:2px solid #c9d3e3;pointer-events:none}
 .mx4-lista .mx4-r.hija .mx4-nota{margin-left:34px}
+/* Entregable: fila hija desplegable bajo su recurso */
+.mx4-chipent{flex:none;padding:2px 9px;border-radius:99px;background:#e8eefb;color:#2a448f;font-size:.7rem;font-weight:800;white-space:nowrap}
+.mx4-chev{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #d5dce8;border-radius:8px;background:#fff;color:var(--nav);cursor:pointer;padding:0}
+.mx4-chev:hover{background:#f1f4f9}.mx4-chev:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.mx4-chev svg{transition:transform .2s}.mx4-chev[aria-expanded="true"] svg{transform:rotate(180deg)}
+.mx4-lista .mx4-entw{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .25s ease,opacity .2s ease;background:#fff;border:0;padding:0}
+.mx4-lista .mx4-entw.abierto{grid-template-rows:1fr;opacity:1}
+.mx4-entin{overflow:hidden;min-height:0}
+.mx4-ent{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 14px 10px 46px;padding:9px 12px;border:1px solid #e1e7f0;border-radius:10px;background:#f8fafd}
+.mx4-ent:before{content:"";position:absolute;left:-20px;top:-10px;height:calc(50% + 10px);width:20px;border-left:2px solid #c9d3e3;border-bottom:2px solid #c9d3e3;border-bottom-left-radius:8px;pointer-events:none}
+.mx4-ent .mx4-act{flex:none;padding:2px 8px;border-radius:99px;border:1px solid color-mix(in srgb,var(--nav) 18%,#fff);background:#fff;color:var(--muted);font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.mx4-ent .mx4-rt{flex:1 1 180px;min-width:0;font-size:.86rem}
+.mx4-ent .mx4-re{flex:none;padding:3px 10px;border-radius:99px;background:#eef1f7;font-size:.72rem}
+.mx4-ent.ok .mx4-re{background:#e4f5ec;color:#145c3b}.mx4-ent.er .mx4-re{background:#fbe9e7;color:#8c2620}.mx4-ent.en .mx4-re{background:#e8eefb;color:#2a448f}.mx4-ent.prev .mx4-re{background:#fff1c9;color:#6b4a00}
+.mx4-ent .mx4-nota{flex-basis:100%;margin:0}
+@media(max-width:700px){.mx4-ent{margin-left:30px}.mx4-ent:before{left:-16px;width:16px}}
+@media(prefers-reduced-motion:reduce){.mx4-lista .mx4-entw,.mx4-chev svg{transition:none}}
 @media(max-width:700px){.mx4-lista .mx4-r.hija{padding-left:30px}.mx4-lista .mx4-r.hija:before,.mx4-lista .mx4-r.hija:not(:last-child):after{left:14px}.mx4-lista .mx4-r.hija:before{width:10px}}
 
 .mx4-alerta{padding:1px 8px;border-radius:99px;background:#fff1cf;color:#8a5a00;font-weight:700;font-size:.72rem;white-space:nowrap}

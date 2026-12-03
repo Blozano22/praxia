@@ -13,6 +13,7 @@ import { crearZip, sanear } from './plantillas/zip.js'
 import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { esUrlImagen } from './pipeline/eventos.js'
+import { esEntregable, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
@@ -136,6 +137,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     try { cola = (await sinUsuario(Q.colaListar, p)).rows.map((x) => x.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
     const enCola = new Set(cola)
     let recursos = (await correcciones.conCorrecciones(req.pipe.propietarioId, req.paramsOk.id, r.rows)).map((x) => (x.codigo && enCola.has(x.codigo) ? { ...x, enColaRegenerar: true } : x))
+      .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && esEntregable(x.actividadPlantilla)) }))
     // Tokens y costos solo los ve un administrador.
     if (!req.usuario.roles.includes('admin')) {
       recursos = recursos.map(({ consumo, ...x }) => x)
@@ -226,9 +228,18 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
       if (!f || !f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado.' })
       if (!f.plantilla) return res.status(409).json({ error: 'Este recurso no tiene plantilla registrada.' })
+      // ?parte=entregable: solo la actividad, como H5P aparte. Si la actividad es entregable, el recurso se descarga sin ella (recurso + bibliografía).
+      const entregable = !!(f.actividad && f.actividad.contenido && esEntregable(f.actividad.plantilla))
+      const soloEntregable = req.query.parte === 'entregable'
+      if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })
+      const cuerpo = cuerpoServicioH5p(f)
+      if (entregable) delete cuerpo.actividad
+      const pedido = soloEntregable
+        ? { ruta: '/h5p/paquete', cuerpo: { partes: [{ rol: 'actividad', plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) }] } }
+        : { ruta: '/h5p', cuerpo }
       let r
       try {
-        r = await fetch(config.servicioPlantillasUrl + '/h5p', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave }, body: JSON.stringify(cuerpoServicioH5p(f)), signal: AbortSignal.timeout(90 * 1000) })
+        r = await fetch(config.servicioPlantillasUrl + pedido.ruta, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave }, body: JSON.stringify(pedido.cuerpo), signal: AbortSignal.timeout(90 * 1000) })
       } catch { return res.status(502).json({ error: 'El servicio de plantillas H5P no respondió. Inténtalo de nuevo en un momento.' }) }
       if (!r.ok) {
         let msg = ''
@@ -238,7 +249,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       }
       const buf = Buffer.from(await r.arrayBuffer())
       const sin = r.headers.get('x-iconos-sin-resolver')
-      const nombre = String(f.codigo || f.id).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'recurso'
+      const nombre = nombreArchivo(f, soloEntregable)
       res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + '.h5p"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
