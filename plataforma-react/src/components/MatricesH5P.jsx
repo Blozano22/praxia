@@ -413,7 +413,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd)
     let nombre = ''
     try { nombre = m ? decodeURIComponent(m[1]) : '' } catch { nombre = m ? m[1] : '' }
-    if (!nombre) nombre = String(r.codigo || r.id).replace(/[^A-Za-z0-9_-]+/g, '_') + '-ENTREGABLE.h5p'
+    if (!nombre) nombre = String(r.codigo || r.id).replace(/[^A-Za-z0-9_-]+/g, '_') + '.1-ENTREGABLE.h5p'
     const url = URL.createObjectURL(await resp.blob())
     const a = document.createElement('a')
     a.href = url; a.download = nombre

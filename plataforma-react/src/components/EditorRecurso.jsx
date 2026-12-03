@@ -816,7 +816,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       const url = URL.createObjectURL(await r.blob())
       const a = document.createElement('a')
       const delServidor = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') // U1-T1-R1-Titulo[-ENTREGABLE].h5p, armado en el servidor
-      a.href = url; a.download = delServidor ? delServidor[1] : ((recurso.codigo || recurso.id) + '').replace(/[^A-Za-z0-9_-]+/g, '_') + (ent ? '-ENTREGABLE' : '') + '.h5p'
+      a.href = url; a.download = delServidor ? delServidor[1] : ((recurso.codigo || recurso.id) + '').replace(/[^A-Za-z0-9_-]+/g, '_') + (ent ? '.1-ENTREGABLE' : '') + '.h5p'
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
       setMsg(sin ? { tipo: 'warn', texto: 'Descargado, pero no se pudieron resolver estos íconos: ' + sin } : { tipo: 'ok', texto: 'H5P descargado con los cambios.' })
     } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo armar el H5P.' }) }

@@ -23,6 +23,6 @@ test('entregable según la columna «Actividad / Entregable» de la matriz', () 
 
 test('nombre de archivo ordenable: el entregable queda junto a su recurso', () => {
   assert.equal(nombreArchivo({ codigo: 'U1-T1-R1', titulo: 'Fundamentos y características' }), 'U1-T1-R1-Fundamentos_y_caracteristicas')
-  assert.equal(nombreArchivo({ codigo: 'U1-T1-R1', titulo: 'Fundamentos y características' }, true), 'U1-T1-R1-Fundamentos_y_caracteristicas-ENTREGABLE')
+  assert.equal(nombreArchivo({ codigo: 'U1-T1-R1', titulo: 'Fundamentos y características' }, true), 'U1-T1-R1.1-ENTREGABLE')
   assert.equal(nombreArchivo({ id: 'x1' }), 'x1')
 })

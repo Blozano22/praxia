@@ -29,9 +29,9 @@ export function esEntregable(plantillaActividad) {
   return !!c && CATEGORIAS_ENTREGABLES.has(c)
 }
 
-// Nombre de archivo ordenable: U1-T1-R1-Titulo_del_recurso[ -ENTREGABLE ]
+// Nombre de archivo ordenable (igual que en Drive): U1-T1-R1-Titulo_del_recurso y su entregable U1-T1-R1.1-ENTREGABLE (queda debajo al ordenar).
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
 export function nombreArchivo({ codigo, id, titulo }, entregable = false) {
-  const base = [String(codigo || id || 'recurso').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40), slug(titulo)].filter(Boolean).join('-')
-  return (base || 'recurso') + (entregable ? '-ENTREGABLE' : '')
+  const cod = String(codigo || id || 'recurso').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'recurso'
+  return entregable ? cod + '.1-ENTREGABLE' : [cod, slug(titulo)].filter(Boolean).join('-')
 }
