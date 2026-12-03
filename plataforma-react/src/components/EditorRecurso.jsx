@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
@@ -82,7 +82,7 @@ const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
 
-function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar }) {
+function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar }) {
   const [filtro, setFiltro] = useState(() => (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
@@ -231,12 +231,16 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                     const sin = !!r.sinRespuesta && !pub // lleva mucho sin avisos: no es «generando», es un aviso que no llegó
                     const cr = !!r.enColaRegenerar && !pub
                     const k = cr ? 'en' : sin ? 'er' : pub || r.estado === 'EN_PROCESO' ? 'en' : r.estado === 'POR_REVISAR' ? 'prev' : r.estado === 'GENERADO' ? 'ok' : r.estado === 'ERROR' ? 'er' : 'pe'
+                    const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
+                    const kE = r.entregableEstado === 'EN_PROCESO' ? 'en' : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? 'ok' : k
+                    const etE = r.entregableEstado === 'EN_PROCESO' ? 'Publicando…' : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? 'Generado' : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
                     return (
-                      <li key={r.id} className={'er-rec ' + k + (r.id === actualId ? ' on' : '')}>
+                      <Fragment key={r.id}>
+                      <li className={'er-rec ' + k + (r.id === actualId && !enActEnt ? ' on' : '')}>
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
-                        <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId ? 'true' : undefined} onClick={() => onElegir(r)}>
+                        <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'recurso')}>
                           <span className={'er-rec-ic ' + k} aria-hidden="true">{cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span>
-                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && 'Con actividad', r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
+                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
                           <span className={'er-rec-et ' + k}>{pub ? 'Publicando…' : cr ? 'En cola para regenerar' : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[r.estado] || r.estado}</span>
                         </button>
                         {aprobable(r) && (
@@ -245,6 +249,17 @@ function ListaRecursos({ recursos, actualId, puedePublicar, sucio, onElegir, onA
                           </button>
                         )}
                       </li>
+                      {r.entregable && (
+                        <li className={'er-rec er-rec-hijo ' + kE + (enActEnt ? ' on' : '')}>
+                          <span className="er-rec-l" aria-hidden="true" />
+                          <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
+                            <span className={'er-rec-ic ' + kE} aria-hidden="true">{kE === 'en' ? <i className="er-gira" /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span>
+                            <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1 · Entregable'}</b><small>{(r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje'}</small></span>
+                            <span className={'er-rec-et ' + kE}>{etE}</span>
+                          </button>
+                        </li>
+                      )}
+                      </Fragment>
                     )
                   })}
                 </ul>
@@ -633,6 +648,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
 
   useEffect(() => {
     let vivo = true
+    if (!parteDeseada.current) parteDeseada.current = parteInicial // al elegir desde el hijo «Entregable» llega 'actividad'
     setEstado('cargando'); setError(''); setSucio(false); setMsg(null); setPagina(''); setParte('recurso'); setPartesDisp(['recurso']); setHayNueva(false)
     setMarcada(null); setCampos([]); ref.current.pendiente = null; cajaAbierta.current = false // nada del recurso anterior debe seguir vivo
     if (recurso.conContenido === false) { setEstado('sinContenido'); return () => { vivo = false } }
@@ -987,10 +1003,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   useEffect(() => { if (estado === 'listo' && pintadaImg.current !== imgUrlRef.current) pintar(ref.current.activo) }, [imgActual, estado, pintar])
   useEffect(() => { setDlgImg(null) }, [recurso.id])
   useEffect(() => { setImgGuardada({}) }, [actual.imagenUrl, actual.actualizadoEn, recarga]) // la lista ya trae lo vigente (una versión nueva o una imagen distinta): lo guardado en esta sesión deja de valer
-  const elegirRecurso = async (r) => {
-    if (r.id === recurso.id || !onElegir) return
+  const elegirRecurso = async (r, p = 'recurso') => {
+    if (r.id === recurso.id) { if (estado === 'listo' && ref.current.partes[p]) cambiarParte(p); return } // mismo recurso: solo cambia de parte (Recurso / Actividad)
+    if (!onElegir) return
     if (sucio && !(await confirmar({ titulo: '¿Pasar a otro recurso?', texto: 'Hay cambios sin guardar en este recurso. Si pasa a otro se perderán.', tono: 'aviso', textoConfirmar: 'Pasar sin guardar' }))) return
-    onElegir(r)
+    onElegir(r, p)
     if (typeof window !== 'undefined' && window.innerWidth <= 860) setNavAbierta(false)
   }
   // Página completa: el resto de la pantalla no se desplaza detrás
@@ -1038,7 +1055,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (

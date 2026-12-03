@@ -171,6 +171,11 @@
 .er-rec{display:flex;align-items:stretch;gap:6px;border-radius:12px;border:1.5px solid transparent}
 .er-rec.on{background:#eef2fa;border-color:var(--nav)}
 .er-rec-btn{flex:1;min-width:0;display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:8px 8px 8px 10px;border:0;border-radius:11px;background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.er-rec-hijo{position:relative;margin-left:22px}
+.er-rec-l{flex:none;width:14px;align-self:stretch;position:relative;margin-right:-2px}
+.er-rec-l::before{content:"";position:absolute;left:3px;top:-6px;bottom:50%;width:10px;border-left:2px solid #c4cde0;border-bottom:2px solid #c4cde0;border-bottom-left-radius:8px}
+.er-rec-hijo .er-rec-btn{padding-top:6px;padding-bottom:6px}
+.er-rec-btn:focus-visible{outline:2px solid var(--nav);outline-offset:-2px}
 .er-rec-btn:hover{background:#f3f6fb}.er-rec.on .er-rec-btn:hover{background:transparent}
 .er-rec-ic{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:2px solid #aab4c8;color:#fff;font-size:.7rem;font-weight:800}
 .er-rec-ic.ok{background:var(--brand);border-color:var(--brand)}.er-rec-ic.er{background:#c43b32;border-color:#c43b32}.er-rec-ic.prev{background:#fff4d6;border-color:#d99a00;color:#d99a00}.er-rec-ic.en{border-color:#d99a00;color:#d99a00}

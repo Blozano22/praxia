@@ -503,6 +503,20 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       cargar()
     } catch (e) { setError(e.message || 'No se pudo completar el curso.') }
   }
+  // Volver a publicar lo ya aprobado: reenvía a Drive los recursos «Generado» con enlace (y sus entregables aparte).
+  const [republicando, setRepublicando] = useState(false)
+  const republicarTodo = async () => {
+    const n = ((d && d.recursos) || []).filter((r) => r.estado === 'GENERADO' && r.enlaceRecurso).length
+    if (!n) return
+    if (!(await confirmar({ titulo: '¿Volver a publicar lo aprobado?', texto: 'Se volverán a publicar en Drive los ' + n + ' recursos ya aprobados (y sus entregables aparte). ¿Continuar?', tono: 'aviso', textoConfirmar: 'Volver a publicar' }))) return
+    setRepublicando(true); setError('')
+    try {
+      const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/republicar', {})
+      const errs = (resp && resp.errores) || []
+      setAviso('Se enviaron ' + ((resp && resp.enviados) || 0) + ' recursos y ' + ((resp && resp.entregables) || 0) + ' entregables a publicar' + (errs.length ? '. No se pudo enviar: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : '.'))
+      cargar()
+    } catch (e) { setError(e.message || 'No se pudo volver a publicar.') } finally { setRepublicando(false) }
+  }
   const regenerarDesdeFila = async (r) => { try { await regenerarRecurso(r) } catch (e) { setError(e.message || 'No se pudo regenerar el recurso.') } }
   const aprobarDesdeFila = async (r) => {
     if (r.alertaActividad) {
@@ -813,6 +827,12 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
         </section>
       )}
 
+      {d && fase === 2 && puedeH5p && puedePublicar && d.recursos.some((r) => r.estado === 'GENERADO' && r.enlaceRecurso) && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '10px 0' }}>
+          <button type="button" className="btn sm" disabled={republicando || h5pOcupado} onClick={republicarTodo} title="Reenvía a Drive los recursos ya aprobados y sus entregables">{republicando ? 'Enviando…' : 'Volver a publicar lo aprobado'}</button>
+        </div>
+      )}
+
       {fase === 2 && ultimaH5P && !corridaH5p && !(d && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puedeH5p && listas > 0 && !todoAlDia) && <Corrida e={ultimaH5P} />}
 
       {d && (() => {
@@ -842,7 +862,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           </div>
         </>
       )}
-      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r) => { setParteEd('recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
+      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
     </div>
   )
 }

@@ -220,6 +220,27 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
     } catch (err) { next(err) }
   })
 
+// «Volver a publicar lo aprobado»: vuelve a pedir la publicación de cada recurso ya publicado (GENERADO con archivo en Drive), uno tras otro;
+// cada uno reemplaza su archivo y, si su actividad es entregable, sale también el H5P aparte. Lo que no está aprobado no se toca.
+rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('proyectos.crear'),
+  validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
+    try {
+      const filas = (await sinUsuario(Q.pipeLeerRecursos, [req.pipe.propietarioId, req.paramsOk.id])).rows
+        .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(x.enlaceRecurso || ''))
+      let enviados = 0, entregables = 0
+      const errores = []
+      for (const f of filas) {
+        try {
+          if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) { errores.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE }); continue }
+          const r = await lanzarPublicar({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, recursoId: f.id })
+          if (r.codigo === 202) { enviados++; if (r.cuerpo.entregable) entregables++ } else errores.push({ codigo: f.codigo || f.id, error: r.cuerpo.error || 'No se pudo enviar.' })
+        } catch (e) { errores.push({ codigo: f.codigo || f.id, error: 'Error inesperado al enviar.' }) }
+      }
+      if (enviados) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
+      res.status(202).json({ enviados, entregables, omitidos: errores.length, errores: errores.slice(0, 100) })
+    } catch (err) { next(err) }
+  })
+
 // Arma el .h5p con el contenido guardado (editado o no): el servidor llama al servicio de plantillas con su clave y entrega el archivo; la clave nunca llega al navegador.
 rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipelineCurso('proyectos.ver_propios'), limiteEditarRecurso,
   validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
