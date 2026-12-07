@@ -258,9 +258,10 @@ test('simularUnidad: variantes, no_html, repeticiones, determinismo y modo de pr
   // calificable repetida: sin aviso
   const cal = simularUnidad([it({ codigo: 'C1', clase: 'actividad', categoria: 'ACT-E-05-TEC', calificable: true }), it({ codigo: 'C2', clase: 'actividad', categoria: 'ACT-E-05-TEC', calificable: true })], contexto)
   assert.equal(cal[1].estado, 'repetida'); assert.equal(cal[1].motivo, 'calificable_repetida'); assert.equal(cal[1].aviso, null)
-  // modo de pruebas: se asignan las de revisión y las de la formación van primero
+  // modo de pruebas: se asignan también las de revisión, pero SOLO de la formación del curso (la de Profesional nunca le toca a un curso de Tecnológico)
   const p = simularUnidad([1, 2, 3, 4, 5].map((n) => it({ codigo: 'Q' + n, categoria: 'G-09' })).concat([it({ codigo: 'Q6', categoria: 'PRE-05' })]), { ...contexto, pruebas: true })
-  assert.deepEqual(p.slice(0, 4).map((x) => x.variante.plantilla), ['acordeon-tec-01', 'acordeon-tec-02', 'acordeon-tec-03', 'acordeon-prof-01'])
+  assert.deepEqual(p.slice(0, 3).map((x) => x.variante.plantilla), ['acordeon-tec-01', 'acordeon-tec-02', 'acordeon-tec-03'])
+  assert.equal(p[3].motivo, 'variantes_agotadas')
   assert.equal(p[4].motivo, 'variantes_agotadas')
   assert.equal(p[5].variante.plantilla, 'cuadro-tec-01')
 })

@@ -12,7 +12,7 @@ import { conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 
 // «Modo de pruebas de plantillas» (interruptor de la administración en «Conexión n8n», clave n8n.pruebas_plantillas): mientras no estén aprobadas las plantillas, la preparación
-// asigna CUALQUIER plantilla subida (aprobada o no, de cualquier formación; las de la formación del curso van primero) y no se detiene si el curso no dice su formación.
+// asigna plantillas subidas aunque no estén aprobadas. La formación se respeta igual: solo variantes de la formación del curso, y sin formación el curso no se prepara.
 // Debe apagarse antes de producción: con él encendido un curso real puede recibir plantillas sin aprobar.
 export const CLAVE_PRUEBAS = 'n8n.pruebas_plantillas'
 // «1» = encendido, «0» = apagado por la administración; sin valor guardado manda el valor por defecto (config.pruebasPlantillasPorDefecto).
@@ -119,8 +119,8 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   const aprobacion = estadoAprobacion(datos)
   if (aprobacion.hay && aprobacion.pendientes.length) throw new ErrorPropio(MENSAJE_APROBACION(aprobacion.pendientes))
   const pruebas = await modoPruebasPlantillas()
-  // En el modo de pruebas, un curso sin formación se prepara igual (Tecnológico solo como referencia para ordenar: se usan todas las plantillas subidas).
-  const formacion = formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl)) || (pruebas ? 'tecnologico' : null)
+  // Sin formación no se prepara, tampoco en el modo de pruebas: las variantes se eligen siempre de la formación del curso.
+  const formacion = formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl))
   if (!formacion) throw new ErrorPropio('El curso no dice su formación (Tecnológico, Profesional, Especialización o Doctorado): elíjala en «Formación del curso», arriba del botón «Crear los guiones»; se necesita para elegir las variantes de las plantillas.')
   const filas = async () => (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, unidad, null])).rows
   let rows = await filas()

@@ -67,13 +67,13 @@ const unidadDe = (codigo) => Number(/^U(\d+)-/.exec(codigo)[1])
 // entre formaciones no se sabe de cuál es y no se reparten (habría que decirle su formación a la variante), y van después de las que sí la dicen.
 export function elegibles(variantes, formacion, formacionesCategoria, soloAprobadas, pruebas = false) {
   if (!variantes.length) return { lista: [], motivo: 'categoria_sin_variantes' }
-  // Modo de pruebas: todas las subidas, estén aprobadas o no y sean de la formación que sean; primero las de la formación del curso, luego las que no dicen formación.
-  if (pruebas) { const rango = (v) => (v.formacion === formacion ? 0 : !v.formacion ? 1 : 2); return { lista: [...variantes].sort((a, b) => rango(a) - rango(b)), motivo: null } }
+  // La formación se respeta SIEMPRE (también en el modo de pruebas): un curso de Profesional nunca recibe variantes de otra formación; si no hay, queda pendiente con su motivo.
   if (formacionesCategoria.length && !formacionesCategoria.includes(formacion)) return { lista: [], motivo: 'categoria_no_es_de_la_formacion' }
   const sinFormacionVale = formacionesCategoria.length <= 1
   const deFormacion = variantes.filter((v) => v.formacion === formacion || (!v.formacion && sinFormacionVale))
   if (!deFormacion.length) return { lista: [], motivo: 'sin_variantes_de_la_formacion' }
-  const validas = soloAprobadas ? deFormacion.filter((v) => v.ultimo === 'aprobada') : deFormacion
+  // Modo de pruebas: lo único que cambia es que vale cualquier variante subida, esté aprobada o no.
+  const validas = soloAprobadas && !pruebas ? deFormacion.filter((v) => v.ultimo === 'aprobada') : deFormacion
   if (!validas.length) return { lista: [], motivo: 'sin_variantes_aprobadas' }
   return { lista: [...validas.filter((v) => v.formacion === formacion), ...validas.filter((v) => !v.formacion)], motivo: null }
 }
@@ -147,7 +147,7 @@ rutasAsignaciones.post('/asignaciones/pedir', limite, async (req, res, next) => 
         if (esAct) {
           // al azar entre las libres; si ya se usaron todas, se REPITE una (la menos usada) y se avisa en vez de dejar el recurso sin variante
           const libres = lista.filter((v) => !uso.usadas.has(v.nombre))
-          const preferidas = pruebas ? libres.filter((v) => v.formacion === b.formacion) : [] // en pruebas, si hay libres de la formación del curso, esas primero
+          const preferidas = pruebas ? libres.filter((v) => v.formacion === b.formacion) : [] // en pruebas, las propias de la formación antes que las compartidas (sin formación)
           libre = libres.length ? azar(preferidas.length ? preferidas : libres) : null
           if (!libre && lista.length) {
             const min = Math.min(...lista.map((v) => uso.veces.get(v.nombre) || 0))

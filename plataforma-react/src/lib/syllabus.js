@@ -44,7 +44,7 @@ export const guardarWebhookEvaluaciones = (u) => guardarConfig('evaluaciones', u
 export const WEBHOOK_EXPLORAR_POR_DEFECTO = 'https://n8n.americana.edu.co/webhook/explorar-carpeta-curso'
 export const leerWebhookExplorar = () => config.evaluaciones_explorar || WEBHOOK_EXPLORAR_POR_DEFECTO
 export const guardarWebhookExplorar = (u) => guardarConfig('evaluaciones_explorar', u === WEBHOOK_EXPLORAR_POR_DEFECTO ? '' : u)
-// Modo de pruebas de plantillas (solo administración): encendido, al preparar un curso se asigna cualquier plantilla subida, aprobada o no.
+// Modo de pruebas de plantillas (solo administración): encendido, al preparar un curso se asigna cualquier plantilla subida, aprobada o no, pero siempre de la formación del curso.
 export const leerPruebasPlantillas = () => !!config.pruebas_plantillas
 export const guardarPruebasPlantillas = (b) => guardarConfig('pruebas_plantillas', !!b)
 

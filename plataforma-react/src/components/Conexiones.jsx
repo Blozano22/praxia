@@ -77,7 +77,7 @@ function ModoPruebas({ aviso }) {
         <span className="cx-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONOS.codigo} /></svg></span>
         <div>
           <h2>Modo de pruebas de plantillas</h2>
-          <p>Mientras no estén aprobadas todas las plantillas, al pedir «Generar guiones» Praxia asigna <b>cualquier plantilla subida</b>, aprobada o no y de cualquier formación (las de la formación del curso van primero), y no se detiene si el curso no dice su formación. Vale para <b>todas las personas</b>, no solo para la administración, y <b>viene encendido</b> hasta que alguien lo apague aquí. <b>Apáguelo cuando las plantillas ya estén aprobadas.</b></p>
+          <p>Mientras no estén aprobadas todas las plantillas, al pedir «Generar guiones» Praxia asigna <b>cualquier plantilla subida</b>, esté aprobada o no, pero <b>siempre de la formación del curso</b>: si una categoría no tiene variantes de esa formación (o el curso no dice su formación), se detiene con error igual que con el modo apagado. Vale para <b>todas las personas</b>, no solo para la administración, y <b>viene encendido</b> hasta que alguien lo apague aquí. <b>Apáguelo cuando las plantillas ya estén aprobadas.</b></p>
         </div>
       </div>
       <div className="cx-dir">
