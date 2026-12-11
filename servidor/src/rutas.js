@@ -277,9 +277,13 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const entregable = !!(f.actividad && f.actividad.contenido && esEntregable(f.actividad.plantilla))
       const soloEntregable = req.query.parte === 'entregable'
       if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })
+      // Las presentaciones de unidad (U#-PRES) se descargan como HTML (POST /html: solo plantilla, contenido e imagen); el resto, como .h5p.
+      const esPres = /^U\d+-PRES$/.test(String(f.codigo || '')) && !soloEntregable
       const cuerpo = cuerpoServicioH5p(f)
       if (entregable) delete cuerpo.actividad
-      const pedido = soloEntregable
+      const pedido = esPres
+        ? { ruta: '/html', cuerpo: { plantilla: f.plantilla, contenido: f.contenido, ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
+        : soloEntregable
         ? { ruta: '/h5p/paquete', cuerpo: { partes: [{ rol: 'actividad', plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) }] } }
         : { ruta: '/h5p', cuerpo }
       let r
@@ -295,7 +299,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const buf = Buffer.from(await r.arrayBuffer())
       const sin = r.headers.get('x-iconos-sin-resolver')
       const nombre = nombreArchivo(f, soloEntregable)
-      res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + '.h5p"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
+      res.set({ 'Content-Type': esPres ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (esPres ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
       res.send(buf)
