@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -819,4 +819,46 @@ test('.h5p descargado: el servicio recibe imagen_url, actividad y bibliografía 
   await poner(null, null, null)
   assert.equal((await h5p()).status, 200)
   assert.deepEqual(Object.keys(ultimaPeticionServicio.cuerpo).sort(), ['contenido', 'plantilla'])
+})
+
+test('formato del archivo publicado (migración 040): un aviso con formato «html» lo guarda; republicar manda enlace_es_html; sin formato no lo manda; inválido se ignora', async () => {
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
+  const ana = { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1', 'content-type': 'application/json' }
+  const fila = async (id) => (await pool.query('SELECT formato_archivo, enlace_recurso FROM pipeline_recursos WHERE propietario_id = $1 AND id = $2', [ids.ana, id])).rows[0]
+  const lista = async (id) => (await (await fetch(base + '/api/proyectos/curso-a/pipeline', { headers: ana })).json()).recursos.find((x) => x.id === id)
+  const aprobar = (id) => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/' + id + '/aprobar', { method: 'POST', headers: ana })
+  const CONT = { titulo: 'Pres', bloques: [{ texto: 'uno' }] }
+  let seg = 300
+  const pasos = async (id, cod) => {
+    await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'fa-' + id, unidad: 1, id, codigo: cod, estado: 'EN_PROCESO', plantilla: 'g-11-doc-v01' }, seg++))
+    await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'fa-' + id, unidad: 1, id, estado: 'POR_REVISAR', contenido: CONT }, seg++))
+  }
+  const generado = async (id, enlace, extra, desp) => (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'fa-' + id, unidad: 1, id, estado: 'GENERADO', enlace_recurso: enlace, plantilla: 'g-11-doc-v01', fecha_evento: new Date(Date.now() + desp * 1000).toISOString(), secuencia: 1000 + desp, ...extra }))).estado
+  // (a) formato html: se guarda y se devuelve en la lectura del curso
+  await pasos('fh1', 'U1-PRES')
+  assert.equal(await generado('fh1', 'https://drive.google.com/file/d/pres1/view', { formato: 'html' }, 3), 200)
+  assert.equal((await fila('fh1')).formato_archivo, 'html'); assert.equal((await lista('fh1')).formatoArchivo, 'html')
+  // un aviso posterior sin el campo no lo borra
+  assert.equal(await generado('fh1', 'https://drive.google.com/file/d/pres1/view', {}, 4), 200)
+  assert.equal((await fila('fh1')).formato_archivo, 'html')
+  // republicar: la orden lleva enlace_es_html:true con el enlace guardado
+  ordenesPublicar.length = 0
+  assert.equal((await aprobar('fh1')).status, 202)
+  assert.equal(ordenesPublicar.length, 1)
+  assert.equal(ordenesPublicar[0].enlace_es_html, true); assert.equal(ordenesPublicar[0].reemplazar, true); assert.equal(ordenesPublicar[0].enlace_recurso, 'https://drive.google.com/file/d/pres1/view')
+  // (b) sin formato: la orden no lleva el campo
+  await pasos('fh2', 'U1-T1-R8')
+  assert.equal(await generado('fh2', 'https://drive.google.com/file/d/h5p2/view', {}, 5), 200)
+  assert.equal((await fila('fh2')).formato_archivo, null)
+  ordenesPublicar.length = 0
+  assert.equal((await aprobar('fh2')).status, 202)
+  assert.equal('enlace_es_html' in ordenesPublicar[0], false); assert.equal(ordenesPublicar[0].reemplazar, true)
+  // (c) formato inválido: se ignora sin rechazar el aviso
+  await pasos('fh3', 'U1-T1-R7')
+  assert.equal(await generado('fh3', 'https://drive.google.com/file/d/h5p3/view', { formato: 'pdf' }, 6), 200)
+  assert.equal((await fila('fh3')).formato_archivo, null)
+  // (d) html sin enlace no se guarda
+  await pasos('fh4', 'U1-T1-R6')
+  assert.equal(await generado('fh4', '', { formato: 'html' }, 7), 200)
+  assert.equal((await fila('fh4')).formato_archivo, null)
 })

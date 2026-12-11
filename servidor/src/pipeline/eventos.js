@@ -143,6 +143,7 @@ const Evento = z.discriminatedUnion('evento', [
     evento: z.literal('h5p_recurso'), ejecucion_id: ejecucion,
     unidad: z.number().int().min(0).max(99).nullish(), id: idTexto, codigo: texto(100).nullish(),
     estado: z.enum(['PENDIENTE', 'EN_PROCESO', 'POR_REVISAR', 'GENERADO', 'ERROR']), enlace_recurso: opc(UrlGoogle), observaciones: texto(2000).nullish(),
+    formato: z.preprocess((v) => (v === 'h5p' || v === 'html' ? v : null), z.string().nullish()), // formato del archivo publicado; lo inválido se ignora sin rechazar el aviso
     plantilla: opc(PlantillaAviso), contenido: ContenidoAviso, imagen_url: ImagenUrl, consumo: Consumo,
     tipo_actividad: TipoActividad, actividad_guion: ActividadGuion, actividad: ParteAviso, bibliografia: ParteAviso,
     parte: z.preprocess((v) => (v === 'entregable' ? 'entregable' : null), z.string().nullish()), // «entregable»: resultado del H5P aparte de la actividad (no toca el recurso)
@@ -260,6 +261,14 @@ async function aplicar(c, ev, o, fecha, sec) {
       const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
         (ev.partes_regeneradas && ev.partes_regeneradas.length ? ((ev.observaciones ? ev.observaciones + ' ' : '') + 'Regenerado: ' + ev.partes_regeneradas.map((x) => ETIQUETA_PARTE[x]).join(', ') + '.').slice(0, 2000) : ev.observaciones || null), null, ev.enlace_recurso || null, null, fecha, sec, ev.plantilla || null, ev.contenido ? JSON.stringify(ev.contenido) : null, ev.revision_pendiente ?? null, ev.imagen_url || null, ev.consumo ? JSON.stringify(ev.consumo) : null,
         ev.tipo_actividad || null, ev.actividad_guion ? JSON.stringify(ev.actividad_guion) : null, ev.actividad ? JSON.stringify(ev.actividad) : null, ev.bibliografia ? JSON.stringify(ev.bibliografia) : null, ev.alerta_actividad ?? null])
+      // Formato del archivo (migración 040): solo si el aviso lo trae junto con un enlace; un aviso sin el campo no lo borra. Sin la columna se ignora.
+      if (r.rowCount && ev.formato && ev.enlace_recurso) {
+        await c.query('SAVEPOINT formato_archivo')
+        try { await c.query(Q.pipeFormatoArchivoGuardar, [P, Y, claveR, ev.formato]); await c.query('RELEASE SAVEPOINT formato_archivo') } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT formato_archivo')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
       // «Cambiar variante»: n8n ya confirmó la plantilla elegida (aviso final con esa plantilla): la hoja ya la tiene y se quita la marca. Sin la columna (migración 035 pendiente) se ignora.
       if (r.rowCount && ev.plantilla && (ev.estado === 'POR_REVISAR' || ev.estado === 'GENERADO')) {
         await c.query('SAVEPOINT plantilla_pendiente')

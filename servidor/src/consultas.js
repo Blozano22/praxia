@@ -383,7 +383,7 @@ export const Q = Object.freeze({
       FROM pipeline_matrices WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY unidad`,
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
-           enlace_recurso AS "enlaceRecurso", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
+           enlace_recurso AS "enlaceRecurso", to_jsonb(r) ->> 'formato_archivo' AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
            to_jsonb(r) -> 'regenerando_partes' AS "regenerandoPartes", to_jsonb(r) ->> 'estado_previo' AS "estadoPrevio",
            COALESCE(to_jsonb(r) ->> 'entregable_estado' = 'EN_PROCESO' AND (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz < now() - interval '15 minutes', false) AS "entregableSinRespuesta", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
@@ -469,7 +469,10 @@ export const Q = Object.freeze({
     UPDATE pipeline_recursos SET aprobado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
-    RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia`,
+    RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
+              to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo"`, // sin la columna (migración 040 pendiente) queda NULL
+  // Formato del archivo publicado ('h5p'|'html'), solo cuando el aviso lo trae (sql/040).
+  pipeFormatoArchivoGuardar: `UPDATE pipeline_recursos SET formato_archivo = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Regenerar: filas del curso (por código de posición) con su estado y plantilla, para validar la petición.
   pipeRegenerarLeer: `
     SELECT id, codigo, unidad, estado, plantilla, actualizado_en AS "actualizadoEn",

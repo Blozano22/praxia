@@ -338,7 +338,8 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   if (entregable) delete cuerpoRecurso.actividad
   const r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
     cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null,
-      ...cuerpoRecurso, enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar } })
+      ...cuerpoRecurso, enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar,
+      ...(reemplazar && marcado.formatoArchivo === 'html' ? { enlace_es_html: true } : {}) } }) // solo cuando el enlace enviado apunta a un .html
   if (r.codigo !== 202) { await sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId]).catch(() => {}); return r }
   let entregableEnviado = false
   if (entregable) {
