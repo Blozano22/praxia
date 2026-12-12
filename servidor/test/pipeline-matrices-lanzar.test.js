@@ -100,6 +100,9 @@ test('programa y curso de la orden H5P: se sanean (sin \\ / : * ? " < > | # %, s
   assert.deepEqual(programaCurso({ programa: '', curso: 5 }), {})
   assert.deepEqual(programaCurso({ curso: 'Solo curso' }), { curso: 'Solo curso' })
   assert.deepEqual(programaCurso(null), {})
+  // Rellenos de la pantalla y sufijo del documento de Google: se descartan; se prefiere lo del syllabus
+  assert.deepEqual(programaCurso({ programa: 'Sin programa', curso: 'Syllabus Derecho Penal - Google Docs' }), { curso: 'Syllabus Derecho Penal' })
+  assert.deepEqual(programaCurso({ programa: 'Sin programa', curso: 'Sin nombre', info: { programa: 'Derecho', nombre_de_la_asignatura: 'Derecho Penal y Actuaciones de Policía Judicial' } }), { programa: 'Derecho', curso: 'Derecho Penal y Actuaciones de Policía Judicial' })
 })
 
 test('lanzar: valida el curso y las unidades, entrega la orden a n8n con los identificadores y anota el origen', async () => {

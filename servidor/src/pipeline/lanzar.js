@@ -105,7 +105,13 @@ function detalleUnidad(datos, numero, asignadas = []) {
 export const nombreRuta = (v) => (typeof v === 'string' ? v.replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim() : '')
 export function programaCurso(datos) {
   const d = datos || {}
-  const p = nombreRuta(d.programa), c = nombreRuta(d.curso)
+  const info = d.info || {}
+  // Se prefiere lo que trae el syllabus; se descartan los rellenos de la pantalla y el sufijo del título del documento de Google.
+  const relleno = (v) => /^\s*sin (programa|nombre)\s*$/i.test(String(v || ''))
+  const sinSufijo = (v) => typeof v !== 'string' ? v : v.replace(/\s*[-–]\s*(Google Docs|Documentos de Google)\s*$/i, '')
+  const pRaw = [info.programa, d.programa].find((v) => v && !relleno(v))
+  const cRaw = [info.nombre_de_la_asignatura, d.curso].find((v) => v && !relleno(v))
+  const p = nombreRuta(pRaw), c = nombreRuta(sinSufijo(cRaw))
   return { ...(p ? { programa: p } : {}), ...(c ? { curso: c } : {}) }
 }
 
