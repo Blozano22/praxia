@@ -9,6 +9,7 @@ import { exigirAlguno, exigirPermiso, exigirSesion } from '../seguridad.js'
 import { extraerEntradas, parseEntrada } from './entrada.js'
 import express from 'express'
 import { correrTrabajo, esHuerfana, leerArchivoSubido } from './orquestador.js'
+import { armarInforme, libroExcel } from './informe.js'
 import { aHtml, asignarLetras, citaEnTexto, listaDeReferencias, referencia } from './apa.js'
 
 export const rutasBibliografia = Router()
@@ -79,8 +80,9 @@ rutasBibliografia.post('/trabajos', exigirPermiso('proyectos.crear'), limiteCrea
     entradas = entradas.slice(0, MAX_ENTRADAS)
     if (!entradas.length) return res.status(422).json({ error: 'No encontré referencias en el texto. Revisa que el syllabus tenga una sección de bibliografía.' })
     const uid = req.usuario.id
+    const titulo = d.syllabusUrl ? await nombreDeGoogleDoc(d.syllabusUrl).catch(() => '') : ''   // si no se puede leer el nombre, la lectura se crea igual
     const id = await conUsuario(req.usuario, async (cx) => {
-      const t = (await cx.query(Q.bibTrabajoCrear, [uid, d.proyectoId || null, entradas.length, d.syllabusUrl ? idDoc(d.syllabusUrl) : null])).rows[0].id
+      const t = (await cx.query(Q.bibTrabajoCrear, [uid, d.proyectoId || null, entradas.length, d.syllabusUrl ? idDoc(d.syllabusUrl) : null, titulo || null])).rows[0].id
       for (const [i, e] of entradas.entries()) await cx.query(Q.bibFuenteInsertar, [t, uid, i + 1, e.entrada_cruda, e.url || null, e.doi || null, e.unidad || null, e.categoria || null])
       return t
     })
@@ -99,6 +101,20 @@ rutasBibliografia.get('/resumen', exigirAlguno('proyectos.ver_todos', PERM_BIB),
   try {
     const r = await conUsuario(lector(req.usuario), (cx) => cx.query(Q.bibResumenTodos))
     res.json(r.rows)
+  } catch (e) { next(e) }
+})
+
+// Excel con las referencias de cada syllabus (resumen por syllabus + detalle). Se arma en el momento con lo que hay guardado: siempre refleja los syllabus montados hasta ahora.
+rutasBibliografia.get('/informe', exigirAlguno('proyectos.ver_todos', PERM_BIB), limiteLeer, async (req, res, next) => {
+  try {
+    const { proyectos, lecturas, fuentes } = await conUsuario(lector(req.usuario), async (cx) => {
+      const proyectos = (await cx.query(Q.bibInformeProyectos)).rows
+      const lecturas = (await cx.query(Q.bibInformeLecturas)).rows
+      const fuentes = lecturas.length ? (await cx.query(Q.bibInformeFuentes, [[...new Set(lecturas.map((t) => t.id))]])).rows : []
+      return { proyectos, lecturas, fuentes }
+    })
+    res.set({ 'Content-Type': 'application/vnd.ms-excel; charset=utf-8', 'Content-Disposition': 'attachment; filename="bibliografia-por-syllabus-' + new Date().toISOString().slice(0, 10) + '.xls"', 'Cache-Control': 'no-store' })
+    res.send(libroExcel(armarInforme(proyectos, lecturas, fuentes)))
   } catch (e) { next(e) }
 })
 

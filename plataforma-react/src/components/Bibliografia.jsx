@@ -198,6 +198,19 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
     } catch (e) { setError(e.message) }
   }
 
+  // Excel de referencias por syllabus: se pide desde la página (con la sesión) para poder explicar el motivo si falla, en vez del aviso genérico del navegador.
+  const descargarInforme = async () => {
+    setError('')
+    try {
+      const r = await fetch(RUTA_API + '/bibliografia/informe', { credentials: 'same-origin', headers: { 'x-ova': '1' }, cache: 'no-store' })
+      if (!r.ok) throw new Error(r.status === 401 ? 'La sesión venció: vuelva a iniciar sesión y descargue de nuevo.' : r.status === 403 ? 'Su rol no puede descargar este informe.' : 'No se pudo generar el Excel (error ' + r.status + ').')
+      const url = URL.createObjectURL(await r.blob())
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'bibliografia-por-syllabus-' + new Date().toISOString().slice(0, 10) + '.xls' })
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch (e) { setError(e.message) }
+  }
+
   const cargarLista = useCallback(() => {
     if (!fijo) api('GET', '/bibliografia/resumen').then(setResumen).catch(() => setResumen([]))
     return api('GET', '/bibliografia/trabajos').then(setTrabajos).catch((e) => setError(e.message))
@@ -331,6 +344,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
           <section className="card bib-lecturas" aria-label="Lecturas por syllabus">
             <div className="bib-lec-cab">
               <div><h2>Lecturas por syllabus</h2><p className="help">Cada lectura de bibliografía, con quién la montó y el syllabus al que quedó vinculada. Pulse una fila para ver sus referencias.</p></div>
+              <button type="button" className="btn sec sm" onClick={descargarInforme} title="Excel con las referencias de cada syllabus; siempre trae lo último montado">Descargar Excel</button>
               <label className="pl2-busca"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
                 <input aria-label="Buscar una lectura" placeholder="Buscar syllabus o persona" value={qLect} onChange={(e) => setQLect(e.target.value)} /></label>
               <select aria-label="Persona" value={persona} onChange={(e) => setPersona(e.target.value)}>
@@ -347,7 +361,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
                     <div key={r.id} className="bib-lec-item">
                     <button className={'bib-lec-fila' + (r.id === activo ? ' on' : '')} aria-pressed={r.id === activo}
                       onClick={() => { setActivo(r.id); setRes(null); setAviso(''); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>
-                      <span className="bib-lec-nom"><b>{r.curso || 'Sin syllabus vinculado'}</b><small>{r.programa && r.programa !== 'Sin programa' ? r.programa + ' · ' : ''}{new Date(r.creado).toLocaleString()}</small></span>
+                      <span className="bib-lec-nom"><b>{r.curso || r.syllabus_titulo || 'Sin syllabus vinculado'}</b><small>{r.programa && r.programa !== 'Sin programa' ? r.programa + ' · ' : ''}{new Date(r.creado).toLocaleString()}</small></span>
                       <span className="sg2-resp"><span className="sg2-av" aria-hidden="true">{ini(r.responsable)}</span><span><b>{r.responsable}</b><small>{r.correo}</small></span></span>
                       <span className="bib-lec-cifras">
                         <em title="Leídas completas" className="c-ok">{r.leidas} leídas</em>

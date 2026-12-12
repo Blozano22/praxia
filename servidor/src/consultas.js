@@ -751,8 +751,11 @@ export const Q = Object.freeze({
 
   // ---- bibliografía (cada consulta filtra por propietario y además actúa la política de filas)
   bibTrabajoCrear: `
-    INSERT INTO bib_trabajos (propietario_id, proyecto_id, estado, total, syllabus_doc) VALUES ($1, $2, 'pendiente', $3, $4) RETURNING id`,
+    INSERT INTO bib_trabajos (propietario_id, proyecto_id, estado, total, syllabus_doc, syllabus_titulo) VALUES ($1, $2, 'pendiente', $3, $4, $5) RETURNING id`,
   // La lectura más reciente de ese documento (de los últimos 14 días) para retomarla desde cualquier pestaña o equipo.
+  // Guarda el nombre del syllabus en lecturas que no lo tienen (script de relleno: npm run bibliografia:nombres).
+  bibTituloSinNombre: `SELECT id, propietario_id, syllabus_doc FROM bib_trabajos WHERE syllabus_doc IS NOT NULL AND syllabus_titulo IS NULL ORDER BY creado DESC`,
+  bibTituloGuardar: `UPDATE bib_trabajos SET syllabus_titulo = $3 WHERE id = $1 AND propietario_id = $2 AND syllabus_titulo IS NULL`,
   bibTrabajoPorDoc: `
     SELECT id, estado, creado, actualizado FROM bib_trabajos
      WHERE propietario_id = $1 AND syllabus_doc = $2 AND creado > now() - interval '14 days'
@@ -767,7 +770,7 @@ export const Q = Object.freeze({
   // Panel de bibliografía (coordinación/administración): cada lectura con quién la hizo y a qué syllabus quedó vinculada
   // (el syllabus guarda en datos->bibliografiaId el trabajo que se leyó). Lectura de lo ajeno: la política de filas (ver_todos).
   bibResumenTodos: `
-    SELECT t.id, t.estado, t.total, t.resueltas, t.fallidas, t.detalle, t.creado, u.nombre AS responsable, u.correo,
+    SELECT t.id, t.estado, t.total, t.resueltas, t.fallidas, t.detalle, t.creado, t.syllabus_titulo, u.nombre AS responsable, u.correo,
            p.id AS proyecto_id, p.curso, p.programa, p.creado AS syllabus_creado,
            (SELECT count(*) FROM bib_fuentes f WHERE f.trabajo_id = t.id AND f.estado = 'resuelta')::int AS leidas,
            (SELECT count(*) FROM bib_fuentes f WHERE f.trabajo_id = t.id AND f.estado = 'parcial')::int AS parciales,
@@ -780,6 +783,21 @@ export const Q = Object.freeze({
       LEFT JOIN proyectos p ON p.propietario_id = t.propietario_id AND p.datos->>'bibliografiaId' = t.id::text
      ORDER BY t.creado DESC
      LIMIT 300`,
+  // Informe de referencias por syllabus (Excel): proyectos, última lectura de cada syllabus (la terminada primero; se vincula como en «Lecturas por syllabus») y sus referencias.
+  bibInformeProyectos: `
+    SELECT p.propietario_id, p.id, p.programa, p.curso, u.nombre AS responsable,
+           (SELECT e.url FROM enlaces e WHERE e.propietario_id = p.propietario_id AND e.proyecto_id = p.id AND e.tipo = 'syllabus' ORDER BY e.creado DESC LIMIT 1) AS syllabus_url
+      FROM proyectos p LEFT JOIN usuarios u ON u.id = p.propietario_id`,
+  bibInformeLecturas: `
+    SELECT t.id, t.propietario_id, p.id AS proyecto_id, (p.datos->>'bibliografiaId' = t.id::text) AS vinculada_app, t.syllabus_doc, t.syllabus_titulo,
+           t.estado, t.creado, t.actualizado, u.nombre AS responsable
+      FROM bib_trabajos t
+      JOIN usuarios u ON u.id = t.propietario_id
+      LEFT JOIN proyectos p ON p.propietario_id = t.propietario_id AND (p.datos->>'bibliografiaId' = t.id::text OR p.id = t.proyecto_id)
+     ORDER BY t.creado DESC`,
+  bibInformeFuentes: `
+    SELECT trabajo_id, orden, unidad, categoria, tipo, estado, entrada_cruda, referencia_apa, url, url_final, doi, anio
+      FROM bib_fuentes WHERE trabajo_id = ANY($1::uuid[]) ORDER BY trabajo_id, orden`,
   // Guiones de cada curso (lo que Praxia guardó de ellos) que contienen el texto buscado; el recorte del texto se hace en la ruta. $1 = patrón ILIKE escapado.
   bibGuionesConTexto: `
     SELECT p.id, p.curso, p.programa, u.nombre AS responsable, p.datos->'guionesUnidad' AS guiones,
