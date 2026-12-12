@@ -171,8 +171,8 @@ function FilaEntregable({ r, k, texto, abierto }) {
           <span className="mx4-act">Entregable</span>
           <span className="mx4-rt" title={nombre}>{nombre}</span>
           <span className="mx4-re">{r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta al publicar' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error al publicar' : texto}</span>
-          {r.enlaceEntregable && <a className="mx4-ed" href={r.enlaceEntregable} target="_blank" rel="noopener noreferrer" tabIndex={abierto ? 0 : -1}>Abrir en Drive</a>}
-          <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .h5p'}</button>
+          {r.enlaceEntregable && <a className="mx4-ed" href={r.enlaceEntregable} target="_blank" rel="noopener noreferrer" tabIndex={abierto ? 0 : -1}>{r.entregableFormatoArchivo === 'html' ? 'Abrir HTML ↗' : 'Abrir en Drive'}</a>}
+          <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .html'}</button>
           {err && <p className="mx4-nota" role="alert">{err}</p>}
           {r.entregableEstado === 'ERROR' && r.entregableObservaciones && <p className="mx4-nota" role="alert">{r.entregableObservaciones}</p>}
         </div>
@@ -417,7 +417,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd)
     let nombre = ''
     try { nombre = m ? decodeURIComponent(m[1]) : '' } catch { nombre = m ? m[1] : '' }
-    if (!nombre) nombre = String(r.codigo || r.id).replace(/[^A-Za-z0-9_-]+/g, '_') + '.1-ENTREGABLE.h5p'
+    if (!nombre) nombre = String(r.codigo || r.id).replace(/[^A-Za-z0-9_-]+/g, '_') + '.1-ENTREGABLE.html'
     const url = URL.createObjectURL(await resp.blob())
     const a = document.createElement('a')
     a.href = url; a.download = nombre

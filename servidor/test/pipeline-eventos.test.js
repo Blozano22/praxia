@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -877,6 +877,28 @@ test('formato del archivo publicado (migración 040): un aviso con formato «htm
   await pasos('fh4', 'U1-T1-R6')
   assert.equal(await generado('fh4', '', { formato: 'html' }, 7), 200)
   assert.equal((await fila('fh4')).formato_archivo, null)
+})
+
+test('entregable en HTML (migración 042): el aviso con formato html lo guarda en la fila del entregable (no en el recurso); republicar manda enlace_es_html solo en la orden del entregable', async () => {
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
+  const ana = { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1', 'content-type': 'application/json' }
+  const fila = async () => (await pool.query('SELECT formato_archivo, entregable_formato_archivo, enlace_entregable FROM pipeline_recursos WHERE propietario_id = $1 AND id = $2', [ids.ana, 'eh1'])).rows[0]
+  const av = (extra, seg) => aviso('h5p_recurso', 'h5p', { ejecucion_id: 'eh-1', unidad: 5, id: 'eh1', codigo: 'U5-T1-R2', fecha_evento: new Date(Date.now() + 900000 + seg * 1000).toISOString(), secuencia: 9000 + seg, ...extra }, 0)
+  assert.equal((await enviar(av({ estado: 'POR_REVISAR', plantilla: 'g-08-tec-p-v1', contenido: { titulo: 'R', bloques: [{ texto: 'uno' }] } }, 0))).estado, 200)
+  const ENT = 'https://drive.google.com/file/d/ent_html/view'
+  assert.equal((await enviar(av({ estado: 'GENERADO', parte: 'entregable', plantilla: 'act-g-08-tec-p-v2', enlace_recurso: ENT, formato: 'html' }, 1))).estado, 200)
+  let f = await fila()
+  assert.equal(f.entregable_formato_archivo, 'html'); assert.equal(f.enlace_entregable, ENT); assert.equal(f.formato_archivo, null)
+  // un aviso del entregable sin el campo no lo borra
+  assert.equal((await enviar(av({ estado: 'GENERADO', parte: 'entregable', plantilla: 'act-g-08-tec-p-v2', enlace_recurso: ENT }, 2))).estado, 200)
+  assert.equal((await fila()).entregable_formato_archivo, 'html')
+  // republicar: el recurso (sin enlace aún) no lleva el campo; la orden del entregable sí
+  await pool.query("UPDATE pipeline_recursos SET actividad = $3::jsonb, aprobado_en = NULL WHERE propietario_id = $1 AND id = $2", [ids.ana, 'eh1', JSON.stringify({ plantilla: 'act-g-08-tec-p-v2', contenido: { titulo: 'A', bloques: [] } })])
+  ordenesPublicar.length = 0
+  assert.equal((await fetch(base + '/api/proyectos/curso-a/pipeline/recursos/eh1/aprobar', { method: 'POST', headers: ana })).status, 202)
+  const oEnt = ordenesPublicar.find((o) => o.parte === 'entregable')
+  assert.ok(oEnt); assert.equal(oEnt.reemplazar, true); assert.equal(oEnt.enlace_recurso, ENT); assert.equal(oEnt.enlace_es_html, true)
+  assert.equal('enlace_es_html' in ordenesPublicar.find((o) => o.parte !== 'entregable'), false)
 })
 
 test('imágenes al republicar (migración 041): la primera publicación solo guarda; al republicar se borran del bucket solo las que ya no se usan; fuera del bucket o aún en uso nunca; si el servicio falla el aviso se aplica', async () => {

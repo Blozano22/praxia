@@ -257,6 +257,14 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
         || /^(Entregable |Error al publicar el entregable|Error al generar el H5P del entregable)/.test(ev.observaciones || '')
       if (esAvisoEntregable) {
         const re = await c.query(Q.pipeEntregableGuardar, [P, Y, claveR, ev.estado, ev.enlace_recurso || null, ev.observaciones || null])
+        // Formato del archivo del entregable (migración 042): solo si el aviso lo trae junto con un enlace. Sin la columna se ignora.
+        if (re.rowCount && ev.formato && ev.enlace_recurso) {
+          await c.query('SAVEPOINT formato_entregable')
+          try { await c.query(Q.pipeEntregableFormatoGuardar, [P, Y, claveR, ev.formato]); await c.query('RELEASE SAVEPOINT formato_entregable') } catch (e) {
+            await c.query('ROLLBACK TO SAVEPOINT formato_entregable')
+            if (!e || e.code !== '42703') throw e
+          }
+        }
         return re.rowCount
       }
       const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,

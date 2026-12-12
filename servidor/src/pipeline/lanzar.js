@@ -358,15 +358,16 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   if (r.codigo !== 202) { await sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId]).catch(() => {}); return r }
   let entregableEnviado = false
   if (entregable) {
-    let enlaceEnt = null
-    try { enlaceEnt = (await sinUsuario(Q.pipeEntregableEnlace, [usuario.id, proyectoId, recursoId])).rows[0]?.enlace || null } catch { /* sin la columna (migración 037 pendiente) */ }
+    let enlaceEnt = null, formatoEnt = null
+    try { const fe = (await sinUsuario(Q.pipeEntregableEnlace, [usuario.id, proyectoId, recursoId])).rows[0]; enlaceEnt = fe?.enlace || null; formatoEnt = fe?.formato || null } catch { /* sin la columna (migración 037 pendiente) */ }
     const reemplazarEnt = /^https:\/\/(?:drive|docs)\.google\.com\//.test(enlaceEnt || '')
     const trabajoEnt = randomUUID()
     await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoEnt, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
     const re = await entregar({ url, minutos: 2, trabajoId: trabajoEnt, publicarFn, nombre: 'la publicación del entregable',
       cuerpo: { trabajo_id: trabajoEnt, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null, parte: 'entregable',
         plantilla: act.plantilla, contenido: act.contenido, ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
-        enlace_recurso: reemplazarEnt ? enlaceEnt : null, reemplazar: reemplazarEnt } })
+        enlace_recurso: reemplazarEnt ? enlaceEnt : null, reemplazar: reemplazarEnt,
+        ...(reemplazarEnt && formatoEnt === 'html' ? { enlace_es_html: true } : {}) } })
     entregableEnviado = re.codigo === 202
     if (entregableEnviado) await sinUsuario(Q.pipeEntregableEnCurso, [usuario.id, proyectoId, recursoId]).catch(() => {})
   }

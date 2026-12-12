@@ -384,7 +384,7 @@ export const Q = Object.freeze({
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", to_jsonb(r) ->> 'formato_archivo' AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
-           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
+           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_formato_archivo' AS "entregableFormatoArchivo",to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
            to_jsonb(r) -> 'regenerando_partes' AS "regenerandoPartes", to_jsonb(r) ->> 'estado_previo' AS "estadoPrevio",
            COALESCE(to_jsonb(r) ->> 'entregable_estado' = 'EN_PROCESO' AND (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz < now() - interval '15 minutes', false) AS "entregableSinRespuesta", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
@@ -463,7 +463,9 @@ export const Q = Object.freeze({
      WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.codigo = $3 AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND a.plantilla !~ '^(act|bib)-'
      LIMIT 1`,
   pipePlantillaCorregir: `UPDATE pipeline_recursos SET plantilla = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
-  pipeEntregableEnlace: `SELECT to_jsonb(r) ->> 'enlace_entregable' AS enlace FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  // Formato del archivo del entregable ('h5p'|'html'), solo cuando el aviso lo trae junto con un enlace (sql/042).
+  pipeEntregableFormatoGuardar: `UPDATE pipeline_recursos SET entregable_formato_archivo = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  pipeEntregableEnlace: `SELECT to_jsonb(r) ->> 'enlace_entregable' AS enlace, to_jsonb(r) ->> 'entregable_formato_archivo' AS formato FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeEntregableEnCurso: `UPDATE pipeline_recursos SET entregable_estado = 'EN_PROCESO', entregable_actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeAprobar: `
     UPDATE pipeline_recursos SET aprobado_en = now()

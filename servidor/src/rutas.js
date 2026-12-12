@@ -278,13 +278,14 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const soloEntregable = req.query.parte === 'entregable'
       if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })
       // Las presentaciones de unidad (U#-PRES) se descargan como HTML (POST /html: solo plantilla, contenido e imagen); el resto, como .h5p.
-      const esPres = /^U\d+-PRES$/.test(String(f.codigo || '')) && !soloEntregable
+      // Los entregables (la actividad aparte) también se descargan como HTML, con la plantilla y el contenido de la actividad.
+      const esPres = (/^U\d+-PRES$/.test(String(f.codigo || '')) && !soloEntregable) || soloEntregable
       const cuerpo = cuerpoServicioH5p(f)
       if (entregable) delete cuerpo.actividad
-      const pedido = esPres
+      const pedido = soloEntregable
+        ? { ruta: '/html', cuerpo: { plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
+        : esPres
         ? { ruta: '/html', cuerpo: { plantilla: f.plantilla, contenido: f.contenido, ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
-        : soloEntregable
-        ? { ruta: '/h5p/paquete', cuerpo: { partes: [{ rol: 'actividad', plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) }] } }
         : { ruta: '/h5p', cuerpo }
       let r
       try {
