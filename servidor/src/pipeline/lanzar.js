@@ -100,6 +100,15 @@ function detalleUnidad(datos, numero, asignadas = []) {
   return { numero, formacion, guiones, asignaciones }
 }
 
+// Nombre legible del programa y del curso (mismos datos que muestra el Dashboard: datos.programa y datos.curso) para armar la ruta de las imágenes en S3.
+// Saneados: sin \ / : * ? " < > | # % ni saltos de línea, espacios colapsados, ≤120 caracteres. Si falta alguno, no se manda.
+export const nombreRuta = (v) => (typeof v === 'string' ? v.replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim() : '')
+export function programaCurso(datos) {
+  const d = datos || {}
+  const p = nombreRuta(d.programa), c = nombreRuta(d.curso)
+  return { ...(p ? { programa: p } : {}), ...(c ? { curso: c } : {}) }
+}
+
 // Valida que el curso sea de la persona y tenga carpeta; devuelve { datos, carpeta } o una falla.
 export async function leerCurso(usuario, proyectoId) {
   // El curso se lee con la sesión de la persona: la política de filas (RLS) garantiza que sea suyo.
@@ -248,7 +257,7 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
   }
   // El orquestador responde después de planificar (lee las matrices): se le da más margen que a una simple confirmación.
   const r = await entregar({ url, minutos: 5, trabajoId, publicarFn, nombre: 'recursos H5P',
-    cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(ordenReg ? { regenerar: ordenReg } : {}), reintentar_errores: reintentarErrores, ...enlacePublico() } })
+    cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, ...programaCurso(curso.datos), ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(ordenReg ? { regenerar: ordenReg } : {}), reintentar_errores: reintentarErrores, ...enlacePublico() } })
   if (r.codigo !== 202) {
     if (codigosReg) await sinUsuario(Q.pipeRegenerarRevertir, [usuario.id, proyectoId, filasReg.map((f) => f.id), filasReg.map((f) => f.estado), filasReg.map((f) => f.actualizadoEn)]).catch(() => {})
     if (r.codigo === 409 && r.cuerpo.ya && codigosReg && encolar) return ocupado() // n8n tiene su propio bloqueo por carpeta

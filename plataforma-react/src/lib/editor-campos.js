@@ -337,13 +337,26 @@
   // ---------- eventos ----------
   // Imagen principal: un <img> o un elemento con fondo cuya URL sea una de las dadas en iniciar({ imagenes: [...] }) (la guardada o la IMAGEN_EJEMPLO de la plantilla).
   function sinEsc(u) { return String(u).replace(/&amp;/g, '&'); }
+  // Variantes de una URL (tal cual, sin &amp;, decodificada y recodificada): el navegador normaliza el src (%20, acentos) y la URL guardada puede venir de cualquiera de las dos formas.
+  function variantes(u) {
+    var base = sinEsc(u), v = [String(u), base], d = '';
+    try { d = decodeURI(base); } catch (e) { d = ''; }
+    if (d) { v.push(d); try { v.push(encodeURI(d)); } catch (e) { /* sin variante */ } }
+    return v;
+  }
+  function contiene(s, o) {
+    var v = variantes(o), t = String(s), td = '';
+    try { td = decodeURI(t); } catch (e) { td = ''; }
+    for (var i = 0; i < v.length; i++) if (v[i] && (t.indexOf(v[i]) >= 0 || (td && td.indexOf(v[i]) >= 0))) return true;
+    return false;
+  }
   function esImagen(el) {
     if (!est.imagenes.length || !el || el.nodeType !== 1) return null;
     var u = '';
     if (el.tagName === 'IMG') u = el.currentSrc || el.src || '';
     else { try { u = getComputedStyle(el).backgroundImage || ''; } catch (e) { u = ''; } }
     if (!u || u === 'none') return null;
-    for (var i = 0; i < est.imagenes.length; i++) if (u.indexOf(est.imagenes[i]) >= 0 || u.indexOf(sinEsc(est.imagenes[i])) >= 0) return est.imagenes[i];
+    for (var i = 0; i < est.imagenes.length; i++) if (contiene(u, est.imagenes[i])) return est.imagenes[i];
     return null;
   }
   // Contenedor de imagen de la plantilla (aunque su <img> esté oculto por un error de carga): el clic sigue valiendo.
@@ -361,7 +374,13 @@
     return null;
   }
   // Reemplazo a nivel DOM de la imagen de ejemplo por la de la parte (independiente de cómo la plantilla arme su <img>).
-  function empiezaPor(s, o) { return !!(o && s && (s.indexOf(o) === 0 || s.indexOf(sinEsc(o)) === 0)); }
+  function empiezaPor(s, o) {
+    if (!(o && s)) return false;
+    var v = variantes(o), t = String(s), td = '';
+    try { td = decodeURI(t); } catch (e) { td = ''; }
+    for (var i = 0; i < v.length; i++) if (v[i] && (t.indexOf(v[i]) === 0 || (td && td.indexOf(v[i]) === 0))) return true;
+    return false;
+  }
   function reemplazarImagenes() {
     var n = est.imagenNueva, o = est.imagenOriginal; if (!n || !o) return;
     try {
@@ -375,7 +394,7 @@
       var todos = document.body ? document.body.querySelectorAll('[style*="background"]') : [];
       for (var j = 0; j < todos.length; j++) {
         var b = todos[j].style.backgroundImage || '';
-        if (b && (b.indexOf(o) >= 0 || b.indexOf(sinEsc(o)) >= 0)) todos[j].style.backgroundImage = 'url("' + n.replace(/"/g, '%22') + '")';
+        if (b && contiene(b, o)) todos[j].style.backgroundImage = 'url("' + n.replace(/"/g, '%22') + '")';
       }
       if (!document.getElementById('praxia-ocultar-marca')) { var st = document.createElement('style'); st.id = 'praxia-ocultar-marca'; st.textContent = '.figura-marca{display:none !important}'; (document.head || document.documentElement).appendChild(st); }
     } catch (e) { /* sin efecto */ }

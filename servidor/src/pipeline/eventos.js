@@ -44,7 +44,7 @@ const UrlGoogle = z.string().max(600).regex(/^https:\/\/(docs|drive)\.google\.co
 const entero = z.number().int().min(0).max(1e9)
 // Imagen del recurso y consumo de IA: un valor inválido (http, con espacios o comillas, demasiado grande) se ignora en vez de rechazar el aviso.
 export const esUrlImagen = (v) => {
-  if (typeof v !== 'string' || v.length > 500 || !/^https:\/\/[^\s"'<>]+$/.test(v)) return false
+  if (typeof v !== 'string' || v.length > 2000 || !/^https:\/\/[^\s"'<>]+$/.test(v)) return false
   const sinQuery = v.split(/[?#]/)[0].toLowerCase()
   if (sinQuery.includes('/plantillas-html/') || /\.(html?|json)$/.test(sinQuery)) return false
   if (/^https:\/\/proyectos\.americana\.edu\.co\//.test(sinQuery) && sinQuery.includes('/api/')) return false

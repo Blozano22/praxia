@@ -578,6 +578,17 @@ test('el mismo «ID del recurso» en DOS unidades del curso no se pisa (la clave
   assert.equal(nueva.length, 1); assert.equal(nueva[0].id, 'U23-T1-R1')
 })
 
+test('imagen en S3 (DigitalOcean Spaces): una URL larga con %20 y acentos codificados se guarda (límite 2000)', async () => {
+  const S3 = 'https://diepo.sfo3.digitaloceanspaces.com/Licenciatura%20en%20Educaci%C3%B3n/Did%C3%A1ctica%20General/Audiovisuales/Unidad%201/Tema%201%20-%20Introducci%C3%B3n%20al%20dise%C3%B1o/Imagenes/U1-T1-Introducci%C3%B3n-img1-a1b2c3d4e5.jpg'
+  const LARGA = 'https://diepo.sfo3.digitaloceanspaces.com/' + 'Programa%20de%20Estudios/'.repeat(30) + 'img.jpg'
+  assert.ok(S3.length > 150 && LARGA.length > 500 && LARGA.length < 2000)
+  const h = (id, imagen_url, seg) => aviso('h5p_recurso', 'h5p', { ejecucion_id: 's3', unidad: 9, id, estado: 'GENERADO', imagen_url }, 400 + seg)
+  assert.equal((await enviar(h('s3a', S3, 1))).datos.aplicados, 1)
+  assert.equal((await enviar(h('s3b', LARGA, 2))).datos.aplicados, 1)
+  assert.equal((await una('ana', 'pipeline_recursos', "id = 's3a'"))[0].imagen_url, S3)
+  assert.equal((await una('ana', 'pipeline_recursos', "id = 's3b'"))[0].imagen_url, LARGA)
+})
+
 test('imagen y consumo del recurso: se guardan, un aviso posterior sin ellos no los borra, lo inválido se ignora y la persona puede cambiar la imagen', async () => {
   const IMG = 'https://drive.google.com/thumbnail?id=abc123&sz=w1600'
   const consumo = { texto: { modelo: 'm', entrada: 1000, salida: 500, llamadas: 2 }, imagenes: [{ modelo: 'i', calidad: 'media', tamano: '1024', uso: 'portada' }], costo_estimado_usd: 0.0421, costo_parcial: false }

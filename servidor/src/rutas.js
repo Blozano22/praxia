@@ -150,7 +150,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
 
 // Cambia la imagen (URL https) de un recurso del curso; solo la persona dueña del curso. Una cadena vacía la quita.
 rutas.put('/proyectos/:id/pipeline/recursos/imagen', exigirSesion, pipelineCurso('proyectos.crear'), validar(z.object({ id: IdProyecto }), 'params'),
-  validar(z.object({ recursoId: z.string().min(1).max(100), imagenUrl: z.string().max(500).refine((v) => v === '' || esUrlImagen(v), 'La imagen debe ser un enlace https sin espacios ni comillas.'), parte: z.enum(['recurso', 'actividad']).optional() }), 'body'),
+  validar(z.object({ recursoId: z.string().min(1).max(100), imagenUrl: z.string().max(2000).refine((v) => v === '' || esUrlImagen(v), 'La imagen debe ser un enlace https sin espacios ni comillas.'), parte: z.enum(['recurso', 'actividad']).optional() }), 'body'),
   async (req, res, next) => {
     try {
       const { recursoId, imagenUrl, parte } = req.bodyOk
