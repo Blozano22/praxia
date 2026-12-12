@@ -10,6 +10,7 @@ import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
+import { rutaDeImagen, rutaLegible } from '../lib/ruta-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
 
@@ -25,6 +26,11 @@ const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt
 const json = (o) => JSON.stringify(o).replace(/<\//g, '<\\/').replace(/<!--/g, '\\u003c!--') // dentro de un <script> (\u003c vale tanto en JSON como en JS)
 let secToken = 0 // identificador de cada pintado (vista y mapa): los mensajes del iframe que no lo traigan vigente se ignoran
 
+function leerRuta(obj, r) {
+  let a = obj
+  for (const k of r.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) { a = a == null ? a : a[k] }
+  return a
+}
 function ponerRuta(obj, ruta, valor) {
   const ks = ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
   let a = obj
@@ -625,6 +631,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const setImgEstado = (items, hay) => { setImgEstado0(items); if (hay !== undefined) setImgHayNueva(hay) }
   // // items que reporta la vista previa sobre la carga de sus imágenes (null = aún sin reporte)
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
+  const [dlgImgRuta, setDlgImgRuta] = useState('') // '' = imagen principal del recurso; si no, ruta del campo del contenido cuya imagen se cambia
   const [bancoAbierto, setBancoAbierto] = useState(false) // selector de fotos del banco sobre el panel de la imagen
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/contenido'
 
@@ -750,7 +757,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       } else if (d.tipo === 'imagen_clic') {
         const p = ref.current.parte
         if (p === 'bibliografia') setMsg({ tipo: 'warn', texto: 'La bibliografía no tiene imagen que cambiar.' })
-        else setDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '')
+        else {
+          const u = typeof d.url === 'string' ? d.url : ''
+          const rc = u && ref.current.partes[p] ? rutaDeImagen(ref.current.partes[p].contenido, u) : null
+          if (rc && rc !== 'imagen_url') { // imagen que viene de un campo del contenido: se cambia ese campo
+            const v = leerRuta(ref.current.partes[p].contenido, rc)
+            setDlgImgRuta(rc); setDlgImg(typeof v === 'string' ? v : u)
+          } else { setDlgImgRuta(''); setDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
+        }
       } else if (d.tipo === 'sin_campo') setMsg({ tipo: 'warn', texto: 'Ese texto no viene de un campo que se pueda editar por clic.' })
     }
     window.addEventListener('message', alMensaje)
@@ -998,6 +1012,15 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
   const guardarImagen = async (valor) => {
     const v = (valor || '').trim()
+    if (dlgImgRuta) { // imagen de un campo del contenido: se guarda con el botón Guardar normal, como una edición de texto
+      if (lecturaRef.current || !ref.current.partes[ref.current.parte]) { setDlgImg(null); return }
+      if (!ponerRuta(ref.current.partes[ref.current.parte].contenido, dlgImgRuta, v)) { setMsg({ tipo: 'bad', texto: 'No se pudo cambiar la imagen en ese campo.' }); return }
+      ref.current.sucias.add(ref.current.parte); tocar(ref.current.parte)
+      setSucio(true); setDlgImg(null); setDlgImgRuta('')
+      setMsg({ tipo: 'ok', texto: 'Imagen cambiada. Pulsa Guardar para conservarla.' })
+      pintar(ref.current.activo)
+      return
+    }
     const parte = ref.current.parte === 'actividad' ? 'actividad' : 'recurso', id = actual.id // se toman antes del await: la persona puede cambiar de parte o de recurso mientras se guarda
     setOcupado('imagen'); setMsg(null)
     try {
@@ -1189,14 +1212,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       </div>
       {dlgImg !== null && (
         <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) setDlgImg(null) }}>
-          <form className="er-dlg" role="dialog" aria-modal="true" aria-label="Enlace de la imagen" onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(dlgImg) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null) } }}>
-            <b>Enlace de la imagen (https){esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
+          <form className="er-dlg" role="dialog" aria-modal="true" aria-label={dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen'} onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(dlgImg) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null); setDlgImgRuta('') } }}>
+            <b>{dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen (https)'}{esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
             <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => setDlgImg(e.target.value)} aria-invalid={!imgDlgValida} />
             {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
             {esFotoBanco(dlgImg) && <small className="er-cons" style={{ color: '#6b7280' }}>Foto del banco: no se regenera.</small>}
             <div className="er-dlg-acc">
               <button type="button" className="er-b" onClick={() => setBancoAbierto(true)} disabled={!!ocupado}>Elegir del banco</button>
-              <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || !imgActual}>Quitar imagen</button>
+              <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || (!dlgImgRuta && !imgActual)}>Quitar imagen</button>
               <span className="er-sp" />
               <button type="button" className="er-b" onClick={() => setDlgImg(null)} disabled={!!ocupado}>Cancelar</button>
               <button type="submit" className="er-b pri" disabled={!!ocupado || !imgDlgValida}>{ocupado === 'imagen' ? 'Guardando…' : 'Guardar'}</button>

@@ -364,12 +364,32 @@
     if (!est.imagenes.length || !el || el.nodeType !== 1 || !el.closest) return null;
     return el.closest('figure[data-imagen-ejemplo], figure.sin-imagen, figure.figura, .figura-vacia, .figura-marca') ? (el.closest('figure') || el.closest('.figura-vacia, .figura-marca')) : null;
   }
+  // Cualquier <img> o fondo con imagen (no solo la principal): su URL actual, para que Praxia busque a qué campo del contenido pertenece.
+  function urlDeImagen(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.tagName === 'IMG') return el.currentSrc || el.src || el.getAttribute('src') || '';
+    var b = '';
+    try { b = getComputedStyle(el).backgroundImage || ''; } catch (x) { b = ''; }
+    var m = /url\((['"]?)(.*?)\1\)/.exec(b);
+    if (!m || /^data:/i.test(m[2])) return '';
+    return m[2].replace(/\\(["'()])/g, '$1');
+  }
   function imagenEn(e) {
     var pila = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target];
     for (var i = 0; i < pila.length; i++) {
       if (pila[i].closest && pila[i].closest('#praxia-editor-caja')) return null;
-      var u = esImagen(pila[i]); if (u) return { el: pila[i], url: u };
-      var f = esFigura(pila[i]); if (f) return { el: f, url: est.imagenes[0] };
+      if (pila[i] === document.body || pila[i] === document.documentElement) continue;
+      var u = esImagen(pila[i]) || urlDeImagen(pila[i]), f = null;
+      if (!u) { f = esFigura(pila[i]); if (f) { u = est.imagenes[0]; } }
+      if (!u) continue;
+      var el = f || pila[i], cont = (el.closest && el.closest('figure')) || el.parentElement || el;
+      // Un texto con campo editable que está encima y NO forma parte del mismo contenedor de la imagen sigue mandando; si está dentro de él (pie, rótulo superpuesto) manda la imagen.
+      for (var j = 0; j < i; j++) {
+        if (pila[j] === document.body || pila[j] === document.documentElement || cont.contains(pila[j]) || pila[j].contains(el)) continue;
+        var t = textoPropio(pila[j]);
+        if (t && buscarCampo(t)) return null;
+      }
+      return { el: el, url: u };
     }
     return null;
   }
