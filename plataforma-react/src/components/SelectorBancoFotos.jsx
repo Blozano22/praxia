@@ -5,12 +5,25 @@ import { cargarCatalogoBanco, normalizarBusqueda, textoBusquedaFoto } from '../l
 import './confirmar.css'
 import './selector-banco-fotos.css'
 
+const POR_PAGINA = 24
+
+// Números de página compactos: 1 … 4 5 6 … 22 (los huecos van como texto «…N» para tener clave única).
+function paginasVisibles(actual, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const nums = [...new Set([1, total, actual - 1, actual, actual + 1])].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b)
+  const out = []
+  nums.forEach((n, k) => { if (k && n - nums[k - 1] > 1) out.push('…' + n); out.push(n) })
+  return out
+}
+
 // Selector modal de fotos del banco. onElegir(url) recibe la dirección de la foto; onCancelar cierra sin elegir.
 export default function SelectorBancoFotos({ onElegir, onCancelar }) {
   const [lista, setLista] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
+  const [pagina, setPagina] = useState(1)
   const buscador = useRef(null)
+  const grilla = useRef(null)
   const cancelarRef = useRef(onCancelar)
   cancelarRef.current = onCancelar
 
@@ -32,31 +45,68 @@ export default function SelectorBancoFotos({ onElegir, onCancelar }) {
     return (palabras.length ? indice.filter((x) => palabras.every((p) => x.t.includes(p))) : indice).map((x) => x.f)
   }, [indice, q])
 
+  const total = Math.max(1, Math.ceil(visibles.length / POR_PAGINA))
+  const actual = Math.min(pagina, total)
+  const desde = (actual - 1) * POR_PAGINA
+  const pagVisibles = visibles.slice(desde, desde + POR_PAGINA)
+  useEffect(() => { if (grilla.current) grilla.current.scrollTop = 0 }, [actual, q])
+  const ir = (n) => setPagina(Math.min(Math.max(1, n), total))
+
   return createPortal(
     <div className="cf-fondo sbf-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancelar() }}>
       <div className="cf-caja sbf-caja" role="dialog" aria-modal="true" aria-labelledby="sbf-titulo">
-        <h2 id="sbf-titulo" className="cf-titulo">Elegir del banco de fotos</h2>
-        <input ref={buscador} type="search" className="sbf-buscar" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por descripción, etiqueta o código…" aria-label="Buscar foto" />
-        {error && <div className="cf-error" role="alert">{error}</div>}
-        {!error && lista === null && <p className="sbf-nota">Cargando el banco de fotos…</p>}
-        {lista !== null && (
-          <>
-            <small className="sbf-nota">{visibles.length} de {lista.length} fotos</small>
-            {visibles.length === 0
-              ? <p className="sbf-nota">Ninguna foto coincide con la búsqueda.</p>
-              : <ul className="sbf-grilla">
-                {visibles.map((f) => (
-                  <li key={f.id + f.url}>
-                    <button type="button" className="sbf-foto" title={f.descripcion || f.id} onClick={() => onElegir(f.url)}>
-                      <img src={f.url} alt={f.descripcion || f.id} loading="lazy" referrerPolicy="no-referrer" />
-                      <span>{f.id}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>}
-          </>
-        )}
-        <div className="cf-pie"><button type="button" className="cf-btn cf-sec" onClick={onCancelar}>Cancelar</button></div>
+        <header className="sbf-cabecera">
+          <h2 id="sbf-titulo" className="sbf-titulo">Elegir del banco de fotos</h2>
+          <button type="button" className="sbf-cerrar" onClick={onCancelar} aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <div className="sbf-barra">
+          <label className="sbf-buscar-caja">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input ref={buscador} type="search" className="sbf-buscar" value={q} onChange={(e) => { setQ(e.target.value); setPagina(1) }} placeholder="Buscar por descripción, etiqueta o código…" aria-label="Buscar foto" />
+          </label>
+        </div>
+        {error && <div className="cf-error sbf-error" role="alert">{error}</div>}
+        <div className="sbf-cuerpo" ref={grilla}>
+          {!error && lista === null && (
+            <ul className="sbf-grilla" aria-busy="true" aria-label="Cargando el banco de fotos">
+              {Array.from({ length: 12 }, (_, i) => <li key={i} className="sbf-esqueleto"><div className="sbf-esq-img" /><div className="sbf-esq-l" /><div className="sbf-esq-l sbf-esq-c" /></li>)}
+            </ul>
+          )}
+          {lista !== null && (visibles.length === 0
+            ? <p className="sbf-vacio">No hay fotos que coincidan</p>
+            : <ul className="sbf-grilla">
+              {pagVisibles.map((f) => (
+                <li key={f.id + f.url}>
+                  <button type="button" className="sbf-foto" title={f.descripcion || f.id} onClick={() => onElegir(f.url)}>
+                    <img src={f.url} alt={f.descripcion || f.id} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                    <span className="sbf-cod">{f.id}</span>
+                    {f.descripcion && <span className="sbf-desc">{f.descripcion}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>)}
+        </div>
+        <footer className="sbf-pie">
+          <div className="sbf-pag-zona">
+            {lista !== null && visibles.length > 0 && (
+              <>
+                <span className="sbf-rango" aria-live="polite">{desde + 1}–{desde + pagVisibles.length} de {visibles.length}</span>
+                {total > 1 && (
+                  <nav className="sbf-pag" aria-label="Paginación">
+                    <button type="button" className="sbf-pag-b" onClick={() => ir(actual - 1)} disabled={actual <= 1}>‹ Anterior</button>
+                    {paginasVisibles(actual, total).map((n) => typeof n === 'string'
+                      ? <span key={n} className="sbf-pag-el" aria-hidden="true">…</span>
+                      : <button key={n} type="button" className={'sbf-pag-n' + (n === actual ? ' sbf-activa' : '')} onClick={() => ir(n)} aria-label={'Página ' + n} aria-current={n === actual ? 'page' : undefined}>{n}</button>)}
+                    <button type="button" className="sbf-pag-b" onClick={() => ir(actual + 1)} disabled={actual >= total}>Siguiente ›</button>
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
+          <button type="button" className="cf-btn cf-sec" onClick={onCancelar}>Cancelar</button>
+        </footer>
       </div>
     </div>,
     document.body
