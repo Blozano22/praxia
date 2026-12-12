@@ -21,7 +21,7 @@ const SECRETO_ANTERIOR = 'secreto-anterior-0123456789abcdef0123456789'
 const DOC = 'https://docs.google.com/document/d/guion_1-abc'
 const HOJA = 'https://docs.google.com/spreadsheets/d/matriz_1-abc/edit'
 
-let servidor, base, pool, servicioH5p, ultimaPeticionServicio, n8nPublicar, ordenesPublicar = [], publicarFalla = false
+let servidor, base, pool, servicioH5p, ultimaPeticionServicio, n8nPublicar, ordenesPublicar = [], publicarFalla = false, llamadasBorrar = [], borrarFalla = false
 const ids = {} // personas
 const T = { ana: crypto.randomUUID(), beto: crypto.randomUUID(), ajeno: crypto.randomUUID() }
 let n = 0
@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -46,6 +46,11 @@ before(async () => {
     let cuerpo = ''
     req.on('data', (d) => { cuerpo += d })
     req.on('end', () => {
+      if (req.url === '/imagenes/borrar') { // borrado de imágenes del bucket: solo registra la llamada (no toca ultimaPeticionServicio)
+        llamadasBorrar.push(JSON.parse(cuerpo || '{}'))
+        if (borrarFalla) { res.writeHead(500, { 'content-type': 'application/json' }); return res.end('{"error":"x"}') }
+        res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"borradas":0,"resultado":[]}')
+      }
       ultimaPeticionServicio = { url: req.url, clave: req.headers['x-api-key'], cuerpo: cuerpo ? JSON.parse(cuerpo) : null }
       if (!['/h5p', '/html'].includes(req.url) || req.headers['x-api-key'] !== 'clave-del-servicio') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"error":"clave"}') }
       if (ultimaPeticionServicio.cuerpo.plantilla === 'mala') { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"error":"contenido inválido"}') }
@@ -872,4 +877,41 @@ test('formato del archivo publicado (migración 040): un aviso con formato «htm
   await pasos('fh4', 'U1-T1-R6')
   assert.equal(await generado('fh4', '', { formato: 'html' }, 7), 200)
   assert.equal((await fila('fh4')).formato_archivo, null)
+})
+
+test('imágenes al republicar (migración 041): la primera publicación solo guarda; al republicar se borran del bucket solo las que ya no se usan; fuera del bucket o aún en uso nunca; si el servicio falla el aviso se aplica', async () => {
+  const B = (n, ext = 'jpg') => `https://diepo.sfo3.digitaloceanspaces.com/Curso/Imagenes/img${n}.${ext}`
+  const FUERA = 'https://otro.example.com/fuera.jpg'
+  const ENL = 'https://drive.google.com/file/d/ib1/view'
+  const esperar = () => new Promise((r) => setTimeout(r, 150)) // el borrado sale en setImmediate, después del aviso
+  const guardadas = async () => (await pool.query('SELECT imagenes_publicadas AS i FROM pipeline_recursos WHERE propietario_id = $1 AND id = $2', [ids.ana, 'ib1'])).rows[0].i
+  let desp = 500
+  const cont = (...urls) => ({ titulo: 'Img', bloques: urls.map((u, i) => (i % 2 ? { src: u } : { imagen_url: u })) })
+  const enviarEv = async (estado, extra) => { desp++; return (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'ib', unidad: 1, id: 'ib1', codigo: 'U1-T1-R5', estado, plantilla: 'g-11-doc-v01', fecha_evento: new Date(Date.now() + desp * 1000).toISOString(), secuencia: 2000 + desp, ...extra }))).estado }
+  const revisar = (contenido, extra = {}) => enviarEv('POR_REVISAR', { contenido, ...extra })
+  const publicado = () => enviarEv('GENERADO', { enlace_recurso: ENL })
+  llamadasBorrar.length = 0; borrarFalla = false
+  // primera publicación: guarda todas, no borra nada
+  assert.equal(await enviarEv('EN_PROCESO', {}), 200)
+  assert.equal(await revisar(cont(B(1), FUERA, B(3)), { imagen_url: B(2, 'png') }), 200)
+  assert.equal(await publicado(), 200); await esperar()
+  assert.deepEqual(llamadasBorrar, [])
+  assert.deepEqual([...(await guardadas())].sort(), [B(1), B(2, 'png'), B(3), FUERA].sort())
+  // republicar con B3 → B4 y la de fuera → otra de fuera: solo B3 se manda a borrar (B1 y B2 siguen en uso; ninguna de fuera del bucket)
+  assert.equal(await revisar(cont(B(1), 'https://otro.example.com/otra.jpg', B(4))), 200)
+  assert.equal(await publicado(), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [B(3)])
+  assert.deepEqual([...(await guardadas())].sort(), [B(1), B(2, 'png'), B(4), 'https://otro.example.com/otra.jpg'].sort())
+  // republicar sin cambios de imágenes: no hay llamada
+  llamadasBorrar.length = 0
+  assert.equal(await publicado(), 200); await esperar()
+  assert.deepEqual(llamadasBorrar, [])
+  // el servicio responde 500: el aviso igual se aplica y la lista nueva se guarda
+  borrarFalla = true
+  assert.equal(await revisar(cont(B(1), FUERA, B(5))), 200)
+  assert.equal(await publicado(), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [B(4)])
+  assert.equal((await una('ana', 'pipeline_recursos', "id = 'ib1'"))[0].estado, 'GENERADO')
+  assert.ok((await guardadas()).includes(B(5)))
+  borrarFalla = false
 })

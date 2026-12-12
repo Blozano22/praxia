@@ -1,0 +1,56 @@
+// Limpieza del bucket S3 al volver a publicar un recurso: las imágenes que usaba la versión publicada anterior y la nueva ya no usa se borran
+// (servicio de plantillas: POST /imagenes/borrar). Todo es «mejor esfuerzo»: un error del servicio nunca afecta al aviso de n8n.
+import { config } from '../config.js'
+
+const RE_BUCKET = /^https:\/\/[^/]+\.digitaloceanspaces\.com\/.+\.(jpe?g|png|webp)(\?|$)/i
+const RE_CLAVE_IMAGEN = /(url|src|imagen|image)$/i
+const LOTE = 100
+
+export const esUrlBucket = (v) => typeof v === 'string' && RE_BUCKET.test(v)
+
+function recorrer(v, salida, profundidad = 0) {
+  if (!v || typeof v !== 'object' || profundidad > 30) return
+  if (Array.isArray(v)) { for (const x of v) recorrer(x, salida, profundidad + 1); return }
+  for (const [k, x] of Object.entries(v)) {
+    if (typeof x === 'string') { if (RE_CLAVE_IMAGEN.test(k) && /^https:\/\//i.test(x)) salida.add(x) } else recorrer(x, salida, profundidad + 1)
+  }
+}
+
+// Todas las URLs de imagen que usa un recurso: imagen_url (o imagenUrl), actividad.imagen_url y toda cadena https cuya clave termine en url/src/imagen/image
+// dentro de contenido, actividad.contenido y bibliografia.contenido.
+export function urlsImagenesRecurso(f) {
+  const s = new Set()
+  if (!f) return []
+  const p = f.imagen_url ?? f.imagenUrl
+  if (typeof p === 'string' && /^https:\/\//i.test(p)) s.add(p)
+  const act = f.actividad
+  if (act && typeof act.imagen_url === 'string' && /^https:\/\//i.test(act.imagen_url)) s.add(act.imagen_url)
+  recorrer(f.contenido, s)
+  if (act) recorrer(act.contenido, s)
+  if (f.bibliografia) recorrer(f.bibliografia.contenido, s)
+  return [...s]
+}
+
+// Imágenes del bucket que estaban en la publicación anterior y ya no están. Sin publicación anterior (null) no hay nada que borrar.
+export function imagenesSobrantes(anteriores, nuevas) {
+  if (!Array.isArray(anteriores)) return []
+  const siguen = new Set(nuevas)
+  return [...new Set(anteriores)].filter((u) => esUrlBucket(u) && !siguen.has(u))
+}
+
+// Llama al servicio en lotes de 100; devuelve cuántas se mandaron. Nunca lanza.
+export async function borrarImagenes(urls) {
+  const lista = urls.filter(esUrlBucket)
+  if (!lista.length) return 0
+  if (!config.servicioPlantillasClave) { console.warn('[imagenes] sin SERVICIO_PLANTILLAS_CLAVE: no se borran ' + lista.length + ' imágenes viejas'); return 0 }
+  for (let i = 0; i < lista.length; i += LOTE) {
+    const lote = lista.slice(i, i + LOTE)
+    try {
+      const r = await fetch(config.servicioPlantillasUrl + '/imagenes/borrar', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave }, body: JSON.stringify({ urls: lote }), signal: AbortSignal.timeout(15 * 1000) })
+      let d = null
+      try { d = await r.json() } catch { /* sin cuerpo */ }
+      console.log('[imagenes] borrado en bucket: HTTP ' + r.status + ', pedidas ' + lote.length + (d && d.borradas != null ? ', borradas ' + d.borradas : ''))
+    } catch (e) { console.error('[imagenes] no se pudo borrar en el bucket: ' + ((e && e.message) || e)) }
+  }
+  return lista.length
+}

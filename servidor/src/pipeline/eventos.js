@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { conTransaccion, sinUsuario } from '../db.js'
 import { Q, QConservar } from '../consultas.js'
+import { urlsImagenesRecurso, imagenesSobrantes, borrarImagenes } from './imagenes-publicadas.js'
 
 const VENTANA_S = 300 // un aviso con más de 5 minutos de diferencia respecto a la hora del servidor se rechaza (evita repeticiones)
 const MAX_AVISOS = 50
@@ -188,7 +189,7 @@ async function claveFila(c, P, Y, id, codigo) {
 }
 
 // Devuelve cuántos cambios se hicieron de verdad (0 = el aviso era más antiguo que lo ya guardado) o null si no toca ninguna tabla.
-async function aplicar(c, ev, o, fecha, sec) {
+async function aplicar(c, ev, o, fecha, sec, salida = {}) {
   const P = o.propietario_id
   const Y = o.proyecto_id
   const eje = ev.ejecucion_id
@@ -269,6 +270,24 @@ async function aplicar(c, ev, o, fecha, sec) {
           if (!e || e.code !== '42703') throw e
         }
       }
+      // Publicación terminada (GENERADO con enlace): las imágenes del bucket de la versión publicada anterior que la nueva ya no usa se borran después (fuera de la transacción).
+      // La primera publicación (sin lista guardada) solo guarda. Sin la columna (migración 041 pendiente) se ignora.
+      if (r.rowCount && ev.estado === 'GENERADO' && ev.enlace_recurso) {
+        await c.query('SAVEPOINT imagenes_publicadas')
+        try {
+          const fr = (await c.query(Q.pipeImagenesLeer, [P, Y, claveR])).rows[0]
+          if (fr) {
+            const nuevas = urlsImagenesRecurso(fr)
+            const sobran = imagenesSobrantes(fr.imagenes_publicadas, nuevas)
+            await c.query(Q.pipeImagenesGuardar, [P, Y, claveR, JSON.stringify(nuevas)])
+            if (sobran.length) salida.borrar = (salida.borrar || []).concat(sobran)
+          }
+          await c.query('RELEASE SAVEPOINT imagenes_publicadas')
+        } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT imagenes_publicadas')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
       // «Cambiar variante»: n8n ya confirmó la plantilla elegida (aviso final con esa plantilla): la hoja ya la tiene y se quita la marca. Sin la columna (migración 035 pendiente) se ignora.
       if (r.rowCount && ev.plantilla && (ev.estado === 'POR_REVISAR' || ev.estado === 'GENERADO')) {
         await c.query('SAVEPOINT plantilla_pendiente')
@@ -305,6 +324,7 @@ async function procesar(ev) {
   const fecha = (f.getTime() > ahora.getTime() + 5 * 60 * 1000 ? ahora : f).toISOString() // un reloj adelantado no puede bloquear los avisos siguientes
   const sec = ev.secuencia ?? 0
   let dueno = null
+  const salida = {}
   const res = await conTransaccion(async (c) => {
     const o = await resolverOrigen(c, ev)
     let resultado = 'aplicado'
@@ -315,7 +335,7 @@ async function procesar(ev) {
       o ? o.propietario_id : null, o ? o.proyecto_id : null, ev.secuencia ?? null, fecha, resultado, motivo, JSON.stringify(resumir(ev))])
     if (!ins.rowCount) return { tipo: 'duplicado' } // ya recibido: un reintento de n8n no cambia nada
     if (resultado !== 'aplicado') return { tipo: resultado, motivo }
-    const cambios = await aplicar(c, ev, o, fecha, sec)
+    const cambios = await aplicar(c, ev, o, fecha, sec, salida)
     if (cambios === 0) {
       await c.query(Q.pipeEventoResultado, [ev.evento_id, 'ignorado_antiguo', 'mas_antiguo_que_lo_guardado'])
       return { tipo: 'ignorado' }
@@ -325,6 +345,8 @@ async function procesar(ev) {
   })
   // Fuera de la transacción del aviso: si había recursos esperando en la cola de «regenerar», se lanza otra corrida.
   if (dueno && res.tipo === 'aplicado') setImmediate(() => import('./lanzar.js').then((m) => m.drenarColaRegenerar(dueno)).catch((e) => console.error('[cola-regenerar] ' + ((e && e.message) || e))))
+  // Imágenes viejas del bucket (solo si el aviso se aplicó y la transacción cerró bien): se piden borrar sin esperar y sin que un fallo afecte al aviso.
+  if (res.tipo === 'aplicado' && salida.borrar && salida.borrar.length) setImmediate(() => borrarImagenes(salida.borrar).catch((e) => console.error('[imagenes] ' + ((e && e.message) || e))))
   return res
 }
 

@@ -471,6 +471,9 @@ export const Q = Object.freeze({
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
     RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
               to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo"`, // sin la columna (migración 040 pendiente) queda NULL
+  // Imágenes de la última publicación (sql/041): contenido vigente + lista guardada. Se lee en el aviso GENERADO; sin la columna da error 42703 (se ignora).
+  pipeImagenesLeer: `SELECT imagen_url, to_jsonb(r) -> 'contenido' AS contenido, actividad, bibliografia, imagenes_publicadas FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  pipeImagenesGuardar: `UPDATE pipeline_recursos SET imagenes_publicadas = $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Formato del archivo publicado ('h5p'|'html'), solo cuando el aviso lo trae (sql/040).
   pipeFormatoArchivoGuardar: `UPDATE pipeline_recursos SET formato_archivo = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Regenerar: filas del curso (por código de posición) con su estado y plantilla, para validar la petición.
