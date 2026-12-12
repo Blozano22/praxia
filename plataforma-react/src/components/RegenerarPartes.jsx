@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { esUrlImagen } from '../lib/consumo.js'
+import { esFotoBanco } from '../lib/fotosBanco.js'
 import { IconoAviso } from './Confirmar.jsx'
 import './confirmar.css'
 import './regenerar-partes.css'
@@ -102,7 +103,8 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
   const aplicaBibliografia = tieneBibliografia || !/-(PRES|VI)$/.test(recurso.codigo || '')
   const imagenes = useMemo(() => imagenesDelRecurso(vigente), [vigente])
   useEffect(() => { const v = imagenes.filter((x) => x.vacia); if (v.length) setElegidas((e) => (Object.keys(e).length ? e : Object.fromEntries(v.map((x) => [x.ruta, true])))) }, [imagenes]) // preselecciona las que faltan
-  const marcadas = Object.keys(elegidas).filter((k) => elegidas[k])
+  const rutasBanco = new Set(imagenes.filter((x) => esFotoBanco(x.url)).map((x) => x.ruta))
+  const marcadas = Object.keys(elegidas).filter((k) => elegidas[k] && !rutasBanco.has(k))
   const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && aplicaActividad) || (partes.bibliografia && aplicaBibliografia))
   const faltaImagen = modo === 'partes' && partes.imagenes && modoImg === 'elegir' && !marcadas.length
   const puede = modo === 'todo' || (hayParte && !faltaImagen)
@@ -141,14 +143,17 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
                   : imagenes.length === 0
                     ? <small className="rg-nota">{errorCarga || 'Este recurso no tiene imágenes con enlace para elegir. Use «Solo las que faltan».'}</small>
                     : <ul className="rg-miniaturas">
-                      {imagenes.map((im) => (
+                      {imagenes.map((im) => {
+                        const banco = esFotoBanco(im.url) // las fotos del banco no se regeneran
+                        return (
                         <li key={im.ruta}>
-                          <label className={'rg-mini' + (elegidas[im.ruta] ? ' on' : '')} title={im.ruta}>
+                          <label className={'rg-mini' + (!banco && elegidas[im.ruta] ? ' on' : '')} title={banco ? 'Foto del banco: no se regenera' : im.ruta} style={banco ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
                             {im.vacia ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: '#6b7280' }}>Sin generar</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                            <span className="rg-mini-pie"><input type="checkbox" checked={!!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{im.etiqueta}</span></span>
+                            <span className="rg-mini-pie"><input type="checkbox" disabled={banco} checked={!banco && !!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{banco ? 'Foto del banco: no se regenera' : im.etiqueta}</span></span>
                           </label>
                         </li>
-                      ))}
+                        )
+                      })}
                     </ul>)}
               </div>
             )}

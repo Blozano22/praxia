@@ -8,6 +8,8 @@ import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib
 import { imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
+import SelectorBancoFotos from './SelectorBancoFotos.jsx'
+import { esFotoBanco } from '../lib/fotosBanco.js'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
 
@@ -623,6 +625,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const setImgEstado = (items, hay) => { setImgEstado0(items); if (hay !== undefined) setImgHayNueva(hay) }
   // // items que reporta la vista previa sobre la carga de sus imágenes (null = aún sin reporte)
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
+  const [bancoAbierto, setBancoAbierto] = useState(false) // selector de fotos del banco sobre el panel de la imagen
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/contenido'
 
   const pintar = useCallback((activoAhora, remapear) => {
@@ -1187,10 +1190,12 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       {dlgImg !== null && (
         <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) setDlgImg(null) }}>
           <form className="er-dlg" role="dialog" aria-modal="true" aria-label="Enlace de la imagen" onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(dlgImg) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null) } }}>
-            <b>Enlace de la imagen (https)</b>
-            <input type="url" autoFocus value={dlgImg} maxLength={500} placeholder="https://…" onChange={(e) => setDlgImg(e.target.value)} aria-invalid={!imgDlgValida} />
+            <b>Enlace de la imagen (https){esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
+            <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => setDlgImg(e.target.value)} aria-invalid={!imgDlgValida} />
             {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
+            {esFotoBanco(dlgImg) && <small className="er-cons" style={{ color: '#6b7280' }}>Foto del banco: no se regenera.</small>}
             <div className="er-dlg-acc">
+              <button type="button" className="er-b" onClick={() => setBancoAbierto(true)} disabled={!!ocupado}>Elegir del banco</button>
               <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || !imgActual}>Quitar imagen</button>
               <span className="er-sp" />
               <button type="button" className="er-b" onClick={() => setDlgImg(null)} disabled={!!ocupado}>Cancelar</button>
@@ -1199,6 +1204,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           </form>
         </div>
       )}
+      {bancoAbierto && <SelectorBancoFotos onCancelar={() => setBancoAbierto(false)} onElegir={(url) => { setDlgImg(url); setBancoAbierto(false) }} />}
     </div>,
     document.body
   )

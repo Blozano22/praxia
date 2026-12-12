@@ -19,6 +19,7 @@ import { rutasPiloto } from './piloto/rutas.js'
 import { rutasImagenes } from './plantillas/imagenes.js'
 import { rutasRubricas } from './rubricas/rutas.js'
 import { rutasAuditor } from './auditor/rutas.js'
+import { rutasBancoFotos } from './banco-fotos.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
 export function crearApp() {
@@ -65,6 +66,7 @@ export function crearApp() {
   })
   app.use('/api/rubricas', exigirCabecera, rutasRubricas) // pantalla «Generar rúbrica» (permiso rubricas.generar)
   app.use('/api/plantillas-imagenes', exigirCabecera, rutasImagenes) // pantalla «Plantillas con imágenes» (permiso plantillas.imagenes)
+  app.use('/api/banco-fotos', exigirCabecera, rutasBancoFotos) // catálogo de fotos del banco (S3) para el editor de recursos
   app.use('/api', exigirCabecera, rutas)
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }))
 
