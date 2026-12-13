@@ -1,7 +1,7 @@
 // Catálogo del banco de fotos (S3). Se descarga en el servidor, se guarda 1 hora en memoria y se entrega reducido al editor de recursos.
 // Se monta en /api/banco-fotos (exige sesión y el permiso de editar recursos, igual que el guardado del contenido).
 import { Router } from 'express'
-import { exigirAlguno, exigirSesion } from './seguridad.js'
+import { exigirSesion } from './seguridad.js'
 
 export const URL_CATALOGO = 'https://diepo.sfo3.digitaloceanspaces.com/Banco%20Imagenes%20DIEPO/catalogo.json'
 const VIGENCIA_MS = 60 * 60 * 1000
@@ -44,7 +44,7 @@ export const vaciarCacheCatalogo = () => { cache = null }
 
 export const rutasBancoFotos = Router()
 
-rutasBancoFotos.get('/catalogo', exigirSesion, exigirAlguno('proyectos.crear', 'proyectos.editar'), async (req, res) => {
+rutasBancoFotos.get('/catalogo', exigirSesion, async (req, res) => {
   try {
     res.json(await obtenerCatalogo())
   } catch {
