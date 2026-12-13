@@ -401,8 +401,47 @@
     for (var i = 0; i < v.length; i++) if (v[i] && (t.indexOf(v[i]) === 0 || (td && td.indexOf(v[i]) === 0))) return true;
     return false;
   }
+  // Respaldo cuando la plantilla no declara IMAGEN_EJEMPLO: la imagen de ejemplo es la que comparte contenedor con el rótulo «Imagen de ejemplo».
+  function esRotulo(el) {
+    if (el.classList && el.classList.contains('figura-marca')) return true;
+    var t = '';
+    for (var k = 0; k < el.childNodes.length; k++) if (el.childNodes[k].nodeType === 3) t += el.childNodes[k].nodeValue;
+    return t.replace(/\s+/g, ' ').trim().toLowerCase() === 'imagen de ejemplo';
+  }
+  function fondoUrl(el) {
+    var b = '';
+    try { b = (global.getComputedStyle ? global.getComputedStyle(el).backgroundImage : '') || el.style.backgroundImage || ''; } catch (e) { b = el.style.backgroundImage || ''; }
+    return /url\(/i.test(b);
+  }
+  function reemplazarPorRotulo() {
+    var n = est.imagenNueva; if (!n || !document.body) return;
+    var cand = document.body.querySelectorAll('.figura-marca, figcaption, span, div, p, small, em, b, strong, label');
+    for (var i = 0; i < cand.length; i++) {
+      var m = cand[i]; if (m.children.length > 0 && !(m.classList && m.classList.contains('figura-marca'))) continue;
+      if (!esRotulo(m)) continue;
+      var cont = m.closest && m.closest('figure'), hecho = false;
+      for (var a = cont || m.parentElement, nivel = 0; a && a !== document.body && nivel < 4; a = cont ? null : a.parentElement, nivel++) {
+        var ims = a.querySelectorAll('img, picture source'), fondos = [a].concat([].slice.call(a.querySelectorAll('*')));
+        for (var j = 0; j < ims.length; j++) {
+          var im = ims[j];
+          if (im.tagName === 'SOURCE') { im.setAttribute('srcset', n); continue; }
+          if (im.getAttribute('src') !== n) { im.removeAttribute('srcset'); im.src = n; }
+          im.style.display = ''; hecho = true;
+        }
+        for (var q = 0; q < fondos.length; q++) {
+          var f = fondos[q]; if (f.contains(m) && f !== m.parentElement) continue;
+          if (fondoUrl(f) && f.style.backgroundImage !== 'url("' + n.replace(/"/g, '%22') + '")') { f.style.backgroundImage = 'url("' + n.replace(/"/g, '%22') + '")'; hecho = true; }
+          else if (fondoUrl(f)) hecho = true;
+        }
+        if (hecho) break;
+      }
+      if (cont) { cont.classList.remove('sin-imagen'); cont.style.display = ''; }
+      if (hecho) m.style.display = 'none';
+    }
+  }
   function reemplazarImagenes() {
-    var n = est.imagenNueva, o = est.imagenOriginal; if (!n || !o) return;
+    var n = est.imagenNueva, o = est.imagenOriginal; if (!n) return;
+    if (!o) { try { reemplazarPorRotulo(); } catch (e) { /* sin efecto */ } return; }
     try {
       var ims = document.querySelectorAll('img');
       for (var i = 0; i < ims.length; i++) {
@@ -507,7 +546,7 @@
     est.imagenOriginal = typeof op.imagenOriginal === 'string' ? op.imagenOriginal : '';
     if (!est.listo) {
       crearUI();
-      if (est.imagenNueva && est.imagenOriginal) { vigilarImagenes(); if (document.readyState !== 'complete') global.addEventListener('load', reemplazarImagenes); }
+      if (est.imagenNueva) { vigilarImagenes(); if (document.readyState !== 'complete') global.addEventListener('load', reemplazarImagenes); }
       vigilarMarcas();
       document.addEventListener('mousemove', alMover, true);
       document.addEventListener('click', alClic, true);
