@@ -33,12 +33,12 @@ test('informe: el nombre sigue la regla de la pantalla: curso, si no título del
   assert.ok(resumen.every(r => /\n\d{2}\/\d{2}\/\d{4}/.test(r.syllabus)), 'la fecha acompaña al nombre para distinguir lecturas')
 })
 
-test('informe: cada enlace en su fila, con su tipo y sin repetirse dentro de la lectura', () => {
+test('informe: solo el enlace realmente leído, numerado 1, 2, 3… seguido en toda la hoja', () => {
   const { enlaces, referencias } = armarInforme(proyectos, lecturas, fuentes)
   const e = enlaces.filter(x => x.nombre === 'Ética & Ley')
-  assert.deepEqual(e.map(x => [x.n, x.tipo_enlace, x.enlace]), [[1, 'DOI', 'https://doi.org/10.1/x'], [2, 'Escrito en el syllabus', 'https://x.org'], [2, 'Realmente leído', 'https://x.org/leido']])
+  assert.deepEqual(e.map(x => [x.n, x.tipo_enlace, x.enlace]), [[1, 'Realmente leído', 'https://x.org/leido']])
   assert.equal(referencias.find(r => r.nombre === 'Ética & Ley' && r.n === 2).enlace, 'https://x.org/leido')
-  assert.deepEqual(enlaces.filter(x => x.nombre === 'Doc Penal').map(x => x.tipo_enlace), ['Escrito en el syllabus', 'Página de bloqueo del sitio (no es la fuente)'])
+  assert.equal(enlaces.filter(x => x.nombre === 'Doc Penal').length, 0)
 })
 
 test('informe: Excel con cuatro hojas, nombre combinado una vez por lectura y caracteres escapados', () => {
@@ -46,10 +46,50 @@ test('informe: Excel con cuatro hojas, nombre combinado una vez por lectura y ca
   const x = libroExcel(inf)
   assert.deepEqual([...x.matchAll(/ss:Name="([^"]+)"/g)].map(m => m[1]), ['Syllabus', 'Enlaces por syllabus', 'Lecturas', 'Referencias'])
   const hojaE = x.slice(x.indexOf('Enlaces por syllabus'), x.indexOf('ss:Name="Lecturas"'))
-  assert.match(hojaE, /ss:MergeDown="2"/)
   assert.equal((hojaE.match(/Ética &amp; Ley/g) || []).length, 1)
-  assert.match(hojaE, /<Cell ss:Index="2"/)
   assert.ok(!hojaE.includes('<AutoFilter'))
   assert.match(x, /&lt;Título&gt;/)
   assert.ok(!x.includes('<Título>'))
+})
+
+test('informe: soloConGuiones deja solo syllabus con nombre y guiones generados', () => {
+  const pr = [{ ...proyectos[0], guiones: 3 }]
+  const todo = armarInforme(pr, lecturas, fuentes)
+  const f = armarInforme(pr, lecturas, fuentes, { soloConGuiones: true })
+  assert.ok(f.resumen.length < todo.resumen.length)
+  assert.deepEqual(f.resumen.map(r => r.nombre), ['Ética & Ley'])
+  assert.ok(f.enlaces.every(e => e.nombre === 'Ética & Ley') && f.referencias.every(e => e.nombre === 'Ética & Ley'))
+  assert.deepEqual(f.syllabus.map(s => s.syllabus), ['Ética & Ley'])
+})
+
+test('informe: resaltar marca en amarillo un syllabus, y lo añade con 0 lecturas si no tiene lectura', () => {
+  const r = armarInforme(proyectos, lecturas, fuentes, { resaltar: ['Ética & Ley', 'Sin lectura'] })
+  assert.equal(r.syllabus.find(s => s.syllabus === 'Ética & Ley').resaltar, true)
+  assert.deepEqual(r.syllabus.find(s => s.syllabus === 'Sin lectura'), { syllabus: 'Sin lectura', lecturas: 0, referencias: 0, resaltar: true })
+  assert.match(libroExcel(r), /ss:StyleID="y"/)
+})
+
+test('informe: una lectura suelta se asigna al curso con guiones que cita sus enlaces', () => {
+  const pr = [{ propietario_id: 'u1', id: 'pN', curso: 'Curso Nuevo', programa: '', guiones: 4, responsable: 'Ana', syllabus_url: '' }]
+  const ls = [{ id: 'L1', propietario_id: 'u1', proyecto_id: null, vinculada_app: false, syllabus_doc: null, syllabus_titulo: null, estado: 'listo', creado: '2026-12-02T10:00:00Z', responsable: 'Ana' }]
+  const fu = [{ trabajo_id: 'L1', orden: 0, url: 'https://a.org', url_final: 'https://a.org/x.pdf', estado: 'resuelta', entrada_cruda: 'A' }]
+  const sin = armarInforme(pr, ls, fu, { soloConGuiones: true })
+  assert.equal(sin.syllabus.length, 0)
+  const con = armarInforme(pr, ls, fu, { soloConGuiones: true, coincidencias: [{ trabajo_id: 'L1', propietario_id: 'u1', proyecto_id: 'pN', aciertos: 3, con_url: 4 }] })
+  assert.deepEqual(con.syllabus.map(s => s.syllabus), ['Curso Nuevo'])
+  assert.equal(con.enlaces.length, 1)
+})
+
+test('informe: con soloConGuiones las lecturas de un syllabus se unen y no se repite ninguna URL', () => {
+  const pr = [{ propietario_id: 'u1', id: 'pM', curso: 'Curso M', programa: '', guiones: 2, responsable: 'Ana', syllabus_url: '' }]
+  const mk = (id, creado) => ({ id, propietario_id: 'u1', proyecto_id: 'pM', vinculada_app: true, syllabus_doc: null, syllabus_titulo: null, estado: 'listo', creado, responsable: 'Ana' })
+  const ls = [mk('A', '2026-12-02T10:00:00Z'), mk('B', '2026-12-01T10:00:00Z')]
+  const f = (t, o, u, fin, e) => ({ trabajo_id: t, orden: o, estado: e, entrada_cruda: 'Ref ' + o, referencia_apa: 'Ref ' + o, url: u, url_final: fin })
+  const fu = [f('A', 0, 'https://a', 'https://a/leido', 'resuelta'), f('A', 1, 'https://b', null, 'sin_acceso'),
+              f('B', 0, 'https://a', 'https://a/leido', 'resuelta'), f('B', 1, 'https://b', 'https://b/pdf', 'resuelta')]
+  const r = armarInforme(pr, ls, fu, { soloConGuiones: true })
+  assert.deepEqual(r.enlaces.map(e => [e.n, e.enlace]), [[1, 'https://a/leido'], [2, 'https://b/pdf']])
+  assert.equal(r.referencias.length, 2)
+  assert.equal(r.resumen.length, 1)
+  assert.equal(r.resumen[0].leidas, 2)
 })

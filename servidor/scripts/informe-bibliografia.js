@@ -20,11 +20,12 @@ async function principal() {
     const proyectos = (await cliente.query(Q.bibInformeProyectos)).rows
     const lecturas = (await cliente.query(Q.bibInformeLecturas)).rows
     const fuentes = (await cliente.query(Q.bibInformeFuentes, [[...new Set(lecturas.map(t => t.id))]])).rows
+    const coincidencias = (await cliente.query(Q.bibInformeCoincidencias)).rows
     await cliente.query('COMMIT')
-    const informe = armarInforme(proyectos, lecturas, fuentes)
+    const informe = armarInforme(proyectos, lecturas, fuentes, { soloConGuiones: true, coincidencias, resaltar: ['Syllabus Fundamentos Administración.'] })
     fs.writeFileSync(destino, libroExcel(informe))
     const conRefs = informe.resumen.filter(r => r.total > 0).length
-    console.log('Listo: ' + destino + ' · ' + informe.resumen.length + ' syllabus (' + conRefs + ' con referencias) · ' + informe.referencias.length + ' referencias.')
+    console.log('Listo: ' + destino + ' · ' + informe.syllabus.length + ' syllabus, ' + informe.resumen.length + ' lecturas (' + conRefs + ' con referencias) · ' + informe.referencias.length + ' referencias.')
   } finally { await cliente.end() }
 }
 

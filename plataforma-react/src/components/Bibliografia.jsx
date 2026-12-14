@@ -199,8 +199,11 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
   }
 
   // Excel de referencias por syllabus: se pide desde la página (con la sesión) para poder explicar el motivo si falla, en vez del aviso genérico del navegador.
+  const [generando, setGenerando] = useState(false)
   const descargarInforme = async () => {
+    if (generando) return
     setError('')
+    setGenerando(true)
     try {
       const r = await fetch(RUTA_API + '/bibliografia/informe', { credentials: 'same-origin', headers: { 'x-ova': '1' }, cache: 'no-store' })
       if (!r.ok) throw new Error(r.status === 401 ? 'La sesión venció: vuelva a iniciar sesión y descargue de nuevo.' : r.status === 403 ? 'Su rol no puede descargar este informe.' : 'No se pudo generar el Excel (error ' + r.status + ').')
@@ -208,7 +211,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
       const a = Object.assign(document.createElement('a'), { href: url, download: 'bibliografia-por-syllabus-' + new Date().toISOString().slice(0, 10) + '.xls' })
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e.message) } finally { setGenerando(false) }
   }
 
   const cargarLista = useCallback(() => {
@@ -344,7 +347,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
           <section className="card bib-lecturas" aria-label="Lecturas por syllabus">
             <div className="bib-lec-cab">
               <div><h2>Lecturas por syllabus</h2><p className="help">Cada lectura de bibliografía, con quién la montó y el syllabus al que quedó vinculada. Pulse una fila para ver sus referencias.</p></div>
-              <button type="button" className="btn sec sm" onClick={descargarInforme} title="Excel con las referencias de cada syllabus; siempre trae lo último montado">Descargar Excel</button>
+              <button type="button" className="btn sec sm" onClick={descargarInforme} disabled={generando} aria-busy={generando} title="Excel con las referencias de cada syllabus; siempre trae lo último montado">{generando ? <><span className="bib-spin bib-spin-s" aria-hidden="true" /> Generando Excel…</> : 'Descargar Excel'}</button>
               <label className="pl2-busca"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
                 <input aria-label="Buscar una lectura" placeholder="Buscar syllabus o persona" value={qLect} onChange={(e) => setQLect(e.target.value)} /></label>
               <select aria-label="Persona" value={persona} onChange={(e) => setPersona(e.target.value)}>

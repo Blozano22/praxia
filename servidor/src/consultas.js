@@ -788,6 +788,8 @@ export const Q = Object.freeze({
   // Informe de referencias por syllabus (Excel): proyectos, última lectura de cada syllabus (la terminada primero; se vincula como en «Lecturas por syllabus») y sus referencias.
   bibInformeProyectos: `
     SELECT p.propietario_id, p.id, p.programa, p.curso, u.nombre AS responsable,
+           (SELECT coalesce(sum(jsonb_array_length(g.value->'archivos')), 0) FROM jsonb_each(CASE WHEN jsonb_typeof(p.datos->'guionesUnidad') = 'object' THEN p.datos->'guionesUnidad' ELSE '{}'::jsonb END) g
+             WHERE jsonb_typeof(g.value->'archivos') = 'array')::int AS guiones,
            (SELECT e.url FROM enlaces e WHERE e.propietario_id = p.propietario_id AND e.proyecto_id = p.id AND e.tipo = 'syllabus' ORDER BY e.creado DESC LIMIT 1) AS syllabus_url
       FROM proyectos p LEFT JOIN usuarios u ON u.id = p.propietario_id`,
   bibInformeLecturas: `
@@ -800,6 +802,24 @@ export const Q = Object.freeze({
   bibInformeFuentes: `
     SELECT trabajo_id, orden, unidad, categoria, tipo, estado, entrada_cruda, referencia_apa, url, url_final, doi, anio
       FROM bib_fuentes WHERE trabajo_id = ANY($1::uuid[]) ORDER BY trabajo_id, orden`,
+  // Lecturas sueltas (sin curso vinculado) que coinciden con los guiones de un curso que aún no tiene lectura: cuántos enlaces de la lectura aparecen en los guiones del curso.
+  bibInformeCoincidencias: `
+    WITH cand AS (
+      SELECT p.propietario_id, p.id, (p.datos->'guionesUnidad')::text AS txt FROM proyectos p
+       WHERE jsonb_typeof(p.datos->'guionesUnidad') = 'object'
+         AND NOT EXISTS (SELECT 1 FROM bib_trabajos t WHERE t.propietario_id = p.propietario_id AND (p.datos->>'bibliografiaId' = t.id::text OR p.id = t.proyecto_id))),
+    pu AS (
+      SELECT DISTINCT c.id, c.propietario_id, regexp_replace(m[1], '[.,;]+$', '') AS u
+        FROM cand c, regexp_matches(c.txt, '(https?://[^\\s"\\\\)\\]>]+)', 'g') m),
+    sueltas AS (
+      SELECT t.id FROM bib_trabajos t
+       WHERE NOT EXISTS (SELECT 1 FROM proyectos p WHERE p.propietario_id = t.propietario_id AND (p.datos->>'bibliografiaId' = t.id::text OR p.id = t.proyecto_id))),
+    urls AS (
+      SELECT DISTINCT f.trabajo_id, f.url AS u, count(*) OVER (PARTITION BY f.trabajo_id) AS n
+        FROM bib_fuentes f JOIN sueltas s ON s.id = f.trabajo_id WHERE f.url IS NOT NULL AND f.url <> '')
+    SELECT u.trabajo_id, pu.propietario_id, pu.id AS proyecto_id, count(*)::int AS aciertos, max(u.n)::int AS con_url
+      FROM urls u JOIN pu ON pu.u = u.u
+     GROUP BY u.trabajo_id, pu.propietario_id, pu.id`,
   // Guiones de cada curso (lo que Praxia guardó de ellos) que contienen el texto buscado; el recorte del texto se hace en la ruta. $1 = patrón ILIKE escapado.
   bibGuionesConTexto: `
     SELECT p.id, p.curso, p.programa, u.nombre AS responsable, p.datos->'guionesUnidad' AS guiones,

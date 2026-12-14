@@ -12,6 +12,8 @@
 /* ---------- Lectura en curso ---------- */
 .bib-leyendo{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 14px;margin:16px 0;padding:16px 18px;border:1.5px solid #cfe7df;border-radius:16px;background:color-mix(in srgb,var(--brand) 5%,#fff)}
 .bib-spin{width:34px;height:34px;border-radius:50%;border:4px solid color-mix(in srgb,var(--brand) 18%,#fff);border-top-color:var(--brand);animation:bib-gira .9s linear infinite}
+/* Ruedita dentro del botón «Descargar Excel» mientras se genera */
+.bib-spin-s{display:inline-block;width:13px;height:13px;border-width:2px;vertical-align:-2px;margin-right:6px}
 @keyframes bib-gira{to{transform:rotate(360deg)}}
 .bib-ley-tx b{display:block;color:var(--nav);font-size:1rem;line-height:1.25}
 .bib-ley-tx small{color:var(--muted);font-size:.82rem}

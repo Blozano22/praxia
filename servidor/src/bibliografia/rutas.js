@@ -107,14 +107,15 @@ rutasBibliografia.get('/resumen', exigirAlguno('proyectos.ver_todos', PERM_BIB),
 // Excel con las referencias de cada syllabus (resumen por syllabus + detalle). Se arma en el momento con lo que hay guardado: siempre refleja los syllabus montados hasta ahora.
 rutasBibliografia.get('/informe', exigirAlguno('proyectos.ver_todos', PERM_BIB), limiteLeer, async (req, res, next) => {
   try {
-    const { proyectos, lecturas, fuentes } = await conUsuario(lector(req.usuario), async (cx) => {
+    const { proyectos, lecturas, fuentes, coincidencias } = await conUsuario(lector(req.usuario), async (cx) => {
       const proyectos = (await cx.query(Q.bibInformeProyectos)).rows
       const lecturas = (await cx.query(Q.bibInformeLecturas)).rows
       const fuentes = lecturas.length ? (await cx.query(Q.bibInformeFuentes, [[...new Set(lecturas.map((t) => t.id))]])).rows : []
-      return { proyectos, lecturas, fuentes }
+      const coincidencias = (await cx.query(Q.bibInformeCoincidencias)).rows
+      return { proyectos, lecturas, fuentes, coincidencias }
     })
     res.set({ 'Content-Type': 'application/vnd.ms-excel; charset=utf-8', 'Content-Disposition': 'attachment; filename="bibliografia-por-syllabus-' + new Date().toISOString().slice(0, 10) + '.xls"', 'Cache-Control': 'no-store' })
-    res.send(libroExcel(armarInforme(proyectos, lecturas, fuentes)))
+    res.send(libroExcel(armarInforme(proyectos, lecturas, fuentes, { soloConGuiones: true, coincidencias, resaltar: ['Syllabus Fundamentos Administración.'] })))
   } catch (e) { next(e) }
 })
 
