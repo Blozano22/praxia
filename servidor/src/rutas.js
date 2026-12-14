@@ -19,6 +19,7 @@ import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcio
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
 import { bloqueoDiseno, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
+import { rutasSupervision } from './supervision.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
 import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
 
@@ -109,6 +110,9 @@ rutas.get('/pipeline/resumen', exigirSesion, exigirPermiso('proyectos.ver_todos'
     res.json({ cursos, avisosProblema: problemas, avisos24h: conteo, secretoConfigurado: Boolean(config.n8nEventosSecreto), generado: new Date().toISOString() })
   } catch (e) { next(e) }
 })
+
+// Supervisión (solo consulta): todos los cursos con docente y diseñador.
+rutas.use('/supervision', rutasSupervision)
 
 rutas.get('/proyectos/:id/enlaces', exigirSesion, exigirPermiso('proyectos.ver_propios'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
@@ -528,8 +532,8 @@ rutas.post('/guion-url', exigirSesion, exigirPermiso('proyectos.crear'), limiteG
   })
 
 // ------------------------------------------------------------------ usuarios (solo con usuarios.gestionar)
-const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones'])
-const Roles = z.array(Rol).min(1).max(7).refine((a) => new Set(a).size === a.length)
+const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'supervisor'])
+const Roles = z.array(Rol).min(1).max(9).refine((a) => new Set(a).size === a.length)
 const admin = [exigirSesion, exigirPermiso('usuarios.gestionar')]
 
 rutas.get('/usuarios', ...admin, async (req, res, next) => {

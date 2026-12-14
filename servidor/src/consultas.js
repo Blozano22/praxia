@@ -729,6 +729,31 @@ export const Q = Object.freeze({
       JOIN usuarios u ON u.id = p.propietario_id
      ORDER BY p.actualizado DESC
      LIMIT 2000`,
+  // Supervisión (solo lectura): todos los cursos con su docente, diseñador y estado de diseño. Se ejecuta con la política de filas de «ver_todos».
+  supervisionCursos: `
+    SELECT p.id, p.propietario_id, p.programa, p.curso, p.datos->'info'->>'nivel' AS nivel, p.actualizado,
+           u.nombre AS docente, u.correo AS docente_correo, ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno,
+           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'syllabus'->'documentos') = 'array' THEN p.datos->'syllabus'->'documentos' ELSE '[]'::jsonb END) AS unidades,
+           (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.datos->'syllabus'->'documentos') = 'array' THEN p.datos->'syllabus'->'documentos' ELSE '[]'::jsonb END) d
+             WHERE d->>'aprobado' = 'true')::int AS unidades_aprobadas,
+           (SELECT coalesce(sum(jsonb_array_length(g.value->'archivos')), 0) FROM jsonb_each(CASE WHEN jsonb_typeof(p.datos->'guionesUnidad') = 'object' THEN p.datos->'guionesUnidad' ELSE '{}'::jsonb END) g
+             WHERE jsonb_typeof(g.value->'archivos') = 'array')::int AS guiones_generados,
+           (SELECT count(*) FROM pipeline_recursos r WHERE r.propietario_id = p.propietario_id AND r.proyecto_id = p.id)::int AS recursos,
+           (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS correcciones_abiertas
+      FROM proyectos p
+      JOIN usuarios u ON u.id = p.propietario_id
+      LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
+      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
+     ORDER BY p.actualizado DESC
+     LIMIT 2000`,
+  supervisionCurso: `
+    SELECT p.id, p.propietario_id, p.programa, p.curso, p.datos, p.actualizado, u.nombre AS docente, u.correo AS docente_correo,
+           ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno
+      FROM proyectos p
+      JOIN usuarios u ON u.id = p.propietario_id
+      LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
+      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
+     WHERE p.propietario_id = $1 AND p.id = $2`,
   // Con FOR UPDATE: dos guardados a la vez del mismo syllabus se atienden uno tras otro y el segundo ve la versión nueva.
   proyectoObtener: `
     SELECT datos, version FROM proyectos WHERE propietario_id = $1 AND id = $2 FOR UPDATE`,

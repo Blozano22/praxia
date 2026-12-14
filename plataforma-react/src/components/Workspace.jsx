@@ -37,22 +37,25 @@ const Cierre = ({ activo, children }) => {
 }
 
 // Espacio de trabajo de UN syllabus: 1) documentos por unidad (se revisan y aprueban), 2) unidades con sus temas y recursos.
-export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, onCambio, onVolver, onEditar, aviso, pendInicial, esAdmin = false }) {
+export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, onCambio, onVolver, onEditar, aviso, pendInicial, esAdmin = false, supervision = null }) {
+  // Supervisión (solo consulta): { propietario, docente, disenador, estado }. Todo queda en lectura y nada se guarda ni se pide al servidor como dueño.
+  const sup = supervision
   const [regenerar, setRegenerar] = useState(false)
   const [modo, setModo] = useState(pendInicial ? 'revision' : 'lista') // lista | cargar | revision
   const [pend, setPend] = useState(pendInicial ? pendInicial[0].pend : null)
   const [cola, setCola] = useState(pendInicial ? pendInicial.slice(1) : []) // guiones que siguen por revisar
   const [cls, txt] = ESTADOS[s.syllabus.estado] || ESTADOS.sin
   // Estado de diseño del curso (null = lo tiene el docente). En diseño o asignado es solo lectura; en revisión solo se corrigen los guiones.
-  const [dis, setDis] = useState(null)
+  const [dis, setDis] = useState(sup ? { estado: sup.estado || null, disenador: sup.disenador || '' } : null)
   const [confirmar, dialogo] = useConfirmar()
   const enviando = false
-  useEffect(() => { api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/diseno').then(setDis).catch(() => {}) }, [s.id])
+  useEffect(() => { if (sup) return; api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/diseno').then(setDis).catch(() => {}) }, [s.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const estadoDis = dis && dis.estado
   const [conAbierta, setConAbierta] = useState(false) // el docente corrige guiones mientras tenga una corrección abierta (el curso sigue asignado)
-  useEffect(() => { api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(s.id)).then((r) => setConAbierta(((r && r.correcciones) || []).some((c) => c.estado === 'abierta'))).catch(() => {}) }, [s.id, estadoDis])
-  const lectura = (estadoDis === 'en_diseno' || estadoDis === 'asignado') && !conAbierta
-  const revision = estadoDis === 'en_revision_docente'
+  useEffect(() => { if (sup) return; api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(s.id)).then((r) => setConAbierta(((r && r.correcciones) || []).some((c) => c.estado === 'abierta'))).catch(() => {}) }, [s.id, estadoDis]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lectura = sup ? true : (estadoDis === 'en_diseno' || estadoDis === 'asignado') && !conAbierta
+  const revision = sup ? false : estadoDis === 'en_revision_docente'
+  const ETIQUETA_DIS = { en_diseno: 'En diseño (sin asignar)', asignado: 'Asignado', en_revision_docente: 'Revisión solicitada' }
   const enviarADiseno = async () => {
     const ok = await confirmar({
       titulo: '¿Enviar el curso a diseño?',
@@ -73,7 +76,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
 
   const docs = s.syllabus.documentos
   const aprobados = docs.filter((d) => d.aprobado).length
-  const faltan = docs.length > 0 && aprobados < docs.length // las unidades se habilitan al aprobar todos los documentos
+  const faltan = !sup && docs.length > 0 && aprobados < docs.length // las unidades se habilitan al aprobar todos los documentos
   const sinFormacion = !formacionDe(s) // sin formación no se pueden elegir las plantillas del curso: el paso Syllabus queda con «!»
   // Guiones reales del curso (los mismos datos que la pantalla de guiones y el botón de envío): datos.guionesUnidad[n].archivos de cada unidad.
   const archivosGuion = docs.flatMap((d) => ((s.guionesUnidad || {})[d.unidad] || {}).archivos || [])
@@ -152,8 +155,17 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
     <div className="wrapx fade">
       {dialogo}
       <div className="crumbs">
-        <button className="lnk" onClick={onVolver}>Dashboard</button> › <span>{s.programa}</span> › <b>{s.curso}</b>
+        <button className="lnk" onClick={onVolver}>{sup ? 'Supervisión' : 'Dashboard'}</button> › <span>{s.programa}</span> › <b>{s.curso}</b>
       </div>
+      {sup && (
+        <div className="sup-franja" role="status">
+          <b>Solo consulta: no se puede editar nada.</b>
+          <span>Docente: <b>{sup.docente || '—'}</b></span>
+          <span>Diseñador: <b>{sup.disenador || 'Sin asignar'}</b></span>
+          <span className={'pill ' + (estadoDis ? 'warn' : 'ok')}>{estadoDis ? (ETIQUETA_DIS[estadoDis] || estadoDis) : 'Con el docente'}</span>
+          <CorreccionesCurso proyecto={s.id} propietario={sup.propietario} soloLectura />
+        </div>
+      )}
       <div className="pj" style={{ marginTop: 6 }}>
         <div>
           <h1 style={{ margin: '0 0 6px' }}>{s.curso}</h1>
@@ -162,14 +174,14 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
             <span className={'pill ' + cls}>{txt}</span>
           </div>
         </div>
-        {(lectura || revision || estadoDis) && (
+        {!sup && (lectura || revision || estadoDis) && (
           <div className="ws-envio ws-envio-fila">
             {lectura && <span className="pill warn">{estadoDis === 'asignado' ? 'Asignado a ' + (dis.disenador || 'un diseñador') : 'En diseño'}</span>}
             {revision && <span className="pill warn">Revisión solicitada</span>}
             {estadoDis && <CorreccionesCurso proyecto={s.id} refrescar={estadoDis} onCambio={() => api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(s.id)).then((r) => setConAbierta(((r && r.correcciones) || []).some((c) => c.estado === 'abierta'))).catch(() => {})} />}
           </div>
         )}
-        {!estadoDis && dis && (
+        {!sup && !estadoDis && dis && (
           <div className="ws-envio">
             <button className={'btn ws-envio-btn ' + (motivoEnvio ? 'sec' : 'gold')} disabled={Boolean(motivoEnvio) || enviando} title={motivoEnvio} onClick={enviarADiseno}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></svg>
@@ -184,7 +196,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
           </div>
         )}
       </div>
-      {lectura && <div className="msg info" style={{ marginTop: 10 }}><b>Curso en diseño: solo lectura.</b> Puede ver todo; el diseñador genera las matrices y los H5P.</div>}
+      {lectura && !sup && <div className="msg info" style={{ marginTop: 10 }}><b>Curso en diseño: solo lectura.</b> Puede ver todo; el diseñador genera las matrices y los H5P.</div>}
       {revision && <div className="msg info" style={{ marginTop: 10 }}><b>Revisión solicitada: puede corregir los guiones.</b> Las matrices y los H5P los genera el diseñador.</div>}
 
       <div className="stepper2" role="tablist">
@@ -217,7 +229,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
                 <EnlaceDoc titulo="Carpeta de destino" url={s.carpetaUrl} />
               </div>
               <div className="row" style={{ margin: '12px 0' }}>
-                <button className="btn sm" onClick={() => setRegenerar(true)}>{docs.length ? 'Volver a generar documentos' : 'Generar documentos'}</button>
+                {!sup && <button className="btn sm" onClick={() => setRegenerar(true)}>{docs.length ? 'Volver a generar documentos' : 'Generar documentos'}</button>}
               </div>
               <div className="row" style={{ marginTop: 18 }}>
                 <button data-nav className="btn gold" onClick={() => irA('docs')}>Continuar a las unidades →</button>
@@ -258,16 +270,18 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
         </div>
       )}
 
-      {tab === 'evaluaciones' && <Evaluaciones s={s} aviso={aviso} />}
+      {tab === 'evaluaciones' && (sup
+        ? <Cierre activo><Evaluaciones s={s} propietario={sup.propietario} aviso={aviso} /></Cierre>
+        : <Evaluaciones s={s} aviso={aviso} />)}
 
       {tab === 'matrices' && (
         <>
-          {esAdmin
+          {sup ? null : esAdmin
             ? <p className="help" style={{ margin: '0 0 8px' }}>Como administrador puede generar aquí (normalmente lo hace el diseñador).</p>
             : <div className="msg info" style={{ marginBottom: 10 }}>{estadoDis
               ? <><b>Las matrices y los recursos H5P los genera el diseñador asignado.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : estadoDis === 'en_diseno' ? 'en diseño, pendiente de asignar' : 'revisión solicitada'}.</>
               : <><b>Las matrices y los recursos H5P los genera el diseñador asignado.</b> Envíe el curso a diseño cuando sus guiones estén aprobados.</>}</div>}
-          <MatricesH5P s={s} soloLectura={!esAdmin} />
+          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin} propietario={sup ? sup.propietario : undefined} />
         </>
       )}
 

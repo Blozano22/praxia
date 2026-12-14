@@ -990,7 +990,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo quitar de la cola.' }); return false }
     finally { setOcupado('') }
   }
-  const puedePedirCorr = !!propietario && !actual.correccion
+  const puedePedirCorr = !!propietario && !soloLectura && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
   const urlGuion = vistaGuion(actual.enlaceGuion, guionEdita)
@@ -1109,7 +1109,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           {ocupado === 'h5p' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Armando el H5P con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</p></div>}
         </div>
 
-        {propietario && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
+        {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
         {actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id
           return (

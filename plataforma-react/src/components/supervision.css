@@ -1,0 +1,8 @@
+/* Supervisión: lista de todos los cursos y franja «Solo consulta» dentro de un curso. Reutiliza las clases sg2-* de Seguimiento. */
+.sup-aviso { margin: 0 0 14px; }
+.sup-tabla td small { display: block; color: var(--muted, #5b6b66); margin-top: 2px; }
+.sup-fila { cursor: pointer; }
+.sup-fila:hover, .sup-fila:focus-visible { background: rgba(10, 107, 92, .06); outline: none; }
+.sup-franja { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 4px; padding: 10px 14px; border-radius: 10px; background: #fff8e1; border: 1px solid #f0d98a; color: #5a4a10; font-size: .92rem; }
+.sup-franja > b:first-child { color: #7a5b00; }
+.sup-franja .cc-btn { margin-left: auto; }
