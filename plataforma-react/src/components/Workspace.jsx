@@ -263,7 +263,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
               <CargarGuion onAnalizado={(p) => { setPend(p); setModo('revision') }} onCancelar={() => setModo('lista')} />
             </div>
           ) : unidadSel != null ? (
-            <Cierre activo={lectura}><UnidadVista s={s} unidad={unidadSel} onCambio={onCambio} onVolver={() => setUnidadSel(null)} onCrearDeGuiones={crearDeGuiones} aviso={aviso} /></Cierre>
+            <Cierre activo={lectura}><UnidadVista s={s} unidad={unidadSel} onCambio={onCambio} onVolver={() => setUnidadSel(null)} onCrearDeGuiones={crearDeGuiones} aviso={aviso} soloLectura={Boolean(sup)} /></Cierre>
           ) : (
             <Unidades s={s} onAbrir={setUnidadSel} />
           )}

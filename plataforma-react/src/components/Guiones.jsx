@@ -177,8 +177,11 @@ function ActualizarDeDrive({ url, firma, onNuevo, onFirma }) {
   )
 }
 
-function Guion({ a, n, activo, abierto, onAlternar, onVisto, onAprobar, onDesaprobar, onCambiarUrl, onNuevoContenido, onFirmaDrive }) {
-  const bloqueado = !a.aprobado && !activo
+// soloLectura (supervisión): se ve todo, sin acciones (ni aprobar, ni releer de Drive, ni cambiar el enlace).
+function Guion({ a, n, activo: activoReal, abierto, onAlternar, onVisto, onAprobar, onDesaprobar, onCambiarUrl, onNuevoContenido, onFirmaDrive, soloLectura = false }) {
+  const activo = activoReal && !soloLectura
+  const bloqueado = !a.aprobado && !activo && !soloLectura
+  const advertencias = Array.isArray(a.advertencias) ? a.advertencias : []
   const resumen = (() => { try { return guionAPendiente(a).recursos.length } catch (e) { return 0 } })()
   const estado = a.aprobado ? ['ok', I_VISTO, 'Aprobado'] : activo ? ['warn', I_RELOJ, 'En revisión'] : ['', I_RELOJ, 'Pendiente']
   const titulo = a.nombre_tema ? a.nombre_tema : (a.tema != null ? 'Tema ' + a.tema : a.nombre)
@@ -202,11 +205,11 @@ function Guion({ a, n, activo, abierto, onAlternar, onVisto, onAprobar, onDesapr
             {a.url && <EnlaceDoc compacto titulo={'Guion ' + (a.tema != null ? 'del tema ' + a.tema : a.nombre)} url={a.url} onVisto={activo ? onVisto : undefined} />}
             {a.url && onNuevoContenido && <ActualizarDeDrive url={a.url} firma={a.driveFirma} onNuevo={onNuevoContenido} onFirma={onFirmaDrive} />}
             {onCambiarUrl && <CambiarEnlace url={a.url} onGuardar={onCambiarUrl} />}
-            {a.advertencias.length > 0 && (
+            {advertencias.length > 0 && (
               <details className="dt">
-                <summary>Notas del generador ({a.advertencias.length}) · solo informativas</summary>
+                <summary>Notas del generador ({advertencias.length}) · solo informativas</summary>
                 <p className="help" style={{ margin: '4px 0' }}>Observaciones que dejó n8n al escribir el guion. No cambian el guion ni bloquean nada: los recursos se crean tal como está.</p>
-                {a.advertencias.map((t, k) => <div key={k} className="msg info" style={{ margin: '4px 0', padding: '6px 10px' }}>{t}</div>)}
+                {advertencias.map((t, k) => <div key={k} className="msg info" style={{ margin: '4px 0', padding: '6px 10px' }}>{t}</div>)}
               </details>
             )}
             {!bloqueado && (
@@ -215,7 +218,7 @@ function Guion({ a, n, activo, abierto, onAlternar, onVisto, onAprobar, onDesapr
                 {a.guion ? <Contenido a={a} /> : <p className="help">n8n no envió el contenido de este guion; ábralo en Drive.</p>}
               </details>
             )}
-            {(a.aprobado || bloqueado) && (
+            {!soloLectura && (a.aprobado || bloqueado) && (
               <div className="dr-pie">
                 {a.aprobado && <button className="btn sec sm" onClick={onDesaprobar}>Quitar aprobación</button>}
                 {bloqueado && <span className="help">Se habilita cuando apruebe el guion anterior.</span>}
@@ -249,7 +252,7 @@ function useSegundos(desde, activo) {
 
 // «Creemos los guiones»: n8n escribe un guion por tema a partir del documento de la unidad; se revisan, se aprueban
 // uno por uno y entonces se habilita «Crear los recursos».
-export default function Guiones({ s, unidad, doc, onCambio, onCrear }) {
+export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura = false }) {
   const [error, setError] = useState('')
   // ¿Está encendido el modo de pruebas de plantillas? (lo enciende la administración en «Conexión n8n»): se avisa a quien genera que se usan plantillas sin aprobar.
   const [pruebas, setPruebas] = useState(false)
@@ -444,8 +447,9 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear }) {
                 onVisto={() => { if (!a.visto) cambiar(i, { visto: true }) }}
                 onAprobar={() => cambiar(i, { aprobado: true, visto: true })}
                 onDesaprobar={() => cambiar(i, { aprobado: false })}
-                onCambiarUrl={(url) => cambiar(i, { url })}
-                onNuevoContenido={(r, firma) => cambiar(i, { guion: r.guion, info: { ...(a.info || {}), ...r.info }, driveFirma: firma })}
+                soloLectura={soloLectura}
+                onCambiarUrl={soloLectura ? undefined : (url) => cambiar(i, { url })}
+                onNuevoContenido={soloLectura ? undefined : (r, firma) => cambiar(i, { guion: r.guion, info: { ...(a.info || {}), ...r.info }, driveFirma: firma })}
                 onFirmaDrive={(firma) => cambiar(i, { driveFirma: firma })} />
             ))}
           </div>

@@ -225,7 +225,7 @@ export function Recursos({ s, sel, setSel, onCambio, onEditar, aviso }) {
 }
 
 // Dentro de una unidad: se crean sus guiones, se aprueban y de ahí salen los recursos.
-export function UnidadVista({ s, unidad, onCambio, onVolver, onCrearDeGuiones }) {
+export function UnidadVista({ s, unidad, onCambio, onVolver, onCrearDeGuiones, soloLectura = false }) {
   const doc = s.syllabus.documentos.find((d) => d.unidad === unidad)
   const enUnidad = s.recursos.filter((r) => r.unidad === unidad)
   const temas = temasDe(s, unidad)
@@ -240,7 +240,7 @@ export function UnidadVista({ s, unidad, onCambio, onVolver, onCrearDeGuiones })
         <div className="row">
           {doc && doc.url && <a className="btn sec sm" style={{ textDecoration: 'none' }} href={doc.url} target="_blank" rel="noopener noreferrer">Ver documento de la unidad</a>}        </div>
       </div>
-      <Guiones s={s} unidad={unidad} doc={doc} onCambio={onCambio} onCrear={(a) => onCrearDeGuiones(unidad, a)} />
+      <Guiones s={s} unidad={unidad} doc={doc} onCambio={onCambio} onCrear={(a) => onCrearDeGuiones(unidad, a)} soloLectura={soloLectura} />
     </div>
   )
 }
