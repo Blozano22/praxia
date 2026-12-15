@@ -37,7 +37,7 @@ function Doc({ d, activo, onVisto, onAprobar, onDesaprobar, onQuitar }) {
           <div className="paso-rev dr-rev">
             <div>
               <p><b>1. Revíselo.</b> Abra la vista previa o el documento en Google y compruebe contenido, formato y que esté completo.</p>
-              {d.url && <button className="btn sec sm" onClick={copiar}>{copiado ? 'Ruta copiada' : 'Copiar ruta'}</button>}
+              {d.url && <button data-nav className="btn sec sm" onClick={copiar}>{copiado ? 'Ruta copiada' : 'Copiar ruta'}</button>}
             </div>
             <div>
               <p><b>2. Apruébelo.</b> Si está bien, apruébelo para pasar al siguiente.</p>

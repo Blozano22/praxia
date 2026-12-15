@@ -51,6 +51,12 @@ export async function cursoPipeline(req, proyectoId, escritura) {
   const efectivo = { id: dueno, permisos: new Set(['proyectos.ver_propios']), roles: [] }
   if (esAdmin(u)) return { propietarioId: dueno, usuario: efectivo, delegado: true }
   const f = await estadoDiseno(dueno, proyectoId)
+  // Seguimiento (coordinación, proyectos.ver_todos): puede LEER el curso ajeno, nunca escribir (salvo que además sea el diseñador asignado, que se evalúa abajo).
+  const sigue = Boolean(u.permisos && u.permisos.has('proyectos.ver_todos'))
+  if (sigue && !(f && f.disenador_id === u.id)) {
+    if (escritura || !['GET', 'HEAD'].includes(req.method)) return { error: { codigo: 403, cuerpo: { error: 'El seguimiento es solo de consulta' } } }
+    return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f ? f.estado : null, soloLectura: true }
+  }
   if (!f || f.disenador_id !== u.id) return { error: { codigo: 403, cuerpo: { error: 'No tienes permiso para esto' } } }
   if (escritura && !['asignado', 'en_revision_docente'].includes(f.estado)) return { error: { codigo: 409, cuerpo: { error: 'El curso está en revisión del docente', bloqueado: true } } }
   return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f.estado }

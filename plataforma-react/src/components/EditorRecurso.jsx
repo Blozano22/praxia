@@ -41,8 +41,10 @@ function ponerRuta(obj, ruta, valor) {
 }
 
 // La página de la plantilla con el contenido puesto (igual que la vista de ejemplo) y el editor inyectado.
-// IMAGEN_EJEMPLO: la plantilla declara la imagen principal en una constante; en el .h5p final la librería la reemplaza por imagen_url. Aquí se hace igual.
-const RE_IMG = /(IMAGEN_EJEMPLO\s*=\s*)(?:'([^']*)'|"([^"]*)")/
+// IMAGEN_EJEMPLO: la plantilla declara la imagen de ejemplo en una constante; en el .h5p la librería pone ahí la imagen principal (imagen_url). Aquí se hace
+// igual y con la MISMA expresión que la librería: solo la declaración (var/let/const) y sobre la plantilla antes de meter el contenido, para que un texto del
+// contenido nunca se tome por ella. (Hasta dic-2026 la expresión llevaba un carácter de control invisible y nunca coincidía: la vista caía al respaldo por rótulo.)
+const RE_IMAGEN_EJEMPLO = /((?:var|let|const)\s+IMAGEN_EJEMPLO\s*=\s*)(?:'([^'\n]*)'|"([^"\n]*)")/
 // Mapa exacto de textos: el módulo del editor se evalúa aquí (sin tocar la página) solo para marcar el contenido con centinelas invisibles.
 let moduloEditor
 function editorMarcas() {
@@ -61,10 +63,13 @@ function editorMarcas() {
 // marcado: { rutas } → página para el iframe oculto (contenido ya marcado); calcula el mapa ruta → posición en el DOM y lo envía al padre.
 function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl, marcado, token) {
   const marca = NIVEL[formacion] ? '<script>window.__NIVEL=' + JSON.stringify(NIVEL[formacion]) + '</script>' : ''
-  let h = esqueleto.replace('{{TITULO}}', () => esc(titulo || 'Recurso')).replace('/*CONTENIDO*/', () => json(contenido))
-  const original = (RE_IMG.exec(h) || [])[2] ?? (RE_IMG.exec(h) || [])[3]
+  const m = RE_IMAGEN_EJEMPLO.exec(esqueleto)
+  const original = m ? (m[2] ?? m[3]) : undefined // undefined: la plantilla no declara IMAGEN_EJEMPLO; la vista queda como el .h5p (sin la imagen principal)
   const usar = esUrlImagen(imagenUrl) ? imagenUrl : ''
-  if (usar && original !== undefined) h = h.replace(RE_IMG, (_m, pre) => pre + JSON.stringify(usar))
+  let h = usar && original !== undefined ? esqueleto.replace(RE_IMAGEN_EJEMPLO, (_m, pre) => pre + JSON.stringify(usar)) : esqueleto
+  // Contenido como en la librería: el bloque /*CONTENIDO*/…/*FIN-CONTENIDO*/ si lo hay; si no, la marca sola.
+  const datos = json(contenido)
+  h = h.replace('{{TITULO}}', () => esc(titulo || 'Recurso')).replace(/\/\*CONTENIDO\*\/[\s\S]*?\/\*FIN-CONTENIDO\*\//, () => datos).replace('/*CONTENIDO*/', () => datos)
   const imagenes = [usar, original].filter((u) => u)
   { const leyendas = '<style>figure figcaption{display:none!important}</style>'; h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + leyendas) : leyendas + h } // las leyendas no se ven (igual que en la librería H5P)
   if (usar && original !== undefined) { const est = '<style>.figura-marca{display:none !important}</style>'; h = /<\/head>/i.test(h) ? h.replace(/<\/head>/i,() => est + '</head>') : est + h } // con imagen reemplazada no se muestra el rótulo «Imagen de ejemplo»
@@ -990,7 +995,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo quitar de la cola.' }); return false }
     finally { setOcupado('') }
   }
-  const puedePedirCorr = !!propietario && !actual.correccion
+  const puedePedirCorr = !!propietario && !soloLectura && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
   const urlGuion = vistaGuion(actual.enlaceGuion, guionEdita)
@@ -1109,7 +1114,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           {ocupado === 'h5p' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Armando el H5P con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</p></div>}
         </div>
 
-        {propietario && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
+        {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
         {actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id
           return (

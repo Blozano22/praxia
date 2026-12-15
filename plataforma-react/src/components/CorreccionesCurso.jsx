@@ -7,7 +7,7 @@ import './correcciones-curso.css'
 // Mismas llamadas que «Solicitudes de revisión» del Dashboard (SolicitudesDiseno.jsx).
 const ESTADO_CORR = { abierta: 'Pendiente', corregida: 'Corregida' }
 
-function Correccion({ c, onCambio }) {
+function Correccion({ c, onCambio, soloLectura = false }) {
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
@@ -18,25 +18,26 @@ function Correccion({ c, onCambio }) {
   return (
     <li className="sd-corr cc-item">
       <div className="cc-cab"><b>{c.codigo || c.recurso_id}</b><span>{c.titulo || ''}</span><span className={'pill ' + (c.estado === 'abierta' ? 'warn' : 'ok')}>{ESTADO_CORR[c.estado] || c.estado}</span></div>
-      <ul className="sd-hilo">{c.mensajes.map((m) => <li key={m.id} className={m.rol}><small>{m.rol === 'docente' ? 'Usted' : 'Diseñador'}{m.autor && m.rol !== 'docente' ? ' · ' + m.autor : ''} · {new Date(m.creado_en).toLocaleString()}</small><p>{m.texto}</p></li>)}</ul>
-      <textarea rows={2} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribir una respuesta" aria-label={'Respuesta al diseñador sobre ' + (c.codigo || c.recurso_id)} />
-      <div className="sd-bt">
+      <ul className="sd-hilo">{c.mensajes.map((m) => <li key={m.id} className={m.rol}><small>{m.rol === 'docente' ? (soloLectura ? 'Docente' : 'Usted') : 'Diseñador'}{m.autor && m.rol !== 'docente' ? ' · ' + m.autor : ''} · {new Date(m.creado_en).toLocaleString()}</small><p>{m.texto}</p></li>)}</ul>
+      {!soloLectura && <textarea rows={2} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribir una respuesta" aria-label={'Respuesta al diseñador sobre ' + (c.codigo || c.recurso_id)} />}
+      {!soloLectura && <div className="sd-bt">
         <button type="button" className="btn sm" disabled={ocupado || !texto.trim()} onClick={() => hacer(() => api('POST', '/diseno/correcciones/' + c.id + '/mensajes', { texto: texto.trim() }))}>Responder</button>
         {c.estado === 'abierta' && <button type="button" className="btn sm gold" disabled={ocupado} onClick={() => hacer(() => api('POST', '/diseno/correcciones/' + c.id + '/corregida', texto.trim() ? { mensaje: texto.trim() } : {}))}>Marcar como corregido</button>}
-      </div>
+      </div>}
       {error && <div className="msg err" role="alert">{error}</div>}
     </li>
   )
 }
 
 // Botón «Correcciones (N)» + panel lateral. Solo se muestra si el curso tiene correcciones.
-export default function CorreccionesCurso({ proyecto, refrescar = 0, onCambio }) {
+// Con `propietario` y `soloLectura` (seguimiento) lee las del dueño del curso y no ofrece responder ni marcar.
+export default function CorreccionesCurso({ proyecto, propietario, soloLectura = false, refrescar = 0, onCambio }) {
   const [lista, setLista] = useState([])
   const [abierto, setAbierto] = useState(false)
   const cierre = useRef(null)
   const cargar = useCallback(async () => {
-    try { setLista(((await api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(proyecto))) || {}).correcciones || []) } catch { /* sin datos: no se muestra */ }
-  }, [proyecto])
+    try { setLista(((await api('GET', '/diseno/correcciones?' + (propietario ? 'propietario=' + encodeURIComponent(propietario) + '&' : '') + 'proyecto=' + encodeURIComponent(proyecto))) || {}).correcciones || []) } catch { /* sin datos: no se muestra */ }
+  }, [proyecto, propietario])
   useEffect(() => { cargar() }, [cargar, refrescar])
   useEffect(() => { if (abierto && cierre.current) cierre.current.focus() }, [abierto])
   if (!lista.length) return null
@@ -55,7 +56,7 @@ export default function CorreccionesCurso({ proyecto, refrescar = 0, onCambio })
               <div><b>Correcciones del curso</b><small>{abiertas === 0 ? 'No hay correcciones pendientes' : abiertas + (abiertas === 1 ? ' pendiente' : ' pendientes')}</small></div>
               <button ref={cierre} type="button" className="cc-x" onClick={() => setAbierto(false)} aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
             </header>
-            <ul className="cc-lista">{lista.map((c) => <Correccion key={c.id} c={c} onCambio={alCambiar} />)}</ul>
+            <ul className="cc-lista">{lista.map((c) => <Correccion key={c.id} c={c} onCambio={alCambiar} soloLectura={soloLectura} />)}</ul>
           </aside>
         </div>
       )}

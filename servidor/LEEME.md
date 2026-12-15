@@ -222,7 +222,7 @@ Rutas de Praxia (sesión y permiso `proyectos.crear`): `POST /api/proyectos/:id/
 
 ### Vista global (coordinación)
 
-`GET /api/pipeline/resumen` (permiso `proyectos.ver_todos`) y el menú «Pipeline H5P»: una fila por curso de todas las personas (matrices listas o con error, recursos generados, en curso, sin respuesta, última actividad), el conteo de avisos de las últimas 24 h y los avisos huérfanos o rechazados para revisión. Solo lectura.
+`GET /api/pipeline/resumen` (permiso `proyectos.ver_todos`; el menú «Pipeline H5P» que lo mostraba se quitó en dic-2026 y hoy ninguna pantalla lo usa): una fila por curso de todas las personas (matrices listas o con error, recursos generados, en curso, sin respuesta, última actividad), el conteo de avisos de las últimas 24 h y los avisos huérfanos o rechazados para revisión. Solo lectura.
 
 ### Tope de tamaño del paquete
 
@@ -359,6 +359,13 @@ Al marcar una fila EN_PROCESO por «regenerar» se guarda `estado_previo`. Si `h
 
 ### alerta_actividad (h5p_recurso)
 Campo opcional de primer nivel (texto, máx. 600): n8n avisa que el guion trae actividad y no se pudo asignar/generar. Se guarda en `pipeline_recursos.alerta_actividad` (migración 020). El aviso con el campo manda (cadena vacía = sin alerta); sin el campo se conserva, salvo que llegue un `POR_REVISAR` con `actividad`, que la limpia. Regenerar no la borra hasta el aviso nuevo. Se ve como chip «Alerta de actividad» en la lista y como banner en el editor; no bloquea «Aprobar y publicar».
+
+## Seguimiento (coordinación, solo consulta; permiso `proyectos.ver_todos`)
+
+(El módulo «Supervisión» de la migración 043 se integró aquí; la migración 044 quita su rol `supervisor` y el permiso `supervision.ver`.)
+- `GET /api/seguimiento`: todos los cursos con `propietario_id`, docente (`responsable`, `correo`), diseñador (`disenador`, `disenador_correo`, o null), `estado_diseno` (null = con el docente), cifras de avance y `correcciones_abiertas`. Consulta `seguimientoListar`.
+- `GET /api/seguimiento/cursos/:propietario/:id`: el curso con `datos` completos + docente, diseñador y estado de diseño (400 uuid no válido, 404 si no existe). Consulta `seguimientoCurso`.
+- Lectura del pipeline ajeno: `cursoPipeline` (diseno.js) deja pasar a quien tiene `proyectos.ver_todos` con `?propietario=` o `x-propietario` solo si la petición es GET/HEAD y `escritura` es false; cualquier otra cosa responde 403 «El seguimiento es solo de consulta» (salvo que además sea el diseñador asignado o admin). `correcciones.listar` ya lo permite por `diseno.asignar`. Prueba: `test/seguimiento-consulta.test.js`.
 
 ## Recursos desactualizados (GET /api/proyectos/:id/pipeline → `desactualizados`)
 

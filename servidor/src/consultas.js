@@ -727,11 +727,24 @@ export const Q = Object.freeze({
            (SELECT coalesce(sum(jsonb_array_length(g.value->'archivos')), 0) FROM jsonb_each(CASE WHEN jsonb_typeof(p.datos->'guionesUnidad') = 'object' THEN p.datos->'guionesUnidad' ELSE '{}'::jsonb END) g
              WHERE jsonb_typeof(g.value->'archivos') = 'array')::int AS guiones_generados,
            jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'guiones') = 'array' THEN p.datos->'guiones' ELSE '[]'::jsonb END) AS guiones_cargados,
-           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'recursos') = 'array' THEN p.datos->'recursos' ELSE '[]'::jsonb END) AS recursos
+           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'recursos') = 'array' THEN p.datos->'recursos' ELSE '[]'::jsonb END) AS recursos,
+           ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno,
+           (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS correcciones_abiertas
       FROM proyectos p
       JOIN usuarios u ON u.id = p.propietario_id
+      LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
+      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
      ORDER BY p.actualizado DESC
      LIMIT 2000`,
+  // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).
+  seguimientoCurso: `
+    SELECT p.id, p.propietario_id, p.programa, p.curso, p.datos, p.actualizado, u.nombre AS docente, u.correo AS docente_correo,
+           ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno
+      FROM proyectos p
+      JOIN usuarios u ON u.id = p.propietario_id
+      LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
+      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
+     WHERE p.propietario_id = $1 AND p.id = $2`,
   // Con FOR UPDATE: dos guardados a la vez del mismo syllabus se atienden uno tras otro y el segundo ve la versión nueva.
   proyectoObtener: `
     SELECT datos, version FROM proyectos WHERE propietario_id = $1 AND id = $2 FOR UPDATE`,

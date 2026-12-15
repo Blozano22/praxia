@@ -12,10 +12,9 @@ import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
 import AsignacionDiseno from './components/AsignacionDiseno.jsx'
 import MisCursosDiseno from './components/MisCursosDiseno.jsx'
-import Seguimiento from './components/Seguimiento.jsx'
+import Seguimiento, { SeguimientoCurso } from './components/Seguimiento.jsx'
 import PlanEstudio from './components/PlanEstudio.jsx'
 import Usuarios from './components/Usuarios.jsx'
-import PipelineGlobal from './components/PipelineGlobal.jsx'
 import CursoPiloto from './components/CursoPiloto.jsx'
 import PlantillasImagenes from './components/PlantillasImagenes.jsx'
 import GenerarRubrica from './components/GenerarRubrica.jsx'
@@ -51,6 +50,7 @@ export default function App() {
   const [cargado, setCargado] = useState(false)
   const [vista, setVista] = useState('dashboard') // dashboard | nuevo | workspace | editor | curso-piloto (y las del menú)
   const [actualId, setActualId] = useState(null)
+  const [supSel, setSupSel] = useState(null) // seguimiento: curso ajeno abierto { propietario, id }
   const [tab, setTab] = useState('syllabus')
   const [recId, setRecId] = useState(null)
   const [unidadSel, setUnidadSel] = useState(null)
@@ -74,7 +74,7 @@ export default function App() {
   const [restaurado, setRestaurado] = useState(false)
 
   // La pantalla en que está se guarda en la dirección (#/...): al actualizar la página se queda donde estaba.
-  //   #/dashboard · #/nuevo · #/seguimiento · #/pipeline · #/curso-piloto · #/matriz-aula · #/plantillas · #/bibliografia · #/usuarios
+  //   #/dashboard · #/nuevo · #/seguimiento · #/curso-piloto · #/matriz-aula · #/plantillas · #/bibliografia · #/usuarios
   //   #/syllabus/<id>/<paso>[/<unidad>] · #/editor/<id>/<recurso>
   useEffect(() => {
     if (!yo || !cargado || restaurado) return
@@ -83,6 +83,8 @@ export default function App() {
     const proy = ref.current.find((x) => x.id === p[1])
     if (p[0] === 'syllabus' && proy) {
       setActualId(proy.id); setTab(['syllabus', 'docs', 'unidades', 'recursos', 'matrices'].includes(p[2]) ? p[2] : 'syllabus'); setUnidadSel(p[3] ? (Number(p[3]) || null) : null); setVista('workspace')
+    } else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) {
+      if (p[1] && p[2]) { setSupSel({ propietario: p[1], id: p[2] }); setTab(['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) ? p[3] : 'syllabus'); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista('seguimiento')
     } else if (p[0] === 'editor' && proy && proy.recursos.some((r) => r.id === p[2])) {
       setActualId(proy.id); setRecId(p[2]); setVista('editor')
     } else if (['dashboard', 'nuevo'].includes(p[0]) && perm('proyectos.ver_propios')) setVista(p[0])
@@ -98,7 +100,6 @@ export default function App() {
     else if (p[0] === 'mis-cursos-diseno' && yo.roles.includes('disenador')) setVista('mis-cursos-diseno')
     else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
-    else if (p[0] === 'pipeline' && perm('proyectos.ver_todos')) setVista('pipeline')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
     else if (p[0] === 'matriz-aula' && perm('proyectos.ver_propios')) setVista('matriz-aula')
     else if (p[0] === 'bibliografia' && (perm('usuarios.gestionar') || perm('bibliografia.ver_todas'))) setVista('bibliografia')
@@ -112,8 +113,10 @@ export default function App() {
     let h = '#/' + vista
     if (vista === 'workspace' && actualId) h = '#/syllabus/' + actualId + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
     else if (vista === 'editor' && actualId && recId) h = '#/editor/' + actualId + '/' + recId
+    else if (vista === 'seguimiento-curso' && supSel) h = '#/seguimiento/' + supSel.propietario + '/' + supSel.id + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
+    else if (vista === 'seguimiento-curso') h = '#/seguimiento'
     if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(null, '', h)
-  }, [restaurado, vista, actualId, tab, unidadSel, recId])
+  }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel])
 
   useEffect(() => { api('GET', '/auth/yo').then(setYo).catch(() => setYo(null)) }, [])
 
@@ -129,7 +132,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', pipeline: 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear' }
+    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : 'dashboard')))))
   }, [yo, vista])
 
@@ -276,6 +279,7 @@ export default function App() {
   const esDisenador = yo.roles.includes('disenador')
   const veBibliografia = esAdmin || yo.permisos.includes('bibliografia.ver_todas') // lectura de la bibliografía de todas las personas
   const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: ve el avance de todos los cursos
+  const abrirSeguimiento = (propietario, id) => { setSupSel({ propietario, id }); setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); ir('seguimiento-curso') }
 
   return (
     <>
@@ -303,9 +307,8 @@ export default function App() {
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
         {esDisenador && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
-        {veTodos && <ItemMenu on={vista === 'seguimiento'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
+        {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
-        {veTodos && <ItemMenu on={vista === 'pipeline'} icono="M4 6h16M4 12h10M4 18h6M18 14l3 3-3 3" texto="Pipeline H5P" onClick={() => ir('pipeline')} />}
         {puedeVer && <ItemMenu on={vista === 'matriz-aula'} icono="M4 4h16v16H4V4zM4 10h16M10 4v16" texto="Matriz del aula" onClick={() => ir('matriz-aula')} />}
         {veBibliografia && <ItemMenu on={vista === 'bibliografia'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z" texto="Bibliografía" onClick={() => ir('bibliografia')} />}
         {verPlantillas && <ItemMenu on={vista === 'plantillas'} icono="M8 7l-5 5 5 5M16 7l5 5-5 5" texto="Plantillas HTML" onClick={() => ir('plantillas')} />}
@@ -328,9 +331,11 @@ export default function App() {
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
       {vista === 'mis-cursos-diseno' && esDisenador && <MisCursosDiseno />}
-      {vista === 'seguimiento' && veTodos && <Seguimiento />}
+      {vista === 'seguimiento' && veTodos && <Seguimiento onAbrir={abrirSeguimiento} />}
+      {vista === 'seguimiento-curso' && veTodos && supSel && (
+        <SeguimientoCurso propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />
+      )}
       {vista === 'plan-estudio' && veTodos && <PlanEstudio />}
-      {vista === 'pipeline' && veTodos && <PipelineGlobal />}
       {vista === 'curso-piloto' && yo.permisos.includes('proyectos.crear') && <CursoPiloto onInicio={() => ir('dashboard')} onMontar={crearManual} />}
       {vista === 'dashboard' && cargado && pendientesLocales.length > 0 && (
         <div className="wrapx" style={{ paddingBottom: 0 }}>

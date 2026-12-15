@@ -94,7 +94,7 @@ rutas.get('/proyectos', exigirSesion, exigirPermiso('proyectos.ver_propios'), as
   } catch (e) { next(e) }
 })
 
-// Coordinación: avance de todos los cursos (solo cifras y de lectura; para abrir un curso hay que ser su dueño).
+// Coordinación: avance de todos los cursos con su docente, diseñador y estado de diseño (solo lectura; cada curso se abre en consulta más abajo).
 rutas.get('/seguimiento', exigirSesion, exigirPermiso('proyectos.ver_todos'), async (req, res, next) => {
   try {
     const filas = await conUsuario(req.usuario, async (c) => (await c.query(Q.seguimientoListar)).rows)
@@ -109,6 +109,17 @@ rutas.get('/pipeline/resumen', exigirSesion, exigirPermiso('proyectos.ver_todos'
     res.json({ cursos, avisosProblema: problemas, avisos24h: conteo, secretoConfigurado: Boolean(config.n8nEventosSecreto), generado: new Date().toISOString() })
   } catch (e) { next(e) }
 })
+
+// Seguimiento: un curso ajeno completo (datos + docente, diseñador y estado de diseño), solo para consultar.
+rutas.get('/seguimiento/cursos/:propietario/:id', exigirSesion, exigirPermiso('proyectos.ver_todos'),
+  validar(z.object({ propietario: IdUsuario, id: IdProyecto }), 'params'), async (req, res, next) => {
+    try {
+      const { propietario, id } = req.paramsOk
+      const fila = await conUsuario(req.usuario, async (c) => (await c.query(Q.seguimientoCurso, [propietario.toLowerCase(), id])).rows[0])
+      if (!fila) return res.status(404).json({ error: 'No encontrado' })
+      res.set('Cache-Control', 'no-store').json(fila)
+    } catch (e) { next(e) }
+  })
 
 rutas.get('/proyectos/:id/enlaces', exigirSesion, exigirPermiso('proyectos.ver_propios'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
