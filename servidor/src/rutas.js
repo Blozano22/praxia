@@ -409,7 +409,7 @@ rutas.get('/proyectos/:id/diseno', exigirSesion, exigirPermiso('proyectos.ver_pr
   try {
     const f = await estadoDiseno(req.usuario.id, req.paramsOk.id)
     const datos = f ? null : ((await conUsuario(req.usuario, (c) => c.query(Q.pipeProyectoDatos, [req.usuario.id, req.paramsOk.id]))).rows[0] || {}).datos
-    res.json({ estado: f ? f.estado : null, disenador: f ? f.disenador || null : null, enviado_en: f ? f.enviado_en : null, asignado_en: f ? f.asignado_en : null, actualizado_en: f ? f.actualizado_en : null,
+    res.json({ estado: f ? f.estado : null, disenador: f ? f.disenador || null : null, disenadores: f && f.disenador ? f.disenador.split(', ') : [], enviado_en: f ? f.enviado_en : null, asignado_en: f ? f.asignado_en : null, actualizado_en: f ? f.actualizado_en : null,
       envio: f || !datos ? null : revisarEnvio(datos) })
   } catch (e) { next(e) }
 })
@@ -444,7 +444,7 @@ rutas.get('/diseno/cursos/:propietario/:id', exigirSesion, validar(z.object({ pr
     res.json(p)
   } catch (e) { next(e) }
 })
-rutas.post('/diseno/asignar', exigirSesion, exigirPermiso('diseno.asignar'), validar(PedidoAsignar.extend({ disenadorId: IdUuid }).strict(), 'body'), async (req, res, next) => {
+rutas.post('/diseno/asignar', exigirSesion, exigirPermiso('diseno.asignar'), validar(PedidoAsignar.extend({ disenadorIds: z.array(IdUuid).max(10).refine((a) => new Set(a).size === a.length, 'Hay diseñadores repetidos.') }).strict(), 'body'), async (req, res, next) => {
   try { const r = await asignarDiseno.asignar(req.usuario, req.bodyOk, auditarDiseno(req)); res.status(r.codigo).json(r.cuerpo) } catch (e) { next(e) }
 })
 rutas.post('/diseno/asignar-rapido', exigirSesion, exigirPermiso('diseno.asignar'), validar(PedidoAsignar, 'body'), async (req, res, next) => {

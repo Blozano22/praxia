@@ -11,7 +11,7 @@ const falla = (codigo, error) => ({ codigo, cuerpo: { error } })
 const SIN_PERMISO = () => falla(403, 'No tienes permiso para esto')
 const texto = (v) => (typeof v === 'string' ? v.trim().slice(0, 4000) : '')
 
-const esDisenador = (u, curso) => Boolean(curso) && (esAdmin(u) || curso.disenador_id === u.id)
+const esDisenador = (u, curso) => Boolean(curso) && (esAdmin(u) || (curso.disenador_ids || []).includes(u.id))
 const cargar = async (id) => (await sinUsuario(Q.corrObtener, [id])).rows[0] || null
 
 export async function crear(usuario, { propietario, proyecto, recursoId, mensaje }, auditar) {
@@ -47,7 +47,7 @@ export async function responder(usuario, id, mensaje, auditar) {
   if (!msg) return falla(400, 'Escribe el mensaje.')
   const f = await cargar(id)
   if (!f) return falla(404, 'No encontrado')
-  const rol = f.propietario_id === usuario.id ? 'docente' : (esDisenador(usuario, { disenador_id: f.disenador_id }) ? 'disenador' : null)
+  const rol = f.propietario_id === usuario.id ? 'docente' : (esDisenador(usuario, { disenador_ids: f.disenador_ids }) ? 'disenador' : null)
   if (!rol) return SIN_PERMISO()
   if (f.estado === 'cerrada') return falla(409, 'Esta corrección ya está cerrada: reábrala para escribir.')
   await sinUsuario(Q.corrMensajeCrear, [id, usuario.id, rol, msg])
@@ -79,7 +79,7 @@ export async function devolverADiseno(usuario, proyecto, auditar) {
 export async function cerrar(usuario, id, auditar) {
   const f = await cargar(id)
   if (!f) return falla(404, 'No encontrado')
-  if (!esDisenador(usuario, { disenador_id: f.disenador_id })) return SIN_PERMISO()
+  if (!esDisenador(usuario, { disenador_ids: f.disenador_ids })) return SIN_PERMISO()
   if (!(await sinUsuario(Q.corrEstado, [id, ['corregida'], 'cerrada'])).rowCount) return falla(409, 'Solo se puede cerrar una solicitud ya corregida por el docente.')
   if (auditar) await auditar('correccion.cerrar', 'correccion', id)
   return { codigo: 200, cuerpo: { ok: true, estado: 'cerrada' } }
@@ -90,7 +90,7 @@ export async function reabrir(usuario, id, mensaje, auditar) {
   if (!msg) return falla(400, 'Explique qué falta corregir.')
   const f = await cargar(id)
   if (!f) return falla(404, 'No encontrado')
-  if (!esDisenador(usuario, { disenador_id: f.disenador_id })) return SIN_PERMISO()
+  if (!esDisenador(usuario, { disenador_ids: f.disenador_ids })) return SIN_PERMISO()
   if (!['asignado', 'en_revision_docente'].includes(f.curso_estado)) return falla(409, 'El curso no está en diseño.')
   const ok = await conTransaccion(async (c) => {
     if (!(await c.query(Q.corrEstado, [id, ['corregida', 'cerrada'], 'abierta'])).rowCount) return false

@@ -133,27 +133,28 @@ export const Q = Object.freeze({
      WHERE estado = 'en_curso' AND creado < now() - ($2::int * interval '1 minute')`,
   unidadTrabajosLimpiar: `DELETE FROM unidades_trabajos WHERE estado <> 'en_curso' AND coalesce(terminado, creado) < now() - interval '7 days'`,
   // ---- estado de diseño del curso (sin fila = con el docente)
-  disenoObtener: `SELECT d.estado, d.disenador_id, u.nombre AS disenador, d.enviado_en, d.asignado_en, d.actualizado_en
-    FROM curso_diseno d LEFT JOIN usuarios u ON u.id = d.disenador_id WHERE d.propietario_id = $1 AND d.proyecto_id = $2`,
+  disenoObtener: `SELECT d.estado, coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '{}'::text[]) AS disenador_ids, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador, d.enviado_en, d.asignado_en, d.actualizado_en
+    FROM curso_diseno d WHERE d.propietario_id = $1 AND d.proyecto_id = $2`,
   disenoCrear: `INSERT INTO curso_diseno (propietario_id, proyecto_id, estado, enviado_por) VALUES ($1, $2, 'en_diseno', $3)
     ON CONFLICT DO NOTHING RETURNING estado, enviado_en`,
-  disenoLista: `SELECT d.proyecto_id, d.estado, u.nombre AS disenador FROM curso_diseno d LEFT JOIN usuarios u ON u.id = d.disenador_id WHERE d.propietario_id = $1`,
+  disenoLista: `SELECT d.proyecto_id, d.estado, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador FROM curso_diseno d WHERE d.propietario_id = $1`,
   // ---- asignación a diseño (coordinación). Los que leen «proyectos» corren dentro de conUsuario con ver_todos (política de filas).
   disenoBandeja: `
-    SELECT d.propietario_id, d.proyecto_id, d.estado, d.enviado_en, d.asignado_en, d.drive_compartido, d.disenador_id, ud.nombre AS disenador,
+    SELECT d.propietario_id, d.proyecto_id, d.estado, d.enviado_en, d.asignado_en,
+           coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo, 'drive_compartido', x.drive_compartido, 'asignado_en', x.asignado_en) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador_correo,
            p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo, p.datos->>'carpetaUrl' AS carpeta
       FROM curso_diseno d
       JOIN usuarios up ON up.id = d.propietario_id
-      LEFT JOIN usuarios ud ON ud.id = d.disenador_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
      ORDER BY d.enviado_en`,
   disenoDisenadores: `
     SELECT u.id, u.nombre, u.correo,
            count(d.proyecto_id) FILTER (WHERE d.estado IN ('asignado', 'en_revision_docente'))::int AS carga,
-           max(d.asignado_en) AS ultima_asignacion
+           max(cd.asignado_en) AS ultima_asignacion
       FROM usuarios u
       JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'disenador'
-      LEFT JOIN curso_diseno d ON d.disenador_id = u.id
+      LEFT JOIN curso_disenadores cd ON cd.disenador_id = u.id
+      LEFT JOIN curso_diseno d ON d.propietario_id = cd.propietario_id AND d.proyecto_id = cd.proyecto_id
      WHERE u.activo
      GROUP BY u.id ORDER BY u.nombre`,
   disenoEsDisenador: `
@@ -161,21 +162,31 @@ export const Q = Object.freeze({
       JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id
      WHERE u.id = $1 AND u.activo AND r.nombre = 'disenador'`,
   disenoFilaBloquear: `
-    SELECT d.estado, d.disenador_id, ud.correo AS disenador_correo
-      FROM curso_diseno d LEFT JOIN usuarios ud ON ud.id = d.disenador_id
-     WHERE d.propietario_id = $1 AND d.proyecto_id = $2 FOR UPDATE OF d`,
+    SELECT d.estado FROM curso_diseno d WHERE d.propietario_id = $1 AND d.proyecto_id = $2 FOR UPDATE OF d`,
+  disenoActuales: `
+    SELECT x.disenador_id AS id, ux.nombre, ux.correo, x.drive_compartido FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id
+     WHERE x.propietario_id = $1 AND x.proyecto_id = $2 ORDER BY x.asignado_en, ux.nombre`,
+  disenoQuitar: `DELETE FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 AND disenador_id = ANY($3::uuid[])`,
+  disenoAgregar: `
+    INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING`,
+  // $3 = true si cambió el conjunto de diseñadores (entonces se renueva asignado_en)
   disenoAsignar: `
-    UPDATE curso_diseno SET disenador_id = $3, estado = CASE WHEN estado = 'en_diseno' THEN 'asignado' ELSE estado END,
-           asignado_en = now(), actualizado_en = now(), drive_compartido = NULL
-     WHERE propietario_id = $1 AND proyecto_id = $2 RETURNING estado, disenador_id, asignado_en`,
-  disenoDriveGuardar: `UPDATE curso_diseno SET drive_compartido = $3 WHERE propietario_id = $1 AND proyecto_id = $2`,
-  disenoPendientes: `SELECT propietario_id, proyecto_id FROM curso_diseno WHERE estado = 'en_diseno' AND disenador_id IS NULL ORDER BY enviado_en`,
+    UPDATE curso_diseno SET estado = CASE WHEN estado = 'en_diseno' THEN 'asignado' ELSE estado END,
+           asignado_en = CASE WHEN $3::boolean THEN now() ELSE asignado_en END, actualizado_en = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 RETURNING estado, asignado_en`,
+  disenoDriveGuardar: `UPDATE curso_disenadores SET drive_compartido = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND disenador_id = $3`,
+  disenoPendientes: `
+    SELECT d.propietario_id, d.proyecto_id FROM curso_diseno d
+     WHERE d.estado = 'en_diseno' AND NOT EXISTS (SELECT 1 FROM curso_disenadores x WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id)
+     ORDER BY d.enviado_en`,
   disenoMios: `
-    SELECT d.propietario_id, d.proyecto_id, d.estado, d.asignado_en, p.curso, p.programa, up.nombre AS docente, p.datos->>'carpetaUrl' AS carpeta,
+    SELECT d.propietario_id, d.proyecto_id, d.estado, cd.asignado_en, p.curso, p.programa, up.nombre AS docente, p.datos->>'carpetaUrl' AS carpeta,
            (SELECT count(*)::int FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'corregida') AS correcciones_listas
-      FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
+      FROM curso_disenadores cd
+      JOIN curso_diseno d ON d.propietario_id = cd.propietario_id AND d.proyecto_id = cd.proyecto_id
+      JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
-     WHERE d.disenador_id = $1 ORDER BY d.asignado_en DESC NULLS LAST`,
+     WHERE cd.disenador_id = $1 ORDER BY cd.asignado_en DESC NULLS LAST`,
   // ---- correcciones docente <-> diseñador (sin RLS: el módulo correcciones.js decide quién puede qué)
   corrRecursoBuscar: `SELECT id, codigo FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND (id = $3 OR codigo = $3) ORDER BY (id = $3) DESC LIMIT 1`,
   corrPendienteDeRecurso: `SELECT id FROM correcciones WHERE propietario_id = $1 AND proyecto_id = $2 AND (recurso_id = $3 OR codigo = $3) AND estado <> 'cerrada' LIMIT 1`,
@@ -190,7 +201,7 @@ export const Q = Object.freeze({
       FROM correcciones c WHERE c.propietario_id = $1 AND ($2::text IS NULL OR c.proyecto_id = $2) AND ($3::boolean OR c.estado <> 'cerrada')
      ORDER BY c.creado_en, c.id`,
   corrObtener: `
-    SELECT c.id, c.propietario_id, c.proyecto_id, c.recurso_id, c.codigo, c.estado, d.estado AS curso_estado, d.disenador_id
+    SELECT c.id, c.propietario_id, c.proyecto_id, c.recurso_id, c.codigo, c.estado, d.estado AS curso_estado, coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '{}'::text[]) AS disenador_ids
       FROM correcciones c LEFT JOIN curso_diseno d ON d.propietario_id = c.propietario_id AND d.proyecto_id = c.proyecto_id WHERE c.id = $1`,
   corrEstado: `UPDATE correcciones SET estado = $3::text,
       corregido_en = CASE WHEN $3::text = 'corregida' THEN now() WHEN $3::text = 'abierta' THEN NULL ELSE corregido_en END,
@@ -725,22 +736,20 @@ export const Q = Object.freeze({
              WHERE jsonb_typeof(g.value->'archivos') = 'array')::int AS guiones_generados,
            jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'guiones') = 'array' THEN p.datos->'guiones' ELSE '[]'::jsonb END) AS guiones_cargados,
            jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'recursos') = 'array' THEN p.datos->'recursos' ELSE '[]'::jsonb END) AS recursos,
-           ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno,
+           coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador_correo, cd.estado AS estado_diseno,
            (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS correcciones_abiertas
       FROM proyectos p
       JOIN usuarios u ON u.id = p.propietario_id
       LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
-      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
      ORDER BY p.actualizado DESC
      LIMIT 2000`,
   // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).
   seguimientoCurso: `
     SELECT p.id, p.propietario_id, p.programa, p.curso, p.datos, p.actualizado, u.nombre AS docente, u.correo AS docente_correo,
-           ud.id AS disenador_id, ud.nombre AS disenador, ud.correo AS disenador_correo, cd.estado AS estado_diseno
+           coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador_correo, cd.estado AS estado_diseno
       FROM proyectos p
       JOIN usuarios u ON u.id = p.propietario_id
       LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
-      LEFT JOIN usuarios ud ON ud.id = cd.disenador_id
      WHERE p.propietario_id = $1 AND p.id = $2`,
   // Con FOR UPDATE: dos guardados a la vez del mismo syllabus se atienden uno tras otro y el segundo ve la versión nueva.
   proyectoObtener: `

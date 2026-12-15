@@ -130,10 +130,10 @@ export default function Seguimiento({ onAbrir }) {
   const conEtapa = useMemo(() => (filas || []).map((f) => ({ ...f, etapa: etapaDe(f) })), [filas])
   const responsables = useMemo(() => [...new Set(conEtapa.map((f) => f.responsable))].sort((a, b) => a.localeCompare(b)), [conEtapa])
   const programas = useMemo(() => [...new Set(conEtapa.map((f) => f.programa))].sort((a, b) => a.localeCompare(b)), [conEtapa])
-  const disenadores = useMemo(() => [...new Set(conEtapa.map((f) => f.disenador).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [conEtapa])
+  const disenadores = useMemo(() => [...new Set(conEtapa.flatMap((f) => (f.disenadores || []).map((d) => d.nombre)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [conEtapa])
   const visibles = conEtapa.filter((f) =>
     (etapa === 'todas' || f.etapa === etapa) && (responsable === 'todos' || f.responsable === responsable) &&
-    (disenador === 'todos' || (disenador === '__sin' ? !f.disenador : f.disenador === disenador)) &&
+    (disenador === 'todos' || (disenador === '__sin' ? !(f.disenadores || []).length : (f.disenadores || []).some((d) => d.nombre === disenador))) &&
     (estadoDis === 'todos' || claveEstado(f) === estadoDis) &&
     (programa === 'todos' || f.programa === programa) && (!buscar.trim() || (f.curso + ' ' + f.programa).toLowerCase().includes(buscar.trim().toLowerCase())))
     .sort((a, b) => {
@@ -209,7 +209,7 @@ export default function Seguimiento({ onAbrir }) {
           ) : (
             <div className="card sg2-caja">
               <table className="sg-tabla sg2-tabla">
-                <thead><tr><Th k="curso">Curso</Th><th>Responsable</th><Th k="etapa">Etapa</Th><th>Unidades</th><th>Guiones</th><th>Recursos</th><th>Diseñador</th><th>Estado de diseño</th><th>Correcciones abiertas</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
+                <thead><tr><Th k="curso">Curso</Th><th>Responsable</th><Th k="etapa">Etapa</Th><th>Unidades</th><th>Guiones</th><th>Recursos</th><th>Diseñadores</th><th>Estado de diseño</th><th>Correcciones abiertas</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
                 <tbody>
                   {visibles.map((f) => {
                     const i = ETAPAS.findIndex(([k]) => k === f.etapa)
@@ -221,7 +221,9 @@ export default function Seguimiento({ onAbrir }) {
                         <td>{f.unidades ? <div className="sg2-prog"><span>{f.unidades_aprobadas} de {f.unidades} aprobadas</span><i><b style={{ width: (f.unidades_aprobadas / f.unidades * 100) + '%' }} /></i></div> : <span className="sg2-no">—</span>}</td>
                         <td>{f.unidades_con_guion ? f.unidades_con_guion + (f.unidades ? ' de ' + f.unidades : '') + ' unidades' : f.guiones_cargados ? f.guiones_cargados + ' cargados' : <span className="sg2-no">—</span>}</td>
                         <td>{f.recursos ? <b>{f.recursos}</b> : <span className="sg2-no">—</span>}</td>
-                        <td>{f.disenador ? <div className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(f.disenador)}</span><div><span>{f.disenador}</span><small>{f.disenador_correo}</small></div></div> : <span className="sg2-no">Sin asignar</span>}</td>
+                        <td>{(f.disenadores || []).length
+                          ? (f.disenadores || []).map((d) => <div key={d.id} className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(d.nombre)}</span><div><span>{d.nombre}</span><small>{d.correo}</small></div></div>)
+                          : <span className="sg2-no">Sin asignar</span>}</td>
                         <td><span className={'pill ' + (f.estado_diseno ? 'warn' : 'ok')}>{textoEstado(claveEstado(f))}</span></td>
                         <td>{f.correcciones_abiertas ? <span className="pill warn">{f.correcciones_abiertas}</span> : <span className="sg2-no">—</span>}</td>
                         <td title={fecha(f.actualizado)}>{relativa(f.actualizado)}</td>

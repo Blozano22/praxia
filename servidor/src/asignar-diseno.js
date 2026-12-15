@@ -17,7 +17,7 @@ export const misCursos = (usuario) => leerProyectos(usuario, Q.disenoMios, [usua
 export async function cursoParaDisenador(usuario, propietarioId, proyectoId) {
   const f = (await sinUsuario(Q.disenoObtener, [propietarioId, String(proyectoId)])).rows[0]
   const admin = (usuario.roles || []).includes('admin')
-  if (!f || (!admin && f.disenador_id !== usuario.id)) return null
+  if (!f || (!admin && !f.disenador_ids.includes(usuario.id))) return null
   const p = (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
   return p ? { ...p, estado: f.estado } : null
 }
@@ -29,8 +29,10 @@ export function elegirDisenador(lista) {
   return [...lista].sort((a, b) => a.carga - b.carga || (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0) || a.nombre.localeCompare(b.nombre))[0] || null
 }
 
-async function compartirCarpeta(usuario, propietarioId, proyectoId, correo, anterior) {
-  const resultado = async (v) => { await sinUsuario(Q.disenoDriveGuardar, [propietarioId, proyectoId, v]).catch(() => {}); return v }
+// Comparte la carpeta con UN diseñador (`dest`) y guarda el resultado en su fila de curso_disenadores.
+async function compartirCarpeta(usuario, propietarioId, proyectoId, dest, anterior) {
+  const correo = dest.correo
+  const resultado = async (v) => { await sinUsuario(Q.disenoDriveGuardar, [propietarioId, proyectoId, dest.id, v]).catch(() => {}); return v }
   const url = ((await sinUsuario(Q.configLeer, [[CLAVE_COMPARTIR]])).rows[0] || {}).valor || ''
   if (!url) return resultado('sin_configurar')
   try {
@@ -43,29 +45,58 @@ async function compartirCarpeta(usuario, propietarioId, proyectoId, correo, ante
   }
 }
 
-// { codigo, cuerpo }. «disenador» ya validado o null (entonces se elige el de menor carga).
-export async function asignar(usuario, { propietarioId, proyectoId, disenadorId, rapido = false }, auditar) {
-  let dest = null
+// { codigo, cuerpo }. Deja al curso con EXACTAMENTE los diseñadores de `disenadorIds` (ya sin repetidos).
+// Con `rapido` se elige el de menor carga, y solo si el curso aún no tiene diseñadores.
+export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds = [], rapido = false }, auditar) {
+  let destinos = []
   if (rapido) {
-    dest = elegirDisenador(await disenadores())
+    const dest = elegirDisenador(await disenadores())
     if (!dest) return { codigo: 409, cuerpo: { error: 'No hay diseñadores activos.' } }
+    destinos = [dest]
   } else {
-    dest = (await sinUsuario(Q.disenoEsDisenador, [disenadorId])).rows[0]
-    if (!dest) return { codigo: 400, cuerpo: { error: 'La persona elegida no es un diseñador activo.' } }
+    const ids = [...new Set(disenadorIds)]
+    if (!ids.length) return { codigo: 400, cuerpo: { error: 'Elige al menos un diseñador.' } }
+    // Quien ya está asignado puede conservarse aunque hoy esté inactivo (si no, no se podría guardar ningún otro cambio del curso); lo nuevo sí debe ser diseñador activo.
+    const ya = (await sinUsuario(Q.disenoActuales, [propietarioId, proyectoId])).rows
+    for (const id of ids) {
+      const d = (await sinUsuario(Q.disenoEsDisenador, [id])).rows[0] || ya.find((a) => a.id === id)
+      if (!d) return { codigo: 400, cuerpo: { error: 'La persona elegida no es un diseñador activo.' } }
+      destinos.push(d)
+    }
   }
   const r = await conTransaccion(async (c) => {
     const antes = (await c.query(Q.disenoFilaBloquear, [propietarioId, proyectoId])).rows[0]
-    if (!antes) return null
-    const despues = (await c.query(Q.disenoAsignar, [propietarioId, proyectoId, dest.id])).rows[0]
-    return { antes, despues }
+    if (!antes) return { sinCurso: true }
+    const actuales = (await c.query(Q.disenoActuales, [propietarioId, proyectoId])).rows
+    if (rapido && actuales.length) return { yaTiene: true }
+    const nuevos = new Set(destinos.map((d) => d.id))
+    const previos = new Set(actuales.map((a) => a.id))
+    const quitados = actuales.filter((a) => !nuevos.has(a.id))
+    const agregados = destinos.filter((d) => !previos.has(d.id))
+    if (quitados.length) await c.query(Q.disenoQuitar, [propietarioId, proyectoId, quitados.map((q) => q.id)])
+    if (agregados.length) await c.query(Q.disenoAgregar, [propietarioId, proyectoId, agregados.map((a) => a.id)])
+    const cambio = quitados.length > 0 || agregados.length > 0
+    const despues = (await c.query(Q.disenoAsignar, [propietarioId, proyectoId, cambio])).rows[0]
+    return { antes, despues, actuales, quitados, agregados, cambio }
   })
-  if (!r) return { codigo: 409, cuerpo: { error: 'El curso no fue enviado a diseño.' } }
-  const corto = (id) => (id ? String(id).slice(0, 8) : '-')
-  if (auditar) await auditar('diseno.asignar', 'curso_diseno', String(proyectoId).slice(0, 80) + ' ' + r.antes.estado + ':' + corto(r.antes.disenador_id) + '>' + r.despues.estado + ':' + corto(dest.id))
-  const anterior = r.antes.disenador_id && r.antes.disenador_id !== dest.id ? r.antes.disenador_correo : null
-  const drive = await compartirCarpeta(usuario, propietarioId, proyectoId, dest.correo, anterior)
+  if (r.sinCurso) return { codigo: 409, cuerpo: { error: 'El curso no fue enviado a diseño.' } }
+  if (r.yaTiene) return { codigo: 409, cuerpo: { error: 'El curso ya tiene diseñador: usa «Guardar» para cambiarlos.' } }
+  const corto = (id) => String(id).slice(0, 8)
+  if (auditar && r.cambio) {
+    const detalle = String(proyectoId).slice(0, 30) + (r.agregados.length ? ' +' + r.agregados.map((a) => corto(a.id)).join(',') : '') + (r.quitados.length ? ' -' + r.quitados.map((q) => corto(q.id)).join(',') : '')
+    await auditar('diseno.asignar', 'curso_diseno', detalle.slice(0, 120))
+  }
+  // Drive: una llamada por diseñador agregado; el i-ésimo agregado lleva el correo del i-ésimo quitado (reemplazo). Los quitados que sobran
+  // NO pierden el acceso solos: se devuelven para que la coordinación lo quite a mano.
+  for (let i = 0; i < r.agregados.length; i++) {
+    await compartirCarpeta(usuario, propietarioId, proyectoId, r.agregados[i], r.quitados[i] ? r.quitados[i].correo : null)
+  }
+  const drive_quitar_a_mano = r.quitados.slice(r.agregados.length).map((q) => ({ nombre: q.nombre, correo: q.correo }))
+  const actuales = (await sinUsuario(Q.disenoActuales, [propietarioId, proyectoId])).rows
   const carpeta = ((await leerProyectos(usuario, Q.pipeCarpetaDeProyecto, [propietarioId, proyectoId]))[0] || {}).carpeta || null
-  return { codigo: 200, cuerpo: { ok: true, reasignado: r.antes.estado !== 'en_diseno', estado: r.despues.estado, disenador: { id: dest.id, nombre: dest.nombre }, drive_compartido: drive, carpeta } }
+  return { codigo: 200, cuerpo: { ok: true, reasignado: r.actuales.length > 0, estado: r.despues.estado,
+    disenadores: actuales.map((a) => ({ id: a.id, nombre: a.nombre, drive_compartido: a.drive_compartido })),
+    agregados: r.agregados.map((a) => a.nombre), quitados: r.quitados.map((q) => q.nombre), drive_quitar_a_mano, carpeta } }
 }
 
 export async function asignarTodos(usuario, auditar) {
@@ -73,7 +104,7 @@ export async function asignarTodos(usuario, auditar) {
   const hechos = []; const fallos = []
   for (const f of pend) {
     const r = await asignar(usuario, { propietarioId: f.propietario_id, proyectoId: f.proyecto_id, rapido: true }, auditar)
-    if (r.codigo === 200) hechos.push({ proyecto_id: f.proyecto_id, disenador: r.cuerpo.disenador.nombre, drive_compartido: r.cuerpo.drive_compartido, carpeta: r.cuerpo.carpeta })
+    if (r.codigo === 200) hechos.push({ proyecto_id: f.proyecto_id, disenador: r.cuerpo.disenadores[0].nombre, drive_compartido: r.cuerpo.disenadores[0].drive_compartido, carpeta: r.cuerpo.carpeta })
     else { fallos.push({ proyecto_id: f.proyecto_id, error: r.cuerpo.error }); if (r.codigo === 409 && /diseñadores/.test(r.cuerpo.error)) break }
   }
   return { ok: true, asignados: hechos.length, hechos, fallos }

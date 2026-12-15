@@ -28,7 +28,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   n8n = http.createServer((req, res) => {
     const partes = []
@@ -79,7 +79,12 @@ const firmado = async (obj) => {
   const firma = crypto.createHmac('sha256', SECRETO).update(fecha + '.' + cuerpo).digest('hex')
   return fetch(base + '/api/n8n/eventos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-praxia-fecha': fecha, 'x-praxia-firma': firma }, body: cuerpo })
 }
-const estado = (id, st, dis) => pool.query('UPDATE curso_diseno SET estado = $2, disenador_id = $3 WHERE proyecto_id = $1', [id, st, dis])
+// Deja el curso en `st` con exactamente los diseñadores `dis` (un id, una lista o null).
+const estado = async (id, st, dis) => {
+  await pool.query('UPDATE curso_diseno SET estado = $2 WHERE proyecto_id = $1', [id, st])
+  await pool.query('DELETE FROM curso_disenadores WHERE proyecto_id = $1', [id])
+  for (const d of [].concat(dis || [])) await pool.query('INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) SELECT propietario_id, proyecto_id, $2::uuid FROM curso_diseno WHERE proyecto_id = $1', [id, d])
+}
 const q = () => '?propietario=' + ids.ana
 
 test('preparación: curso de Ana enviado a diseño y asignado a Dina', async () => {
@@ -137,6 +142,22 @@ test('diseñador no asignado y otro diseñador: 403', async () => {
   await estado('c1', 'en_diseno', null) // sin diseñador asignado
   const dina = await entrar('dina@u.co')
   assert.equal((await dina('POST', '/proyectos/c1/pipeline/matrices' + q(), { unidades: [1] })).status, 403)
+  await estado('c1', 'asignado', ids.dina)
+})
+
+test('dos diseñadores asignados: ambos operan el curso; un tercero no; quitar a uno le quita el acceso', async () => {
+  const dina = await entrar('dina@u.co'); const dario = await entrar('dario@u.co'); const admin = await entrar('admin@u.co')
+  await estado('c1', 'asignado', [ids.dina, ids.dario])
+  for (const fn of [dina, dario]) {
+    assert.equal((await fn('GET', '/proyectos/c1/pipeline' + q())).status, 200)
+    assert.equal((await fn('GET', '/diseno/cursos/' + ids.ana + '/c1')).status, 200)
+    assert.ok([202, 409].includes((await fn('POST', '/proyectos/c1/pipeline/matrices' + q(), { unidades: [1] })).status)) // nunca 403 (409 = ya hay una en curso)
+  }
+  await estado('c1', 'asignado', [ids.dario])
+  assert.equal((await dina('GET', '/proyectos/c1/pipeline' + q())).status, 403)
+  assert.equal((await dina('POST', '/proyectos/c1/pipeline/matrices' + q(), { unidades: [1] })).status, 403)
+  assert.equal((await dario('GET', '/proyectos/c1/pipeline' + q())).status, 200)
+  assert.equal((await admin('GET', '/proyectos/c1/pipeline' + q())).status, 200)
   await estado('c1', 'asignado', ids.dina)
 })
 

@@ -27,7 +27,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '026_correcciones.sql'), 'utf8')) // idempotente
   await dueno.end()
   n8n = http.createServer((req, res) => {
@@ -83,7 +83,8 @@ test('preparación: curso c1 de Ana asignado a Dina, con una matriz lista y dos 
   const ana = await entrar('ana@u.co')
   assert.equal((await ana('PUT', '/proyectos/c1', curso('c1'))).status, 200)
   assert.equal((await ana('POST', '/proyectos/c1/enviar-diseno', {})).status, 200)
-  await pool.query("UPDATE curso_diseno SET estado = 'asignado', disenador_id = $1 WHERE proyecto_id = 'c1'", [ids.dina])
+  await pool.query("UPDATE curso_diseno SET estado = 'asignado' WHERE proyecto_id = 'c1'")
+  await pool.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c1', $2)", [ids.ana, ids.dina])
   await pool.query("INSERT INTO pipeline_matrices (propietario_id, proyecto_id, unidad, formacion, estado, actualizado_en) VALUES ($1, 'c1', 1, 'Profesional', 'creada', now())", [ids.ana])
   for (const [id, cod] of [['r1', 'U1-T1-R1'], ['r2', 'U1-T1-R2']]) {
     await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, estado, plantilla, contenido, actualizado_en) VALUES ($1, 'c1', $2, 1, 1, $3, 'Rec ' || $2, 'GENERADO', 'pub-x', '{\"a\":\"b\"}'::jsonb, now())", [ids.ana, id, cod])
@@ -194,4 +195,23 @@ test('reabrir: vuelve a abierta, el curso sigue asignado y se repite el ciclo', 
   assert.equal((await dina('POST', '/diseno/correcciones/' + corrId + '/cerrar', {})).status, 200)
   const aud = (await pool.query("SELECT accion FROM auditoria WHERE accion LIKE 'correccion.%'")).rows.map((x) => x.accion)
   for (const a of ['correccion.pedir', 'correccion.mensaje', 'correccion.corregida', 'correccion.devolver', 'correccion.cerrar', 'correccion.reabrir']) assert.ok(aud.includes(a), a)
+})
+
+test('varios diseñadores: ambos piden, responden, cierran y reabren; quitar a uno le quita el acceso', async () => {
+  const dina = await entrar('dina@u.co'); const dario = await entrar('dario@u.co'); const ana = await entrar('ana@u.co')
+  await pool.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c1', $2)", [ids.ana, ids.dario])
+  // Darío (recién asignado) pide una corrección sobre r2 y Dina responde en el mismo hilo
+  let r = await dario('POST', '/diseno/correcciones', { propietario: ids.ana, proyecto: 'c1', recursoId: 'r2', mensaje: 'Falta el título' })
+  assert.equal(r.status, 201)
+  const id2 = (await r.json()).id
+  assert.equal((await dina('POST', '/diseno/correcciones/' + id2 + '/mensajes', { texto: 'Lo reviso con Darío' })).status, 200)
+  assert.equal((await hilo(dario)).correcciones.find((c) => c.id === id2).mensajes.map((m) => m.rol).join(), 'disenador,disenador')
+  assert.equal((await ana('POST', '/diseno/correcciones/' + id2 + '/corregida', {})).status, 200)
+  assert.equal((await dario('POST', '/diseno/correcciones/' + id2 + '/cerrar', {})).status, 200)
+  assert.equal((await dina('POST', '/diseno/correcciones/' + id2 + '/reabrir', { mensaje: 'Aún falta' })).status, 200)
+  // quitar a Dina: pierde el acceso, Darío lo conserva
+  await pool.query("DELETE FROM curso_disenadores WHERE proyecto_id = 'c1' AND disenador_id = $1", [ids.dina])
+  assert.equal((await dina('POST', '/diseno/correcciones/' + id2 + '/mensajes', { texto: 'x' })).status, 403)
+  assert.equal((await dina('GET', '/diseno/correcciones?propietario=' + ids.ana + '&proyecto=c1')).status, 403)
+  assert.equal((await dario('POST', '/diseno/correcciones/' + id2 + '/mensajes', { texto: 'sigo yo' })).status, 200)
 })

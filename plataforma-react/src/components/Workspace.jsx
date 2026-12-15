@@ -161,7 +161,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
         <div className="sup-franja" role="status">
           <b>Solo consulta: no se puede editar nada.</b>
           <span>Docente: <b>{sup.docente || '—'}</b></span>
-          <span>Diseñador: <b>{sup.disenador || 'Sin asignar'}</b></span>
+          <span>{(sup.disenador || '').includes(', ') ? 'Diseñadores' : 'Diseñador'}: <b>{sup.disenador || 'Sin asignar'}</b></span>
           <span className={'pill ' + (estadoDis ? 'warn' : 'ok')}>{estadoDis ? (ETIQUETA_DIS[estadoDis] || estadoDis) : 'Con el docente'}</span>
           <CorreccionesCurso proyecto={s.id} propietario={sup.propietario} soloLectura />
         </div>

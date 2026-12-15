@@ -26,8 +26,9 @@ before(async () => {
   const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await duenio.connect()
   await duenio.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '025_asignar_diseno.sql'), 'utf8')) // idempotente
+  await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '045_curso_disenadores.sql'), 'utf8')) // idempotente
   await duenio.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -75,6 +76,8 @@ const proyecto = (id) => ({ id, programa: 'Licenciatura', curso: 'Curso ' + id, 
   syllabus: { estado: 'listo', documentos: [doc(1)] }, guionesUnidad: { 1: { fecha: 1, archivos: [{ nombre: 'g.docx', aprobado: true }] } } })
 const idUsuario = async (correo) => (await pool.query('SELECT id FROM usuarios WHERE correo = $1', [correo])).rows[0].id
 const filaBd = async (id) => (await pool.query('SELECT * FROM curso_diseno WHERE proyecto_id = $1', [id])).rows[0]
+// diseñadores del curso en la BD: { nombre: drive_compartido }
+const disBd = async (id) => Object.fromEntries((await pool.query('SELECT u.nombre, x.drive_compartido FROM curso_disenadores x JOIN usuarios u ON u.id = x.disenador_id WHERE x.proyecto_id = $1 ORDER BY u.nombre', [id])).rows.map((r) => [r.nombre, r.drive_compartido]))
 let ana, coord, admin, dina, dario, anaId
 
 async function enviar(id) {
@@ -106,31 +109,49 @@ test('diseñadores con su carga (solo activos con el rol)', async () => {
 })
 
 test('asignar a quien no es diseñador o un curso no enviado falla', async () => {
-  const r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: anaId })
-  assert.equal(r.status, 400)
-  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: 'no-uuid' })).status, 400)
-  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'no-enviado', disenadorId: await idUsuario('dina@u.co') })).status, 409)
+  const dinaId = await idUsuario('dina@u.co')
+  const r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [anaId] })
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /no es un diseñador activo/)
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId, anaId] })).status, 400)
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: ['no-uuid'] })).status, 400)
+  const vacio = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [] })
+  assert.equal(vacio.status, 400); assert.match((await vacio.json()).error, /Elige al menos un diseñador/)
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId, dinaId] })).status, 400) // repetidos
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: dinaId })).status, 400) // el contrato viejo ya no existe
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'no-enviado', disenadorIds: [dinaId] })).status, 409)
+  assert.deepEqual(await disBd('c1'), {})
   assert.equal((await coord('POST', '/diseno/asignar-rapido', { propietarioId: anaId, proyectoId: 'no-enviado' })).status, 409)
 })
 
 test('asignar sin dirección de Drive: queda asignado, auditado y sin_configurar; reasignar conserva el estado', async () => {
   const dinaId = await idUsuario('dina@u.co'); const darioId = await idUsuario('dario@u.co')
-  let r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: dinaId })
+  let r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId] })
   assert.equal(r.status, 200)
   let d = await r.json()
-  assert.equal(d.estado, 'asignado'); assert.equal(d.reasignado, false); assert.equal(d.drive_compartido, 'sin_configurar'); assert.match(d.carpeta, /folders\/CARPETAc1/)
+  assert.equal(d.estado, 'asignado'); assert.equal(d.reasignado, false); assert.match(d.carpeta, /folders\/CARPETAc1/)
+  assert.deepEqual(d.disenadores, [{ id: dinaId, nombre: 'Dina', drive_compartido: 'sin_configurar' }])
+  assert.deepEqual(d.agregados, ['Dina']); assert.deepEqual(d.quitados, []); assert.deepEqual(d.drive_quitar_a_mano, [])
   let f = await filaBd('c1')
-  assert.equal(f.estado, 'asignado'); assert.equal(f.disenador_id, dinaId); assert.ok(f.asignado_en); assert.equal(f.drive_compartido, 'sin_configurar')
-  const aud = (await pool.query("SELECT entidad_id FROM auditoria WHERE accion = 'diseno.asignar'")).rows
+  assert.equal(f.estado, 'asignado'); assert.ok(f.asignado_en)
+  assert.deepEqual(await disBd('c1'), { Dina: 'sin_configurar' })
+  let aud = (await pool.query("SELECT entidad_id FROM auditoria WHERE accion = 'diseno.asignar'")).rows
   assert.equal(aud.length, 1)
-  assert.equal(aud[0].entidad_id, 'c1 en_diseno:->asignado:' + dinaId.slice(0, 8))
-  // en revisión del docente: reasignar cambia el diseñador y conserva el estado
+  assert.equal(aud[0].entidad_id, 'c1 +' + dinaId.slice(0, 8))
+  // mismo conjunto: 200, sin cambios, sin auditoría ni nuevo asignado_en
+  r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId] })
+  assert.equal(r.status, 200); d = await r.json()
+  assert.deepEqual(d.agregados, []); assert.deepEqual(d.quitados, []); assert.equal(d.reasignado, true)
+  assert.equal((await filaBd('c1')).asignado_en.getTime(), f.asignado_en.getTime())
+  assert.equal((await pool.query("SELECT 1 FROM auditoria WHERE accion = 'diseno.asignar'")).rows.length, 1)
+  // en revisión del docente: reemplazar al diseñador conserva el estado
   await pool.query("UPDATE curso_diseno SET estado = 'en_revision_docente' WHERE proyecto_id = 'c1'")
-  r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: darioId })
+  r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [darioId] })
   d = await r.json()
   assert.equal(d.estado, 'en_revision_docente'); assert.equal(d.reasignado, true)
+  assert.deepEqual(d.agregados, ['Darío']); assert.deepEqual(d.quitados, ['Dina']); assert.deepEqual(d.drive_quitar_a_mano, []) // el reemplazo se empareja
   f = await filaBd('c1')
-  assert.equal(f.estado, 'en_revision_docente'); assert.equal(f.disenador_id, darioId)
+  assert.equal(f.estado, 'en_revision_docente')
+  assert.deepEqual(Object.keys(await disBd('c1')), ['Darío'])
   const l = await (await coord('GET', '/diseno/disenadores')).json()
   assert.deepEqual(l.map((x) => [x.nombre, x.carga]), [['Darío', 1], ['Dina', 0]])
   const mios = await (await dario('GET', '/diseno/mios')).json()
@@ -142,10 +163,37 @@ test('asignar sin dirección de Drive: queda asignado, auditado y sin_configurar
 test('asignación rápida: el de menos carga y, en empate, quien tiene la asignación más antigua', async () => {
   // Darío tiene 1 (c1), Dina 0 → Dina
   let d = await (await coord('POST', '/diseno/asignar-rapido', { propietarioId: anaId, proyectoId: 'c2' })).json()
-  assert.equal(d.disenador.nombre, 'Dina'); assert.equal(d.estado, 'asignado')
+  assert.deepEqual(d.disenadores.map((x) => x.nombre), ['Dina']); assert.equal(d.estado, 'asignado')
+  // con diseñador ya asignado, el rápido no lo cambia
+  const ya = await coord('POST', '/diseno/asignar-rapido', { propietarioId: anaId, proyectoId: 'c2' })
+  assert.equal(ya.status, 409); assert.match((await ya.json()).error, /ya tiene diseñador/)
+  assert.deepEqual(Object.keys(await disBd('c2')), ['Dina'])
   // 1 y 1: gana la asignación más antigua (Darío, c1 asignado antes que c2)
   d = await (await coord('POST', '/diseno/asignar-rapido', { propietarioId: anaId, proyectoId: 'c3' })).json()
-  assert.equal(d.disenador.nombre, 'Darío')
+  assert.deepEqual(d.disenadores.map((x) => x.nombre), ['Darío'])
+})
+
+test('dos diseñadores en un curso: la carga cuenta para ambos, /mios lo lista a los dos y quitar a uno sin reemplazo lo avisa', async () => {
+  const dinaId = await idUsuario('dina@u.co'); const darioId = await idUsuario('dario@u.co')
+  // c2 (Dina) pasa a Dina + Darío: Darío suma uno más (c1, c3 y c2)
+  let r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [dinaId, darioId] })
+  assert.equal(r.status, 200); let d = await r.json()
+  assert.deepEqual(d.agregados, ['Darío']); assert.deepEqual(d.quitados, []); assert.deepEqual(d.disenadores.map((x) => x.nombre).sort(), ['Darío', 'Dina'])
+  const b = (await (await coord('GET', '/diseno/bandeja')).json()).find((x) => x.proyecto_id === 'c2')
+  assert.deepEqual(b.disenador_ids.sort(), [dinaId, darioId].sort()); assert.equal(b.disenadores.length, 2); assert.equal(b.disenador.split(', ').sort().join(), 'Darío,Dina')
+  assert.equal(b.disenador_correo.split(', ').sort().join(), 'dario@u.co,dina@u.co'); assert.equal(b.disenador_id, undefined)
+  const carga = Object.fromEntries((await (await coord('GET', '/diseno/disenadores')).json()).map((x) => [x.nombre, x.carga]))
+  assert.deepEqual(carga, { 'Darío': 3, Dina: 1 })
+  for (const fn of [dina, dario]) assert.ok((await (await fn('GET', '/diseno/mios')).json()).some((c) => c.proyecto_id === 'c2'))
+  // quitar a Dina sin nadie que la reemplace: queda para quitarla a mano en Drive
+  r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [darioId] })
+  d = await r.json()
+  assert.deepEqual(d.quitados, ['Dina']); assert.deepEqual(d.drive_quitar_a_mano, [{ nombre: 'Dina', correo: 'dina@u.co' }])
+  assert.equal((await dina('GET', '/diseno/cursos/' + anaId + '/c2')).status, 403)
+  assert.equal((await dario('GET', '/diseno/cursos/' + anaId + '/c2')).status, 200)
+  assert.equal((await (await dina('GET', '/diseno/mios')).json()).some((c) => c.proyecto_id === 'c2'), false)
+  // vuelve Dina para dejar la carga como estaba
+  await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [dinaId] })
 })
 
 test('asignar todos los pendientes recalcula la carga uno a uno', async () => {
@@ -158,18 +206,52 @@ test('asignar todos los pendientes recalcula la carga uno a uno', async () => {
 test('con dirección de Drive: manda correo y carpeta; error o caída no rompen la asignación', async () => {
   await pool.query("INSERT INTO configuracion (clave, valor) VALUES ('n8n.compartir_carpeta', $1)", [urlFalso])
   const dinaId = await idUsuario('dina@u.co')
-  let d = await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorId: dinaId })).json() // c3 estaba con Darío
-  assert.equal(d.drive_compartido, 'ok')
+  const darioId = await idUsuario('dario@u.co')
+  // reemplazo A por B: B recibe la carpeta y el correo de A como anterior_correo
+  let d = await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorIds: [dinaId] })).json() // c3 estaba con Darío
+  assert.deepEqual(d.disenadores, [{ id: dinaId, nombre: 'Dina', drive_compartido: 'ok' }])
   assert.equal(recibidos.length, 1)
   assert.deepEqual(recibidos[0], { proyecto_id: 'c3', carpeta_raiz: 'https://drive.google.com/drive/folders/CARPETAc3', correo_disenador: 'dina@u.co', rol: 'writer', anterior_correo: 'dario@u.co' })
-  assert.equal((await filaBd('c3')).drive_compartido, 'ok')
+  assert.deepEqual(await disBd('c3'), { Dina: 'ok' })
+  // mismo conjunto: no toca Drive
+  await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorIds: [dinaId] })
+  assert.equal(recibidos.length, 1)
+  // agregar a un segundo (sin quitar a nadie): solo se comparte con el agregado, sin anterior_correo; su error no afecta a Dina
   respuestaFalsa = 500
-  d = await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorId: dinaId })).json()
-  assert.equal(d.drive_compartido, 'error: HTTP 500')
-  assert.equal((await filaBd('c3')).drive_compartido, 'error: HTTP 500')
+  d = await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorIds: [dinaId, darioId] })).json()
+  assert.equal(recibidos.length, 2)
+  assert.deepEqual(recibidos[1], { proyecto_id: 'c3', carpeta_raiz: 'https://drive.google.com/drive/folders/CARPETAc3', correo_disenador: 'dario@u.co', rol: 'writer' })
+  assert.deepEqual(await disBd('c3'), { 'Darío': 'error: HTTP 500', Dina: 'ok' })
+  assert.equal(d.disenadores.find((x) => x.nombre === 'Darío').drive_compartido, 'error: HTTP 500')
+  respuestaFalsa = 200
+  // quitar a uno sin nadie que lo reemplace: sin llamada a Drive, y se avisa
   await pool.query("UPDATE configuracion SET valor = 'http://127.0.0.1:1/x' WHERE clave = 'n8n.compartir_carpeta'")
-  const r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorId: dinaId })
+  let r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorIds: [darioId] })
   assert.equal(r.status, 200)
-  assert.match((await r.json()).drive_compartido, /^error: /)
-  assert.equal((await filaBd('c3')).disenador_id, dinaId)
+  d = await r.json()
+  assert.deepEqual(d.drive_quitar_a_mano, [{ nombre: 'Dina', correo: 'dina@u.co' }])
+  assert.equal(recibidos.length, 2)
+  // caída de n8n al agregar: no rompe la asignación
+  r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c3', disenadorIds: [darioId, dinaId] })
+  assert.equal(r.status, 200)
+  assert.match((await r.json()).disenadores.find((x) => x.nombre === 'Dina').drive_compartido, /^error: /)
+  assert.deepEqual(Object.keys(await disBd('c3')).sort(), ['Darío', 'Dina'])
+})
+
+test('reejecutar la migración 045 no resucita a un diseñador quitado', async () => {
+  const dinaId = await idUsuario('dina@u.co'); const darioId = await idUsuario('dario@u.co')
+  const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await duenio.connect()
+  try {
+    const sql = fs.readFileSync(path.join(aqui, '..', 'sql', '045_curso_disenadores.sql'), 'utf8')
+    // estado heredado: el curso c4 trae a Dario en la columna vieja → la migración lo copia y la vacía
+    await duenio.query("UPDATE curso_diseno SET disenador_id = $1 WHERE proyecto_id = 'c4'", [darioId])
+    await duenio.query(sql)
+    assert.equal((await duenio.query("SELECT disenador_id FROM curso_diseno WHERE proyecto_id = 'c4'")).rows[0].disenador_id, null)
+    assert.deepEqual(Object.keys(await disBd('c4')).sort(), ['Darío', 'Dina'])
+    // la coordinación lo quita y se vuelve a migrar: no regresa
+    assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c4', disenadorIds: [dinaId] })).status, 200)
+    await duenio.query(sql)
+    assert.deepEqual(Object.keys(await disBd('c4')), ['Dina'])
+  } finally { await duenio.end() }
 })

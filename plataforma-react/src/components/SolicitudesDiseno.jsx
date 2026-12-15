@@ -48,7 +48,7 @@ export default function SolicitudesDiseno({ lista, diseno, onAbrir, onCambio }) 
           <h2>Cursos aprobados</h2>
           <ul className="sd-lista">
             {aprobados.map((s) => (
-              <li key={s.id}><b>{s.curso}</b><span>{s.programa}</span><span className="pill">{ESTADO_CURSO[diseno[s.id].estado]}</span>{diseno[s.id].disenador && <small>Diseñador: {diseno[s.id].disenador}</small>}</li>
+              <li key={s.id}><b>{s.curso}</b><span>{s.programa}</span><span className="pill">{ESTADO_CURSO[diseno[s.id].estado]}</span>{diseno[s.id].disenador && <small>{diseno[s.id].disenador.includes(', ') ? 'Diseñadores' : 'Diseñador'}: {diseno[s.id].disenador}</small>}</li>
             ))}
           </ul>
         </section>
@@ -63,7 +63,7 @@ export default function SolicitudesDiseno({ lista, diseno, onAbrir, onCambio }) 
             return (
               <div className="sd-curso" key={s.id}>
                 <div className="sd-curso-cab">
-                  <b>{s.curso}</b>{diseno[s.id].disenador && <small>Diseñador: {diseno[s.id].disenador}</small>}
+                  <b>{s.curso}</b>{diseno[s.id].disenador && <small>{diseno[s.id].disenador.includes(', ') ? 'Diseñadores' : 'Diseñador'}: {diseno[s.id].disenador}</small>}
                   <button type="button" className="btn sm sd-izq" onClick={() => onAbrir(s.id)} title="Abrir el curso para corregir los guiones">Abrir el curso</button>
                 </div>
                 {abiertas > 0 && <small>{abiertas} {abiertas === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}: corrija el guion y márquela como corregida.</small>}
