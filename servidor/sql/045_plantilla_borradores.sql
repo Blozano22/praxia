@@ -13,11 +13,22 @@ CREATE TABLE IF NOT EXISTS plantilla_borradores (
   creado_en      timestamptz NOT NULL DEFAULT now(),
   actualizado_en timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS plantilla_borradores_propietario ON plantilla_borradores (propietario_id, actualizado_en DESC);
+-- La tabla pudo crearla otro usuario (p. ej. al desplegar la rama del taller): si quien migra no es su dueño, el índice y los permisos
+-- no se pueden tocar, pero ya existen de cuando se creó. Se avisa y se sigue en vez de detener toda la migración (como «configuracion» en 001).
+DO $$
+BEGIN
+  CREATE INDEX IF NOT EXISTS plantilla_borradores_propietario ON plantilla_borradores (propietario_id, actualizado_en DESC);
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'Sin permiso para crear el índice de plantilla_borradores (es de otro usuario); se deja como está.';
+END $$;
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ova_app') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON plantilla_borradores TO ova_app;
+    BEGIN
+      GRANT SELECT, INSERT, UPDATE, DELETE ON plantilla_borradores TO ova_app;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE NOTICE 'Sin permiso para dar permisos sobre plantilla_borradores (es de otro usuario); se dejan como están.';
+    END;
   END IF;
 END $$;
