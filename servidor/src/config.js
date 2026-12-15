@@ -31,6 +31,9 @@ export const config = {
   // «Modo de pruebas de plantillas» cuando la administración aún no lo ha encendido ni apagado en «Conexión n8n»: ENCENDIDO por defecto mientras no estén aprobadas las plantillas
   // (para poder generar guiones de prueba en producción). PRUEBAS_PLANTILLAS=0 en el .env lo deja apagado por defecto.
   pruebasPlantillasPorDefecto: process.env.PRUEBAS_PLANTILLAS !== '0',
+  // «Propuesta de diseño con Claude» (opción de Regenerar): clave de la API de Anthropic, solo en el servidor. Vacía = la opción queda desactivada.
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+  anthropicModelo: process.env.ANTHROPIC_MODELO || 'claude-sonnet-5-5',
   n8nPublicarUrl: process.env.N8N_PUBLICAR_URL || '', // vacío = «Aprobar y publicar» (arma el .h5p y lo sube a Drive) desactivado
   // Dirección pública de ESTA Praxia que n8n usa para responder (pedir variantes). Vacía = n8n usa la de producción. En pruebas locales:
   // la dirección https del túnel (ngrok), sin barra final ni «/api»; debe ser de ngrok o la de producción (n8n rechaza otras).

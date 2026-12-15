@@ -1,0 +1,92 @@
+/* Matriz del aula · lenguaje Praxia (marino --nav, verde --brand, lima --lime). Estructura y gráficas viven en matriz-aula/*.css.
+   Radios concéntricos: tarjeta 18px = control 14px + padding 4px. Todo cuelga de .ma para ganar a .card/.tit/h2/h3/input globales.
+   Contrastes calculados (WCAG): marino/blanco 14:1 · --muted/blanco 6.1:1 · #0a5a2c/--okbg 7.2:1 · #6b4a00/#fff2cc 7.2:1 · #6b4a00/--warnbg 7.0:1 · --brand/blanco 6.4:1 · blanco/marino 14:1. */
+.ma{--ma-r:18px;--ma-pad:4px;--ma-ri:calc(var(--ma-r) - var(--ma-pad));--ma-sombra:0 1px 2px rgba(var(--sombra),.06),0 8px 24px rgba(var(--sombra),.07);--ma-amarillo:#fff2cc;--ma-amarillo-borde:#e3cd86;--ma-ambar:#f0d27a;--ma-ambar-txt:#6b4a00;--ma-ok-txt:#0a5a2c}
+.ma h2,.ma h3,.ma h4{text-wrap:balance}
+.ma p,.ma li,.ma dd{text-wrap:pretty;overflow-wrap:anywhere}
+.ma svg{flex:none}
+.ma .ma-vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ma button,.ma summary{-webkit-tap-highlight-color:transparent}
+.ma :is(button,summary,select,input,a,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Estado (aria-live), errores y avisos */
+.ma .ma-estado{min-height:0}
+.ma .ma-estado p{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-weight:600;font-size:.9rem}
+.ma .ma-estado .bib-spin-s{margin:0}
+.ma .ma-leyendo{color:var(--muted)}
+.ma .ma-hecho{color:var(--ma-ok-txt);background:var(--okbg);border:1px solid color-mix(in srgb,var(--brand) 25%,#fff);border-radius:var(--ma-ri);padding:10px 14px;min-height:40px}
+.ma .ma-error{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;border-radius:var(--ma-ri)}
+.ma .ma-error span{flex:1 1 220px}
+.ma .ma-reintento,.ma .ma-btn-t{min-height:40px;padding:0 16px;border-radius:calc(var(--ma-ri) - var(--ma-pad));transition:background-color .15s ease-out,border-color .15s ease-out,box-shadow .15s ease-out,transform .15s ease-out}
+.ma .ma-parcial{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:var(--ma-ri);background:var(--warnbg);border:1px solid #d9c47f;color:var(--ma-ambar-txt);font-size:.9rem;font-weight:600}
+.ma .ma-parcial span{flex:1 1 220px}
+
+/* Vacío / sin resultados */
+.ma .ma-vacio{display:flex;align-items:center;gap:16px;padding:22px;border:1.5px dashed var(--line2);border-radius:var(--ma-r);background:color-mix(in srgb,var(--nav) 3%,#fff)}
+.ma .ma-vacio-ico{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#d9f3e8;color:var(--brand)}
+.ma .ma-vacio-ico svg{width:24px;height:24px}
+.ma .ma-vacio h3{margin:0 0 2px;font-size:1rem}
+.ma .ma-vacio p{margin:0 0 8px;max-width:56ch;font-size:.9rem;color:var(--muted)}
+.ma .ma-sin-res{margin-top:12px}
+@media (max-width:480px){.ma .ma-vacio{flex-direction:column;align-items:flex-start;padding:18px}}
+
+/* Esqueleto: misma estructura que la pantalla real */
+.ma .ma-esq i{display:block;border-radius:6px;background:color-mix(in srgb,var(--nav) 8%,#fff)}
+.ma .ma-esq-tabs{display:flex;gap:8px;margin:0 0 14px}
+.ma .ma-esq-tabs i{width:110px;height:40px;border-radius:12px}
+.ma .ma-esq-un{display:flex;align-items:center;gap:14px;height:58px;margin:0 0 10px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.ma .ma-esq-un i{height:14px}
+@media (prefers-reduced-motion:no-preference){.ma .ma-esq i{animation:ma-pulso 1.2s ease-in-out infinite}}
+@keyframes ma-pulso{50%{opacity:.5}}
+
+/* Pestañas: control segmentado */
+.ma .ma-tabs{display:flex;gap:2px;margin:0 0 14px;padding:4px;width:fit-content;max-width:100%;overflow-x:auto;border-radius:var(--ma-ri);background:color-mix(in srgb,var(--nav) 6%,#fff);box-shadow:inset 0 0 0 1px var(--line)}
+.ma .ma-tab{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:calc(var(--ma-ri) - var(--ma-pad));background:transparent;color:var(--muted);font:inherit;font-size:.9rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:background-color .15s ease-out,color .15s ease-out,box-shadow .15s ease-out}
+.ma .ma-tab.on{background:#fff;color:var(--nav);box-shadow:0 1px 2px rgba(var(--sombra),.12),0 0 0 1px var(--line)}
+.ma .ma-tab .ma-n{margin-left:2px}
+@media (max-width:480px){.ma .ma-tabs{width:100%}.ma .ma-tab{flex:1;justify-content:center;padding:0 10px}.ma .ma-tab>svg{display:none}}
+
+/* Insignias */
+.ma .ma-n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 8px;border-radius:999px;background:var(--warnbg);color:var(--ma-ambar-txt);border:1px solid #d9c47f;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ma .ma-insig{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;background:var(--warnbg);color:var(--ma-ambar-txt);border:1px solid #d9c47f;font-size:.74rem;font-weight:700;white-space:nowrap}
+.ma .ma-insig svg{width:14px;height:14px}
+.ma .ma-chip{display:inline-flex;align-items:center;gap:8px;margin:0;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:.86rem;border:1px solid transparent}
+.ma .ma-chip.ok{color:var(--ma-ok-txt);background:var(--okbg);border-color:color-mix(in srgb,var(--brand) 25%,#fff)}
+.ma .ma-chip.warn{color:var(--ma-ambar-txt);background:var(--warnbg);border-color:#d9c47f;cursor:pointer;list-style:none;transition:background-color .15s ease-out,transform .15s ease-out}
+.ma .ma-chip.warn::-webkit-details-marker{display:none}
+.ma .ma-ver{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.ma .ma-audit[open] .ma-ver{display:none}
+.ma .ma-audit .ma-lista{margin-top:10px}
+
+/* Por completar */
+.ma .ma-pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.ma .ma-pc-bloque{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:var(--ma-r);box-shadow:var(--ma-sombra)}
+.ma .ma-pc-bloque:last-child{grid-column:1/-1}
+.ma .ma-pc-bloque h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:1rem;color:var(--nav)}
+.ma .ma-pend-ok{color:var(--ma-ok-txt)!important;min-height:40px}
+.ma .ma-muestrario{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.ma .ma-celda-ej{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-size:.86rem;color:var(--ink);background:#fff}
+.ma .ma-celda-ej.pend{background:var(--ma-amarillo);border-color:var(--ma-amarillo-borde)}
+.ma .ma-leyenda{display:inline-flex;align-items:center;gap:10px;margin:0;min-height:40px;padding:6px 14px;border-radius:14px;background:#fff;border:1px solid var(--line);font-size:.86rem;font-weight:600;color:var(--ink)}
+.ma .ma-leyenda b{font-weight:700;color:var(--nav);font-variant-numeric:tabular-nums}
+.ma .ma-muestra{flex:none;display:inline-block;width:22px;height:14px;border-radius:4px;background:var(--ma-amarillo);border:1.5px solid var(--ma-amarillo-borde)}
+.ma .ma-info{margin:0 0 6px;font-size:.88rem;color:var(--muted)}
+.ma .ma-grupo{border-top:1px solid var(--line)}
+.ma .ma-grupo summary{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none;font-weight:700;color:var(--nav)}
+.ma .ma-grupo summary::-webkit-details-marker{display:none}
+.ma .ma-chev{margin-left:auto;display:flex;color:var(--muted);transition:transform .15s ease-out}
+.ma details[open]>summary .ma-chev{transform:rotate(180deg)}
+.ma .ma-lista{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:0}
+.ma .ma-lista li{position:relative;padding:8px 0 8px 22px;font-size:.92rem;line-height:1.4;border-top:1px solid var(--line)}
+.ma .ma-lista li:first-child{border-top:0}
+.ma .ma-lista li::before{content:"";position:absolute;left:5px;top:1.05em;width:8px;height:8px;border-radius:50%;background:var(--ma-ambar)}
+
+@media (hover:hover){
+  .ma .ma-chip.warn:hover{background:color-mix(in srgb,var(--warnbg) 80%,#e0a000)}
+  .ma .ma-tab:not(.on):hover{color:var(--nav);background:color-mix(in srgb,var(--nav) 5%,transparent)}
+  .ma .ma-grupo summary:hover .ma-chev{color:var(--nav)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .ma .ma-bajar:not(:disabled):active,.ma .ma-reintento:active,.ma .ma-btn-t:active,.ma .ma-chip.warn:active{transform:scale(.98)}
+}
+@media (prefers-reduced-motion:reduce){.ma .ma-reintento,.ma .ma-btn-t,.ma .ma-chip,.ma .ma-chev,.ma .ma-tab,.ma select{transition:none}}

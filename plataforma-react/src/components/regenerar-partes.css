@@ -20,3 +20,4 @@
 .rg-mini:focus-within{outline:3px solid color-mix(in srgb,var(--cf-c) 45%,#fff);outline-offset:2px}
 .rg-aviso{margin-top:14px;text-align:left}
 @media (max-width:560px){.rg-miniaturas{grid-template-columns:repeat(2,1fr)}.rg-sub{margin-left:8px}}
+

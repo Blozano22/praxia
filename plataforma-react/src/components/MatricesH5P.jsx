@@ -444,8 +444,14 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
   const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: true, sinRespuesta: false }) : r)) }))
   const regenerarRecurso = async (r, selFijo) => {
-    const sel = selFijo !== undefined ? selFijo : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')) // undefined = canceló; null = todo
+    const sel = selFijo !== undefined ? selFijo : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), true) // undefined = canceló; null = todo
     if (sel === undefined) return false
+    if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
+      const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
+      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: r.plantilla, recurso: r.codigo, contenido: c.contenido })
+      window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id, auto: true } }))
+      return false
+    }
     const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: [itemRegenerar(r.codigo, sel)] })
     if (resp && resp.encolado) setAviso(r.codigo + ' quedó en cola para regenerar: empieza apenas termine la corrida en curso (' + resp.en_cola + (resp.en_cola === 1 ? ' recurso' : ' recursos') + ' en cola).')
     else {

@@ -7,6 +7,8 @@ import PortalUnidades from './components/PortalUnidades.jsx'
 import Login from './components/Login.jsx'
 import { LEMA, Praxia } from './components/Marca.jsx'
 import Bibliografia from './components/Bibliografia.jsx'
+import MatrizAula from './components/MatrizAula.jsx'
+import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
 import AsignacionDiseno from './components/AsignacionDiseno.jsx'
@@ -73,7 +75,7 @@ export default function App() {
   const [restaurado, setRestaurado] = useState(false)
 
   // La pantalla en que está se guarda en la dirección (#/...): al actualizar la página se queda donde estaba.
-  //   #/dashboard · #/nuevo · #/seguimiento · #/curso-piloto · #/plantillas · #/bibliografia · #/usuarios
+  //   #/dashboard · #/nuevo · #/seguimiento · #/curso-piloto · #/matriz-aula · #/plantillas · #/bibliografia · #/usuarios
   //   #/syllabus/<id>/<paso>[/<unidad>] · #/editor/<id>/<recurso>
   useEffect(() => {
     if (!yo || !cargado || restaurado) return
@@ -100,6 +102,8 @@ export default function App() {
     else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
+    else if (p[0] === 'matriz-aula' && perm('proyectos.ver_propios')) setVista('matriz-aula')
+    else if (p[0] === 'taller-plantillas' && (perm('plantillas.ver') || perm('recursos.generar'))) setVista('taller-plantillas')
     else if (p[0] === 'bibliografia' && (perm('usuarios.gestionar') || perm('bibliografia.ver_todas'))) setVista('bibliografia')
     else if (p[0] === 'usuarios' && perm('usuarios.gestionar')) setVista('usuarios')
     else if (p[0] === 'conexion' && perm('usuarios.gestionar')) setVista('conexion')
@@ -117,6 +121,9 @@ export default function App() {
   }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel])
 
   useEffect(() => { api('GET', '/auth/yo').then(setYo).catch(() => setYo(null)) }, [])
+  // «Rediseñar con Claude» (desde Regenerar) pide abrir el taller con un borrador recién creado.
+  const [tallerAbrir, setTallerAbrir] = useState(null)
+  useEffect(() => { const f = (e) => { setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
 
   // Con sesión iniciada se cargan SOLO los syllabus de esta persona (el servidor no entrega otros).
   useEffect(() => {
@@ -130,7 +137,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos','curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : 'dashboard')))))
   }, [yo, vista])
 
@@ -307,7 +314,9 @@ export default function App() {
         {esDisenador && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
         {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
+        {puedeVer && <ItemMenu on={vista === 'matriz-aula'} icono="M4 4h16v16H4V4zM4 10h16M10 4v16" texto="Matriz del aula" onClick={() => ir('matriz-aula')} />}
         {veBibliografia && <ItemMenu on={vista === 'bibliografia'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z" texto="Bibliografía" onClick={() => ir('bibliografia')} />}
+        {(verPlantillas || yo.permisos.includes('recursos.generar')) && <ItemMenu on={vista === 'taller-plantillas'} icono="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5L12 3z" texto="Taller de plantillas" onClick={() => ir('taller-plantillas')} />}
         {verPlantillas && <ItemMenu on={vista === 'plantillas'} icono="M8 7l-5 5 5 5M16 7l5 5-5 5" texto="Plantillas HTML" onClick={() => ir('plantillas')} />}
         {verImagenes && <ItemMenu on={vista === 'plantillas-imagenes'} icono="M4 5h16v14H4V5zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM4 17l5-5 4 4 3-3 4 4" texto="Plantillas con imágenes" onClick={() => ir('plantillas-imagenes')} />}
         {puedeVer && <ItemMenu on={vista === 'evaluaciones'} icono="M9 4h6v3H9zM6 6h3M15 6h3v15H6V6M9 12l2 2 4-4M9 18h6" texto="Generar evaluaciones" onClick={() => ir('evaluaciones')} />}
@@ -322,6 +331,8 @@ export default function App() {
       {vista === 'rubricas' && verRubricas && <GenerarRubrica />}
       {vista === 'evaluaciones' && puedeVer && <GenerarEvaluaciones />}
       {vista === 'auditor-guiones' && verAuditor && <AuditorGuiones />}
+      {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
+      {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
