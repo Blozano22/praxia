@@ -68,7 +68,8 @@ export default function EnlaceDoc({ url, titulo, vacio = 'Sin enlace', onVisto, 
   const abrirVista = () => { setVer(true); if (onVisto) onVisto() }
   return (
     <div className={'ed-card ' + info.clase + (compacto ? ' compacto' : '')}>
-      <button type="button" className="ed-main" onClick={info.vista ? abrirVista : () => window.open(info.href, '_blank', 'noopener')} aria-label={(info.vista ? 'Ver vista previa de ' : 'Abrir ') + titulo}>
+      {/* data-nav: solo mira, así sigue activo en solo consulta (Seguimiento y pasos bloqueados), donde Cierre deshabilita los demás botones */}
+      <button type="button" data-nav className="ed-main" onClick={info.vista ? abrirVista : () => window.open(info.href, '_blank', 'noopener')} aria-label={(info.vista ? 'Ver vista previa de ' : 'Abrir ') + titulo}>
         <span className="ed-ico"><Icono clase={info.clase} /></span>
         <span className="ed-txt"><b>{titulo}</b><small>{info.nombre} · {info.host}</small></span>
         {info.vista && <span className="ed-ver">Vista previa</span>}
