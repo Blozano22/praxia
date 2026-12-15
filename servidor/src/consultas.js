@@ -348,7 +348,10 @@ export const Q = Object.freeze({
       contenido_editado_en = CASE WHEN EXCLUDED.contenido IS NOT NULL THEN NULL ELSE pipeline_recursos.contenido_editado_en END, -- contenido nuevo (p. ej. al regenerar) descarta las ediciones a mano
       aprobado_en = CASE WHEN EXCLUDED.estado = 'POR_REVISAR' THEN NULL ELSE pipeline_recursos.aprobado_en END, -- un contenido nuevo por revisar anula la aprobación anterior
       revision_pendiente = coalesce(EXCLUDED.revision_pendiente, pipeline_recursos.revision_pendiente),
-      imagen_url = coalesce(EXCLUDED.imagen_url, pipeline_recursos.imagen_url),
+      -- una imagen elegida a mano (imagen_editada_en) solo la reemplaza un aviso que regenera las imágenes ($31); to_jsonb por si la migración 046 no ha corrido
+      imagen_url = CASE WHEN EXCLUDED.imagen_url IS NULL THEN pipeline_recursos.imagen_url
+                        WHEN (to_jsonb(pipeline_recursos) ->> 'imagen_editada_en') IS NOT NULL AND NOT $31::boolean THEN pipeline_recursos.imagen_url
+                        ELSE EXCLUDED.imagen_url END,
       consumo = coalesce(EXCLUDED.consumo, pipeline_recursos.consumo),
       tipo_actividad = coalesce(EXCLUDED.tipo_actividad, pipeline_recursos.tipo_actividad),
       actividad_guion = coalesce(EXCLUDED.actividad_guion, pipeline_recursos.actividad_guion),
@@ -365,10 +368,18 @@ export const Q = Object.freeze({
     WHERE (pipeline_recursos.actualizado_en, pipeline_recursos.secuencia) <= (EXCLUDED.actualizado_en, EXCLUDED.secuencia)
     RETURNING id`,
   // La persona cambia a mano la imagen de un recurso (solo la suya; no toca la secuencia de avisos de n8n).
+  // Deja la marca imagen_editada_en (migración 046): un aviso de n8n no la pisa salvo que regenere las imágenes.
   pipeRecursoImagen: `
+    UPDATE pipeline_recursos SET imagen_url = $4, imagen_editada_en = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3
+    RETURNING id, imagen_url AS "imagenUrl"`,
+  // Igual, sin marca (si la migración 046 aún no corrió).
+  pipeRecursoImagenSinMarca: `
     UPDATE pipeline_recursos SET imagen_url = $4
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3
     RETURNING id, imagen_url AS "imagenUrl"`,
+  // Un aviso que regenera las imágenes devuelve el control a n8n: se quita la marca de imagen elegida a mano.
+  pipeImagenMarcaLimpiar: `UPDATE pipeline_recursos SET imagen_editada_en = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Imagen de la actividad (dentro del JSON de la fila); NULL quita la clave. Solo si la fila tiene actividad.
   pipeActividadImagen: `
     UPDATE pipeline_recursos
@@ -486,6 +497,17 @@ export const Q = Object.freeze({
               to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo"`, // sin la columna (migración 040 pendiente) queda NULL
   // Imágenes de la última publicación (sql/041): contenido vigente + lista guardada. Se lee en el aviso GENERADO; sin la columna da error 42703 (se ignora).
   pipeImagenesLeer: `SELECT imagen_url, to_jsonb(r) -> 'contenido' AS contenido, actividad, bibliografia, imagenes_publicadas FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  // De la lista de URLs ($1 text[]), las que OTRA fila (otro recurso o curso; se excluye la actual: $2 propietario, $3 curso, $4 id) sigue usando.
+  pipeImagenesEnUso: `
+    SELECT u.url FROM unnest($1::text[]) AS u(url)
+     WHERE EXISTS (
+       SELECT 1 FROM pipeline_recursos r
+        WHERE NOT (r.propietario_id = $2 AND r.proyecto_id = $3 AND r.id = $4)
+          AND (r.imagen_url = u.url
+            OR strpos(coalesce(r.actividad::text, ''), u.url) > 0
+            OR strpos(coalesce(r.contenido::text, ''), u.url) > 0
+            OR strpos(coalesce(r.bibliografia::text, ''), u.url) > 0
+            OR strpos(coalesce(r.imagenes_publicadas::text, ''), u.url) > 0))`,
   pipeImagenesGuardar: `UPDATE pipeline_recursos SET imagenes_publicadas = $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Formato del archivo publicado ('h5p'|'html'), solo cuando el aviso lo trae (sql/040).
   pipeFormatoArchivoGuardar: `UPDATE pipeline_recursos SET formato_archivo = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,

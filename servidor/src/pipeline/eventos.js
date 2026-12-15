@@ -221,7 +221,7 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           for (const [k, f] of r.filas.entries()) {
             // «actualizada»: n8n conservó la hoja; sus filas no deben degradar lo que Praxia ya tiene (variante «no degradar»)
             await c.query(estado === 'actualizada' ? QConservar : Q.pipeRecursoGuardar, [P, Y, claves[k], r.unidad, f.id_base || null, f.variante || null, f.alcance || null, f.tema ?? null, f.codigo || null, f.formato || null, f.titulo || null,
-              f.con_actividad ?? null, f.generador || null, f.estado, f.observaciones || null, f.enlace_guion || null, f.enlace_recurso || null, null, fecha, sec, f.plantilla || null, null, null, null, null, null, null, null, null, null])
+              f.con_actividad ?? null, f.generador || null, f.estado, f.observaciones || null, f.enlace_guion || null, f.enlace_recurso || null, null, fecha, sec, f.plantilla || null, null, null, null, null, null, null, null, null, null, false])
           }
           await c.query(Q.pipeRecursosQuitarSobrantes, [P, Y, r.unidad, claves, fecha])
         }
@@ -267,9 +267,20 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
         }
         return re.rowCount
       }
+      // ¿El aviso REGENERA la imagen? (por revisar con la parte «imagenes», o generación completa: sin partes y con contenido). Solo entonces pisa una imagen elegida a mano.
+      const partesR = Array.isArray(ev.partes_regeneradas) ? ev.partes_regeneradas : []
+      const regeneraImagen = ev.estado === 'POR_REVISAR' && (partesR.includes('imagenes') || (!partesR.length && Boolean(ev.contenido)))
       const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
         (ev.partes_regeneradas && ev.partes_regeneradas.length ? ((ev.observaciones ? ev.observaciones + ' ' : '') + 'Regenerado: ' + ev.partes_regeneradas.map((x) => ETIQUETA_PARTE[x]).join(', ') + '.').slice(0, 2000) : ev.observaciones || null), null, ev.enlace_recurso || null, null, fecha, sec, ev.plantilla || null, ev.contenido ? JSON.stringify(ev.contenido) : null, ev.revision_pendiente ?? null, ev.imagen_url || null, ev.consumo ? JSON.stringify(ev.consumo) : null,
-        ev.tipo_actividad || null, ev.actividad_guion ? JSON.stringify(ev.actividad_guion) : null, ev.actividad ? JSON.stringify(ev.actividad) : null, ev.bibliografia ? JSON.stringify(ev.bibliografia) : null, ev.alerta_actividad ?? null])
+        ev.tipo_actividad || null, ev.actividad_guion ? JSON.stringify(ev.actividad_guion) : null, ev.actividad ? JSON.stringify(ev.actividad) : null, ev.bibliografia ? JSON.stringify(ev.bibliografia) : null, ev.alerta_actividad ?? null, regeneraImagen])
+      // Imagen regenerada: la marca de «elegida a mano» (migración 046) se limpia; sin la columna se ignora.
+      if (r.rowCount && regeneraImagen && ev.imagen_url) {
+        await c.query('SAVEPOINT imagen_marca')
+        try { await c.query(Q.pipeImagenMarcaLimpiar, [P, Y, claveR]); await c.query('RELEASE SAVEPOINT imagen_marca') } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT imagen_marca')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
       // Formato del archivo (migración 040): solo si el aviso lo trae junto con un enlace; un aviso sin el campo no lo borra. Sin la columna se ignora.
       if (r.rowCount && ev.formato && ev.enlace_recurso) {
         await c.query('SAVEPOINT formato_archivo')
@@ -286,7 +297,12 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           const fr = (await c.query(Q.pipeImagenesLeer, [P, Y, claveR])).rows[0]
           if (fr) {
             const nuevas = urlsImagenesRecurso(fr)
-            const sobran = imagenesSobrantes(fr.imagenes_publicadas, nuevas)
+            let sobran = imagenesSobrantes(fr.imagenes_publicadas, nuevas)
+            // Solo se borra lo que ninguna otra fila (otro recurso o curso) sigue usando.
+            if (sobran.length) {
+              const enUso = new Set((await c.query(Q.pipeImagenesEnUso, [sobran, P, Y, claveR])).rows.map((x) => x.url))
+              sobran = sobran.filter((u) => !enUso.has(u))
+            }
             await c.query(Q.pipeImagenesGuardar, [P, Y, claveR, JSON.stringify(nuevas)])
             if (sobran.length) salida.borrar = (salida.borrar || []).concat(sobran)
           }

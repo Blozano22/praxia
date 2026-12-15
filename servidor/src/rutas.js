@@ -166,7 +166,12 @@ rutas.put('/proyectos/:id/pipeline/recursos/imagen', exigirSesion, pipelineCurso
     try {
       const { recursoId, imagenUrl, parte } = req.bodyOk
       const actividad = parte === 'actividad'
-      const r = await sinUsuario(actividad ? Q.pipeActividadImagen : Q.pipeRecursoImagen, [req.pipe.propietarioId, req.paramsOk.id, recursoId, imagenUrl || null])
+      const valores = [req.pipe.propietarioId, req.paramsOk.id, recursoId, imagenUrl || null]
+      let r
+      try { r = await sinUsuario(actividad ? Q.pipeActividadImagen : Q.pipeRecursoImagen, valores) } catch (e) {
+        if (actividad || !e || e.code !== '42703') throw e
+        r = await sinUsuario(Q.pipeRecursoImagenSinMarca, valores) // migración 046 pendiente: sin marca de imagen elegida a mano
+      }
       if (!r.rows.length) return res.status(404).json({ error: actividad ? 'Ese recurso no tiene actividad en el curso.' : 'No se encontró ese recurso en el curso.' })
       res.json(r.rows[0])
     } catch (err) { next(err) }

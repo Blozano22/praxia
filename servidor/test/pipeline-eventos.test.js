@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '046_imagen_editada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -936,4 +936,73 @@ test('imágenes al republicar (migración 041): la primera publicación solo gua
   assert.equal((await una('ana', 'pipeline_recursos', "id = 'ib1'"))[0].estado, 'GENERADO')
   assert.ok((await guardadas()).includes(B(5)))
   borrarFalla = false
+})
+
+test('imagenesSobrantes: nunca el banco compartido ni rutas sin carpeta «/Imagenes/»', async () => {
+  const { imagenesSobrantes, esImagenBorrable } = await import('../src/pipeline/imagenes-publicadas.js')
+  const D = 'https://diepo.sfo3.digitaloceanspaces.com/'
+  const GEN = D + 'Curso/Audiovisuales/Unidad%201/Tema%201%20-%20X/Imagenes/U1-T1-x-img1-abc.jpg'
+  const BANCO = D + 'Banco%20Imagenes%20DIEPO/IMG-0003.jpg'
+  const BANCO2 = D + 'banco imagenes diepo/Imagenes/IMG-0004.jpg' // aunque tuviera /Imagenes/, el banco no se toca
+  const SUELTA = D + 'Curso/Otras/foto.jpg'
+  assert.deepEqual(imagenesSobrantes([GEN, BANCO, BANCO2, SUELTA, 'https://otro.example.com/Imagenes/a.jpg'], []), [GEN])
+  assert.deepEqual(imagenesSobrantes([GEN], [GEN]), [])
+  assert.deepEqual(imagenesSobrantes(null, []), [])
+  assert.equal(esImagenBorrable(BANCO), false); assert.equal(esImagenBorrable(GEN), true)
+})
+
+test('limpieza del bucket: el banco y las imágenes que otro recurso (de otro curso) sigue usando no se borran; las que nadie usa sí', async () => {
+  const D = 'https://diepo.sfo3.digitaloceanspaces.com/'
+  const BANCO = D + 'Banco%20Imagenes%20DIEPO/IMG-0003.jpg'
+  const G = (n) => D + 'Curso/Audiovisuales/Unidad%201/Tema%201%20-%20X/Imagenes/U1-T1-x-img' + n + '-h' + n + '.jpg'
+  const esperar = () => new Promise((r) => setTimeout(r, 150))
+  const ENL = 'https://drive.google.com/file/d/lb1/view'
+  let sec = 7000
+  const ev = async (estado, extra) => { sec++; return (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'lb', unidad: 1, id: 'lb1', codigo: 'U1-T1-R9', estado, plantilla: 'g-11-doc-v01', fecha_evento: new Date().toISOString(), secuencia: sec, ...extra }))).estado }
+  const cont = (...urls) => ({ titulo: 'L', bloques: urls.map((u) => ({ imagen_url: u })) })
+  llamadasBorrar.length = 0; borrarFalla = false
+  // otro recurso de OTRA persona/curso usa G(2) dentro de su contenido y G(3) en imagen_url
+  await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, codigo, estado, actualizado_en, secuencia, contenido, imagen_url) VALUES ($1, 'curso-a', 'lb-otro', 1, 'U1-T1-R10', 'GENERADO', now(), 1, $2::jsonb, $3)", [ids.beto, JSON.stringify(cont(G(2))), G(3)])
+  assert.equal(await ev('POR_REVISAR', { contenido: cont(BANCO, G(1), G(2), G(3), G(4)) }), 200)
+  assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
+  assert.deepEqual(llamadasBorrar, [])
+  // republica sin ninguna: el banco, G(2) y G(3) (en uso por otro) se quedan; G(1) y G(4) se borran
+  assert.equal(await ev('POR_REVISAR', { contenido: cont() }), 200)
+  assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual([...llamadasBorrar[0].urls].sort(), [G(1), G(4)].sort())
+})
+
+test('imagen elegida a mano: un aviso de n8n solo la reemplaza si regenera las imágenes (migración 046)', async () => {
+  const D = 'https://drive.google.com/thumbnail?id='
+  const [A, B, C, E] = ['a', 'b', 'c', 'e'].map((x) => D + x + '&sz=w800')
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0]
+  const poner = (id, imagenUrl) => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/imagen', { method: 'PUT', headers: { cookie, 'x-ova': '1', 'content-type': 'application/json' }, body: JSON.stringify({ recursoId: id, imagenUrl }) }).then((x) => x.status)
+  let sec = 8000
+  const ev = async (id, estado, extra) => { sec++; return (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'im-' + id, unidad: 2, id, codigo: 'U2-T1-' + id, estado, plantilla: 'g-11-doc-v01', fecha_evento: new Date().toISOString(), secuencia: sec, ...extra }))).estado }
+  const leer = async (id) => (await pool.query('SELECT imagen_url, imagen_editada_en FROM pipeline_recursos WHERE propietario_id = $1 AND id = $2', [ids.ana, id])).rows[0]
+  assert.equal(await ev('im1', 'POR_REVISAR', { contenido: { titulo: 'x', bloques: [] }, imagen_url: A }), 200)
+  assert.equal((await leer('im1')).imagen_url, A); assert.equal((await leer('im1')).imagen_editada_en, null)
+  assert.equal(await poner('im1', B), 200)
+  assert.ok((await leer('im1')).imagen_editada_en)
+  // publicación (GENERADO) con la imagen original: no pisa la elegida
+  assert.equal(await ev('im1', 'GENERADO', { enlace_recurso: 'https://drive.google.com/file/d/im1/view', imagen_url: A }), 200)
+  assert.equal((await leer('im1')).imagen_url, B)
+  // regenera otra parte: tampoco
+  assert.equal(await ev('im1', 'POR_REVISAR', { partes_regeneradas: ['actividad'], imagen_url: A }), 200)
+  assert.equal((await leer('im1')).imagen_url, B)
+  // regenera las imágenes: reemplaza y limpia la marca
+  assert.equal(await ev('im1', 'POR_REVISAR', { partes_regeneradas: ['imagenes'], imagen_url: C }), 200)
+  let f = await leer('im1'); assert.equal(f.imagen_url, C); assert.equal(f.imagen_editada_en, null)
+  // sin marca vuelve a valer el comportamiento anterior (el aviso con imagen la reemplaza)
+  assert.equal(await ev('im1', 'GENERADO', { enlace_recurso: 'https://drive.google.com/file/d/im1/view', imagen_url: E }), 200)
+  assert.equal((await leer('im1')).imagen_url, E)
+  // quitarla a mano (cadena vacía) también cuenta como elección: el aviso GENERADO no la devuelve
+  assert.equal(await poner('im1', ''), 200)
+  f = await leer('im1'); assert.equal(f.imagen_url, null); assert.ok(f.imagen_editada_en)
+  assert.equal(await ev('im1', 'GENERADO', { enlace_recurso: 'https://drive.google.com/file/d/im1/view', imagen_url: A }), 200)
+  assert.equal((await leer('im1')).imagen_url, null)
+  // generación completa (por revisar con contenido, sin partes) sí repone la imagen
+  assert.equal(await ev('im1', 'POR_REVISAR', { contenido: { titulo: 'y', bloques: [] }, imagen_url: A }), 200)
+  f = await leer('im1'); assert.equal(f.imagen_url, A); assert.equal(f.imagen_editada_en, null)
 })

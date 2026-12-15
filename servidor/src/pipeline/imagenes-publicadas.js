@@ -1,5 +1,7 @@
 // Limpieza del bucket S3 al volver a publicar un recurso: las imágenes que usaba la versión publicada anterior y la nueva ya no usa se borran
-// (servicio de plantillas: POST /imagenes/borrar). Todo es «mejor esfuerzo»: un error del servicio nunca afecta al aviso de n8n.
+// (servicio de plantillas: POST /imagenes/borrar). Para borrar una URL deben cumplirse las tres: (a) no es del banco compartido («Banco Imagenes…»),
+// (b) su ruta tiene la carpeta «/Imagenes/» (las que el servicio sube por recurso) y (c) ninguna OTRA fila de pipeline_recursos la usa (consulta pipeImagenesEnUso, en eventos.js).
+// Todo es «mejor esfuerzo»: un error del servicio nunca afecta al aviso de n8n.
 import { config } from '../config.js'
 
 const RE_BUCKET = /^https:\/\/[^/]+\.digitaloceanspaces\.com\/.+\.(jpe?g|png|webp)(\?|$)/i
@@ -31,11 +33,27 @@ export function urlsImagenesRecurso(f) {
   return [...s]
 }
 
-// Imágenes del bucket que estaban en la publicación anterior y ya no están. Sin publicación anterior (null) no hay nada que borrar.
+// Ruta de la URL ya decodificada (%20 → espacio), sin consulta. Si no se puede decodificar se usa tal cual.
+function rutaDecodificada(u) {
+  let ruta = String(u).replace(/^https:\/\/[^/]+/i, '').split(/[?#]/)[0]
+  try { ruta = decodeURIComponent(ruta) } catch { /* se deja como viene */ }
+  return ruta
+}
+
+// Solo se borra lo que el servicio sube por recurso (carpeta «/Imagenes/») y nunca el banco compartido de imágenes («Banco Imagenes…»).
+export function esImagenBorrable(u) {
+  if (!esUrlBucket(u)) return false
+  const ruta = rutaDecodificada(u)
+  if (/(^|\/)banco[ _-]*im[aá]genes/i.test(ruta)) return false
+  return /\/Imagenes\//.test(ruta)
+}
+
+// Imágenes del bucket que estaban en la publicación anterior y ya no están, y que son borrables (generadas por recurso, no del banco).
+// Sin publicación anterior (null) no hay nada que borrar. Que otro recurso las use se comprueba aparte (consulta pipeImagenesEnUso).
 export function imagenesSobrantes(anteriores, nuevas) {
   if (!Array.isArray(anteriores)) return []
   const siguen = new Set(nuevas)
-  return [...new Set(anteriores)].filter((u) => esUrlBucket(u) && !siguen.has(u))
+  return [...new Set(anteriores)].filter((u) => esImagenBorrable(u) && !siguen.has(u))
 }
 
 // Llama al servicio en lotes de 100; devuelve cuántas se mandaron. Nunca lanza.
