@@ -765,7 +765,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         else {
           const u = typeof d.url === 'string' ? d.url : ''
           const rc = u && ref.current.partes[p] ? rutaDeImagen(ref.current.partes[p].contenido, u) : null
-          if (rc && rc !== 'imagen_url') { // imagen que viene de un campo del contenido: se cambia ese campo
+          if (rc) { // imagen que viene de un campo del contenido (también «imagen_url» de primer nivel: hay plantillas que la muestran antes que IMAGEN_EJEMPLO): se cambia ese campo
             const v = leerRuta(ref.current.partes[p].contenido, rc)
             setDlgImgRuta(rc); setDlgImg(typeof v === 'string' ? v : u)
           } else { setDlgImgRuta(''); setDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
@@ -1020,10 +1020,17 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     if (dlgImgRuta) { // imagen de un campo del contenido: se guarda con el botón Guardar normal, como una edición de texto
       if (lecturaRef.current || !ref.current.partes[ref.current.parte]) { setDlgImg(null); return }
       if (!ponerRuta(ref.current.partes[ref.current.parte].contenido, dlgImgRuta, v)) { setMsg({ tipo: 'bad', texto: 'No se pudo cambiar la imagen en ese campo.' }); return }
+      const principal = dlgImgRuta === 'imagen_url', parteP = ref.current.parte === 'actividad' ? 'actividad' : 'recurso', idP = actual.id
       ref.current.sucias.add(ref.current.parte); tocar(ref.current.parte)
       setSucio(true); setDlgImg(null); setDlgImgRuta('')
       setMsg({ tipo: 'ok', texto: 'Imagen cambiada. Pulsa Guardar para conservarla.' })
       pintar(ref.current.activo)
+      // «imagen_url» de primer nivel es la imagen principal: la imagen del recurso (la que se manda al publicar) se iguala para que no quede otra distinta.
+      if (principal) {
+        api('PUT', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/imagen', { recursoId: idP, imagenUrl: v, parte: parteP })
+          .then(() => { if (parteP === 'actividad') { if (ref.current.partes.actividad) ref.current.partes.actividad.imagenUrl = v } else setImgGuardada((g) => ({ ...g, [idP]: v })) })
+          .catch((e) => setMsg({ tipo: 'bad', texto: 'La imagen se cambió en el contenido, pero no se pudo igualar la imagen del recurso: ' + ((e && e.message) || 'error') + '. Pulsa Guardar y vuelve a elegirla.' }))
+      }
       return
     }
     const parte = ref.current.parte === 'actividad' ? 'actividad' : 'recurso', id = actual.id // se toman antes del await: la persona puede cambiar de parte o de recurso mientras se guarda
