@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
+import { normalizar } from '../lib/store.js'
 import Titulo from './Titulo.jsx'
+import Workspace from './Workspace.jsx'
+
+import './seguimiento.css'
+
+// Estado de diseño del curso (null = lo tiene el docente).
+const ESTADOS = [
+  ['docente', 'Con el docente'],
+  ['en_diseno', 'En diseño'],
+  ['asignado', 'Asignado'],
+  ['en_revision_docente', 'Revisión solicitada']
+]
+const claveEstado = (f) => f.estado_diseno || 'docente'
+const textoEstado = (k) => (ESTADOS.find(([c]) => c === k) || [k, k])[1]
 
 // Etapa más avanzada que alcanzó el curso: syllabus → unidades → guiones → recursos.
 const ETAPAS = [
@@ -34,12 +48,14 @@ function Pasos({ etapa }) {
 }
 
 // Vista de la coordinación: en qué va cada curso, de todas las personas. Solo lectura y solo cifras.
-export default function Seguimiento() {
+export default function Seguimiento({ onAbrir }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [etapa, setEtapa] = useState('todas')
   const [responsable, setResponsable] = useState('todos')
   const [programa, setPrograma] = useState('todos')
+  const [disenador, setDisenador] = useState('todos')
+  const [estadoDis, setEstadoDis] = useState('todos')
   const [buscar, setBuscar] = useState('')
   const [orden, setOrden] = useState({ k: 'actualizado', d: -1 })
 
@@ -50,8 +66,11 @@ export default function Seguimiento() {
   const conEtapa = useMemo(() => (filas || []).map((f) => ({ ...f, etapa: etapaDe(f) })), [filas])
   const responsables = useMemo(() => [...new Set(conEtapa.map((f) => f.responsable))].sort((a, b) => a.localeCompare(b)), [conEtapa])
   const programas = useMemo(() => [...new Set(conEtapa.map((f) => f.programa))].sort((a, b) => a.localeCompare(b)), [conEtapa])
+  const disenadores = useMemo(() => [...new Set(conEtapa.map((f) => f.disenador).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [conEtapa])
   const visibles = conEtapa.filter((f) =>
     (etapa === 'todas' || f.etapa === etapa) && (responsable === 'todos' || f.responsable === responsable) &&
+    (disenador === 'todos' || (disenador === '__sin' ? !f.disenador : f.disenador === disenador)) &&
+    (estadoDis === 'todos' || claveEstado(f) === estadoDis) &&
     (programa === 'todos' || f.programa === programa) && (!buscar.trim() || (f.curso + ' ' + f.programa).toLowerCase().includes(buscar.trim().toLowerCase())))
     .sort((a, b) => {
       const v = orden.k === 'curso' ? a.curso.localeCompare(b.curso)
@@ -60,8 +79,8 @@ export default function Seguimiento() {
       return v * orden.d
     })
   const cuenta = (k) => conEtapa.filter((f) => f.etapa === k).length
-  const hayFiltros = etapa !== 'todas' || responsable !== 'todos' || programa !== 'todos' || buscar.trim() !== ''
-  const limpiar = () => { setEtapa('todas'); setResponsable('todos'); setPrograma('todos'); setBuscar('') }
+  const hayFiltros = etapa !== 'todas' || responsable !== 'todos' || programa !== 'todos' || disenador !== 'todos' || estadoDis !== 'todos' || buscar.trim() !== ''
+  const limpiar = () => { setEtapa('todas'); setResponsable('todos'); setPrograma('todos'); setDisenador('todos'); setEstadoDis('todos'); setBuscar('') }
   const ordenar = (k) => setOrden((o) => (o.k === k ? { k, d: -o.d } : { k, d: k === 'actualizado' ? -1 : 1 }))
   const Th = ({ k, children }) => (
     <th aria-sort={orden.k === k ? (orden.d === 1 ? 'ascending' : 'descending') : 'none'}>
@@ -73,7 +92,7 @@ export default function Seguimiento() {
     <div className="wrapx fade">
       <Titulo icono="seguimiento">
         <h1>Seguimiento de cursos</h1>
-        <p className="lead">En qué etapa va cada curso de la facultad. Es de consulta: para trabajar un curso hay que ser quien lo creó.</p>
+        <p className="lead">En qué etapa va cada curso de la facultad. Abra cualquier curso para revisarlo completo; es solo de consulta.</p>
       </Titulo>
       {error && <div className="msg bad" role="alert">{error}</div>}
       {!filas && !error && <p className="help">Cargando…</p>}
@@ -108,6 +127,15 @@ export default function Seguimiento() {
               <option value="todos">Todos los programas</option>
               {programas.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
+            <select aria-label="Diseñador" value={disenador} onChange={(e) => setDisenador(e.target.value)}>
+              <option value="todos">Todos los diseñadores</option>
+              <option value="__sin">Sin diseñador</option>
+              {disenadores.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select aria-label="Estado de diseño" value={estadoDis} onChange={(e) => setEstadoDis(e.target.value)}>
+              <option value="todos">Todos los estados de diseño</option>
+              {ESTADOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>
             {hayFiltros && <button className="btn sec sm" onClick={limpiar}>Limpiar filtros</button>}
           </div>
           <p className="help sg2-cuenta" role="status">{visibles.length === conEtapa.length ? conEtapa.length + ' cursos' : visibles.length + ' de ' + conEtapa.length + ' cursos'}</p>
@@ -117,19 +145,23 @@ export default function Seguimiento() {
           ) : (
             <div className="card sg2-caja">
               <table className="sg-tabla sg2-tabla">
-                <thead><tr><Th k="curso">Curso</Th><th>Responsable</th><Th k="etapa">Etapa</Th><th>Unidades</th><th>Guiones</th><th>Recursos</th><Th k="actualizado">Actualizado</Th></tr></thead>
+                <thead><tr><Th k="curso">Curso</Th><th>Responsable</th><Th k="etapa">Etapa</Th><th>Unidades</th><th>Guiones</th><th>Recursos</th><th>Diseñador</th><th>Estado de diseño</th><th>Correcciones abiertas</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
                 <tbody>
                   {visibles.map((f) => {
                     const i = ETAPAS.findIndex(([k]) => k === f.etapa)
                     return (
-                      <tr key={f.propietario_id + f.id}>
+                      <tr key={f.propietario_id + f.id} className="sup-fila" onClick={() => onAbrir(f.propietario_id, f.id)}>
                         <td><b>{f.curso}</b><small>{f.programa}</small></td>
                         <td><div className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(f.responsable)}</span><div><span>{f.responsable}</span><small>{f.correo}</small></div></div></td>
                         <td><span className={'sg2-etapa e' + i}><Pasos etapa={f.etapa} />{ETAPAS[i][1]}</span></td>
                         <td>{f.unidades ? <div className="sg2-prog"><span>{f.unidades_aprobadas} de {f.unidades} aprobadas</span><i><b style={{ width: (f.unidades_aprobadas / f.unidades * 100) + '%' }} /></i></div> : <span className="sg2-no">—</span>}</td>
                         <td>{f.unidades_con_guion ? f.unidades_con_guion + (f.unidades ? ' de ' + f.unidades : '') + ' unidades' : f.guiones_cargados ? f.guiones_cargados + ' cargados' : <span className="sg2-no">—</span>}</td>
                         <td>{f.recursos ? <b>{f.recursos}</b> : <span className="sg2-no">—</span>}</td>
+                        <td>{f.disenador ? <div className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(f.disenador)}</span><div><span>{f.disenador}</span><small>{f.disenador_correo}</small></div></div> : <span className="sg2-no">Sin asignar</span>}</td>
+                        <td><span className={'pill ' + (f.estado_diseno ? 'warn' : 'ok')}>{textoEstado(claveEstado(f))}</span></td>
+                        <td>{f.correcciones_abiertas ? <span className="pill warn">{f.correcciones_abiertas}</span> : <span className="sg2-no">—</span>}</td>
                         <td title={fecha(f.actualizado)}>{relativa(f.actualizado)}</td>
+                        <td><button className="btn sec sm" aria-label={'Ver curso ' + f.curso} onClick={(e) => { e.stopPropagation(); onAbrir(f.propietario_id, f.id) }}>Ver curso</button></td>
                       </tr>
                     )
                   })}
@@ -140,5 +172,27 @@ export default function Seguimiento() {
         </>
       )}
     </div>
+  )
+}
+
+// Un curso ajeno abierto en el espacio de trabajo, todo en solo lectura (el servidor tampoco deja escribir).
+export function SeguimientoCurso({ propietario, id, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, aviso, onVolver }) {
+  const [c, setC] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setC(null); setError('')
+    api('GET', '/seguimiento/cursos/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id)).then(setC).catch((e) => setError(e.message || 'No se pudo cargar el curso.'))
+  }, [propietario, id])
+  const s = useMemo(() => {
+    if (!c) return null
+    const n = normalizar({ ...(c.datos || {}), id: c.id, programa: c.programa || (c.datos || {}).programa, curso: c.curso || (c.datos || {}).curso })
+    return { ...n, syllabus: { ...n.syllabus, documentos: n.syllabus.documentos || [] } }
+  }, [c])
+  if (error) return <div className="wrapx fade"><div className="crumbs"><button className="lnk" onClick={onVolver}>Seguimiento</button></div><div className="msg bad" role="alert">{error}</div></div>
+  if (!s) return <div className="wrapx fade"><p className="help">Cargando…</p></div>
+  return (
+    <Workspace key={propietario + id} s={s} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel}
+      aviso={aviso} onCambio={() => {}} onVolver={onVolver} onEditar={() => {}} esAdmin={false}
+      consulta={{ propietario, docente: c.docente, disenador: c.disenador || '', estado: c.estado_diseno || null }} />
   )
 }

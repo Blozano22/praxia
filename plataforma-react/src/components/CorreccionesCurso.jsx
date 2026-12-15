@@ -30,7 +30,7 @@ function Correccion({ c, onCambio, soloLectura = false }) {
 }
 
 // Botón «Correcciones (N)» + panel lateral. Solo se muestra si el curso tiene correcciones.
-// Con `propietario` y `soloLectura` (supervisión) lee las del dueño del curso y no ofrece responder ni marcar.
+// Con `propietario` y `soloLectura` (seguimiento) lee las del dueño del curso y no ofrece responder ni marcar.
 export default function CorreccionesCurso({ proyecto, propietario, soloLectura = false, refrescar = 0, onCambio }) {
   const [lista, setLista] = useState([])
   const [abierto, setAbierto] = useState(false)

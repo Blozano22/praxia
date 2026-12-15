@@ -37,8 +37,7 @@ export async function listar(usuario, propietario, proyecto) {
   const propio = propietario === usuario.id
   const curso = proyecto ? await estadoDiseno(propietario, proyecto) : null
   const coord = (usuario.permisos && usuario.permisos.has('diseno.asignar')) || esAdmin(usuario)
-  const supervisa = Boolean(usuario.permisos && usuario.permisos.has('supervision.ver')) // solo lectura
-  if (!propio && !coord && !supervisa && !(proyecto && esDisenador(usuario, curso))) return SIN_PERMISO()
+  if (!propio && !coord &&!(proyecto && esDisenador(usuario, curso))) return SIN_PERMISO()
   const filas = (await sinUsuario(Q.corrLista, [propietario, proyecto || null, Boolean(proyecto)])).rows
   return { codigo: 200, cuerpo: { estado: curso ? curso.estado : null, correcciones: filas } }
 }

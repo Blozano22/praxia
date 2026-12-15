@@ -177,7 +177,7 @@ function ActualizarDeDrive({ url, firma, onNuevo, onFirma }) {
   )
 }
 
-// soloLectura (supervisión): se ve todo, sin acciones (ni aprobar, ni releer de Drive, ni cambiar el enlace).
+// soloLectura (seguimiento): se ve todo, sin acciones (ni aprobar, ni releer de Drive, ni cambiar el enlace).
 function Guion({ a, n, activo: activoReal, abierto, onAlternar, onVisto, onAprobar, onDesaprobar, onCambiarUrl, onNuevoContenido, onFirmaDrive, soloLectura = false }) {
   const activo = activoReal && !soloLectura
   const bloqueado = !a.aprobado && !activo && !soloLectura

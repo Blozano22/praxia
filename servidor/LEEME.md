@@ -360,12 +360,12 @@ Al marcar una fila EN_PROCESO por «regenerar» se guarda `estado_previo`. Si `h
 ### alerta_actividad (h5p_recurso)
 Campo opcional de primer nivel (texto, máx. 600): n8n avisa que el guion trae actividad y no se pudo asignar/generar. Se guarda en `pipeline_recursos.alerta_actividad` (migración 020). El aviso con el campo manda (cadena vacía = sin alerta); sin el campo se conserva, salvo que llegue un `POR_REVISAR` con `actividad`, que la limpia. Regenerar no la borra hasta el aviso nuevo. Se ve como chip «Alerta de actividad» en la lista y como banner en el editor; no bloquea «Aprobar y publicar».
 
-## Supervisión (solo consulta; migración 043, `src/supervision.js`)
+## Seguimiento (coordinación, solo consulta; permiso `proyectos.ver_todos`)
 
-Rol `supervisor` con el permiso `supervision.ver` (también lo tiene admin) y `bibliografia.ver_todas`. No recibe permisos de escritura ni `proyectos.ver_todos`: la lectura de cursos ajenos usa la política `ver_todos` solo dentro de estas rutas (patrón `comoLector`).
-- `GET /api/supervision/cursos`: todos los cursos con docente, diseñador (o null), `estado_diseno` (null = con el docente), `nivel` (formación), cifras de avance y `correcciones_abiertas`. Consulta `supervisionCursos`.
-- `GET /api/supervision/cursos/:propietario/:id`: el curso con `datos` completos + docente, diseñador y estado de diseño (404 si no existe). Consulta `supervisionCurso`.
-- Lectura del pipeline ajeno: `cursoPipeline` (diseno.js) deja pasar a quien tiene `supervision.ver` con `?propietario=` o `x-propietario` solo si la petición es GET/HEAD y `escritura` es false; cualquier otra cosa responde 403 «La supervisión es solo de consulta» (salvo que además sea el diseñador asignado o admin). `correcciones.listar` también le permite leer. Prueba: `test/supervision.test.js`.
+(El módulo «Supervisión» de la migración 043 se integró aquí; la migración 044 quita su rol `supervisor` y el permiso `supervision.ver`.)
+- `GET /api/seguimiento`: todos los cursos con `propietario_id`, docente (`responsable`, `correo`), diseñador (`disenador`, `disenador_correo`, o null), `estado_diseno` (null = con el docente), cifras de avance y `correcciones_abiertas`. Consulta `seguimientoListar`.
+- `GET /api/seguimiento/cursos/:propietario/:id`: el curso con `datos` completos + docente, diseñador y estado de diseño (400 uuid no válido, 404 si no existe). Consulta `seguimientoCurso`.
+- Lectura del pipeline ajeno: `cursoPipeline` (diseno.js) deja pasar a quien tiene `proyectos.ver_todos` con `?propietario=` o `x-propietario` solo si la petición es GET/HEAD y `escritura` es false; cualquier otra cosa responde 403 «El seguimiento es solo de consulta» (salvo que además sea el diseñador asignado o admin). `correcciones.listar` ya lo permite por `diseno.asignar`. Prueba: `test/seguimiento-consulta.test.js`.
 
 ## Recursos desactualizados (GET /api/proyectos/:id/pipeline → `desactualizados`)
 

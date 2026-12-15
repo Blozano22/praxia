@@ -51,10 +51,10 @@ export async function cursoPipeline(req, proyectoId, escritura) {
   const efectivo = { id: dueno, permisos: new Set(['proyectos.ver_propios']), roles: [] }
   if (esAdmin(u)) return { propietarioId: dueno, usuario: efectivo, delegado: true }
   const f = await estadoDiseno(dueno, proyectoId)
-  // Supervisión: puede LEER el curso ajeno, nunca escribir (salvo que además sea el diseñador asignado, que se evalúa abajo).
-  const supervisa = Boolean(u.permisos && u.permisos.has('supervision.ver'))
-  if (supervisa && !(f && f.disenador_id === u.id)) {
-    if (escritura || !['GET', 'HEAD'].includes(req.method)) return { error: { codigo: 403, cuerpo: { error: 'La supervisión es solo de consulta' } } }
+  // Seguimiento (coordinación, proyectos.ver_todos): puede LEER el curso ajeno, nunca escribir (salvo que además sea el diseñador asignado, que se evalúa abajo).
+  const sigue = Boolean(u.permisos && u.permisos.has('proyectos.ver_todos'))
+  if (sigue && !(f && f.disenador_id === u.id)) {
+    if (escritura || !['GET', 'HEAD'].includes(req.method)) return { error: { codigo: 403, cuerpo: { error: 'El seguimiento es solo de consulta' } } }
     return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f ? f.estado : null, soloLectura: true }
   }
   if (!f || f.disenador_id !== u.id) return { error: { codigo: 403, cuerpo: { error: 'No tienes permiso para esto' } } }

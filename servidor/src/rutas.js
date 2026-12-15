@@ -19,7 +19,6 @@ import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcio
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
 import { bloqueoDiseno, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
-import { rutasSupervision } from './supervision.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
 import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
 
@@ -95,7 +94,7 @@ rutas.get('/proyectos', exigirSesion, exigirPermiso('proyectos.ver_propios'), as
   } catch (e) { next(e) }
 })
 
-// Coordinación: avance de todos los cursos (solo cifras y de lectura; para abrir un curso hay que ser su dueño).
+// Coordinación: avance de todos los cursos con su docente, diseñador y estado de diseño (solo lectura; cada curso se abre en consulta más abajo).
 rutas.get('/seguimiento', exigirSesion, exigirPermiso('proyectos.ver_todos'), async (req, res, next) => {
   try {
     const filas = await conUsuario(req.usuario, async (c) => (await c.query(Q.seguimientoListar)).rows)
@@ -111,8 +110,16 @@ rutas.get('/pipeline/resumen', exigirSesion, exigirPermiso('proyectos.ver_todos'
   } catch (e) { next(e) }
 })
 
-// Supervisión (solo consulta): todos los cursos con docente y diseñador.
-rutas.use('/supervision', rutasSupervision)
+// Seguimiento: un curso ajeno completo (datos + docente, diseñador y estado de diseño), solo para consultar.
+rutas.get('/seguimiento/cursos/:propietario/:id', exigirSesion, exigirPermiso('proyectos.ver_todos'),
+  validar(z.object({ propietario: IdUsuario, id: IdProyecto }), 'params'), async (req, res, next) => {
+    try {
+      const { propietario, id } = req.paramsOk
+      const fila = await conUsuario(req.usuario, async (c) => (await c.query(Q.seguimientoCurso, [propietario.toLowerCase(), id])).rows[0])
+      if (!fila) return res.status(404).json({ error: 'No encontrado' })
+      res.set('Cache-Control', 'no-store').json(fila)
+    } catch (e) { next(e) }
+  })
 
 rutas.get('/proyectos/:id/enlaces', exigirSesion, exigirPermiso('proyectos.ver_propios'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
@@ -532,8 +539,8 @@ rutas.post('/guion-url', exigirSesion, exigirPermiso('proyectos.crear'), limiteG
   })
 
 // ------------------------------------------------------------------ usuarios (solo con usuarios.gestionar)
-const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'supervisor'])
-const Roles = z.array(Rol).min(1).max(9).refine((a) => new Set(a).size === a.length)
+const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones'])
+const Roles = z.array(Rol).min(1).max(7).refine((a) => new Set(a).size === a.length)
 const admin = [exigirSesion, exigirPermiso('usuarios.gestionar')]
 
 rutas.get('/usuarios', ...admin, async (req, res, next) => {

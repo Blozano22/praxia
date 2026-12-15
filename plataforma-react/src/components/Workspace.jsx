@@ -37,9 +37,9 @@ const Cierre = ({ activo, children }) => {
 }
 
 // Espacio de trabajo de UN syllabus: 1) documentos por unidad (se revisan y aprueban), 2) unidades con sus temas y recursos.
-export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, onCambio, onVolver, onEditar, aviso, pendInicial, esAdmin = false, supervision = null }) {
-  // Supervisión (solo consulta): { propietario, docente, disenador, estado }. Todo queda en lectura y nada se guarda ni se pide al servidor como dueño.
-  const sup = supervision
+export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, onCambio, onVolver, onEditar, aviso, pendInicial, esAdmin = false, consulta = null }) {
+  // Seguimiento (solo consulta de un curso ajeno): { propietario, docente, disenador, estado }. Todo queda en lectura y nada se guarda ni se pide al servidor como dueño.
+  const sup = consulta
   const [regenerar, setRegenerar] = useState(false)
   const [modo, setModo] = useState(pendInicial ? 'revision' : 'lista') // lista | cargar | revision
   const [pend, setPend] = useState(pendInicial ? pendInicial[0].pend : null)
@@ -155,7 +155,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
     <div className="wrapx fade">
       {dialogo}
       <div className="crumbs">
-        <button className="lnk" onClick={onVolver}>{sup ? 'Supervisión' : 'Dashboard'}</button> › <span>{s.programa}</span> › <b>{s.curso}</b>
+        <button className="lnk" onClick={onVolver}>{sup ? 'Seguimiento' : 'Dashboard'}</button> › <span>{s.programa}</span> › <b>{s.curso}</b>
       </div>
       {sup && (
         <div className="sup-franja" role="status">
