@@ -47,6 +47,70 @@ function Pasos({ etapa }) {
   )
 }
 
+// Esqueleto de la lista mientras llegan los cursos (misma forma que la pantalla final).
+function EsqueletoLista() {
+  return (
+    <div aria-busy="true">
+      <span className="sg-sk-oculto" role="status">Cargando el seguimiento…</span>
+      <div aria-hidden="true">
+        <section className="sg2-resumen">
+          <div className="sg-sk-total"><span className="pl-sk n" /><span className="pl-sk t" /></div>
+          <div className="sg2-embudo">
+            <div className="pl-sk sg-sk-barra" />
+            <div className="sg2-leyenda">{[0, 1, 2, 3].map((i) => <span key={i} className="pl-sk sg-sk-f" />)}</div>
+          </div>
+        </section>
+        <div className="sg2-filtros">
+          <span className="pl-sk sg-sk-busca" />
+          {[0, 1, 2, 3].map((i) => <span key={i} className="pl-sk sg-sk-sel" />)}
+        </div>
+        <div className="pl-sk sg-sk-cuenta" />
+        <div className="card sg2-caja">
+          <div className="sg-sk-tabla">
+            <div className="sg-sk-fila cab">{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="pl-sk" />)}</div>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="sg-sk-fila">
+                <div className="sg-sk-dos"><span className="pl-sk a" /><span className="pl-sk b" /></div>
+                <div className="sg-sk-pers"><span className="pl-sk sg-sk-av" /><div className="sg-sk-dos"><span className="pl-sk a" /><span className="pl-sk b" /></div></div>
+                <span className="pl-sk sg-sk-pastilla" />
+                <span className="pl-sk sg-sk-barrita" />
+                <span className="pl-sk sg-sk-barrita" />
+                <span className="pl-sk sg-sk-boton" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Esqueleto del espacio de trabajo de un curso ajeno (la miga «Seguimiento» es real para poder volver).
+function EsqueletoCurso({ onVolver }) {
+  return (
+    <div className="wrapx fade" aria-busy="true">
+      <span className="sg-sk-oculto" role="status">Cargando el curso…</span>
+      <div className="crumbs sg-sk-miga">
+        <button className="lnk" onClick={onVolver}>Seguimiento</button>
+        <span aria-hidden="true">›</span><span className="pl-sk" aria-hidden="true" />
+        <span aria-hidden="true">›</span><span className="pl-sk" aria-hidden="true" />
+      </div>
+      <div aria-hidden="true">
+        <div className="pl-sk sg-sk-franja" />
+        <div className="pl-sk sg-sk-h1" />
+        <div className="pl-sk sg-sk-sub" />
+        <div className="sg-sk-pasos">
+          {[0, 1, 2, 3, 4].map((i) => <div key={i} className="sg-sk-paso"><span className="pl-sk c" /><span className="l"><span className="pl-sk" /><span className="pl-sk" /></span></div>)}
+        </div>
+        <div className="pl-sk sg-sk-h2" />
+        <div className="pl-sk sg-sk-tarjeta" />
+        <div className="pl-sk sg-sk-tarjeta" />
+        <div className="ed-grid"><div className="pl-sk sg-sk-enlace" /><div className="pl-sk sg-sk-enlace" /></div>
+      </div>
+    </div>
+  )
+}
+
 // Vista de la coordinación: en qué va cada curso, de todas las personas. Solo lectura y solo cifras.
 export default function Seguimiento({ onAbrir }) {
   const [filas, setFilas] = useState(null)
@@ -95,7 +159,7 @@ export default function Seguimiento({ onAbrir }) {
         <p className="lead">En qué etapa va cada curso de la facultad. Abra cualquier curso para revisarlo completo; es solo de consulta.</p>
       </Titulo>
       {error && <div className="msg bad" role="alert">{error}</div>}
-      {!filas && !error && <p className="help">Cargando…</p>}
+      {!filas && !error && <EsqueletoLista />}
       {filas && (
         <>
           <section className="sg2-resumen" aria-label="Resumen por etapa">
@@ -189,7 +253,7 @@ export function SeguimientoCurso({ propietario, id, tab, setTab, unidadSel, setU
     return { ...n, syllabus: { ...n.syllabus, documentos: n.syllabus.documentos || [] } }
   }, [c])
   if (error) return <div className="wrapx fade"><div className="crumbs"><button className="lnk" onClick={onVolver}>Seguimiento</button></div><div className="msg bad" role="alert">{error}</div></div>
-  if (!s) return <div className="wrapx fade"><p className="help">Cargando…</p></div>
+  if (!s) return <EsqueletoCurso onVolver={onVolver} />
   return (
     <Workspace key={propietario + id} s={s} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel}
       aviso={aviso} onCambio={() => {}} onVolver={onVolver} onEditar={() => {}} esAdmin={false}
