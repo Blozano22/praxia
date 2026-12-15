@@ -1,0 +1,52 @@
+/* Pestaña «Gráficas»: SVG inline. Texto siempre con tokens de texto (nunca el color de la serie); rejilla y ejes recesivos. */
+.ma .ma-graficas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.ma .ma-g-ancha{grid-column:1/-1;min-width:0}
+.ma .ma-graficas>*{min-width:0}
+@media (max-width:900px){.ma .ma-graficas{grid-template-columns:minmax(0,1fr)}}
+
+.ma .ma-fig{margin:0;padding:16px 18px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--ma-r);box-shadow:var(--ma-sombra);min-width:0}
+.ma .ma-fig-hd{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 14px;margin:0 0 10px}
+.ma .ma-fig-hd h3{margin:0;font-size:1rem;color:var(--nav)}
+.ma .ma-fig-hd p{margin:2px 0 0;font-size:.84rem;color:var(--muted)}
+.ma .ma-ver-tabla{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--nav);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.ma .ma-ver-tabla[aria-pressed="true"]{background:var(--tint)}
+.ma .ma-ver-tabla svg{width:16px;height:16px}
+
+.ma .ma-ley{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 8px;padding:0;list-style:none;font-size:.84rem;color:var(--ink)}
+.ma .ma-ley li{display:inline-flex;align-items:center;gap:7px}
+.ma .ma-ley i{flex:none;width:12px;height:12px;border-radius:3px}
+.ma .ma-ley b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+
+.ma .ma-fig-cuerpo{position:relative;min-width:0}
+.ma .ma-fig-cuerpo[hidden]{display:none}
+.ma .ma-fig-medida{width:100%;min-width:0}
+.ma .ma-svg{display:block;overflow:visible;max-width:none}
+.ma .ma-et{font-size:12px;fill:var(--ink)}
+.ma .ma-val{font-size:12px;font-weight:700;fill:var(--ink);font-variant-numeric:tabular-nums}
+.ma .ma-eje{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.ma .ma-grid{stroke:color-mix(in srgb,var(--nav) 10%,#fff);stroke-width:1}
+.ma .ma-base{stroke:color-mix(in srgb,var(--nav) 26%,#fff);stroke-width:1}
+.ma .ma-seg-t{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.ma .ma-hit{fill:transparent;outline:none;cursor:default}
+.ma .ma-hit:hover{fill:rgba(var(--sombra),.05)}
+.ma .ma-hit:focus-visible{fill:color-mix(in srgb,var(--brand) 8%,transparent);stroke:var(--brand);stroke-width:2}
+.ma .ma-fig-vacio{margin:8px 0;padding:14px;border:1.5px dashed var(--line2);border-radius:var(--ma-ri);font-size:.9rem;color:var(--muted)}
+
+.ma .ma-tip{position:absolute;z-index:8;max-width:240px;padding:8px 10px;border-radius:10px;background:var(--nav);color:#fff;font-size:.8rem;line-height:1.35;box-shadow:0 1px 2px rgba(var(--sombra),.3),0 8px 22px rgba(var(--sombra),.28);transform:translate(-50%,calc(-100% - 12px));pointer-events:none}
+.ma .ma-tip.abajo{transform:translate(-50%,18px)}
+.ma .ma-tip strong{display:block;margin-bottom:3px;font-weight:600;opacity:.9;overflow-wrap:anywhere}
+.ma .ma-tip-f{display:flex;align-items:center;gap:6px}
+.ma .ma-tip-f i{flex:none;width:12px;height:3px;border-radius:2px}
+.ma .ma-tip-f b{font-variant-numeric:tabular-nums}
+.ma .ma-tip-f span{opacity:.85}
+
+.ma .ma-tabla-eq{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--ma-ri)}
+.ma .ma-tabla-eq table{width:100%;border-collapse:collapse;font-size:.86rem}
+.ma .ma-tabla-eq th,.ma .ma-tabla-eq td{padding:9px 12px;text-align:left;border-top:1px solid var(--line);overflow-wrap:anywhere;color:var(--ink)}
+.ma .ma-tabla-eq thead th{position:sticky;top:0;background:color-mix(in srgb,var(--nav) 5%,#fff);border-top:0;font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.ma .ma-tabla-eq tbody th{font-weight:600;color:var(--nav)}
+.ma .ma-tabla-eq .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+@media (hover:hover){.ma .ma-ver-tabla:hover{background:var(--tint);border-color:color-mix(in srgb,var(--nav) 38%,#fff)}}
+@media (prefers-reduced-motion:no-preference){.ma .ma-ver-tabla:active{transform:scale(.98)}}
+@media (prefers-reduced-motion:reduce){.ma .ma-ver-tabla{transition:none}}

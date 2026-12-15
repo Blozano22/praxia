@@ -1,0 +1,79 @@
+/* Pestaña «Estructura»: acordeón por unidad, tarjetas por tema y filas con las columnas del Excel. */
+.ma .ma-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px}
+.ma .ma-buscar{position:relative;display:flex;align-items:center;flex:1 1 260px;min-width:0}
+.ma .ma-buscar>svg{position:absolute;left:14px;color:var(--muted);pointer-events:none}
+.ma .ma-buscar input{width:100%;min-height:44px;padding:0 14px 0 38px;border:1px solid var(--line2);border-radius:var(--ma-ri);background:#fff;color:var(--ink);font-size:.92rem;transition:border-color .15s ease-out,box-shadow .15s ease-out}
+.ma .ma-buscar input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 16%,#fff)}
+.ma .ma-check{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;font-size:.9rem;font-weight:600;color:var(--ink);cursor:pointer}
+.ma .ma-check input{width:20px;height:20px;margin:0;accent-color:var(--brand);cursor:pointer}
+.ma .ma-check b{font-variant-numeric:tabular-nums;color:var(--ma-ambar-txt)}
+.ma .ma-tools-btns{display:flex;gap:8px;margin-left:auto}
+@media (max-width:560px){.ma .ma-tools-btns{margin-left:0;width:100%}.ma .ma-tools-btns .btn{flex:1}}
+
+/* Unidad: banda plegable (no es tarjeta), el cuerpo se apoya en las tarjetas de sus temas */
+.ma .ma-unidad{margin:0 0 12px}
+.ma .ma-un-h{margin:0;font-size:1rem}
+.ma .ma-un-btn{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;min-height:56px;padding:10px 16px;text-align:left;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(var(--sombra),.05);color:var(--nav);font:inherit;cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,box-shadow .15s ease-out}
+.ma .ma-unidad.abierta .ma-un-btn{background:color-mix(in srgb,var(--nav) 4%,#fff);border-color:var(--line2)}
+.ma .ma-un-n{flex:none;display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:var(--nav);color:#fff;font-size:.74rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.ma .ma-un-nom{flex:1 1 200px;min-width:0;font-weight:700;font-size:1rem;line-height:1.3}
+.ma .ma-un-meta{font-size:.82rem;color:var(--muted);font-weight:600;white-space:nowrap}
+.ma .ma-un-btn .ma-chev{margin-left:0}
+.ma .ma-un-cuerpo{display:grid;gap:12px;padding:12px 0 6px}
+.ma .ma-un-cuerpo[hidden]{display:none}
+
+/* Tarjeta de tema / evaluación / presentación */
+.ma .ma-tema{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(var(--sombra),.05),0 4px 14px rgba(var(--sombra),.04);overflow:hidden}
+.ma .ma-tema-hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 16px}
+.ma .ma-tema-hd h4{flex:1 1 220px;min-width:0;margin:0;font-size:1rem;font-weight:700;color:var(--nav);line-height:1.3}
+.ma .ma-eyebrow{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ma .ma-eval{border-color:color-mix(in srgb,var(--brand) 30%,#fff)}
+.ma .ma-eval .ma-eyebrow{color:var(--brand)}
+.ma .ma-eval .ma-leyenda{margin:12px 16px 14px;min-height:36px;padding:4px 12px;font-size:.8rem;border-radius:10px;font-weight:500;color:var(--muted)}
+
+/* Tabla de filas (roles ARIA table/row/cell sobre grid) */
+.ma .ma-fila{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.4fr) minmax(76px,.7fr) minmax(0,1.9fr);border-top:1px solid var(--line)}
+.ma .ma-f-eval .ma-c:nth-child(2){grid-column:3}
+.ma .ma-cab{background:color-mix(in srgb,var(--nav) 5%,#fff)}
+.ma .ma-cab>div{padding:8px 12px;font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.ma .ma-sub-hd{padding:8px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--nav) 3%,#fff);font-size:.86rem;color:var(--ink)}
+.ma .ma-sub-hd b{color:var(--nav);margin-right:4px}
+.ma .ma-sub .ma-fila:first-of-type{border-top:1px solid var(--line)}
+.ma .ma-c{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;padding:10px 12px;font-size:.9rem;line-height:1.4;color:var(--ink);box-shadow:inset -1px 0 0 var(--line)}
+.ma .ma-c:last-child{box-shadow:none}
+.ma .ma-c-tit{padding-left:16px}
+.ma .ma-c.sin{color:var(--line2)}
+.ma .ma-c.pend{background:var(--ma-amarillo);box-shadow:inset -1px 0 0 var(--ma-amarillo-borde),inset 0 -1px 0 var(--ma-amarillo-borde)}
+.ma .ma-c.pend:last-child{box-shadow:inset 0 -1px 0 var(--ma-amarillo-borde)}
+.ma .ma-porcom{font-style:normal;font-size:.76rem;font-weight:600;letter-spacing:.01em;color:var(--ma-ambar-txt);opacity:.85}
+.ma .ma-titulo{font-weight:600;min-width:0}
+.ma .ma-clase{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:.64rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:color-mix(in srgb,var(--nav) 8%,#fff);color:var(--nav)}
+.ma .ma-clase-actividad{background:#d9f3e8;color:var(--ma-ok-txt)}
+.ma .ma-clase-entregable{background:var(--lime);color:var(--nav)}
+.ma .ma-clase-intro,.ma .ma-clase-banner,.ma .ma-clase-presentacion{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line2)}
+.ma .ma-codigo{padding:1px 6px;border-radius:6px;background:var(--tint);font:600 .76rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
+.ma .ma-tipo{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.ma .ma-tipo i{flex:none;width:10px;height:10px;border-radius:50%}
+.ma .ma-fmt{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--tint);font-weight:600;font-size:.84rem;color:var(--ink)}
+.ma .ma-enlace{display:inline-flex;align-items:center;gap:6px;padding:4px 0;min-width:0;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--brand) 40%,transparent);transition:color .15s ease-out,text-decoration-color .15s ease-out}
+.ma .ma-enlace span{min-width:0;overflow-wrap:anywhere}
+.ma .ma-sin-filas{margin:0;padding:12px 16px;color:var(--muted);font-size:.88rem}
+
+@media (hover:hover){
+  .ma .ma-un-btn:hover{background:color-mix(in srgb,var(--nav) 5%,#fff);border-color:var(--line2)}
+  .ma .ma-un-btn:hover .ma-chev{color:var(--nav)}
+  .ma .ma-f-recurso:hover .ma-c:not(.pend),.ma .ma-f-actividad:hover .ma-c:not(.pend),.ma .ma-f-entregable:hover .ma-c:not(.pend){background:color-mix(in srgb,var(--nav) 3%,#fff)}
+  .ma .ma-enlace:hover{color:var(--nav);text-decoration-color:currentColor}
+}
+@media (prefers-reduced-motion:reduce){.ma .ma-un-btn,.ma .ma-buscar input,.ma .ma-enlace{transition:none}}
+
+/* Móvil: cada fila pasa a bloque apilado con la etiqueta de su columna */
+@media (max-width:720px){
+  .ma .ma-cab{display:none}
+  .ma .ma-fila{display:block;padding:10px 16px 12px}
+  .ma .ma-c,.ma .ma-c:last-child,.ma .ma-c-tit{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;box-shadow:none}
+  .ma .ma-c.sin{display:none}
+  .ma .ma-c:not(.ma-c-tit)::before{content:attr(data-et);flex:0 0 100%;font-size:.64rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .ma .ma-c.pend,.ma .ma-c.pend:last-child{padding:6px 10px;margin:4px 0;border-radius:8px;box-shadow:inset 0 0 0 1px var(--ma-amarillo-borde)}
+  .ma .ma-sub-hd{padding:8px 16px}
+}
