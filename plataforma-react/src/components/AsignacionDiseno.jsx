@@ -10,13 +10,11 @@ const FILTROS = [['todos', 'Todos'], ['sin', 'Sin asignar'], ['asignados', 'Asig
 const coincide = (f, filtro) => filtro === 'todos' || (filtro === 'sin' && f.estado === 'en_diseno') || (filtro === 'asignados' && f.estado === 'asignado') || (filtro === 'revision' && f.estado === 'en_revision_docente')
 const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
 const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
-const DRIVE_TXT = { sin_configurar: 'Compartir a mano' }
 const RAYO = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
 
 const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
-const driveTxt = (d) => DRIVE_TXT[d.drive_compartido] || 'Drive: ' + d.drive_compartido
 const MAX_CHIPS = 4
 
 // Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
@@ -93,10 +91,8 @@ export default function AsignacionDiseno() {
   const [elegido, setElegido] = useState({}) // clave del curso → ids marcados (sin clave: los actuales)
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
-  const [avisos, setAvisos] = useState([]) // resultados de Drive por revisar: { clave, curso, nombre, drive, carpeta }
   const [abierto, setAbierto] = useState(null) // clave del curso con el panel de diseñadores abierto
   const botones = useRef({})
-  const [quitar, setQuitar] = useState([]) // accesos de Drive que hay que quitar a mano: { clave, curso, personas }
 
   const cargar = () => Promise.all([api('GET', '/diseno/bandeja'), api('GET', '/diseno/disenadores')])
     .then(([b, d]) => { setFilas(b); setDisenadores(d) })
@@ -115,22 +111,13 @@ export default function AsignacionDiseno() {
   const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro)), [filas, filtro])
   const sinAsignar = (filas || []).filter((f) => f.estado === 'en_diseno' && (f.disenadores || []).length === 0).length
 
-  const registrarAviso = (f, r) => {
-    const lista = r.disenadores || (r.disenador ? [{ ...r.disenador, drive_compartido: r.drive_compartido }] : [])
-    const nuevos = lista.filter((d) => d.drive_compartido && d.drive_compartido !== 'ok')
-      .map((d) => ({ clave: clave(f) + '/' + d.id, curso: f.curso || f.proyecto_id, nombre: d.nombre, drive: d.drive_compartido, carpeta: r.carpeta || f.carpeta }))
-    setAvisos((a) => [...a.filter((x) => !x.clave.startsWith(clave(f) + '/')), ...nuevos])
-    const q = r.drive_quitar_a_mano || []
-    setQuitar((x) => [...x.filter((y) => y.clave !== clave(f)), ...(q.length ? [{ clave: clave(f), curso: f.curso || f.proyecto_id, personas: q }] : [])])
-  }
   const asignar = async (f, rapido) => {
     const ids = marcados(f)
     if (!rapido && ids.length === 0) return
     setOcupado(clave(f) + (rapido ? '/r' : '')); setError('')
     try {
-      const r = rapido ? await api('POST', '/diseno/asignar-rapido', { propietarioId: f.propietario_id, proyectoId: f.proyecto_id })
+      rapido ? await api('POST', '/diseno/asignar-rapido', { propietarioId: f.propietario_id, proyectoId: f.proyecto_id })
         : await api('POST', '/diseno/asignar', { propietarioId: f.propietario_id, proyectoId: f.proyecto_id, disenadorIds: ids })
-      registrarAviso(f, r)
       setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo asignar.') }
@@ -140,7 +127,6 @@ export default function AsignacionDiseno() {
     setOcupado('todos'); setError('')
     try {
       const r = await api('POST', '/diseno/asignar-rapido-todos', {})
-      setAvisos((a) => [...a, ...r.hechos.filter((h) => h.drive_compartido !== 'ok').map((h) => ({ clave: 'h/' + h.proyecto_id, curso: h.proyecto_id, drive: h.drive_compartido, carpeta: h.carpeta }))])
       if (r.fallos.length) setError(r.fallos.length + ' no se pudieron asignar: ' + r.fallos[0].error)
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo asignar.') }
@@ -154,19 +140,6 @@ export default function AsignacionDiseno() {
         <p className="lead">Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.</p>
       </Titulo>
       {error && <div className="msg err" role="alert">{error}</div>}
-      {quitar.map((q) => (
-        <div className="db2-aviso asd-quitar" key={q.clave} role="status">
-          <span><b>Quita a mano el acceso a la carpeta de Drive</b> de «{q.curso}» de: {q.personas.map((p) => p.nombre + (p.correo ? ' (' + p.correo + ')' : '')).join(', ')}.</span>
-          <button className="btn sm sec" onClick={() => setQuitar((x) => x.filter((y) => y !== q))}>Entendido</button>
-        </div>
-      ))}
-      {avisos.map((a) => (
-        <div className="db2-aviso" key={a.clave} role="status">
-          <span><b>Comparta la carpeta manualmente</b> con {a.nombre || 'el diseñador'} de «{a.curso}»{a.drive && a.drive !== 'sin_configurar' ? ' (' + a.drive + ')' : ''}.{' '}
-            {a.carpeta ? <a href={a.carpeta} target="_blank" rel="noreferrer">Abrir la carpeta del curso</a> : 'El curso no tiene carpeta de Drive registrada.'}</span>
-          <button className="btn sm sec" onClick={() => setAvisos((x) => x.filter((y) => y !== a))}>Entendido</button>
-        </div>
-      ))}
       {filas && (
         <div className="asd-resumen">
           <div className="asd-cifra warn"><b>{sinAsignar}</b> sin asignar</div>
@@ -215,13 +188,10 @@ export default function AsignacionDiseno() {
                     {ids.length === 0 && <span className="asd-sin">Sin diseñadores</span>}
                     {(ids.length > MAX_CHIPS ? ids.slice(0, 3) : ids).map((id) => {
                       const d = conocidos.find((x) => x.id === id) || { id, nombre: id }
-                      const dr = ya.find((x) => x.id === id)
-                      const aviso = dr && dr.drive_compartido && dr.drive_compartido !== 'ok'
                       return (
                         <span className="asd-chip" key={id}>
                           <span className="asd-av" aria-hidden="true">{iniciales(d.nombre)}</span>
                           <span className="asd-chip-nom">{d.nombre}{!disenadores.some((x) => x.id === id) && ' (inactivo)'}</span>
-                          {aviso && <span className="asd-drive" title={driveTxt(dr)} role="img" aria-label={driveTxt(dr)} />}
                           <button type="button" className="asd-x" aria-label={'Quitar a ' + d.nombre} disabled={!!ocupado} onClick={() => alternar(f, id)}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                           </button>

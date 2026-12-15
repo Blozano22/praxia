@@ -28,7 +28,6 @@
 .asd-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:2px 4px 2px 3px;border:1px solid var(--line);border-radius:99px;background:color-mix(in srgb,var(--nav) 4%,#fff);font-size:.84rem;font-weight:600;color:var(--ink)}
 .asd-chip-nom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
 .asd-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--nav) 10%,#fff);color:var(--nav);font-weight:700;font-size:.66rem}
-.asd-drive{flex:none;width:8px;height:8px;border-radius:50%;background:#c58a0a;box-shadow:0 0 0 2px #fff4d6}
 .asd-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
 .asd-x:hover:not(:disabled){background:#fbe3e0;color:#9a2a1f}
 .asd-x:disabled{opacity:.5;cursor:not-allowed}
