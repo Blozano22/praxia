@@ -546,3 +546,45 @@ test('el .xlsx generado tiene todas sus partes XML bien formadas y los contadore
   const cuenta = (sec, hijo) => { const s = new RegExp(`<${sec} count="(\\d+)">([\\s\\S]*?)</${sec}>`).exec(st); return [Number(s[1]), (s[2].match(new RegExp(`<${hijo}[\\s>/]`, 'g')) || []).length] }
   for (const [sec, hijo] of [['fills', 'fill'], ['cellXfs', 'xf'], ['fonts', 'font'], ['borders', 'border']]) { const [declarado, real] = cuenta(sec, hijo); assert.equal(declarado, real, sec) }
 })
+
+// ---------------- lista de syllabus elegibles (mismos filtros que el Excel de bibliografía) ----------------
+test('syllabus: ver todos lista lo de varios usuarios; sin permiso solo lo propio; filtros, unicidad, versiones y clave', async () => {
+  const db = await import('../src/db.js'); const { hashClave } = await import('../src/seguridad.js'); const { Q } = await import('../src/consultas.js')
+  await pool.query(Q.usuarioCrear, ['Coord', 'coord@u.co', await hashClave(CLAVE), ['coordinador']])
+  const sinGuion = { ...datos(), guionesUnidad: {} }
+  await crear('ana@u.co', { ...datos(), id: 'l-a1', curso: 'Lista Alfa' })
+  await crear('ana@u.co', { ...datos(), id: 'l-a2', curso: 'Lista Alfa' })            // mismo documento que l-a1
+  await crear('ana@u.co', { ...sinGuion, id: 'l-sg', curso: 'Lista Sin Guiones' })
+  await crear('ana@u.co', { ...datos(), id: 'l-sn', curso: '  ' })
+  await crear('beto@u.co', { ...datos(), id: 'l-b1', curso: 'Lista Alfa', secreto: 'DATO-CRUDO-XYZ' })   // mismo nombre, otro documento
+  const coord = await entrar('coord@u.co'), ana = await entrar('ana@u.co')
+  const claveDe = async (f, id) => { const j = await (await f('/matriz-aula/syllabus')).json(); return (j.items.find((i) => i.clave.endsWith('~' + id)) || {}).clave }
+  const ida = (await (await ana('/matriz-aula/syllabus')).json()).items.find((i) => i.clave.endsWith('~l-a1')).clave.split('~')[0]
+  await db.conUsuario({ id: ida, permisos: new Set() }, async (c) => {
+    for (const id of ['l-a1', 'l-a2']) await c.query(Q.enlaceInsertar, [ida, id, 'syllabus', null, 'Syllabus', 'https://docs.google.com/document/d/mismo'])
+  })
+  const lista = async (f) => { const r = await f('/matriz-aula/syllabus'); assert.equal(r.status, 200); const t = await r.text(); return { t, ...JSON.parse(t) } }
+  const todos = await lista(coord)
+  assert.equal(todos.todos, true)
+  assert.deepEqual(todos.items.filter((i) => i.nombre.startsWith('Lista ')).map((i) => [i.nombre, i.version]), [['Lista Alfa', 1], ['Lista Alfa (versión 2)', 2], ['Lista Alfa (versión 3)', 3], ['Lista Sin Guiones', 1]]) // solo sin nombre queda fuera; nada se agrupa
+  const mios = todos.items.filter((i) => /^Lista Alfa/.test(i.nombre))
+  assert.deepEqual(mios.map((i) => i.responsable).sort(), ['Ana', 'Ana', 'Beto'])
+  for (const i of mios) { assert.match(i.clave, /^[A-Za-z0-9_~-]{1,140}$/); assert.equal(i.guiones, 1); assert.equal(i.unidades, 2); assert.deepEqual(Object.keys(i).sort(), ['clave', 'guiones', 'nombre', 'programa', 'responsable', 'unidades', 'version']) }
+  assert.ok(!todos.t.includes('@u.co') && !todos.t.includes('DATO-CRUDO-XYZ'))
+  const propias = await lista(ana)
+  assert.equal(propias.todos, false)
+  assert.deepEqual(propias.items.filter((i) => i.nombre.startsWith('Lista ')).map((i) => [i.nombre, i.responsable]), [['Lista Alfa', 'Ana'], ['Lista Alfa (versión 2)', 'Ana'], ['Lista Sin Guiones', 'Ana']])
+  assert.equal((await fetch(base + '/api/matriz-aula/syllabus')).status, 401)
+  // lectura de proyecto ajeno: con permiso 200 (correo de E3 = el de quien descarga), sin permiso 404, clave mal formada 400
+  const kb = await claveDe(coord, 'l-b1'), beto = await entrar('beto@u.co')
+  for (const f of ['resumen', 'estructura']) {
+    assert.equal((await coord('/matriz-aula/proyectos/' + kb + '/' + f)).status, 200)
+    assert.equal((await ana('/matriz-aula/proyectos/' + kb + '/' + f)).status, 404)
+  }
+  const d = await coord('/matriz-aula/proyectos/' + kb + '/descargar'); assert.equal(d.status, 200)
+  assert.equal((await leerCeldas(Buffer.from(await d.arrayBuffer()))).find((c) => c.ref === 'E3').valor, 'coord@u.co')
+  assert.equal((await beto('/matriz-aula/proyectos/' + kb + '/resumen')).status, 200) // su propia clave
+  assert.equal((await ana('/matriz-aula/proyectos/' + ida + '~l-a1/resumen')).status, 200)
+  assert.equal((await coord('/matriz-aula/proyectos/' + ida + '~no-existe/resumen')).status, 404)
+  for (const raro of ['x~y', encodeURIComponent("x'~y"), 'a'.repeat(141)]) assert.equal((await coord('/matriz-aula/proyectos/' + raro + '/resumen')).status, 400)
+})

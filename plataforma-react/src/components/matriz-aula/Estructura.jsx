@@ -1,21 +1,7 @@
 import { useMemo, useState } from 'react'
-import Fila, { CabTabla } from './Fila.jsx'
 import { Tema, Evaluacion, CabeceraUnidad, InsigniaPend } from './Tema.jsx'
 import { IcoBuscar, IcoChevron } from './iconos.jsx'
 import { celdasUnidad, filtrar, lista, norm, txt } from './util.js'
-
-function PresentacionCurso({ items }) {
-  if (!items.length) return null
-  return (
-    <article className="ma-tema" aria-label="Presentación del curso">
-      <header className="ma-tema-hd"><span className="ma-eyebrow">Presentación del curso</span><InsigniaPend n={items.filter((p) => p.pendiente).length} /></header>
-      <div role="table" aria-label="Presentación del curso" className="ma-tabla">
-        <CabTabla />
-        {items.map((p, i) => <Fila key={i} clase="presentacion" titulo={p.nombre} archivo={p.archivo} pendiente={p.pendiente} />)}
-      </div>
-    </article>
-  )
-}
 
 function Unidad({ u, abierta, alternar }) {
   const id = 'ma-u-' + u._i
@@ -54,7 +40,6 @@ export default function Estructura({ est, pendTotal }) {
   const cambiarSolo = (v) => { setSolo(v); if (v) abrirTodas() }
   const alternar = (i) => setAbiertas((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n })
   const t = norm(q).trim()
-  const curso = lista(est.presentacionCurso).filter((p) => (!solo || p.pendiente) && (!t || norm(txt(p.nombre) + ' ' + txt(p.archivo) + ' presentacion del curso').includes(t)))
 
   return (
     <div className="ma-estr">
@@ -75,9 +60,8 @@ export default function Estructura({ est, pendTotal }) {
       </div>
       <p className="ma-vh" role="status" aria-live="polite">{filtrando ? vistas.length + ' unidades con coincidencias' : ''}</p>
 
-      <PresentacionCurso items={curso} />
       {vistas.map((u) => <Unidad key={u._i} u={u} abierta={abiertas.has(u._i)} alternar={() => alternar(u._i)} />)}
-      {filtrando && vistas.length === 0 && curso.length === 0 && (
+      {filtrando && vistas.length === 0 && (
         <div className="ma-vacio ma-sin-res"><div><h3>Sin coincidencias</h3><p>Ninguna fila coincide con la búsqueda{solo ? ' entre las celdas por completar' : ''}. Pruebe con otra palabra o quite el filtro.</p></div></div>
       )}
       {!filtrando && todas.length === 0 && <div className="ma-vacio ma-sin-res"><div><h3>La estructura no tiene unidades</h3><p>El syllabus todavía no tiene unidades para mostrar.</p></div></div>}

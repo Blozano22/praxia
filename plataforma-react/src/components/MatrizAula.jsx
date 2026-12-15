@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, RUTA_API } from '../lib/api.js'
-import Titulo from './Titulo.jsx'
-import { Kpis, KpisEsqueleto } from './matriz-aula/Kpis.jsx'
+import Hero from './matriz-aula/Hero.jsx'
+import { Tablero, TableroEsqueleto } from './matriz-aula/Tablero.jsx'
 import Estructura from './matriz-aula/Estructura.jsx'
 import Graficas from './matriz-aula/Graficas.jsx'
 import PorCompletar from './matriz-aula/PorCompletar.jsx'
@@ -9,6 +9,7 @@ import { IcoOk, IcoAlerta, IcoDescarga, IcoTabla, IcoCandado, IcoLista, IcoGrafi
 import { CtxColores, mapaColores } from './matriz-aula/paleta.js'
 import { aviso, reintentable, estadisticasDe, num, txt } from './matriz-aula/util.js'
 import './matriz-aula.css'
+import './matriz-aula/tablero.css'
 import './matriz-aula/estructura.css'
 import './matriz-aula/graficas.css'
 
@@ -16,11 +17,14 @@ const TABS = [['estructura', 'Estructura', IcoTabla], ['graficas', 'Gráficas', 
 const ruta = (id, fin) => '/matriz-aula/proyectos/' + encodeURIComponent(id) + '/' + fin
 const falla = (e) => ({ estado: e?.estado, texto: e?.estado ? aviso(e.estado) : (e?.message || aviso(0)), otra: reintentable(e?.estado) })
 
+const CLAVE_USO = 'ma-ultimo-syllabus'
+const leerUltimo = () => { try { return sessionStorage.getItem(CLAVE_USO) || '' } catch { return '' } }
+const guardarUltimo = (v) => { try { sessionStorage.setItem(CLAVE_USO, v) } catch { /* sin almacenamiento */ } }
+
 function Esqueleto() {
   return (
     <div className="ma-esq-todo" aria-hidden="true">
-      <div className="ma-ident ma-esq"><i style={{ width: 160, height: 14 }} /><i style={{ width: 120, height: 14 }} /><i style={{ width: 90, height: 14 }} /></div>
-      <KpisEsqueleto />
+      <TableroEsqueleto />
       <div className="ma-esq ma-esq-tabs"><i /><i /><i /></div>
       {[0, 1, 2].map((i) => <div key={i} className="ma-esq ma-esq-un"><i style={{ width: 70 }} /><i style={{ width: '40%' }} /></div>)}
     </div>
@@ -39,7 +43,29 @@ export default function MatrizAula({ lista }) {
   const [intento, setIntento] = useState(0)
   const [tab, setTab] = useState('estructura')
   const refTabs = useRef([])
-  const sel = lista.find((p) => p.id === id)
+  const [cat, setCat] = useState({ estado: 'cargando', items: [], todos: true, error: '' })
+  const [intentoCat, setIntentoCat] = useState(0)
+  const respaldo = useMemo(() => (lista || []).map((p) => ({ clave: p.id, nombre: p.curso, programa: p.programa || '', responsable: '', guiones: null, unidades: null })), [lista])
+  const usaRespaldo = cat.estado === 'error'
+  const items = usaRespaldo ? respaldo : cat.items
+  const sel = items.find((p) => p.clave === id)
+
+  useEffect(() => {
+    const ac = new AbortController()
+    setCat((c) => ({ ...c, estado: 'cargando', error: '' }))
+    api('GET', '/matriz-aula/syllabus').then((d) => {
+      if (ac.signal.aborted) return
+      const its = (Array.isArray(d?.items) ? d.items : []).filter((x) => x && x.clave)
+      setCat({ estado: 'ok', items: its, todos: d?.todos !== false, error: '' })
+      const u = leerUltimo()
+      if (u && its.some((x) => x.clave === u)) setId((a) => a || u)
+    }).catch((e) => {
+      if (ac.signal.aborted) return
+      setCat({ estado: 'error', items: [], todos: false, error: 'No se pudo cargar la lista completa de syllabus. ' + (e?.estado ? aviso(e.estado) : (e?.message || aviso(0))) + ' Se muestran solo los propios.' })
+    })
+    return () => ac.abort()
+  }, [intentoCat])
+  const elegir = (clave) => { setId(clave); guardarUltimo(clave) }
 
   useEffect(() => {
     setRes(null); setEst(null); setError(null); setParcial(''); setHecho(''); setCargando(false)
@@ -66,7 +92,7 @@ export default function MatrizAula({ lista }) {
       if (!r.ok) { const d = await r.json().catch(() => null); const e = new Error((d && d.error) || aviso(r.status)); e.estado = r.status; throw e }
       const cd = r.headers.get('content-disposition') || ''
       const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd)
-      let nombre = 'Arquitectura del aula - ' + (sel?.curso || 'curso') + '.xlsx'
+      let nombre = 'Arquitectura del aula - ' + (sel?.nombre || 'curso') + '.xlsx'
       if (m) { try { nombre = decodeURIComponent(m[1]) } catch { nombre = m[1] } }
       const url = URL.createObjectURL(await r.blob())
       const a = Object.assign(document.createElement('a'), { href: url, download: nombre })
@@ -83,12 +109,18 @@ export default function MatrizAula({ lista }) {
   const amarillas = num(res?.conteo?.amarillas)
   const pendTotal = comp ? comp.porCompletar : Array.isArray(res?.pendientes) ? res.pendientes.length : 0
   const hayDatos = !!(res || est)
-  const asignatura = txt(est?.asignatura) || txt(est?.nombre) || txt(res?.nombre) || txt(sel?.curso)
+  const asignatura = txt(est?.asignatura) || txt(est?.nombre) || txt(res?.nombre) || txt(sel?.nombre)
   const programa = txt(est?.programa) || txt(sel?.programa)
   const nivel = txt(est?.nivel)
   const estado = cargando ? 'Leyendo el syllabus…' : bajando ? 'Generando la matriz…' : hecho ? 'Descargada: ' + hecho : ''
   const listo = !!hecho && !cargando && !bajando
 
+  const irA = (k) => {
+    setTab(k)
+    const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => document.getElementById('ma-detalle')?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' }))
+  }
+  const puedeBajar = !!id && hayDatos
   const teclas = (e) => {
     const i = TABS.findIndex(([k]) => k === tab)
     const j = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1
@@ -101,23 +133,10 @@ export default function MatrizAula({ lista }) {
 
   return (
     <div className="wrapx fade ma">
-      <Titulo icono="seguimiento" className="ma-tit">
-        <h2>Matriz del aula</h2>
-        <p>La arquitectura de su curso, tal como saldrá en el Excel «Arquitectura del aula».</p>
-      </Titulo>
-
-      <div className="ma-barra">
-        <label className="ma-campo">
-          <span>Syllabus</span>
-          <select value={id} disabled={bajando} onChange={(e) => setId(e.target.value)}>
-            <option value="">Seleccione un syllabus…</option>
-            {lista.map((p) => <option key={p.id} value={p.id}>{p.curso}{p.programa ? ' · ' + p.programa : ''}</option>)}
-          </select>
-        </label>
-        <button type="button" className="btn ma-bajar" onClick={descargar} disabled={!id || bajando || !hayDatos} aria-busy={bajando}>
-          {bajando ? <><span className="bib-spin bib-spin-s" aria-hidden="true" /> Generando…</> : <><IcoDescarga /> Descargar matriz</>}
-        </button>
-      </div>
+      <Hero
+        curso={asignatura} programa={programa} nivel={nivel} onDescargar={descargar} bajando={bajando} puedeBajar={puedeBajar}
+        selector={{ items, valor: id, onElegir: elegir, cargando: cat.estado === 'cargando', error: cat.error, onReintentar: () => setIntentoCat((n) => n + 1), deshabilitado: bajando, todos: cat.todos, respaldo: usaRespaldo }}
+      />
 
       <div className="ma-estado" aria-live="polite">
         {estado && <p className={listo ? 'ma-hecho' : 'ma-leyendo'}>{listo ? <IcoOk /> : <span className="bib-spin bib-spin-s" aria-hidden="true" />}{estado}</p>}
@@ -152,16 +171,10 @@ export default function MatrizAula({ lista }) {
             </div>
           )}
 
-          {(asignatura || programa || nivel) && (
-            <dl className="ma-ident">
-              {asignatura && <div><dt>Asignatura</dt><dd>{asignatura}</dd></div>}
-              {programa && <div><dt>Programa</dt><dd>{programa}</dd></div>}
-              {nivel && <div><dt>Nivel</dt><dd>{nivel}</dd></div>}
-            </dl>
-          )}
+          <Tablero est={est} stats={stats} res={res} totales={totales} comp={comp} pendTotal={pendTotal} onTab={irA} onDescargar={descargar} bajando={bajando} puedeBajar={puedeBajar} />
 
-          <Kpis totales={totales} comp={comp} />
-
+          <section id="ma-detalle" className="ma-detalle" aria-labelledby="ma-det-t">
+            <h3 id="ma-det-t" className="ma-det-t">Detalle de la matriz</h3>
           <div className="ma-tabs" role="tablist" aria-label="Secciones de la matriz" onKeyDown={teclas}>
             {TABS.map(([k, t, Ico], i) => (
               <button key={k} type="button" role="tab" id={'ma-tab-' + k} aria-selected={tab === k} aria-controls={'ma-pan-' + k} tabIndex={tab === k ? 0 : -1}
@@ -176,6 +189,7 @@ export default function MatrizAula({ lista }) {
             {tab === 'graficas' && (stats ? <Graficas stats={stats} colorDe={colorDe} /> : sinEstructura)}
             {tab === 'completar' && <PorCompletar res={res} amarillas={amarillas} porUnidad={stats?.porUnidad || []} />}
           </div>
+          </section>
         </>
       )}
     </div>

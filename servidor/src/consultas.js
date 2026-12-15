@@ -204,6 +204,9 @@ export const Q = Object.freeze({
   // ---- pipeline: avisos de n8n guardados ligados al curso (sin sesión: la persona sale de pipeline_origen)
   pipeCarpetaDeProyecto: `SELECT datos->>'carpetaUrl' AS carpeta FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
+  // Matriz del aula: complementa a bibInformeProyectos (fecha y nº de unidades del syllabus) para armar la lista de syllabus elegibles.
+  matrizProyectosExtra: `SELECT propietario_id, id, actualizado,
+    (CASE WHEN jsonb_typeof(datos->'syllabus'->'documentos') = 'array' THEN jsonb_array_length(datos->'syllabus'->'documentos') ELSE 0 END)::int AS unidades FROM proyectos`,
   // ---- etapa «Evaluaciones» (bancos de evaluación por unidad generados por n8n). Un pedido «generando» de más de 2 horas se da por vencido.
   evalListar: `
     SELECT unidad, trabajo_id, estado, evaluaciones, documentos, carpeta_url, error, pedido_en, actualizado_en,

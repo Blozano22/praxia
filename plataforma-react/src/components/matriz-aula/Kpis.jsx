@@ -1,7 +1,10 @@
-import { IcoOk, IcoAlerta } from './iconos.jsx'
+import { IcoOk, IcoAlerta, IcoUnidad, IcoTema, IcoSubtema, IcoRecurso, IcoActividad, IcoEntregable, IcoEvaluacion } from './iconos.jsx'
 
-const KPIS = [['unidades', 'Unidades'], ['temas', 'Temas'], ['subtemas', 'Subtemas'], ['recursos', 'Recursos'], ['actividades', 'Actividades'], ['entregables', 'Entregables'], ['evaluaciones', 'Evaluaciones']]
-const fmt = (n) => (n == null ? '—' : new Intl.NumberFormat('es-CO').format(n))
+const KPIS = [
+  ['unidades', 'Unidades', IcoUnidad, 'nav'], ['temas', 'Temas', IcoTema, 'verde'], ['subtemas', 'Subtemas', IcoSubtema, 'rosa'], ['recursos', 'Recursos', IcoRecurso, 'azul'],
+  ['actividades', 'Actividades', IcoActividad, 'naranja'], ['entregables', 'Entregables', IcoEntregable, 'agua'], ['evaluaciones', 'Evaluaciones', IcoEvaluacion, 'ambar']
+]
+export const fmt = (n) => (n == null ? '—' : new Intl.NumberFormat('es-CO').format(n))
 
 // Anillo de completitud: verde = llenas, ámbar = por completar. El % va al centro y el estado también en texto con icono.
 export function Anillo({ llenas, porCompletar }) {
@@ -27,19 +30,20 @@ export function Anillo({ llenas, porCompletar }) {
 
 export function Kpis({ totales, comp }) {
   return (
-    <section className="ma-kpis" aria-label="Resumen de la matriz">
-      {KPIS.map(([k, t]) => <div key={k} className="ma-k"><b>{fmt(totales?.[k] ?? null)}</b><span>{t}</span></div>)}
-      <div className="ma-k ma-k-anillo">
+    <>
+      {KPIS.map(([k, t, Ico, tono]) => {
+        return (
+          <div key={k} className={'ma-card ma-k ma-c3 ma-t-' + tono}>
+            <div className="ma-k-top"><span className="ma-ico"><Ico /></span></div>
+            <b className="ma-k-n">{fmt(totales?.[k] ?? null)}</b>
+            <span className="ma-k-l">{t}</span>
+          </div>
+        )
+      })}
+      <div className="ma-card ma-k ma-k-anillo ma-c3 ma-t-verde">
+        <span className="ma-k-l">Completitud de la matriz</span>
         {comp ? <Anillo llenas={comp.llenas} porCompletar={comp.porCompletar} /> : <span className="ma-k-nd">Completitud no disponible</span>}
       </div>
-    </section>
-  )
-}
-
-export function KpisEsqueleto() {
-  return (
-    <div className="ma-kpis ma-esq" aria-hidden="true">
-      {[...Array(8)].map((_, i) => <div key={i} className={'ma-k' + (i === 7 ? ' ma-k-anillo' : '')}><i /><i /></div>)}
-    </div>
+    </>
   )
 }
