@@ -222,7 +222,7 @@ Rutas de Praxia (sesión y permiso `proyectos.crear`): `POST /api/proyectos/:id/
 
 ### Vista global (coordinación)
 
-`GET /api/pipeline/resumen` (permiso `proyectos.ver_todos`) y el menú «Pipeline H5P»: una fila por curso de todas las personas (matrices listas o con error, recursos generados, en curso, sin respuesta, última actividad), el conteo de avisos de las últimas 24 h y los avisos huérfanos o rechazados para revisión. Solo lectura.
+`GET /api/pipeline/resumen` (permiso `proyectos.ver_todos`; el menú «Pipeline H5P» que lo mostraba se quitó en dic-2026 y hoy ninguna pantalla lo usa): una fila por curso de todas las personas (matrices listas o con error, recursos generados, en curso, sin respuesta, última actividad), el conteo de avisos de las últimas 24 h y los avisos huérfanos o rechazados para revisión. Solo lectura.
 
 ### Tope de tamaño del paquete
 

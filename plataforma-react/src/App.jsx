@@ -14,7 +14,6 @@ import MisCursosDiseno from './components/MisCursosDiseno.jsx'
 import Seguimiento, { SeguimientoCurso } from './components/Seguimiento.jsx'
 import PlanEstudio from './components/PlanEstudio.jsx'
 import Usuarios from './components/Usuarios.jsx'
-import PipelineGlobal from './components/PipelineGlobal.jsx'
 import CursoPiloto from './components/CursoPiloto.jsx'
 import PlantillasImagenes from './components/PlantillasImagenes.jsx'
 import GenerarRubrica from './components/GenerarRubrica.jsx'
@@ -74,7 +73,7 @@ export default function App() {
   const [restaurado, setRestaurado] = useState(false)
 
   // La pantalla en que está se guarda en la dirección (#/...): al actualizar la página se queda donde estaba.
-  //   #/dashboard · #/nuevo · #/seguimiento · #/pipeline · #/curso-piloto · #/plantillas · #/bibliografia · #/usuarios
+  //   #/dashboard · #/nuevo · #/seguimiento · #/curso-piloto · #/plantillas · #/bibliografia · #/usuarios
   //   #/syllabus/<id>/<paso>[/<unidad>] · #/editor/<id>/<recurso>
   useEffect(() => {
     if (!yo || !cargado || restaurado) return
@@ -100,7 +99,6 @@ export default function App() {
     else if (p[0] === 'mis-cursos-diseno' && yo.roles.includes('disenador')) setVista('mis-cursos-diseno')
     else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
-    else if (p[0] === 'pipeline' && perm('proyectos.ver_todos')) setVista('pipeline')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
     else if (p[0] === 'bibliografia' && (perm('usuarios.gestionar') || perm('bibliografia.ver_todas'))) setVista('bibliografia')
     else if (p[0] === 'usuarios' && perm('usuarios.gestionar')) setVista('usuarios')
@@ -132,7 +130,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', pipeline: 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos','curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : 'dashboard')))))
   }, [yo, vista])
 
@@ -309,7 +307,6 @@ export default function App() {
         {esDisenador && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
         {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
-        {veTodos && <ItemMenu on={vista === 'pipeline'} icono="M4 6h16M4 12h10M4 18h6M18 14l3 3-3 3" texto="Pipeline H5P" onClick={() => ir('pipeline')} />}
         {veBibliografia && <ItemMenu on={vista === 'bibliografia'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z" texto="Bibliografía" onClick={() => ir('bibliografia')} />}
         {verPlantillas && <ItemMenu on={vista === 'plantillas'} icono="M8 7l-5 5 5 5M16 7l5 5-5 5" texto="Plantillas HTML" onClick={() => ir('plantillas')} />}
         {verImagenes && <ItemMenu on={vista === 'plantillas-imagenes'} icono="M4 5h16v14H4V5zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM4 17l5-5 4 4 3-3 4 4" texto="Plantillas con imágenes" onClick={() => ir('plantillas-imagenes')} />}
@@ -335,7 +332,6 @@ export default function App() {
         <SeguimientoCurso propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />
       )}
       {vista === 'plan-estudio' && veTodos && <PlanEstudio />}
-      {vista === 'pipeline' && veTodos && <PipelineGlobal />}
       {vista === 'curso-piloto' && yo.permisos.includes('proyectos.crear') && <CursoPiloto onInicio={() => ir('dashboard')} onMontar={crearManual} />}
       {vista === 'dashboard' && cargado && pendientesLocales.length > 0 && (
         <div className="wrapx" style={{ paddingBottom: 0 }}>
