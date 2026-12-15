@@ -393,79 +393,15 @@
     }
     return null;
   }
-  // Reemplazo a nivel DOM de la imagen de ejemplo por la de la parte (independiente de cómo la plantilla arme su <img>).
+  // ¿La URL s empieza por o (en cualquiera de sus variantes)? Para reconocer la imagen de ejemplo de la plantilla.
+  // La imagen principal NO se cambia aquí en el DOM: la pone la pantalla padre en la declaración IMAGEN_EJEMPLO con la misma regla que la librería del
+  // .h5p, para que la vista muestre lo mismo que el .h5p (un reemplazo en el DOM pisaba las imágenes propias de los campos con la principal).
   function empiezaPor(s, o) {
     if (!(o && s)) return false;
     var v = variantes(o), t = String(s), td = '';
     try { td = decodeURI(t); } catch (e) { td = ''; }
     for (var i = 0; i < v.length; i++) if (v[i] && (t.indexOf(v[i]) === 0 || (td && td.indexOf(v[i]) === 0))) return true;
     return false;
-  }
-  // Respaldo cuando la plantilla no declara IMAGEN_EJEMPLO: la imagen de ejemplo es la que comparte contenedor con el rótulo «Imagen de ejemplo».
-  function esRotulo(el) {
-    if (el.classList && el.classList.contains('figura-marca')) return true;
-    var t = '';
-    for (var k = 0; k < el.childNodes.length; k++) if (el.childNodes[k].nodeType === 3) t += el.childNodes[k].nodeValue;
-    return t.replace(/\s+/g, ' ').trim().toLowerCase() === 'imagen de ejemplo';
-  }
-  function fondoUrl(el) {
-    var b = '';
-    try { b = (global.getComputedStyle ? global.getComputedStyle(el).backgroundImage : '') || el.style.backgroundImage || ''; } catch (e) { b = el.style.backgroundImage || ''; }
-    return /url\(/i.test(b);
-  }
-  function reemplazarPorRotulo() {
-    var n = est.imagenNueva; if (!n || !document.body) return;
-    var cand = document.body.querySelectorAll('.figura-marca, figcaption, span, div, p, small, em, b, strong, label');
-    for (var i = 0; i < cand.length; i++) {
-      var m = cand[i]; if (m.children.length > 0 && !(m.classList && m.classList.contains('figura-marca'))) continue;
-      if (!esRotulo(m)) continue;
-      var cont = m.closest && m.closest('figure'), hecho = false;
-      for (var a = cont || m.parentElement, nivel = 0; a && a !== document.body && nivel < 4; a = cont ? null : a.parentElement, nivel++) {
-        var ims = a.querySelectorAll('img, picture source'), fondos = [a].concat([].slice.call(a.querySelectorAll('*')));
-        for (var j = 0; j < ims.length; j++) {
-          var im = ims[j];
-          if (im.tagName === 'SOURCE') { im.setAttribute('srcset', n); continue; }
-          if (im.getAttribute('src') !== n) { im.removeAttribute('srcset'); im.src = n; }
-          im.style.display = ''; hecho = true;
-        }
-        for (var q = 0; q < fondos.length; q++) {
-          var f = fondos[q]; if (f.contains(m) && f !== m.parentElement) continue;
-          if (fondoUrl(f) && f.style.backgroundImage !== 'url("' + n.replace(/"/g, '%22') + '")') { f.style.backgroundImage = 'url("' + n.replace(/"/g, '%22') + '")'; hecho = true; }
-          else if (fondoUrl(f)) hecho = true;
-        }
-        if (hecho) break;
-      }
-      if (cont) { cont.classList.remove('sin-imagen'); cont.style.display = ''; }
-      if (hecho) m.style.display = 'none';
-    }
-  }
-  function reemplazarImagenes() {
-    var n = est.imagenNueva, o = est.imagenOriginal; if (!n) return;
-    if (!o) { try { reemplazarPorRotulo(); } catch (e) { /* sin efecto */ } return; }
-    try {
-      var ims = document.querySelectorAll('img');
-      for (var i = 0; i < ims.length; i++) {
-        var im = ims[i], s = im.currentSrc || im.src || im.getAttribute('src') || '';
-        if (im.src === n || !(empiezaPor(s, o) || empiezaPor(im.getAttribute('src') || '', o))) continue;
-        im.removeAttribute('srcset'); im.src = n; im.style.display = '';
-        var f = im.closest && im.closest('figure'); if (f) { f.classList.remove('sin-imagen'); f.style.display = ''; }
-      }
-      var todos = document.body ? document.body.querySelectorAll('[style*="background"]') : [];
-      for (var j = 0; j < todos.length; j++) {
-        var b = todos[j].style.backgroundImage || '';
-        if (b && contiene(b, o)) todos[j].style.backgroundImage = 'url("' + n.replace(/"/g, '%22') + '")';
-      }
-      if (!document.getElementById('praxia-ocultar-marca')) { var st = document.createElement('style'); st.id = 'praxia-ocultar-marca'; st.textContent = '.figura-marca{display:none !important}'; (document.head || document.documentElement).appendChild(st); }
-    } catch (e) { /* sin efecto */ }
-  }
-  function vigilarImagenes() {
-    var correr = function () { reemplazarImagenes(); };
-    correr(); [500, 2000, 6000].forEach(function (t) { setTimeout(correr, t); });
-    if (global.MutationObserver && document.body) {
-      var mo = new MutationObserver(correr);
-      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
-      setTimeout(function () { mo.disconnect(); }, 30000);
-    }
   }
   // Oculta el rótulo «Imagen de ejemplo» de las figuras cuya imagen cargada ya no es la de ejemplo.
   function ocultarMarcas() {
@@ -546,7 +482,6 @@
     est.imagenOriginal = typeof op.imagenOriginal === 'string' ? op.imagenOriginal : '';
     if (!est.listo) {
       crearUI();
-      if (est.imagenNueva) { vigilarImagenes(); if (document.readyState !== 'complete') global.addEventListener('load', reemplazarImagenes); }
       vigilarMarcas();
       document.addEventListener('mousemove', alMover, true);
       document.addEventListener('click', alClic, true);

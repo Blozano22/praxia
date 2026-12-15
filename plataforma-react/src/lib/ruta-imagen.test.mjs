@@ -23,6 +23,22 @@ test('acentos codificados y &amp;', () => {
   assert.ok(mismaUrl('https://x.com/a/ñu.png', 'https://x.com/a/%C3%B1u.png'))
   assert.ok(mismaUrl('https://x.com/a?x=1&y=2', 'https://x.com/a?x=1&amp;y=2'))
 })
+// Miniaturas de Drive: misma ruta, la imagen la da ?id=… (antes se comparaban sin query y todas iban al primer campo de Drive).
+const drive = (id) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1000'
+const claves = { items: [{ imagen_url: drive('AAA') }, { imagen_url: drive('BBB') }, { imagen_url: drive('CCC') }] }
+test('Drive: cada miniatura va a su propio campo', () => {
+  assert.equal(rutaDeImagen(claves, drive('BBB')), 'items.1.imagen_url')
+  assert.equal(rutaDeImagen(claves, drive('CCC')), 'items.2.imagen_url')
+  assert.equal(rutaDeImagen(claves, drive('ZZZ')), null) // p. ej. la imagen principal, que no está en el contenido
+  assert.ok(!mismaUrl(drive('AAA'), drive('BBB')))
+})
+test('el #fragmento que agrega la plantilla no cuenta', () => {
+  assert.equal(rutaDeImagen(claves, drive('CCC') + '#clave-3'), 'items.2.imagen_url')
+  assert.ok(mismaUrl('https://x.com/a.png#escena', 'https://x.com/a.png'))
+})
+test('respaldo sin query: solo si hay un único campo así', () => {
+  assert.equal(rutaDeImagen(claves, 'https://drive.google.com/thumbnail'), null)
+})
 test('título legible', () => {
   assert.equal(rutaLegible('pantallas.1.ilustracion.url'), 'pantallas · 1 · ilustracion · url')
 })
