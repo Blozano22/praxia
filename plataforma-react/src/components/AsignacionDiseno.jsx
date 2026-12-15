@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import './asignacion-diseno.css'
 
-// «Asignación a diseño» (coordinación): cursos que los docentes enviaron a diseño; se asignan a uno o varios diseñadores (casillas), a mano o con «Asignación rápida» (el de menor carga).
+// «Asignación a diseño» (coordinación): cursos que los docentes enviaron a diseño; se asignan a uno o varios diseñadores (chips + panel de búsqueda), a mano o con «Asignación rápida» (el de menor carga).
 const ESTADOS = { en_diseno: ['warn', 'Sin asignar'], asignado: ['ok', 'Asignado'], en_revision_docente: ['info', 'En revisión del docente'] }
 const FILTROS = [['todos', 'Todos'], ['sin', 'Sin asignar'], ['asignados', 'Asignados'], ['revision', 'En revisión']]
 const coincide = (f, filtro) => filtro === 'todos' || (filtro === 'sin' && f.estado === 'en_diseno') || (filtro === 'asignados' && f.estado === 'asignado') || (filtro === 'revision' && f.estado === 'en_revision_docente')
@@ -11,6 +12,79 @@ const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { r
 const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
 const DRIVE_TXT = { sin_configurar: 'Compartir a mano' }
 const RAYO = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+
+const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
+const driveTxt = (d) => DRIVE_TXT[d.drive_compartido] || 'Drive: ' + d.drive_compartido
+const MAX_CHIPS = 4
+
+// Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
+function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar }) {
+  const panel = useRef(null)
+  const [q, setQ] = useState('')
+  const [pos, setPos] = useState({ top: -9999, left: 0, width: 340 })
+  const menor = useMemo(() => Math.min(...opciones.filter((o) => !o.inactivo).map((o) => o.carga ?? 0)), [opciones])
+  // «Menor carga» solo orienta si pocos comparten el mínimo; si casi todos están en 0, marcarlos a todos no ayuda a elegir.
+  const nMenor = useMemo(() => opciones.filter((o) => !o.inactivo && (o.carga ?? 0) === menor).length, [opciones, menor])
+  const lista = useMemo(() => {
+    const n = norm(q)
+    return opciones.filter((o) => !n || norm(o.nombre).includes(n) || norm(o.correo).includes(n))
+  }, [opciones, q])
+
+  useLayoutEffect(() => {
+    const colocar = () => {
+      if (!ancla || !panel.current) return
+      const r = ancla.getBoundingClientRect()
+      const vw = window.innerWidth, vh = window.innerHeight
+      const width = Math.min(340, vw - 16)
+      const left = Math.max(8, Math.min(r.left, vw - width - 8))
+      const h = panel.current.offsetHeight
+      const abajo = vh - r.bottom - 12, arriba = r.top - 12
+      const subir = h > abajo && arriba > abajo
+      setPos({ left, width, top: subir ? Math.max(8, r.top - 6 - h) : r.bottom + 6 })
+    }
+    colocar()
+    window.addEventListener('resize', colocar)
+    window.addEventListener('scroll', colocar, true)
+    return () => { window.removeEventListener('resize', colocar); window.removeEventListener('scroll', colocar, true) }
+  }, [ancla, lista.length])
+
+  useEffect(() => {
+    panel.current?.querySelector('input[type="search"]')?.focus()
+    const fuera = (e) => { if (!panel.current?.contains(e.target) && !ancla?.contains(e.target)) onCerrar(false) }
+    const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); onCerrar(true) } }
+    document.addEventListener('mousedown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla) }
+  }, [])
+
+  const flechas = (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const els = [...panel.current.querySelectorAll('input[type="search"], .ad-op input:not(:disabled)')]
+    const i = els.indexOf(document.activeElement)
+    if (i < 0) return
+    e.preventDefault()
+    els[Math.max(0, Math.min(els.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus()
+  }
+
+  return createPortal(
+    <div className="ad-pop" id={id} ref={panel} role="dialog" aria-label={titulo} style={{ top: pos.top, left: pos.left, width: pos.width }} onKeyDown={flechas}>
+      <input type="search" className="ad-pop-q" placeholder="Buscar por nombre o correo" aria-label="Buscar diseñador" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="ad-pop-lista" role="group" aria-label="Diseñadores disponibles">
+        {lista.length === 0 && <p className="ad-pop-vacio">Nadie coincide con la búsqueda.</p>}
+        {lista.map((o) => (
+          <label key={o.id} className={'ad-op' + (ids.includes(o.id) ? ' on' : '')}>
+            <input type="checkbox" checked={ids.includes(o.id)} disabled={!!ocupado} onChange={() => onToggle(o.id)} />
+            <span className="ad-av" aria-hidden="true">{iniciales(o.nombre)}</span>
+            <span className="ad-op-txt"><b>{o.nombre}</b><small>{o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
+            {!o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="ad-menor">Menor carga</span>}
+          </label>
+        ))}
+      </div>
+      <div className="ad-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>
+    </div>, document.body)
+}
 
 export default function AsignacionDiseno() {
   const [filas, setFilas] = useState(null)
@@ -20,6 +94,8 @@ export default function AsignacionDiseno() {
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
   const [avisos, setAvisos] = useState([]) // resultados de Drive por revisar: { clave, curso, nombre, drive, carpeta }
+  const [abierto, setAbierto] = useState(null) // clave del curso con el panel de diseñadores abierto
+  const botones = useRef({})
   const [quitar, setQuitar] = useState([]) // accesos de Drive que hay que quitar a mano: { clave, curso, personas }
 
   const cargar = () => Promise.all([api('GET', '/diseno/bandeja'), api('GET', '/diseno/disenadores')])
@@ -34,6 +110,8 @@ export default function AsignacionDiseno() {
     const base = marcados(f)
     setElegido({ ...elegido, [clave(f)]: base.includes(id) ? base.filter((x) => x !== id) : [...base, id] })
   }
+  const cerrarPanel = (devolverFoco) => { const k = abierto; setAbierto(null); if (devolverFoco && k) botones.current[k]?.focus() }
+  const descartar = (f) => setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
   const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro)), [filas, filtro])
   const sinAsignar = (filas || []).filter((f) => f.estado === 'en_diseno' && (f.disenadores || []).length === 0).length
 
@@ -113,13 +191,17 @@ export default function AsignacionDiseno() {
       {filas && visibles.length > 0 && (
         <div className="ad-lista">
           <div className="ad-fila ad-cab"><span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span></div>
-          {visibles.map((f) => {
+          {visibles.map((f, idx) => {
             const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
             const k = clave(f)
             const ids = marcados(f)
             const ya = f.disenadores || []
             const cambio = !mismos(ids, actuales(f)) && ids.length > 0
             const asignado = ya.length > 0
+            const hayCambio = !mismos(ids, actuales(f))
+            const conocidos = [...disenadores, ...ya]
+            const opciones = [...disenadores, ...ya.filter((a) => !disenadores.some((d) => d.id === a.id)).map((a) => ({ ...a, inactivo: true }))]
+              .sort((a, b) => (a.inactivo ? 1 : 0) - (b.inactivo ? 1 : 0) || (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
             const nombreCurso = f.curso || f.proyecto_id
             return (
               <div className="ad-fila" key={k}>
@@ -128,27 +210,35 @@ export default function AsignacionDiseno() {
                 <div className="ad-fecha"><span className="ad-lbl">Enviado</span>{fecha(f.enviado_en)}</div>
                 <div className="ad-est"><span className="ad-lbl">Estado</span><span className={'pill ' + cls}>{txt}</span></div>
                 <div className="ad-acc">
-                  {asignado && (
-                    <ul className="ad-actuales" aria-label={'Diseñadores actuales de ' + nombreCurso}>
-                      {ya.map((d) => (
-                        <li key={d.id}>{d.nombre}
-                          {d.drive_compartido && d.drive_compartido !== 'ok' && <span className="pill warn" title={d.drive_compartido}>{DRIVE_TXT[d.drive_compartido] || 'Drive: ' + d.drive_compartido}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <fieldset className="ad-checks">
-                    <legend>{'Diseñadores de ' + nombreCurso}</legend>
-                    {[...disenadores, ...ya.filter((a) => !disenadores.some((d) => d.id === a.id)).map((a) => ({ ...a, inactivo: true }))].map((d) => (
-                      <label key={d.id} className={'ad-check' + (ids.includes(d.id) ? ' on' : '')}>
-                        <input type="checkbox" checked={ids.includes(d.id)} disabled={!!ocupado} onChange={() => alternar(f, d.id)} />
-                        <span>{d.nombre} <small>{d.inactivo ? '(inactivo)' : '(' + d.carga + ' ' + (d.carga === 1 ? 'curso' : 'cursos') + ')'}</small></span>
-                      </label>
-                    ))}
-                  </fieldset>
+                  <span className="ad-lbl">Diseñadores</span>
+                  <div className="ad-chips">
+                    {ids.length === 0 && <span className="ad-sin">Sin diseñadores</span>}
+                    {(ids.length > MAX_CHIPS ? ids.slice(0, 3) : ids).map((id) => {
+                      const d = conocidos.find((x) => x.id === id) || { id, nombre: id }
+                      const dr = ya.find((x) => x.id === id)
+                      const aviso = dr && dr.drive_compartido && dr.drive_compartido !== 'ok'
+                      return (
+                        <span className="ad-chip" key={id}>
+                          <span className="ad-av" aria-hidden="true">{iniciales(d.nombre)}</span>
+                          <span className="ad-chip-nom">{d.nombre}{!disenadores.some((x) => x.id === id) && ' (inactivo)'}</span>
+                          {aviso && <span className="ad-drive" title={driveTxt(dr)} role="img" aria-label={driveTxt(dr)} />}
+                          <button type="button" className="ad-x" aria-label={'Quitar a ' + d.nombre} disabled={!!ocupado} onClick={() => alternar(f, id)}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                          </button>
+                        </span>
+                      )
+                    })}
+                    {ids.length > MAX_CHIPS && <button type="button" className="ad-mas" aria-label={'Ver los ' + ids.length + ' diseñadores de ' + nombreCurso} onClick={() => setAbierto(k)}>+{ids.length - 3}</button>}
+                    <button type="button" className="btn sm sec ad-agregar" ref={(el) => { botones.current[k] = el }} aria-haspopup="dialog" aria-expanded={abierto === k} aria-controls={'ad-pop-' + idx}
+                      onClick={() => (abierto === k ? cerrarPanel(false) : setAbierto(k))}>
+                      {ids.length === 0 ? 'Elegir diseñadores' : '+ Agregar'}
+                    </button>
+                  </div>
+                  {abierto === k && <PanelDisenadores id={'ad-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} />}
                   <div className="ad-botones">
-                    <button className="btn sm" disabled={!cambio || !!ocupado} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : asignado ? 'Guardar' : 'Asignar'}</button>
-                    {!asignado && <button className="btn sm sec" disabled={!!ocupado} onClick={() => asignar(f, true)}>{RAYO}Asignación rápida</button>}
+                    {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={cambio ? undefined : 'Elija al menos un diseñador'} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : asignado ? 'Guardar' : 'Asignar'}</button>}
+                    {hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => descartar(f)}>Descartar</button>}
+                    {!asignado && !hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => asignar(f, true)}>{RAYO}Asignación rápida</button>}
                   </div>
                 </div>
               </div>
