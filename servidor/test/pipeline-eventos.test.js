@@ -938,6 +938,28 @@ test('imágenes al republicar (migración 041): la primera publicación solo gua
   borrarFalla = false
 })
 
+test('encuadre de la imagen (#enfoque=X,Y): republicar cambiando solo el fragmento no pide borrar nada', async () => {
+  const { imagenesSobrantes, urlsImagenesRecurso } = await import('../src/pipeline/imagenes-publicadas.js')
+  const U = 'https://diepo.sfo3.digitaloceanspaces.com/Curso/Imagenes/enf1.jpg'
+  assert.deepEqual(urlsImagenesRecurso({ imagen_url: U + '#enfoque=50,30', contenido: { items: [{ imagen_url: U + '#enfoque=10,90#escena' }] } }), [U])
+  assert.deepEqual(imagenesSobrantes([U], [U + '#enfoque=50,30']), [])
+  assert.deepEqual(imagenesSobrantes([U + '#enfoque=50,30'], [U]), [])
+  assert.deepEqual(imagenesSobrantes([U + '#enfoque=50,30'], []), [U])
+  const ENL = 'https://drive.google.com/file/d/ef1/view'
+  const esperar = () => new Promise((r) => setTimeout(r, 150))
+  let n = 0
+  const ev = async (estado, extra) => { n++; return (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'ef', unidad: 1, id: 'ef1', codigo: 'U1-T1-R11', estado, plantilla: 'g-11-doc-v01', fecha_evento: new Date(Date.now() + (3000 + n) * 1000).toISOString(), secuencia: 12000 + n, ...extra }))).estado }
+  llamadasBorrar.length = 0; borrarFalla = false
+  assert.equal(await ev('EN_PROCESO', {}), 200)
+  assert.equal(await ev('POR_REVISAR', { contenido: { titulo: 'E', bloques: [] }, imagen_url: U }), 200)
+  assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
+  assert.equal(await ev('POR_REVISAR', { contenido: { titulo: 'E', bloques: [] }, imagen_url: U + '#enfoque=50,30' }), 200)
+  assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
+  assert.deepEqual(llamadasBorrar, [])
+  const g = (await pool.query("SELECT imagenes_publicadas AS i FROM pipeline_recursos WHERE propietario_id = $1 AND id = 'ef1'", [ids.ana])).rows[0].i
+  assert.deepEqual(g, [U])
+})
+
 test('imagenesSobrantes: nunca el banco compartido ni rutas sin carpeta «/Imagenes/»', async () => {
   const { imagenesSobrantes, esImagenBorrable } = await import('../src/pipeline/imagenes-publicadas.js')
   const D = 'https://diepo.sfo3.digitaloceanspaces.com/'

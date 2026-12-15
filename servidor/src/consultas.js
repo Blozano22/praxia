@@ -506,7 +506,7 @@ export const Q = Object.freeze({
      WHERE EXISTS (
        SELECT 1 FROM pipeline_recursos r
         WHERE NOT (r.propietario_id = $2 AND r.proyecto_id = $3 AND r.id = $4)
-          AND (r.imagen_url = u.url
+          AND (strpos(coalesce(r.imagen_url, ''), u.url) > 0
             OR strpos(coalesce(r.actividad::text, ''), u.url) > 0
             OR strpos(coalesce(r.contenido::text, ''), u.url) > 0
             OR strpos(coalesce(r.bibliografia::text, ''), u.url) > 0

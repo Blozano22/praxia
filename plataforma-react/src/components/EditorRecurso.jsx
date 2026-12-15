@@ -11,6 +11,7 @@ import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible } from '../lib/ruta-imagen.js'
+import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
 
@@ -80,7 +81,8 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
     const mapeo = '<script>' + codigoEditor + '</script><script>PraxiaEditor.mapear({ rutas: ' + json(marcado.rutas) + ', token: ' + json(token || '') + ' })</script>'
     return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => mapeo + '</body>') : h + mapeo
   }
-  const editor = '<script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ' })</script>'
+  // El encuadre (#enfoque=X,Y) se aplica en la vista previa con el mismo script que usa el servicio H5P al publicar (docs/ENFOQUE-IMAGEN.md).
+  const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ' })</script>'
   return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => editor + '</body>') : h + editor
 }
 
@@ -637,6 +639,13 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // // items que reporta la vista previa sobre la carga de sus imágenes (null = aún sin reporte)
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
   const [dlgImgRuta, setDlgImgRuta] = useState('') // '' = imagen principal del recurso; si no, ruta del campo del contenido cuya imagen se cambia
+  const [dlgEnf, setDlgEnf] = useState({ x: 50, y: 50 }) // punto de enfoque (% de object-position) de la imagen del diálogo; 50,50 = centro
+  const [cajaImg, setCajaImg] = useState(null) // { ancho, alto } del último cuadro de imagen pulsado en la vista (mensaje «imagen_caja»); da la forma del marco de encuadre
+  const [imgNat, setImgNat] = useState(null) // tamaño natural de la imagen del diálogo
+  const marcoEnc = useRef(null)
+  const arrEnc = useRef(null)
+  // Abre el diálogo de imagen: el campo muestra el enlace sin el token #enfoque y el enfoque va aparte.
+  const abrirDlgImg = (url) => { const u = typeof url === 'string' ? url : ''; setDlgEnf(leerEnfoque(u) || { x: 50, y: 50 }); setImgNat(null); setDlgImg(quitarEnfoque(u)) }
   const [bancoAbierto, setBancoAbierto] = useState(false) // selector de fotos del banco sobre el panel de la imagen
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/contenido'
 
@@ -745,6 +754,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         return
       }
       if (!marco.current || e.source !== marco.current.contentWindow) return
+      if (d && d.tipo === 'imagen_caja') { // tamaño en pantalla del cuadro de la imagen pulsada (lo manda el script de encuadre, sin «fuente»)
+        const an = Number(d.ancho), al = Number(d.alto)
+        if (an > 0 && al > 0 && an < 20000 && al < 20000) setCajaImg({ ancho: an, alto: al })
+        return
+      }
       if (!d || d.fuente !== 'praxia-editor') return
       if (d.token !== ref.current.tokenVista) return // de un pintado anterior de la vista
       if (d.tipo === 'edicion') { cajaAbierta.current = !!d.abierta; return }
@@ -767,8 +781,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           const rc = u && ref.current.partes[p] ? rutaDeImagen(ref.current.partes[p].contenido, u) : null
           if (rc) { // imagen que viene de un campo del contenido (también «imagen_url» de primer nivel: hay plantillas que la muestran antes que IMAGEN_EJEMPLO): se cambia ese campo
             const v = leerRuta(ref.current.partes[p].contenido, rc)
-            setDlgImgRuta(rc); setDlgImg(typeof v === 'string' ? v : u)
-          } else { setDlgImgRuta(''); setDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
+            setDlgImgRuta(rc); abrirDlgImg(typeof v === 'string' ? v : u)
+          } else { setDlgImgRuta(''); abrirDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
         }
       } else if (d.tipo === 'sin_campo') setMsg({ tipo: 'warn', texto: 'Ese texto no viene de un campo que se pueda editar por clic.' })
     }
@@ -1015,6 +1029,44 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const imgActual = actual.id in imgGuardada ? imgGuardada[actual.id] : actual.imagenUrl || ''
   const imgDlgValida = dlgImg !== null && (dlgImg.trim() === '' || esUrlImagen(dlgImg.trim()))
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
+  // Encuadre: se arrastra la imagen dentro de un marco con la forma del cuadro real (object-fit: cover + object-position).
+  const urlEnc = dlgImg !== null ? dlgImg.trim() : ''
+  const verEnc = urlEnc !== '' && esUrlImagen(urlEnc)
+  const razonEnc = cajaImg ? Math.max(0.25, Math.min(4, cajaImg.ancho / cajaImg.alto)) : 16 / 9
+  const moverEnfoque = (x, y) => setDlgEnf({ x: Math.max(0, Math.min(100, Math.round(x))), y: Math.max(0, Math.min(100, Math.round(y))) })
+  const sobraEnc = () => { // píxeles de imagen que quedan fuera del marco en cada eje
+    const m = marcoEnc.current
+    if (!m || !imgNat) return null
+    const fw = m.clientWidth, fh = m.clientHeight
+    if (!fw || !fh) return null
+    const s = Math.max(fw / imgNat.w, fh / imgNat.h)
+    return { ox: imgNat.w * s - fw, oy: imgNat.h * s - fh }
+  }
+  const empezarEnc = (e) => {
+    if (e.button !== undefined && e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.focus({ preventScroll: true }) // preventDefault quita el foco: se da a mano para que luego funcionen las flechas
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* sin captura */ }
+    arrEnc.current = { px: e.clientX, py: e.clientY, x0: dlgEnf.x, y0: dlgEnf.y, id: e.pointerId }
+  }
+  const moverEnc = (e) => {
+    const a = arrEnc.current
+    if (!a || a.id !== e.pointerId) return
+    const s = sobraEnc()
+    if (!s) return
+    // arrastrar hacia la derecha/abajo muestra la parte izquierda/superior (el porcentaje baja), como mover una foto
+    const x = s.ox > 1 ? a.x0 - ((e.clientX - a.px) / s.ox) * 100 : a.x0
+    const y = s.oy > 1 ? a.y0 - ((e.clientY - a.py) / s.oy) * 100 : a.y0
+    moverEnfoque(x, y)
+  }
+  const soltarEnc = (e) => { const a = arrEnc.current; if (a && a.id === e.pointerId) arrEnc.current = null }
+  const teclaEnc = (e) => {
+    const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key]
+    if (!d) return
+    e.preventDefault(); e.stopPropagation()
+    const s = sobraEnc()
+    moverEnfoque(dlgEnf.x + (s && s.ox <= 1 ? 0 : d[0]), dlgEnf.y + (s && s.oy <= 1 ? 0 : d[1]))
+  }
   const guardarImagen = async (valor) => {
     const v = (valor || '').trim()
     if (dlgImgRuta) { // imagen de un campo del contenido: se guarda con el botón Guardar normal, como una edición de texto
@@ -1224,11 +1276,28 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       </div>
       {dlgImg !== null && (
         <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) setDlgImg(null) }}>
-          <form className="er-dlg" role="dialog" aria-modal="true" aria-label={dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen'} onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(dlgImg) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null); setDlgImgRuta('') } }}>
+          <form className="er-dlg" role="dialog" aria-modal="true" aria-label={dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen'} onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(ponerEnfoque(dlgImg.trim(), dlgEnf.x, dlgEnf.y)) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null); setDlgImgRuta('') } }}>
             <b>{dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen (https)'}{esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
-            <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => setDlgImg(e.target.value)} aria-invalid={!imgDlgValida} />
+            <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => { setDlgImg(e.target.value); setDlgEnf({ x: 50, y: 50 }); setImgNat(null) }} aria-invalid={!imgDlgValida} />
             {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
             {esFotoBanco(dlgImg) && <small className="er-cons" style={{ color: '#6b7280' }}>Foto del banco: no se regenera.</small>}
+            {verEnc && (
+              <div className="er-enc">
+                <span className="er-enc-tit">Encuadre</span>
+                <div
+                  ref={marcoEnc} className="er-enc-marco" style={{ aspectRatio: String(razonEnc), width: 'min(100%, ' + (50 * razonEnc).toFixed(2) + 'vh)' }}
+                  tabIndex={0} role="slider" aria-label="Encuadre de la imagen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dlgEnf.y}
+                  aria-valuetext={dlgEnf.x + ' % horizontal, ' + dlgEnf.y + ' % vertical'}
+                  onPointerDown={empezarEnc} onPointerMove={moverEnc} onPointerUp={soltarEnc} onPointerCancel={soltarEnc} onKeyDown={teclaEnc}
+                >
+                  <img src={urlEnc} alt="" draggable={false} style={{ objectPosition: dlgEnf.x + '% ' + dlgEnf.y + '%' }} onLoad={(e) => setImgNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+                </div>
+                <div className="er-enc-pie">
+                  <small className="er-cons">Arrastra la imagen para elegir qué parte se ve en el cuadro</small>
+                  <button type="button" className="er-b" onClick={() => setDlgEnf({ x: 50, y: 50 })} disabled={dlgEnf.x === 50 && dlgEnf.y === 50}>Centrar</button>
+                </div>
+              </div>
+            )}
             <div className="er-dlg-acc">
               <button type="button" className="er-b" onClick={() => setBancoAbierto(true)} disabled={!!ocupado}>Elegir del banco</button>
               <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || (!dlgImgRuta && !imgActual)}>Quitar imagen</button>
@@ -1239,7 +1308,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           </form>
         </div>
       )}
-      {bancoAbierto && <SelectorBancoFotos onCancelar={() => setBancoAbierto(false)} onElegir={(url) => { setDlgImg(url); setBancoAbierto(false) }} />}
+      {bancoAbierto && <SelectorBancoFotos onCancelar={() => setBancoAbierto(false)} onElegir={(url) => { setDlgImg(url); setDlgEnf({ x: 50, y: 50 }); setImgNat(null); setBancoAbierto(false) }} />}
     </div>,
     document.body
   )

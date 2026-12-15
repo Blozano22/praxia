@@ -36,6 +36,13 @@ test('el #fragmento que agrega la plantilla no cuenta', () => {
   assert.equal(rutaDeImagen(claves, drive('CCC') + '#clave-3'), 'items.2.imagen_url')
   assert.ok(mismaUrl('https://x.com/a.png#escena', 'https://x.com/a.png'))
 })
+test('el #enfoque=X,Y guardado (y otro fragmento de la plantilla) no impide asociar el clic a su campo', () => {
+  const e = { imagen_url: 'https://x.com/principal.png#enfoque=50,30', items: [{ imagen_url: drive('AAA') + '#enfoque=10,90' }] }
+  assert.equal(rutaDeImagen(e, 'https://x.com/principal.png#enfoque=50,30'), 'imagen_url')
+  assert.equal(rutaDeImagen(e, 'https://x.com/principal.png'), 'imagen_url')
+  assert.equal(rutaDeImagen(e, drive('AAA') + '#enfoque=10,90#escena'), 'items.0.imagen_url')
+  assert.ok(mismaUrl('https://x.com/a.png#enfoque=1,2', 'https://x.com/a.png'))
+})
 test('respaldo sin query: solo si hay un único campo así', () => {
   assert.equal(rutaDeImagen(claves, 'https://drive.google.com/thumbnail'), null)
 })

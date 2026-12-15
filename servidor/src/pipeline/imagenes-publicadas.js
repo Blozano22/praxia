@@ -8,13 +8,16 @@ const RE_BUCKET = /^https:\/\/[^/]+\.digitaloceanspaces\.com\/.+\.(jpe?g|png|web
 const RE_CLAVE_IMAGEN = /(url|src|imagen|image)$/i
 const LOTE = 100
 
+// Sin el #fragmento: el editor guarda el encuadre de la imagen como «…/foto.jpg#enfoque=X,Y» (docs/ENFOQUE-IMAGEN.md) y la imagen es la misma.
+export const sinFragmento = (u) => (typeof u === 'string' ? u.split('#')[0] : u)
+
 export const esUrlBucket = (v) => typeof v === 'string' && RE_BUCKET.test(v)
 
 function recorrer(v, salida, profundidad = 0) {
   if (!v || typeof v !== 'object' || profundidad > 30) return
   if (Array.isArray(v)) { for (const x of v) recorrer(x, salida, profundidad + 1); return }
   for (const [k, x] of Object.entries(v)) {
-    if (typeof x === 'string') { if (RE_CLAVE_IMAGEN.test(k) && /^https:\/\//i.test(x)) salida.add(x) } else recorrer(x, salida, profundidad + 1)
+    if (typeof x === 'string') { if (RE_CLAVE_IMAGEN.test(k) && /^https:\/\//i.test(x)) salida.add(sinFragmento(x)) } else recorrer(x, salida, profundidad + 1)
   }
 }
 
@@ -24,9 +27,9 @@ export function urlsImagenesRecurso(f) {
   const s = new Set()
   if (!f) return []
   const p = f.imagen_url ?? f.imagenUrl
-  if (typeof p === 'string' && /^https:\/\//i.test(p)) s.add(p)
+  if (typeof p === 'string' && /^https:\/\//i.test(p)) s.add(sinFragmento(p))
   const act = f.actividad
-  if (act && typeof act.imagen_url === 'string' && /^https:\/\//i.test(act.imagen_url)) s.add(act.imagen_url)
+  if (act && typeof act.imagen_url === 'string' && /^https:\/\//i.test(act.imagen_url)) s.add(sinFragmento(act.imagen_url))
   recorrer(f.contenido, s)
   if (act) recorrer(act.contenido, s)
   if (f.bibliografia) recorrer(f.bibliografia.contenido, s)
@@ -52,13 +55,13 @@ export function esImagenBorrable(u) {
 // Sin publicación anterior (null) no hay nada que borrar. Que otro recurso las use se comprueba aparte (consulta pipeImagenesEnUso).
 export function imagenesSobrantes(anteriores, nuevas) {
   if (!Array.isArray(anteriores)) return []
-  const siguen = new Set(nuevas)
-  return [...new Set(anteriores)].filter((u) => esImagenBorrable(u) && !siguen.has(u))
+  const siguen = new Set((nuevas || []).map(sinFragmento))
+  return [...new Set(anteriores.map(sinFragmento))].filter((u) => esImagenBorrable(u) && !siguen.has(u))
 }
 
 // Llama al servicio en lotes de 100; devuelve cuántas se mandaron. Nunca lanza.
 export async function borrarImagenes(urls) {
-  const lista = urls.filter(esUrlBucket)
+  const lista = [...new Set(urls.map(sinFragmento))].filter(esUrlBucket)
   if (!lista.length) return 0
   if (!config.servicioPlantillasClave) { console.warn('[imagenes] sin SERVICIO_PLANTILLAS_CLAVE: no se borran ' + lista.length + ' imágenes viejas'); return 0 }
   for (let i = 0; i < lista.length; i += LOTE) {
