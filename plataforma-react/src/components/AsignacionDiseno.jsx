@@ -61,7 +61,7 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
 
   const flechas = (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    const els = [...panel.current.querySelectorAll('input[type="search"], .ad-op input:not(:disabled)')]
+    const els = [...panel.current.querySelectorAll('input[type="search"], .asd-op input:not(:disabled)')]
     const i = els.indexOf(document.activeElement)
     if (i < 0) return
     e.preventDefault()
@@ -69,20 +69,20 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
   }
 
   return createPortal(
-    <div className="ad-pop" id={id} ref={panel} role="dialog" aria-label={titulo} style={{ top: pos.top, left: pos.left, width: pos.width }} onKeyDown={flechas}>
-      <input type="search" className="ad-pop-q" placeholder="Buscar por nombre o correo" aria-label="Buscar diseñador" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="ad-pop-lista" role="group" aria-label="Diseñadores disponibles">
-        {lista.length === 0 && <p className="ad-pop-vacio">Nadie coincide con la búsqueda.</p>}
+    <div className="asd-pop" id={id} ref={panel} role="dialog" aria-label={titulo} style={{ top: pos.top, left: pos.left, width: pos.width }} onKeyDown={flechas}>
+      <input type="search" className="asd-pop-q" placeholder="Buscar por nombre o correo" aria-label="Buscar diseñador" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="asd-pop-lista" role="group" aria-label="Diseñadores disponibles">
+        {lista.length === 0 && <p className="asd-pop-vacio">Nadie coincide con la búsqueda.</p>}
         {lista.map((o) => (
-          <label key={o.id} className={'ad-op' + (ids.includes(o.id) ? ' on' : '')}>
+          <label key={o.id} className={'asd-op' + (ids.includes(o.id) ? ' on' : '')}>
             <input type="checkbox" checked={ids.includes(o.id)} disabled={!!ocupado} onChange={() => onToggle(o.id)} />
-            <span className="ad-av" aria-hidden="true">{iniciales(o.nombre)}</span>
-            <span className="ad-op-txt"><b>{o.nombre}</b><small>{o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
-            {!o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="ad-menor">Menor carga</span>}
+            <span className="asd-av" aria-hidden="true">{iniciales(o.nombre)}</span>
+            <span className="asd-op-txt"><b>{o.nombre}</b><small>{o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
+            {!o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="asd-menor">Menor carga</span>}
           </label>
         ))}
       </div>
-      <div className="ad-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>
+      <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>
     </div>, document.body)
 }
 
@@ -155,7 +155,7 @@ export default function AsignacionDiseno() {
       </Titulo>
       {error && <div className="msg err" role="alert">{error}</div>}
       {quitar.map((q) => (
-        <div className="db2-aviso ad-quitar" key={q.clave} role="status">
+        <div className="db2-aviso asd-quitar" key={q.clave} role="status">
           <span><b>Quita a mano el acceso a la carpeta de Drive</b> de «{q.curso}» de: {q.personas.map((p) => p.nombre + (p.correo ? ' (' + p.correo + ')' : '')).join(', ')}.</span>
           <button className="btn sm sec" onClick={() => setQuitar((x) => x.filter((y) => y !== q))}>Entendido</button>
         </div>
@@ -168,29 +168,29 @@ export default function AsignacionDiseno() {
         </div>
       ))}
       {filas && (
-        <div className="ad-resumen">
-          <div className="ad-cifra warn"><b>{sinAsignar}</b> sin asignar</div>
-          <div className="ad-cifra ok"><b>{filas.filter((f) => f.estado === 'asignado').length}</b> asignados</div>
-          <div className="ad-cifra"><b>{filas.filter((f) => f.estado === 'en_revision_docente').length}</b> en revisión</div>
+        <div className="asd-resumen">
+          <div className="asd-cifra warn"><b>{sinAsignar}</b> sin asignar</div>
+          <div className="asd-cifra ok"><b>{filas.filter((f) => f.estado === 'asignado').length}</b> asignados</div>
+          <div className="asd-cifra"><b>{filas.filter((f) => f.estado === 'en_revision_docente').length}</b> en revisión</div>
         </div>
       )}
-      <div className="ad-barra">
-        <div className="ad-tabs" role="group" aria-label="Filtrar cursos">
+      <div className="asd-barra">
+        <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
           {FILTROS.map(([k, t]) => <button key={k} className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k)).length}</span></button>)}
         </div>
-        {sinAsignar > 0 && <button className="btn gold sm ad-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
+        {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
       {filas === null && !error && <p className="lead">Cargando…</p>}
       {filas && visibles.length === 0 && (
-        <div className="ad-vacio">
-          <span className="ad-vacio-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
+        <div className="asd-vacio">
+          <span className="asd-vacio-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
           <b>No hay cursos en esta lista</b>
           <span>Cuando un docente envíe un curso a diseño aparecerá aquí.</span>
         </div>
       )}
       {filas && visibles.length > 0 && (
-        <div className="ad-lista">
-          <div className="ad-fila ad-cab"><span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span></div>
+        <div className="asd-lista">
+          <div className="asd-fila asd-cab"><span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span></div>
           {visibles.map((f, idx) => {
             const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
             const k = clave(f)
@@ -204,38 +204,38 @@ export default function AsignacionDiseno() {
               .sort((a, b) => (a.inactivo ? 1 : 0) - (b.inactivo ? 1 : 0) || (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
             const nombreCurso = f.curso || f.proyecto_id
             return (
-              <div className="ad-fila" key={k}>
-                <div className="ad-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
-                <div className="ad-doc" title={f.docente_correo}><span className="ad-lbl">Docente</span>{f.docente}</div>
-                <div className="ad-fecha"><span className="ad-lbl">Enviado</span>{fecha(f.enviado_en)}</div>
-                <div className="ad-est"><span className="ad-lbl">Estado</span><span className={'pill ' + cls}>{txt}</span></div>
-                <div className="ad-acc">
-                  <span className="ad-lbl">Diseñadores</span>
-                  <div className="ad-chips">
-                    {ids.length === 0 && <span className="ad-sin">Sin diseñadores</span>}
+              <div className="asd-fila" key={k}>
+                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
+                <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span>{f.docente}</div>
+                <div className="asd-fecha"><span className="asd-lbl">Enviado</span>{fecha(f.enviado_en)}</div>
+                <div className="asd-est"><span className="asd-lbl">Estado</span><span className={'pill ' + cls}>{txt}</span></div>
+                <div className="asd-acc">
+                  <span className="asd-lbl">Diseñadores</span>
+                  <div className="asd-chips">
+                    {ids.length === 0 && <span className="asd-sin">Sin diseñadores</span>}
                     {(ids.length > MAX_CHIPS ? ids.slice(0, 3) : ids).map((id) => {
                       const d = conocidos.find((x) => x.id === id) || { id, nombre: id }
                       const dr = ya.find((x) => x.id === id)
                       const aviso = dr && dr.drive_compartido && dr.drive_compartido !== 'ok'
                       return (
-                        <span className="ad-chip" key={id}>
-                          <span className="ad-av" aria-hidden="true">{iniciales(d.nombre)}</span>
-                          <span className="ad-chip-nom">{d.nombre}{!disenadores.some((x) => x.id === id) && ' (inactivo)'}</span>
-                          {aviso && <span className="ad-drive" title={driveTxt(dr)} role="img" aria-label={driveTxt(dr)} />}
-                          <button type="button" className="ad-x" aria-label={'Quitar a ' + d.nombre} disabled={!!ocupado} onClick={() => alternar(f, id)}>
+                        <span className="asd-chip" key={id}>
+                          <span className="asd-av" aria-hidden="true">{iniciales(d.nombre)}</span>
+                          <span className="asd-chip-nom">{d.nombre}{!disenadores.some((x) => x.id === id) && ' (inactivo)'}</span>
+                          {aviso && <span className="asd-drive" title={driveTxt(dr)} role="img" aria-label={driveTxt(dr)} />}
+                          <button type="button" className="asd-x" aria-label={'Quitar a ' + d.nombre} disabled={!!ocupado} onClick={() => alternar(f, id)}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                           </button>
                         </span>
                       )
                     })}
-                    {ids.length > MAX_CHIPS && <button type="button" className="ad-mas" aria-label={'Ver los ' + ids.length + ' diseñadores de ' + nombreCurso} onClick={() => setAbierto(k)}>+{ids.length - 3}</button>}
-                    <button type="button" className="btn sm sec ad-agregar" ref={(el) => { botones.current[k] = el }} aria-haspopup="dialog" aria-expanded={abierto === k} aria-controls={'ad-pop-' + idx}
+                    {ids.length > MAX_CHIPS && <button type="button" className="asd-mas" aria-label={'Ver los ' + ids.length + ' diseñadores de ' + nombreCurso} onClick={() => setAbierto(k)}>+{ids.length - 3}</button>}
+                    <button type="button" className="btn sm sec asd-agregar" ref={(el) => { botones.current[k] = el }} aria-haspopup="dialog" aria-expanded={abierto === k} aria-controls={'asd-pop-' + idx}
                       onClick={() => (abierto === k ? cerrarPanel(false) : setAbierto(k))}>
                       {ids.length === 0 ? 'Elegir diseñadores' : '+ Agregar'}
                     </button>
                   </div>
-                  {abierto === k && <PanelDisenadores id={'ad-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} />}
-                  <div className="ad-botones">
+                  {abierto === k && <PanelDisenadores id={'asd-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} />}
+                  <div className="asd-botones">
                     {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={cambio ? undefined : 'Elija al menos un diseñador'} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : asignado ? 'Guardar' : 'Asignar'}</button>}
                     {hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => descartar(f)}>Descartar</button>}
                     {!asignado && !hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => asignar(f, true)}>{RAYO}Asignación rápida</button>}
