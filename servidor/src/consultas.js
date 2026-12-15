@@ -621,6 +621,17 @@ export const Q = Object.freeze({
   // «calificable» se lee con to_jsonb para que el índice público y la pantalla sigan respondiendo aunque se reinicie el servidor antes de correr npm run db:migrar (sin la columna sale null).
   // Rendimiento: j = la fila sin html ni html_crudo (se calcula una vez); «ejemplo» sale de es_ejemplo (migración 036) y, si aún no existe, de lo que haya (false).
   subidasListar: `SELECT s.nombre, s.subida_nombre AS por, s.subida_por, s.creado, s.esquema, s.formacion, (j.v ->> 'calificable')::boolean AS calificable, (j.v ->> 'archivada_en')::timestamptz AS archivada_en, j.v ->> 'archivada_por' AS archivada_por, s.actualizado, j.v ->> 'reemplazada_nombre' AS reemplazada_por_nombre, (j.v ->> 'reemplazada_en')::timestamptz AS reemplazada_en, coalesce((j.v ->> 'es_ejemplo')::boolean, false) AS ejemplo FROM plantilla_subidas s CROSS JOIN LATERAL (SELECT (to_jsonb(s) - 'html' - 'html_crudo') AS v) j ORDER BY s.nombre`,
+  // Taller de plantillas (migración 045): borradores por persona; cada consulta exige el propietario.
+  borradorCrear: `INSERT INTO plantilla_borradores (propietario_id, nombre, base, html_crudo, recurso_codigo) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+  borradorListar: `SELECT id, nombre, base, recurso_codigo AS "recurso", aprobada_en AS "aprobadaEn", actualizado_en AS "actualizadoEn", jsonb_array_length(historial) AS mensajes FROM plantilla_borradores WHERE propietario_id = $1 ORDER BY actualizado_en DESC LIMIT 100`,
+  borradorLeer: `SELECT id, nombre, base, recurso_codigo AS "recurso", aprobada_en AS "aprobadaEn", aplicada_en AS "aplicadaEn", html_crudo AS "htmlCrudo", historial, actualizado_en AS "actualizadoEn" FROM plantilla_borradores WHERE propietario_id = $1 AND id = $2`,
+  borradorGuardar: `UPDATE plantilla_borradores SET html_crudo = $3, historial = $4::jsonb, aprobada_en = CASE WHEN html_crudo IS DISTINCT FROM $3 THEN NULL ELSE aprobada_en END, actualizado_en = now() WHERE propietario_id = $1 AND id = $2 RETURNING actualizado_en AS "actualizadoEn"`,
+  borradorRenombrar: `UPDATE plantilla_borradores SET nombre = $3, actualizado_en = now() WHERE propietario_id = $1 AND id = $2`,
+  borradorAprobar: `UPDATE plantilla_borradores SET aprobada_en = CASE WHEN $3 THEN now() ELSE NULL END WHERE propietario_id = $1 AND id = $2`,
+  borradorAplicado: `UPDATE plantilla_borradores SET aprobada_en = now(), aplicada_en = now() WHERE propietario_id = $1 AND id = $2`,
+  versionGuardar: `INSERT INTO plantilla_versiones (nombre, html_crudo, reemplazada_por, reemplazada_nombre, borrador_id) VALUES ($1, $2, $3, $4, $5)`,
+  borradorEliminar: `DELETE FROM plantilla_borradores WHERE propietario_id = $1 AND id = $2`,
+  subidasNombres: `SELECT nombre FROM plantilla_subidas WHERE archivada_en IS NULL ORDER BY nombre`,
   subidaHtml: `SELECT html FROM plantilla_subidas WHERE nombre = $1`,
   subidaCrudo: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1`,
   // Descarga masiva: cada subida con su original, categoría, formación, tipo de actividad y último estado de revisión.

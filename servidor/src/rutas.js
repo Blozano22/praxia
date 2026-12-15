@@ -25,7 +25,7 @@ import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirP
 export const rutas = Router()
 
 const ip = (req) => String(req.ip || '').slice(0, 64)
-const auditar = (usuarioId, accion, entidad, entidadId, req) =>
+export const auditar = (usuarioId, accion, entidad, entidadId, req) =>
   sinUsuario(Q.auditoriaRegistrar, [usuarioId, accion, entidad || null, entidadId || null, ip(req)]).catch(() => {})
 
 // Cualquier dato que no cumpla el formato se rechaza con 400, sin llegar a la base de datos.
@@ -896,7 +896,7 @@ const numeroSiguiente = async (ejecuta, categoria, fo) => (fo && fo.compartida &
 // Se compara con la variante subida más antigua de la categoría que tenga ejemplo; devuelve null si no hay con qué comparar.
 // En una categoría que sirve a varias formaciones (compartida), cada formación tiene sus propios campos: se compara solo con las variantes de la misma formación.
 // En una categoría de una sola formación (o sin formaciones marcadas) se compara con toda la categoría, como siempre.
-const compararConCategoria = async (categoria, excluir, esquema, formacion, calificable = null) => {
+export const compararConCategoria = async (categoria, excluir, esquema, formacion, calificable = null) => {
   if (!categoria || !esquema) return null
   const ref = (await sinUsuario(Q.esquemaReferencia, [categoria, excluir || '', formacion || null, typeof calificable === 'boolean' ? calificable : null])).rows[0]
   if (!ref || !ref.esquema) return null
@@ -918,7 +918,7 @@ const formacionDeSubida = async (categoria, pedida) => {
 const errorFormacion = (categoria, fo) => fo.falta
   ? { error: categoria + ' sirve para varias formaciones (' + fo.formaciones.join(', ') + '): elija a cuál pertenece esta variante, o ponga «Formación: …» en la ficha. Cada formación tiene sus propios campos.', requiereFormacion: true, formaciones: fo.formaciones }
   : { error: categoria + ' no está marcada para la formación ' + fo.formacion + ' (sí para: ' + fo.formaciones.join(', ') + ').', requiereFormacion: true, formaciones: fo.formaciones }
-const errorEsquema = (categoria, cmp) => ({
+export const errorEsquema = (categoria, cmp) => ({
   error: 'Los campos de esta plantilla no coinciden con los de las demás variantes de ' + categoria + ' (' + cmp.referencia + '): ' +
     [cmp.faltan.length ? 'le faltan ' + resumenCampos(cmp.faltan) : '', cmp.sobran.length ? 'le sobran ' + resumenCampos(cmp.sobran) : ''].filter(Boolean).join('; ') + '. Todas las variantes de una categoría (y formación) usan los mismos campos y solo cambia el diseño.',
   requiereConfirmacion: 'esquema', faltan: cmp.faltan, sobran: cmp.sobran, referencia: cmp.referencia
@@ -1023,7 +1023,7 @@ const soloLoPropio = async (req, res, next) => {
 // Devuelve { status, body } si no se puede, o { armada, fo, act, categoria } si sí.
 // La formación de una variante NO cambia al reemplazarla: manda la guardada (o, si no tiene, la que dice el código de su nombre); ni la ficha del archivo ni el filtro de pantalla la tocan.
 const formacionDelNombre = (n) => { const m = /-(tec|pro|esp|doc)-/.exec(String(n || '').toLowerCase()); return m ? FORMACION_DE_SUFIJO[m[1].toUpperCase()] : null }
-const prepararReemplazo = async (nombre, html, pedido = {}) => {
+export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   const armada = armarSubida(html)
   if (!armada.ok) return { status: 400, body: { error: armada.error } }
   const enCat = (await sinUsuario(Q.categoriasAsignaciones)).rows.find((x) => x.plantilla === nombre)
@@ -1038,7 +1038,7 @@ const prepararReemplazo = async (nombre, html, pedido = {}) => {
   if (act.falta) return { status: 400, body: errorTipo(enCat.categoria) }
   return { armada, fo, act, categoria: enCat ? enCat.categoria : null }
 }
-const paramsReemplazo = (nombre, html, usuario, p) => [nombre, html, p.armada.html, usuario.id, usuario.nombre, p.armada.esquema ? JSON.stringify(p.armada.esquema) : null, p.fo.formacion, p.act.calificable]
+export const paramsReemplazo = (nombre, html, usuario, p) => [nombre, html, p.armada.html, usuario.id, usuario.nombre, p.armada.esquema ? JSON.stringify(p.armada.esquema) : null, p.fo.formacion, p.act.calificable]
 rutas.put('/plantillas/subidas/:nombre', exigirSesion, exigirAlguno('plantillas.revisar', 'plantillas.subir'), limiteSubir, validar(z.object({ nombre: NombreSubida }), 'params'), soloLoPropio, validar(z.object({ html: HtmlSubido, formacion: FormacionSubida.nullish(), calificable: z.boolean().nullish() }).strict(), 'body'), async (req, res, next) => {
   try {
     const p = await prepararReemplazo(req.paramsOk.nombre, req.bodyOk.html, req.bodyOk)

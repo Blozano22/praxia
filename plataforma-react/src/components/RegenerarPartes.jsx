@@ -59,7 +59,7 @@ export function imagenesDelRecurso(c) {
 // Ventana para elegir qué regenerar: todo (por defecto) o solo partes (texto, imágenes —las que faltan o las elegidas—, actividad, bibliografía).
 // «cargar»: async () => contenido vigente del recurso ({contenido, actividad, bibliografia, imagenUrl}); sirve para listar las miniaturas.
 // onConfirmar recibe null (todo) o { partes, imagenes? }.
-export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancelar }) {
+export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, onCancelar }) {
   const [vigente, setVigente] = useState(null)
   const [errorCarga, setErrorCarga] = useState('')
   const [modo, setModo] = useState('todo')
@@ -107,10 +107,11 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
   const marcadas = Object.keys(elegidas).filter((k) => elegidas[k] && !rutasBanco.has(k))
   const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && aplicaActividad) || (partes.bibliografia && aplicaBibliografia))
   const faltaImagen = modo === 'partes' && partes.imagenes && modoImg === 'elegir' && !marcadas.length
-  const puede = modo === 'todo' || (hayParte && !faltaImagen)
+  const puede = modo === 'todo' || modo === 'claude' || (modo === 'partes' && hayParte && !faltaImagen)
 
   const confirmar = () => {
     if (!puede) return
+    if (modo === 'claude') { onConfirmar({ claude: true }); return }
     if (modo === 'todo') { onConfirmar(null); return }
     const lista = ['recurso', 'imagenes', 'actividad', 'bibliografia'].filter((k) => partes[k] && (k !== 'actividad' || aplicaActividad) && (k !== 'bibliografia' || aplicaBibliografia))
     onConfirmar({ partes: lista, ...(lista.includes('imagenes') && modoImg === 'elegir' ? { imagenes: marcadas } : {}) })
@@ -127,6 +128,7 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
           <legend className="rg-sr">Alcance</legend>
           <label className={'rg-op' + (modo === 'todo' ? ' on' : '')}><input type="radio" name="rg-modo" ref={principal} checked={modo === 'todo'} onChange={() => setModo('todo')} /><span><b>Todo</b><small>Se crea de nuevo con la misma plantilla (texto, imágenes{tieneActividad ? ', actividad' : ''}{tieneBibliografia ? ', bibliografía' : ''}).</small></span></label>
           <label className={'rg-op' + (modo === 'partes' ? ' on' : '')}><input type="radio" name="rg-modo" checked={modo === 'partes'} onChange={() => setModo('partes')} /><span><b>Solo algunas partes</b><small>Lo demás se conserva tal como está.</small></span></label>
+          {taller && <label className={'rg-op' + (modo === 'claude' ? ' on' : '')}><input type="radio" name="rg-modo" checked={modo === 'claude'} onChange={() => setModo('claude')} /><span><b>Rediseñar con Claude (chat)</b><small>Abre un chat con la vista previa de este recurso: Claude ajusta una copia de la plantilla y usted aprueba o pide más cambios. No toca la plantilla original.</small></span></label>}
         </fieldset>
         {modo === 'partes' && (
           <fieldset className="rg-grupo rg-partes">
@@ -162,12 +164,12 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
           </fieldset>
         )}
         <div className="cf-texto rg-aviso">
-          <p>{modo === 'todo' ? 'Se perderán las ediciones hechas a mano en todo el recurso.' : 'Se perderán las ediciones hechas a mano solo en las partes elegidas.'}</p>
-          <p>Si ya estaba publicado, el archivo se reemplazará solo cuando vuelva a aprobarlo.</p>
+          <p>{modo === 'claude' ? 'Se trabaja en un borrador aparte: ni el recurso ni la plantilla original se modifican.' : modo === 'todo' ? 'Se perderán las ediciones hechas a mano en todo el recurso.' : 'Se perderán las ediciones hechas a mano solo en las partes elegidas.'}</p>
+          {modo !== 'claude' && <p>Si ya estaba publicado, el archivo se reemplazará solo cuando vuelva a aprobarlo.</p>}
         </div>
         <div className="cf-pie">
           <button type="button" className="cf-btn cf-sec" onClick={onCancelar}>Cancelar</button>
-          <button type="button" className="cf-btn cf-pri" onClick={confirmar} disabled={!puede}>Regenerar</button>
+          <button type="button" className="cf-btn cf-pri" onClick={confirmar} disabled={!puede}>{modo === 'claude' ? 'Abrir el chat' : 'Regenerar'}</button>
         </div>
       </div>
     </div>,
@@ -179,9 +181,9 @@ export default function RegenerarPartes({ recurso, cargar, onConfirmar, onCancel
 export function usePedirRegenerar() {
   const [cfg, setCfg] = useState(null)
   const res = useRef(null)
-  const pedir = useCallback((recurso, cargar) => new Promise((resolver) => { res.current = resolver; setCfg({ recurso, cargar }) }), [])
+  const pedir = useCallback((recurso, cargar, taller) => new Promise((resolver) => { res.current = resolver; setCfg({ recurso, cargar, taller }) }), [])
   const cerrar = (v) => { const r = res.current; res.current = null; setCfg(null); if (r) r(v) }
-  const dialogo = cfg ? <RegenerarPartes recurso={cfg.recurso} cargar={cfg.cargar} onConfirmar={(v) => cerrar(v)} onCancelar={() => cerrar(undefined)} /> : null
+  const dialogo = cfg ? <RegenerarPartes recurso={cfg.recurso} cargar={cfg.cargar} taller={cfg.taller} onConfirmar={(v) => cerrar(v)} onCancelar={() => cerrar(undefined)} /> : null
   return [pedir, dialogo]
 }
 
