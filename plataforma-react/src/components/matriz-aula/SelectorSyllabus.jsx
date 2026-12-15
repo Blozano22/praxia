@@ -93,7 +93,7 @@ export default function SelectorSyllabus({ items, valor, onElegir, cargando, err
         {error ? (
           <span className="ma-sel-err">{error}{onReintentar && <button type="button" className="ma-link" onClick={onReintentar}>Reintentar</button>}</span>
         ) : cargando ? <span>Buscando syllabus…</span> : items.length ? (
-          <span>{plural(items.length, 'syllabus', 'syllabus')}{respaldo ? ' (solo los propios)' : ''}{todos === false ? ' · Solo ves tus syllabus' : ''}</span>
+          (respaldo || todos === false) ? <span>Solo ves tus syllabus</span> : null
         ) : <span>No hay syllabus todavía.</span>}
       </div>
     </div>
