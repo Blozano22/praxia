@@ -185,4 +185,7 @@ test('rol presentador_tema: solo su permiso; Diseñador y administración tambi�
   assert.deepEqual((await rita('GET', '/auth/yo')).d.permisos, ['presentaciones.crear'])
   assert.equal((await rita('POST', '/presentaciones-moodle/analizar', {})).estado, 400)
   for (const ruta of ['/proyectos', '/usuarios', '/plantillas-imagenes']) assert.equal((await rita('GET', ruta)).estado, 403, ruta)
+  // una persona puede tener todos los roles a la vez (antes el tope era 7 y el noveno rol daba «Datos no válidos»)
+  const todos = ['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'presentador_tema']
+  assert.equal((await admin('PATCH', '/usuarios/' + u.id + '/roles', { roles: todos })).estado, 200)
 })
