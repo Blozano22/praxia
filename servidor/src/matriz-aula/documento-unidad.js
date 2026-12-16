@@ -28,13 +28,14 @@ export function idDeDocumento(url) {
 const hostPermitido = (u) => u.protocol === 'https:' && !u.username && !u.password && !u.port && (u.hostname === HOST || /^doc-[a-z0-9-]+-docstext\.googleusercontent\.com$/.test(u.hostname))
 
 // Descarga el texto. Nunca lanza: { texto } o { error: 'url' | 'sin_acceso' | 'red' | 'grande' }.
-export async function descargarDocumento(url, { fetchFn = fetch, cache = CACHE, ahora = Date.now } = {}) {
+// fresco: ignora la copia en caché (el usuario pidió volver a leer el documento); la descarga nueva la reemplaza.
+export async function descargarDocumento(url, { fetchFn = fetch, cache = CACHE, ahora = Date.now, fresco = false } = {}) {
   const id = idDeDocumento(url)
   if (!id) return { error: 'url' }
   let destino = `https://${HOST}/document/d/${id}/export?format=txt`
   const clave = destino
   const hit = cache.get(clave)
-  if (hit && ahora() - hit.t < TTL) return { texto: hit.texto }
+  if (hit && !fresco && ahora() - hit.t < TTL) return { texto: hit.texto }
   try {
     for (let salto = 0; salto < 4; salto++) {
       const r = await fetchFn(destino, { redirect: 'manual', credentials: 'omit', signal: AbortSignal.timeout(15000), headers: { accept: 'text/plain' } })

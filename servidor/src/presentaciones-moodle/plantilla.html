@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITULO}}</title>
+
+<style>
+:root{--lima:#ccff00;--azul:#1f3f6e;--verde:#2f8f86;--vidrio:rgba(255,255,255,.17);--borde:rgba(255,255,255,.32)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;background:#444;color:#fff;padding:16px;line-height:1.5}
+main{position:relative;max-width:974px;margin:auto;min-height:622px;border-radius:30px;padding:46px clamp(20px,12.5vw,122px) 30px;display:grid;
+ background:#1c6079 var(--textura,none) center/cover no-repeat}
+
+/* NAVEGACIÓN SIN JS: las tres pantallas ocupan la misma celda (todas miden lo que la más alta).
+   Tres botones de opción ocultos guardan la pantalla activa; los botones "Anterior/Siguiente"
+   son etiquetas que los marcan. No usa enlaces #, así funciona dentro de cualquier iframe. */
+.pantalla{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.vista{grid-area:1/1;min-width:0;display:flex;flex-direction:column;visibility:hidden}
+#v-inicio:checked~#inicio,#v-como:checked~#como,#v-ruta:checked~#ruta{visibility:visible}
+/* con teclado: Tab llega al grupo de pantallas y las flechas cambian de pantalla */
+#v-inicio:focus-visible~#inicio nav .lima,#v-como:focus-visible~#como nav .lima,#v-ruta:focus-visible~#ruta nav .lima{outline:3px solid #fff;outline-offset:3px}
+
+.vidrio{background:var(--vidrio);border:1px solid var(--borde);border-radius:20px}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:36px 34px;min-height:120px}
+h1{font-size:1.5rem;font-style:italic;font-weight:700;line-height:1.3}
+/* el título queda centrado con el icono; "Tema n" cuelga debajo sin moverlo */
+.cabecera h1{position:relative;flex:1;min-width:0;container-type:inline-size}
+/* el nombre va en una sola línea: la letra se ajusta al ancho disponible (sustituye al script) */
+.nombre{display:block;white-space:nowrap;font-size:clamp(14px,3.75cqi,24px)}
+.num{position:absolute;top:100%;left:0;font-size:.95rem;font-weight:600;margin-top:4px}
+.cabecera svg{width:80px;height:80px;flex:none}
+h2{font-size:1.25rem;font-weight:600}
+p.lead{font-size:1.2rem;line-height:1.4;margin-top:24px}
+.sep{display:flex;align-items:center;gap:8px;margin:26px 0 20px}
+.sep::after{content:"";flex:1;height:1px;background:var(--borde)}
+.chip{border-radius:30px;padding:8px 20px;font-weight:600;font-size:1.1rem;display:flex;gap:12px;align-items:center;margin:0}
+.chip svg{width:30px;height:30px;color:var(--lima)}
+.chip svg.amarillo{color:#f5f27a}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+a:focus-visible{outline:3px solid var(--lima);outline-offset:3px}
+
+/* TARJETAS GIRATORIAS SIN JS: una casilla oculta guarda el estado y su etiqueta es la tarjeta */
+.giro{display:grid}
+.giro input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.flip{display:block;cursor:pointer;perspective:1000px;height:100%;border-radius:24px}
+.giro input:focus-visible+.flip{outline:3px solid var(--lima);outline-offset:3px}
+.flip>span{display:grid;height:100%;transition:transform .6s;transform-style:preserve-3d}
+.giro input:checked+.flip>span{transform:rotateY(180deg)}
+.cara{grid-area:1/1;display:block;padding:22px 24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;min-height:174px;border-radius:24px}
+.cara svg{width:46px;height:46px;display:block;margin-bottom:10px}
+.cara b{display:block;font-weight:500;font-size:1.2rem;line-height:1.35}
+.cara small{display:block;font-size:.9rem;margin-top:6px}
+.cara em{display:block;font-style:normal;font-size:.75rem;color:var(--lima);margin-top:12px}
+.atras{transform:rotateY(180deg)}
+
+.info{padding:16px 20px;font-size:.92rem;line-height:1.45}.info b{display:block;margin-bottom:6px;color:var(--lima)}
+.fila{display:flex;align-items:center;gap:18px;width:100%;padding:14px 24px;margin-bottom:20px;font-size:1.18rem;line-height:1.4;min-height:78px;border-radius:26px}
+.fila i{font-style:normal;font-weight:600;color:var(--lima)}.fila span{flex:1}
+nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;margin-top:auto;padding-top:20px}
+nav .izq{margin-right:auto}
+.btn{cursor:pointer;border-radius:14px;padding:7px 26px;border:1px solid var(--borde);background:var(--vidrio);font-size:.9rem;font-weight:600;text-decoration:none;color:#fff}
+.btn.lima{background:var(--lima);border-color:var(--lima);color:#14233d}
+/* el contenido llena la altura disponible para no dejar huecos abajo */
+.vista>.grid{flex:1}
+.lista{flex:1;display:grid;grid-auto-rows:1fr;gap:20px}
+.lista .fila{margin:0}
+.lista+nav,.grid+nav{margin-top:0}
+/* Cómo aprenderá: tarjetas a la medida del texto y bloque centrado en la altura */
+#como>h1{margin-top:auto}
+.sep.baja{margin-top:40px}
+.sep.baja+.grid{flex:0 0 auto;margin-bottom:auto}
+@media(max-width:860px){main{padding-left:32px;padding-right:32px}.cabecera{padding-left:20px;padding-right:20px;gap:14px}.cabecera svg{width:56px;height:56px}}
+@media(max-width:520px){.cabecera{padding:34px 18px;gap:12px}.cabecera svg{width:48px;height:48px}h1{font-size:1.2rem;overflow-wrap:anywhere}
+ /* en pantallas muy angostas el nombre puede ocupar más de una línea */
+ .nombre{white-space:normal;font-size:18px}}
+@media(prefers-reduced-motion:reduce){.flip>span{transition:none}}
+@media(max-width:600px){body{padding:4px}main{padding:22px 12px}.grid{grid-template-columns:1fr}.btn{padding:9px 12px}.fila{padding:12px;gap:10px;font-size:1rem}.vista{overflow-wrap:anywhere}.cabecera svg{display:none}.nombre{white-space:normal}.num{position:static}}
+</style>
+<!-- Fondo del nivel de formación: lo pone el generador (JPEG en Base64). Sin él, color #1c6079. -->
+<style>:root{--textura:url("data:image/jpeg;base64,{{TEXTURA}}")}</style>
+</head>
+<body>
+<main>
+<input class="pantalla" type="radio" name="pantalla" id="v-inicio" checked aria-label="Pantalla 1: presentación">
+<input class="pantalla" type="radio" name="pantalla" id="v-como" aria-label="Pantalla 2: cómo aprenderá">
+<input class="pantalla" type="radio" name="pantalla" id="v-ruta" aria-label="Pantalla 3: ruta de aprendizaje">
+
+<!-- PANTALLA 1: Presentación -->
+<section class="vista" id="inicio">
+ <header class="vidrio cabecera">
+  <h1><span class="nombre">{{TEMA_NOMBRE}}</span><span class="num">{{TEMA_NUM}}</span></h1>
+  <svg viewBox="0 0 24 24" aria-hidden="true">{{ICONO_TEMA}}</svg>
+ </header>
+ <p class="lead">{{INTRO}}</p>
+ <div class="sep"><h2 class="chip vidrio">¿Qué aprenderá?<svg class="amarillo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l9-9"/></svg></h2></div>
+ <div class="grid">
+  <div class="giro">
+   <input type="checkbox" id="t1">
+   <label class="flip" for="t1"><span>
+    <span class="cara vidrio"><svg viewBox="0 0 24 24" aria-hidden="true">{{T1_ICONO}}</svg><b>{{T1_FRENTE}}</b><em>Ver resultado ↻</em></span>
+    <span class="cara vidrio atras"><b>{{T1_RESULTADO}}</b><small>{{T1_TEXTO}}</small><em>Volver ↻</em></span>
+   </span></label>
+  </div>
+  <div class="giro">
+   <input type="checkbox" id="t2">
+   <label class="flip" for="t2"><span>
+    <span class="cara vidrio"><svg viewBox="0 0 24 24" aria-hidden="true">{{T2_ICONO}}</svg><b>{{T2_FRENTE}}</b><em>Ver resultado ↻</em></span>
+    <span class="cara vidrio atras"><b>{{T2_RESULTADO}}</b><small>{{T2_TEXTO}}</small><em>Volver ↻</em></span>
+   </span></label>
+  </div>
+ </div>
+ <nav><label class="btn lima" for="v-como">Siguiente →</label></nav>
+</section>
+
+<!-- PANTALLA 2: Cómo aprenderá -->
+<section class="vista" id="como">
+ <h1>Cómo aprenderá</h1>
+ <p class="lead">{{ESTRATEGIAS}}</p>
+ <div class="sep baja"><h2 class="chip vidrio">Estrategias<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l9-9"/></svg></h2></div>
+ <div class="grid">
+  <div class="vidrio info"><b>{{INFO1_TITULO}}</b>{{INFO1_TEXTO}}</div>
+  <div class="vidrio info"><b>{{INFO2_TITULO}}</b>{{INFO2_TEXTO}}</div>
+ </div>
+ <nav><label class="btn izq" for="v-inicio">← Anterior</label><label class="btn lima" for="v-ruta">Siguiente →</label></nav>
+</section>
+
+<!-- PANTALLA 3: Ruta de aprendizaje -->
+<section class="vista" id="ruta">
+ <h1>Ruta de aprendizaje</h1>
+ <p class="lead">Conozca los subtemas que desarrollará en este tema.</p>
+ <div class="sep"><h2 class="chip vidrio">Subtemas<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></h2></div>
+ <div class="lista">
+<!-- Subtemas: una fila por subtema, <div class="vidrio fila"><i>N</i><span>TEXTO</span></div> -->
+{{SUBTEMAS}}
+ </div>
+ <nav><label class="btn izq" for="v-como">← Anterior</label><label class="btn lima" for="v-inicio">Volver al inicio ↻</label></nav>
+</section>
+
+</main>
+<script>
+/* Solo informa la altura al recuadro de Moodle para que no haya doble scroll.
+   El tema funciona igual sin este script. */
+(function(){
+ if(window.parent===window)return;
+ function medir(){parent.postMessage({tipo:'diepo-altura-v1',alto:Math.ceil(document.body.getBoundingClientRect().height)},'*');}
+ if(window.ResizeObserver)new ResizeObserver(medir).observe(document.body);
+ window.addEventListener('load',medir);
+ medir();
+})();
+</script>
+</body>
+</html>

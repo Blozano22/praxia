@@ -544,7 +544,7 @@ rutas.post('/guion-url', exigirSesion, exigirPermiso('proyectos.crear'), limiteG
   })
 
 // ------------------------------------------------------------------ usuarios (solo con usuarios.gestionar)
-const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones'])
+const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'presentador_tema'])
 const Roles = z.array(Rol).min(1).max(7).refine((a) => new Set(a).size === a.length)
 const admin = [exigirSesion, exigirPermiso('usuarios.gestionar')]
 

@@ -169,3 +169,20 @@ test('rol generador_rubricas: solo su permiso; la dirección del flujo la guarda
   const u = (await admin('GET', '/usuarios')).d.find((x) => x.correo === 'rita@u.co')
   assert.equal((await admin('PATCH', '/usuarios/' + u.id + '/roles', { roles: ['generador_rubricas', 'editor_imagenes'] })).estado, 200) // la administración puede asignarlo
 })
+
+test('rol presentador_tema: solo su permiso; Diseñador y administración también lo tienen y Docente no', async () => {
+  const permisosDe = async (rol) => (await pool.query("SELECT p.codigo FROM roles r JOIN rol_permisos rp ON rp.rol_id = r.id JOIN permisos p ON p.id = rp.permiso_id WHERE r.nombre = $1", [rol])).rows.map((x) => x.codigo)
+  assert.deepEqual(await permisosDe('presentador_tema'), ['presentaciones.crear'])
+  assert.ok((await permisosDe('disenador')).includes('presentaciones.crear'))
+  assert.ok((await permisosDe('admin')).includes('presentaciones.crear'))
+  assert.ok(!(await permisosDe('docente')).includes('presentaciones.crear'))
+  const admin = await entrar('admin@u.co'); const ela = await entrar('ela@u.co')
+  assert.equal((await ela('POST', '/presentaciones-moodle/analizar', {})).estado, 403) // otros roles no entran
+  assert.equal((await admin('POST', '/presentaciones-moodle/analizar', {})).estado, 400) // pasa el permiso; falla la validación del cuerpo
+  const u = (await admin('GET', '/usuarios')).d.find((x) => x.correo === 'rita@u.co')
+  assert.equal((await admin('PATCH', '/usuarios/' + u.id + '/roles', { roles: ['presentador_tema'] })).estado, 200)
+  const rita = await entrar('rita@u.co')
+  assert.deepEqual((await rita('GET', '/auth/yo')).d.permisos, ['presentaciones.crear'])
+  assert.equal((await rita('POST', '/presentaciones-moodle/analizar', {})).estado, 400)
+  for (const ruta of ['/proyectos', '/usuarios', '/plantillas-imagenes']) assert.equal((await rita('GET', ruta)).estado, 403, ruta)
+})
