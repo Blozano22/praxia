@@ -685,6 +685,11 @@ export const Q = Object.freeze({
   borradorAplicado: `UPDATE plantilla_borradores SET aprobada_en = now(), aplicada_en = now() WHERE propietario_id = $1 AND id = $2`,
   versionGuardar: `INSERT INTO plantilla_versiones (nombre, html_crudo, reemplazada_por, reemplazada_nombre, borrador_id) VALUES ($1, $2, $3, $4, $5)`,
   borradorEliminar: `DELETE FROM plantilla_borradores WHERE propietario_id = $1 AND id = $2`,
+  // Sustento epistemológico (migración 050): por persona, syllabus y unidad; cada consulta exige el propietario.
+  sustentoListar: `SELECT unidad, resultado, avisos, actualizado_en AS "actualizadoEn" FROM sustentos WHERE propietario_id = $1 AND proyecto = $2 ORDER BY unidad`,
+  sustentoGuardar: `INSERT INTO sustentos (propietario_id, proyecto, unidad, curso, resultado, avisos) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+    ON CONFLICT (propietario_id, proyecto, unidad) DO UPDATE SET curso = EXCLUDED.curso, resultado = EXCLUDED.resultado, avisos = EXCLUDED.avisos, actualizado_en = now()`,
+  sustentoProyectos: `SELECT proyecto, max(curso) AS curso, count(*)::int AS unidades, max(actualizado_en) AS "actualizadoEn" FROM sustentos WHERE propietario_id = $1 GROUP BY proyecto ORDER BY 4 DESC LIMIT 100`,
   subidasNombres: `SELECT nombre FROM plantilla_subidas WHERE archivada_en IS NULL ORDER BY nombre`,
   subidaHtml: `SELECT html FROM plantilla_subidas WHERE nombre = $1`,
   subidaCrudo: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1`,
