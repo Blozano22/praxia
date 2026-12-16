@@ -1,6 +1,7 @@
 import Barra from './Barra.jsx'
-import { IcoOk, IcoDescarga, IcoTabla, IcoGrafica, IcoLista, IcoPresentacion, IcoEvaluacion, IcoEnlaceG, IcoActividad } from './iconos.jsx'
+import { IcoOk, IcoDescarga, IcoTabla, IcoGrafica, IcoLista, IcoPresentacion, IcoEvaluacion, IcoActividad } from './iconos.jsx'
 import { fmt } from './Kpis.jsx'
+import { esVideoAudio } from './derivados.js'
 
 export function Acciones({ onDescargar, bajando, puedeBajar, onTab, hayEst, hayStats }) {
   const A = [
@@ -23,8 +24,8 @@ export function Acciones({ onDescargar, bajando, puedeBajar, onTab, hayEst, hayS
   )
 }
 
-export function Ranking({ tipos }) {
-  const top = tipos.filter(([, n]) => n > 0).slice(0, 5)
+export function Ranking({ tipos, excluir = [] }) {
+  const top = tipos.filter(([t, n]) => n > 0 && !esVideoAudio(t) && !excluir.includes(t)).slice(0, 5)
   const max = Math.max(1, ...top.map(([, n]) => n))
   return (
     <section className="ma-card ma-c6" aria-labelledby="ma-rk-t">
@@ -44,10 +45,23 @@ export function Ranking({ tipos }) {
   )
 }
 
+// Tarjeta «Videos y audio»: total y desglose de Microlearning, Video académico y Podcast (0 si no hay).
+export function VideoAudio({ items }) {
+  const total = items.reduce((a, [, n]) => a + n, 0)
+  return (
+    <section className="ma-card ma-c12 ma-va" aria-labelledby="ma-va-t">
+      <header className="ma-card-h"><div><h3 id="ma-va-t">Videos y audio</h3><p>Recursos de Microlearning, Video académico y Podcast</p></div></header>
+      <div className="ma-va-c">
+        <div className="ma-va-tot"><span className="ma-ico ma-t-azul"><IcoPresentacion /></span><b className="ma-k-n">{fmt(total)}</b><span className="ma-k-l">Total</span></div>
+        <dl className="ma-va-d">{items.map(([t, n]) => <div key={t}><dt>{t}</dt><dd>{fmt(n)}</dd></div>)}</dl>
+      </div>
+    </section>
+  )
+}
+
 const PEND = [
   ['presentacion', 'Presentación del curso', 'Revisar', IcoPresentacion, 'azul'],
   ['evaluaciones', 'Evaluaciones por completar', 'Completar', IcoEvaluacion, 'ambar'],
-  ['enlaces', 'Enlaces por conseguir', 'Cargar', IcoEnlaceG, 'rosa'],
   ['actividades', 'Actividades sin definir', 'Definir', IcoActividad, 'naranja']
 ]
 export function Pendientes({ pend, total, onVer }) {

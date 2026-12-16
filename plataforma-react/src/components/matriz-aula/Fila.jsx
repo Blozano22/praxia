@@ -3,7 +3,7 @@ import { CtxColores } from './paleta.js'
 import { IcoEnlace } from './iconos.jsx'
 import { txt } from './util.js'
 
-const CLASES = { recurso: 'Recurso', actividad: 'Actividad', entregable: 'Entregable', intro: 'Introducción', banner: 'Banner', presentacion: 'Presentación' }
+const CLASES = { recurso: 'Recurso', actividad: 'Actividad', entregable: 'Entregable', intro: 'Introducción', banner: 'Banner', presentacion: 'Presentación', rubrica: 'Rúbrica' }
 
 // Celda del Excel: con pendiente va en amarillo (#FFF2CC) y, si está vacía, lo dice con texto sutil.
 export function Celda({ et, pend, children, tipo }) {
@@ -28,6 +28,7 @@ export function CabTabla() {
     <div role="row" className="ma-fila ma-cab">
       <div role="columnheader">Recurso / Título</div>
       <div role="columnheader">Tipo de recurso</div>
+      <div role="columnheader">Configuración</div>
       <div role="columnheader">Formato</div>
       <div role="columnheader">Enlace / archivo</div>
     </div>
@@ -35,23 +36,25 @@ export function CabTabla() {
 }
 
 // Una fila de la matriz. «clase» decide la etiqueta; el resto son los campos literales del Excel.
-export default function Fila({ clase, codigo, titulo, tipo, formato, archivo, pendiente }) {
+export default function Fila({ clase, codigo, titulo, tipo, formato, archivo, pendiente, calificable, configuracion, porcentaje }) {
   const color = useContext(CtxColores)
   const p = !!pendiente
   return (
     <div role="row" className={'ma-fila ma-f-' + clase + (p ? ' tiene-pend' : '')}>
       <Celda et="Recurso / Título" pend={p && !titulo} tipo="ma-c-tit">
-        {(titulo || codigo) ? (
+        {(titulo || codigo || clase === 'rubrica') ? (
           <>
             <span className={'ma-clase ma-clase-' + clase}>{CLASES[clase] || clase}</span>
             {codigo ? <code className="ma-codigo">{codigo}</code> : null}
             {titulo ? <span className="ma-titulo">{titulo}</span> : null}
+            {calificable ? <span className="ma-clase ma-clase-calificable">Calificable{porcentaje ? ' · ' + porcentaje : ''}</span> : null}
           </>
         ) : null}
       </Celda>
       <Celda et="Tipo de recurso" pend={p && !tipo}>{tipo ? <span className="ma-tipo"><i style={{ background: color(formato) }} aria-hidden="true" />{tipo}</span> : null}</Celda>
+      <Celda et="Configuración">{configuracion ? <span className="ma-fmt">{configuracion}</span> : null}</Celda>
       <Celda et="Formato" pend={p && !formato}>{formato ? <span className="ma-fmt">{formato}</span> : null}</Celda>
-      <Celda et="Enlace / archivo" pend={p}>{archivo ? <Enlace v={archivo} /> : null}</Celda>
+      <Celda et="Enlace / archivo">{archivo ? <Enlace v={archivo} /> : null}</Celda>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { Kpis } from './Kpis.jsx'
-import { Acciones, Ranking, Pendientes } from './Acciones.jsx'
-import { tableroDe } from './derivados.js'
+import { Acciones, Ranking, Pendientes, VideoAudio } from './Acciones.jsx'
+import { tableroDe, TIPOS_VIDEO_AUDIO } from './derivados.js'
 import { useMemo } from 'react'
 
 // Rejilla del tablero: KPIs 4×, acciones 6 + ranking 6, pendientes 4×.
@@ -10,7 +10,8 @@ export function Tablero({ est, stats, res, totales, comp, pendTotal, onTab, onDe
     <div className="ma-grid">
       <Kpis totales={totales} comp={comp} />
       <Acciones onDescargar={onDescargar} bajando={bajando} puedeBajar={puedeBajar} onTab={onTab} hayEst={!!est} hayStats={!!stats} />
-      <Ranking tipos={stats?.porTipo || []} />
+      <Ranking tipos={stats?.porTipo || []} excluir={t?.tiposVideoAudio} />
+      <VideoAudio items={t?.videoAudio || TIPOS_VIDEO_AUDIO.map((x) => [x, 0])} />
       <Pendientes pend={t?.pendientes} total={pendTotal} onVer={() => onTab('completar')} />
     </div>
   )

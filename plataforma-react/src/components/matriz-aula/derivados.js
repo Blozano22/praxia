@@ -8,6 +8,11 @@ const esTema = (it) => it && it.clase !== 'evaluacion'
 const p = (x) => !!x.pendiente
 const bloque = (cs) => { const pend = cs.filter(Boolean).length; return { total: cs.length, pend, llenas: cs.length - pend, pct: pct(cs.length - pend, cs.length) } }
 
+// Videos y audio: únicos tipos de recurso de la tarjeta del tablero (se comparan sin mayúsculas, tildes ni plural).
+const raizTipo = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, '')).join(' ')
+export const TIPOS_VIDEO_AUDIO = ['Microlearning', 'Video académico', 'Podcast']
+export const esVideoAudio = (tipo) => TIPOS_VIDEO_AUDIO.some((t) => raizTipo(t) === raizTipo(tipo))
+
 export function tableroDe(est) {
   if (!est) return null
   const us = lista(est.unidades)
@@ -20,6 +25,7 @@ export function tableroDe(est) {
   const clase = (c) => filasT.filter((f) => f.clase === c)
   const curso = lista(est.presentacionCurso)
   const fmt = (f) => norm(f.formato)
+  const marcado = clase('recurso').some((f) => 'videoAudio' in f)
   return {
     avance: {
       unidades: bloque([...us.flatMap((u) => [u.banner, u.presentacion].filter(Boolean)), ...curso].map(p)),
@@ -30,13 +36,15 @@ export function tableroDe(est) {
       entregables: bloque(clase('entregable').map(p)),
       evaluaciones: bloque(filasE.map(p))
     },
+    // El servidor marca cada recurso con `videoAudio` (según el catálogo G-05/G-06/G-07, igual que el Excel); sin ese campo se compara por nombre.
+    videoAudio: TIPOS_VIDEO_AUDIO.map((t) => [t, clase('recurso').filter((f) => (marcado ? f.videoAudio === t : raizTipo(f.tipo) === raizTipo(t))).length]),
+    tiposVideoAudio: [...new Set(clase('recurso').filter((f) => (marcado ? f.videoAudio : esVideoAudio(f.tipo))).map((f) => txt(f.tipo)))],
     h5p: filas.filter((f) => fmt(f) === 'h5p').length,
     html: filas.filter((f) => fmt(f) === 'html').length,
     conUrl: filas.filter((f) => esUrl(f.archivo)).length,
     pendientes: {
       presentacion: curso.filter(p).length,
       evaluaciones: filasE.filter(p).length,
-      enlaces: filas.filter((f) => p(f) && !esUrl(f.archivo)).length,
       actividades: clase('actividad').filter(p).length
     }
   }
