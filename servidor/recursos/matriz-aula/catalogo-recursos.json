@@ -1,0 +1,839 @@
+{
+ "recursos": [
+  {
+   "id": "G-01",
+   "nombres": [
+    "Infografía estática"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-02",
+   "nombres": [
+    "Infografía interactiva"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-03",
+   "nombres": [
+    "Diagrama de flujo"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-04",
+   "nombres": [
+    "Mapa conceptual interactivo"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-05",
+   "nombres": [
+    "Video académico estructurado"
+   ],
+   "produccion": "Audiovisual",
+   "alcance": "General"
+  },
+  {
+   "id": "G-06",
+   "nombres": [
+    "Video de micro-learning"
+   ],
+   "produccion": "Audiovisual",
+   "alcance": "General"
+  },
+  {
+   "id": "G-07",
+   "nombres": [
+    "Podcast"
+   ],
+   "produccion": "Audiovisual",
+   "alcance": "General"
+  },
+  {
+   "id": "G-08",
+   "nombres": [
+    "Presentación multimedia interactiva"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-09",
+   "nombres": [
+    "Acordeón"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-10",
+   "nombres": [
+    "Galería"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-11",
+   "nombres": [
+    "Lectura fundamental diagramada"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-12",
+   "nombres": [
+    "Línea de tiempo dinámica"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-13",
+   "nombres": [
+    "Diapositiva de presentación de la unidad"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-14",
+   "nombres": [
+    "Infografía de presentación de la unidad"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "G-15",
+   "nombres": [
+    "Pantalla interactiva de presentación de la unidad"
+   ],
+   "produccion": "HTML",
+   "alcance": "General"
+  },
+  {
+   "id": "PRE-01",
+   "nombres": [
+    "Ficha técnica interactiva"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-02",
+   "nombres": [
+    "Simulador de procesos técnicos"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-03",
+   "nombres": [
+    "Boletín técnico especializado"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-04",
+   "nombres": [
+    "Procedimiento paso a paso"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-05",
+   "nombres": [
+    "Cuadro comparativo interactivo"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-06",
+   "nombres": [
+    "Caso interactivo de diagnóstico"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-07",
+   "nombres": [
+    "Simulador de gestión por roles"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-08",
+   "nombres": [
+    "Libro de texto interactivo"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "PRE-09",
+   "nombres": [
+    "Tarjeta didáctica"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo pregrado"
+  },
+  {
+   "id": "POS-01",
+   "nombres": [
+    "Matriz comparativa"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-02",
+   "nombres": [
+    "Esquema gráfico"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-03",
+   "nombres": [
+    "Análisis de los 5 porqués"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-04",
+   "nombres": [
+    "Escenario de toma de decisiones"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-05",
+   "nombres": [
+    "Micro-lección"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-06",
+   "nombres": [
+    "Árbol de decisiones"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-07",
+   "nombres": [
+    "Expediente digital simulado"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-08",
+   "nombres": [
+    "Manual y protocolo"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-09",
+   "nombres": [
+    "Caso de estudio"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-10",
+   "nombres": [
+    "Cuaderno interactivo de análisis de datos"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-11",
+   "nombres": [
+    "Póster científico digital interactivo"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-12",
+   "nombres": [
+    "Secuencia ilustrada de fases de un diseño"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-13",
+   "nombres": [
+    "Matriz de revisión literaria"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  },
+  {
+   "id": "POS-14",
+   "nombres": [
+    "Resumen gráfico"
+   ],
+   "produccion": "HTML",
+   "alcance": "Solo posgrado"
+  }
+ ],
+ "actividades": [
+  {
+   "id": "ACT-G-01",
+   "nombres": [
+    "Emparejamiento"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-02",
+   "nombres": [
+    "Toma de decisiones"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-03",
+   "nombres": [
+    "Arrastre y suelte"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-04",
+   "nombres": [
+    "Simulación de casos"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-05",
+   "nombres": [
+    "Clasificación"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-06",
+   "nombres": [
+    "Cuestionario con retroalimentación",
+    "Cuestionarios con retroalimentación"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-07",
+   "nombres": [
+    "Estudio de caso"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-08",
+   "nombres": [
+    "Tarea"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-09",
+   "nombres": [
+    "Taller aplicado"
+   ],
+   "tipo": "Actividad",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-10",
+   "nombres": [
+    "Laboratorio virtual"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-11",
+   "nombres": [
+    "Foro estructurado"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-G-12",
+   "nombres": [
+    "Foro de debate académico"
+   ],
+   "tipo": "Entregable",
+   "ambito": "General"
+  },
+  {
+   "id": "ACT-E-01-TEC",
+   "nombres": [
+    "Análisis de incidente"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-02-TEC",
+   "nombres": [
+    "Lectura del mapa del delito"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-03-TEC",
+   "nombres": [
+    "Emparejar normas con situaciones"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-04-TEC",
+   "nombres": [
+    "Elaboración de mapa de intervención"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-05-TEC",
+   "nombres": [
+    "Actuación ante escenario crítico"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-06-TEC",
+   "nombres": [
+    "Clasificación de conducta"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-07-TEC",
+   "nombres": [
+    "Construcción de propuesta preventiva"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-08-TEC",
+   "nombres": [
+    "Completar espacios"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-09-TEC",
+   "nombres": [
+    "Portafolio de evidencias"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-10-TEC",
+   "nombres": [
+    "Elaboración de informe"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-11-TEC",
+   "nombres": [
+    "Verdadero o falso"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-12-TEC",
+   "nombres": [
+    "Análisis de una noticia"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-13-TEC",
+   "nombres": [
+    "Identificación de conceptos"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-14-TEC",
+   "nombres": [
+    "Crucigrama técnico"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-01-PRO",
+   "nombres": [
+    "Elaboración de guía de sensibilización"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-02-PRO",
+   "nombres": [
+    "Diagnóstico de una comunidad"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-03-PRO",
+   "nombres": [
+    "Diseño de una sección educativa"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-04-PRO",
+   "nombres": [
+    "Planeación de una clase simulada"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-05-PRO",
+   "nombres": [
+    "Análisis de caso pedagógico"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-06-PRO",
+   "nombres": [
+    "Registro de observación"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-07-PRO",
+   "nombres": [
+    "Diseño de material educativo"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-08-PRO",
+   "nombres": [
+    "Juego de roles"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-09-PRO",
+   "nombres": [
+    "Mapa de actores locales"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-10-PRO",
+   "nombres": [
+    "Elaboración de esquema conceptual"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-11-PRO",
+   "nombres": [
+    "Elaboración de ficha de lectura"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-12-PRO",
+   "nombres": [
+    "Evaluación de una estrategia educativa-comunitaria"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-13-PRO",
+   "nombres": [
+    "Ordenar etapas del proceso disciplinar"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-14-PRO",
+   "nombres": [
+    "Clasificación de faltas"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-01-ESP",
+   "nombres": [
+    "Caso ramificado de gestión de una emergencia"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-02-ESP",
+   "nombres": [
+    "Cuestionario sobre normas"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-03-ESP",
+   "nombres": [
+    "Reconocimiento de huellas"
+   ],
+   "tipo": "Actividad",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-04-ESP",
+   "nombres": [
+    "Completar un informe"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-05-ESP",
+   "nombres": [
+    "Análisis de una escena"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-06-ESP",
+   "nombres": [
+    "Identificación de elementos probatorios"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-07-ESP",
+   "nombres": [
+    "Plan de mitigación"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-08-ESP",
+   "nombres": [
+    "Simulación de toma de decisiones bajo presión"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-09-ESP",
+   "nombres": [
+    "Desarrollo de plan de contingencia"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-10-ESP",
+   "nombres": [
+    "Análisis de la causa-raíz (Los 5 porqués)"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-11-ESP",
+   "nombres": [
+    "Clasificación de riesgo según su nivel de gravedad"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-12-ESP",
+   "nombres": [
+    "Elaboración de informe diagnóstico"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-13-ESP",
+   "nombres": [
+    "Análisis de protocolo de atención a emergencias"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-01-DOC",
+   "nombres": [
+    "Investigación sobre las causas de la inseguridad en diferentes territorios"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-02-DOC",
+   "nombres": [
+    "Investigación comparativa entre territorios"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-03-DOC",
+   "nombres": [
+    "Formulación de un problema de investigación"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-04-DOC",
+   "nombres": [
+    "Elaboración de artículo"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-05-DOC",
+   "nombres": [
+    "Matriz de estado del arte"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-06-DOC",
+   "nombres": [
+    "Revisión sistemática guiada"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-07-DOC",
+   "nombres": [
+    "Operacionalización de variables"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-08-DOC",
+   "nombres": [
+    "Validación de instrumento"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-09-DOC",
+   "nombres": [
+    "Reseña crítica de artículo"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-10-DOC",
+   "nombres": [
+    "Diario de investigación"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-11-DOC",
+   "nombres": [
+    "Elaboración de ensayo especializado"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-12-DOC",
+   "nombres": [
+    "Evaluación de programa de prevención de delitos"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  },
+  {
+   "id": "ACT-E-13-DOC",
+   "nombres": [
+    "Elaboración de plan de mejoramiento"
+   ],
+   "tipo": "Entregable",
+   "ambito": "Específica"
+  }
+ ]
+}

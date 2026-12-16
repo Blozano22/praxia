@@ -145,7 +145,7 @@
 /* Pendientes por atender */
 .ma .ma-pgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 @media (min-width:600px){.ma .ma-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1024px){.ma .ma-pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1024px){.ma .ma-pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ma .ma-pcard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:112px;padding:16px;border:1px solid color-mix(in srgb,var(--t) 22%,#fff);border-radius:var(--ma-r);background:var(--tb);color:var(--tt);font:inherit;text-align:left;cursor:pointer;transition:transform .15s ease-out,box-shadow .15s ease-out}
 .ma .ma-pcard-top{display:flex;width:100%;align-items:center;justify-content:space-between}
 .ma .ma-pcard .ma-ico{background:#fff}
@@ -176,3 +176,11 @@
   .ma .ma-mosaico:not(:disabled):active,.ma .ma-pcard:active,.ma .ma-bajar:not(:disabled):active{transform:scale(.98)}
 }
 @media (prefers-reduced-motion:reduce){.ma .ma-bar i,.ma .ma-mosaico,.ma .ma-pcard,.ma .ma-sel-chev,.ma .ma-bajar,.ma .ma-ver-todos{transition:none}.ma .ma-mosaico:hover,.ma .ma-pcard:hover{transform:none}}
+
+/* Tarjeta «Videos y audio» */
+.ma .ma-va-c{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px}
+.ma .ma-va-tot{display:flex;align-items:center;gap:12px}
+.ma .ma-va-d{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0}
+.ma .ma-va-d div{display:flex;flex-direction:column;gap:2px}
+.ma .ma-va-d dt{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ma .ma-va-d dd{margin:0;font-size:1.45rem;font-weight:800;line-height:1.1;color:var(--nav);font-variant-numeric:tabular-nums}
