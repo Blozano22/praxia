@@ -14,10 +14,12 @@ export const COSTO_ESTIMADO_USD = 0.9 // por video (medido: académico de 4:39 �
 export const configurado = () => Boolean(config.servicioVideosClave && config.servicioVideosUrl)
 
 // ¿Este recurso de la matriz es un video (lo genera el servicio de videos, no H5P)?
+// Los de unidad sin tema (U1-VI: bienvenida, intro o cierre de la asignatura) no son del servicio de videos (su lector los salta): no se listan.
 export function esVideo(r) {
   if (!r) return false
   const gen = String(r.generador || '').trim().toUpperCase()
   if (gen === 'H5P') return false
+  if (!destinoDe(r).tema) return false
   if (/VIDEO/.test(gen)) return true
   return /(video|podcast|micro[\s-]?learning|micro[\s-]?video)/i.test(String(r.formato || ''))
 }

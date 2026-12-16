@@ -104,10 +104,11 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   await recurso(yo, 'r-h5p', 'U1-T1-R1', 'Línea de tiempo', 'H5P')
   await recurso(yo, 'r-pod', 'U1-T1-R6', 'Podcast', 'Videos')
   await recurso(yo, 'r-aca', 'U1-T1-R3', 'Video académico', 'Videos')
+  await recurso(yo, 'r-bienv', 'U1-VI', 'Video', 'Videos', null) // bienvenida de la asignatura: no la genera el servicio de videos
 
   let l = await (await admi('GET', '/videos/proyectos/c1')).json()
   assert.equal(l.configurado, true)
-  assert.deepEqual(l.videos.map((v) => v.id).sort(), ['r-aca', 'r-pod'], 'el recurso H5P no es un video')
+  assert.deepEqual(l.videos.map((v) => v.id).sort(), ['r-aca', 'r-pod'], 'ni el recurso H5P ni la bienvenida de unidad (U1-VI) se listan')
   assert.equal(l.videos.find((v) => v.id === 'r-pod').trabajo, null)
 
   const r = await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-pod', 'r-h5p'] })
