@@ -97,12 +97,27 @@ async function recurso(propietario, id, codigo, formato, generador, tema = 1) {
     VALUES ($1, 'c1', $2, 1, $3, $4, $5, $6, $7, 'PENDIENTE', $8, now())`, [propietario, id, tema, codigo, formato, formato + ' ' + codigo, generador, GUION])
 }
 
-test('videos: lista solo los videos, pide UNO del guion con destino, revisión, idempotencia y referencia, y guarda estado y enlaces', async () => {
+test('videos: apagada por defecto (no se listan ni se piden); el administrador la enciende en «Conexión n8n»', async () => {
   const admi = await entrar('admi@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
   await proyecto(yo, 'c1')
-  await recurso(yo, 'r-h5p', 'U1-T1-R1', 'Línea de tiempo', 'H5P')
   await recurso(yo, 'r-pod', 'U1-T1-R6', 'Podcast', 'Videos')
+  let l = await (await admi('GET', '/videos/proyectos/c1')).json()
+  assert.equal(l.activo, false)
+  assert.deepEqual(l.videos, [])
+  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-pod'] })).status, 409)
+  assert.equal((await (await admi('GET', '/config/n8n')).json()).videos_activo, false)
+  assert.equal((await admi('PUT', '/config/n8n', { videos_activo: true })).status, 200)
+  assert.equal((await (await admi('GET', '/config/n8n')).json()).videos_activo, true)
+  l = await (await admi('GET', '/videos/proyectos/c1')).json()
+  assert.equal(l.activo, true)
+  assert.deepEqual(l.videos.map((v) => v.id), ['r-pod'])
+})
+
+test('videos: lista solo los videos, pide UNO del guion con destino, revisión, idempotencia y referencia, y guarda estado y enlaces', async () => {
+  const admi = await entrar('admi@u.co')
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  await recurso(yo, 'r-h5p', 'U1-T1-R1', 'Línea de tiempo', 'H5P')
   await recurso(yo, 'r-aca', 'U1-T1-R3', 'Video académico', 'Videos')
   await recurso(yo, 'r-bienv', 'U1-VI', 'Video', 'Videos', null) // bienvenida de la asignatura: no la genera el servicio de videos
 

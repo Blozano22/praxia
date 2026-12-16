@@ -72,7 +72,7 @@ export default function VideosCurso({ s, propietario, soloLectura = false }) {
   }, [hayActivos, cargar])
 
   if (!d && !error) return null
-  if (d && d.videos.length === 0) return null
+  if (d && (!d.activo || d.videos.length === 0)) return null // apagada en «Conexión n8n», o el curso no tiene videos
   const puede = !soloLectura && !!(d && d.configurado)
 
   const generar = async (lista, repetir = false) => {

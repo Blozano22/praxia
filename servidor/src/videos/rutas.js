@@ -12,7 +12,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
-import { COSTO_ESTIMADO_USD, ESTADOS_FINALES, configurado, destinoDe, esVideo, estadoDeLote, formularioLote, llamar, ubicarVideo, urlRevision } from './servicio.js'
+import { COSTO_ESTIMADO_USD, ESTADOS_FINALES, activo, configurado, destinoDe, esVideo, estadoDeLote, formularioLote, llamar, ubicarVideo, urlRevision } from './servicio.js'
 
 export const rutasVideos = Router()
 
@@ -60,6 +60,8 @@ const publico = (t) => (t ? {
 
 rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(ParamsCurso, 'params'), async (req, res, next) => {
   try {
+    // Apagada en «Conexión n8n»: la sección no se muestra (sin consultar al servicio).
+    if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ activo: false, configurado: configurado(), costoUsd: COSTO_ESTIMADO_USD, videos: [] })
     const p = [req.pipe.propietarioId, req.paramsOk.id]
     const recursos = (await sinUsuario(Q.videosRecursos, p)).rows.filter(esVideo)
     let ultimos = []
@@ -67,7 +69,7 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
     if (configurado()) await refrescar(req.pipe.propietarioId, req.paramsOk.id, ultimos)
     const porRecurso = new Map(ultimos.map((t) => [t.recursoId, t]))
     res.set('Cache-Control', 'no-store').json({
-      configurado: configurado(), costoUsd: COSTO_ESTIMADO_USD,
+      activo: true, configurado: configurado(), costoUsd: COSTO_ESTIMADO_USD,
       videos: recursos.map((r) => {
         const d = destinoDe(r)
         const falta = !r.enlaceGuion ? 'El recurso no tiene el enlace a su guion.' : !(d.unidad && d.tema && d.recurso) ? 'El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso (U1-T2-R3).' : ''
@@ -102,6 +104,8 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
 rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
   validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO) }), 'body'), async (req, res, next) => {
     try {
+      if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+      if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
       if (!configurado()) return res.status(503).json({ error: 'La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).' })
       const propietario = req.pipe.propietarioId, proyecto = req.paramsOk.id, p = [propietario, proyecto]
       // proyectos tiene RLS: la autorización ya la dio pipelineCurso (dueño o diseñador asignado); se lee como en asignar-diseno.js (ver_todos solo para esta consulta).
@@ -138,6 +142,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
 
 rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
+    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
     const accion = req.params.accion

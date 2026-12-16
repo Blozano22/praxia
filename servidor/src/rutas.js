@@ -12,6 +12,7 @@ import { armarSubida, compararEsquemas, esquemaDe, MAX_HTML, NOMBRES_RESERVADOS 
 import { crearZip, sanear } from './plantillas/zip.js'
 import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
+import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { esEntregable, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
@@ -656,9 +657,9 @@ rutas.patch('/usuarios/:id/clave', ...admin, validar(z.object({ id: IdUsuario })
 const CLAVES_N8N = { syllabus: 'n8n.syllabus', guiones: 'n8n.guiones', matrices: 'n8n.matrices', h5p: 'n8n.h5p', publicar: 'n8n.publicar', preparacion: 'n8n.preparacion', rubricas: 'n8n.rubricas', auditor: 'n8n.auditor', compartir_carpeta: 'n8n.compartir_carpeta', evaluaciones: 'n8n.evaluaciones', evaluaciones_explorar: 'n8n.evaluaciones_explorar' }
 rutas.get('/config/n8n', exigirSesion, async (req, res, next) => {
   try {
-    const f = (await sinUsuario(Q.configLeer, [[...Object.values(CLAVES_N8N), CLAVE_PRUEBAS]])).rows
+    const f = (await sinUsuario(Q.configLeer, [[...Object.values(CLAVES_N8N), CLAVE_PRUEBAS, CLAVE_VIDEOS_ACTIVO]])).rows
     const v = (c) => (f.find((x) => x.clave === c) || {}).valor || ''
-    res.json({ syllabus: v(CLAVES_N8N.syllabus), guiones: v(CLAVES_N8N.guiones), matrices: v(CLAVES_N8N.matrices), h5p: v(CLAVES_N8N.h5p), publicar: v(CLAVES_N8N.publicar), preparacion: v(CLAVES_N8N.preparacion), rubricas: v(CLAVES_N8N.rubricas), auditor: v(CLAVES_N8N.auditor), compartir_carpeta: v(CLAVES_N8N.compartir_carpeta), evaluaciones: v(CLAVES_N8N.evaluaciones), evaluaciones_explorar: v(CLAVES_N8N.evaluaciones_explorar), pruebas_plantillas: pruebasEncendidas((f.find((x) => x.clave === CLAVE_PRUEBAS) || {}).valor) }) // '' = la dirección original
+    res.json({ syllabus: v(CLAVES_N8N.syllabus), guiones: v(CLAVES_N8N.guiones), matrices: v(CLAVES_N8N.matrices), h5p: v(CLAVES_N8N.h5p), publicar: v(CLAVES_N8N.publicar), preparacion: v(CLAVES_N8N.preparacion), rubricas: v(CLAVES_N8N.rubricas), auditor: v(CLAVES_N8N.auditor), compartir_carpeta: v(CLAVES_N8N.compartir_carpeta), evaluaciones: v(CLAVES_N8N.evaluaciones), evaluaciones_explorar: v(CLAVES_N8N.evaluaciones_explorar), pruebas_plantillas: pruebasEncendidas((f.find((x) => x.clave === CLAVE_PRUEBAS) || {}).valor), videos_activo: (f.find((x) => x.clave === CLAVE_VIDEOS_ACTIVO) || {}).valor === '1' }) // '' = la dirección original
   } catch (e) { next(e) }
 })
 // Solo lectura: lo que se perdería si se reinicia el servidor ahora.
@@ -666,13 +667,18 @@ rutas.get('/admin/trabajos-en-curso', ...admin, async (req, res, next) => {
   try { res.json(await conTransaccion(async (cx) => { await cx.query("SELECT set_config('app.ver_todos', 'on', true)"); return trabajosEnCurso((t, v) => cx.query(t, v)) })) } catch (e) { next(e) }
 })
 const UrlN8n = z.union([z.literal(''), z.string().trim().max(500).regex(/^https:\/\/\S+$/)])
-rutas.put('/config/n8n', ...admin, validar(z.object({ syllabus: UrlN8n.optional(), guiones: UrlN8n.optional(), matrices: UrlN8n.optional(), h5p: UrlN8n.optional(), publicar: UrlN8n.optional(), preparacion: UrlN8n.optional(), rubricas: UrlN8n.optional(), auditor: UrlN8n.optional(), compartir_carpeta: UrlN8n.optional(), evaluaciones: UrlN8n.optional(), evaluaciones_explorar: UrlN8n.optional(), pruebas_plantillas: z.boolean().optional() }).strict(), 'body'),
+rutas.put('/config/n8n', ...admin, validar(z.object({ syllabus: UrlN8n.optional(), guiones: UrlN8n.optional(), matrices: UrlN8n.optional(), h5p: UrlN8n.optional(), publicar: UrlN8n.optional(), preparacion: UrlN8n.optional(), rubricas: UrlN8n.optional(), auditor: UrlN8n.optional(), compartir_carpeta: UrlN8n.optional(), evaluaciones: UrlN8n.optional(), evaluaciones_explorar: UrlN8n.optional(), pruebas_plantillas: z.boolean().optional(), videos_activo: z.boolean().optional() }).strict(), 'body'),
   async (req, res, next) => {
     try {
       // Modo de pruebas de plantillas: encendido, la preparación del curso asigna cualquier plantilla subida (aprobada o no). Se registra quién lo cambia.
       if (req.bodyOk.pruebas_plantillas !== undefined) {
         await sinUsuario(Q.configGuardar, [CLAVE_PRUEBAS, req.bodyOk.pruebas_plantillas ? '1' : '0']) // se guarda siempre: apagarlo también es una decisión (sin valor manda el de por defecto)
         await auditar(req.usuario.id, req.bodyOk.pruebas_plantillas ? 'pruebas_plantillas_encender' : 'pruebas_plantillas_apagar', 'configuracion', null, req)
+      }
+      // Generación de videos («Videos del curso»): apagada mientras no se encienda aquí.
+      if (req.bodyOk.videos_activo !== undefined) {
+        await sinUsuario(Q.configGuardar, [CLAVE_VIDEOS_ACTIVO, req.bodyOk.videos_activo ? '1' : '0'])
+        await auditar(req.usuario.id, req.bodyOk.videos_activo ? 'videos_encender' : 'videos_apagar', 'configuracion', null, req)
       }
       for (const [campo, clave] of Object.entries(CLAVES_N8N)) {
         const u = req.bodyOk[campo]

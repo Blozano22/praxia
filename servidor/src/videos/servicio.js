@@ -7,11 +7,18 @@
 //   POST /lotes/{id}/cancelar · POST /videos/{trabajo}/regenerar (estado «error») · POST /videos/{trabajo}/drive (estado «error_drive»)
 // Autenticación: cabecera X-API-Key = SERVICIO_VIDEOS_CLAVE (en el servicio, SERVICIO_CLAVE). La clave nunca sale al navegador.
 import { config } from '../config.js'
+import { sinUsuario } from '../db.js'
+import { Q } from '../consultas.js'
 
 export const ESTADOS_FINALES = new Set(['subido', 'error', 'error_drive', 'cancelado', 'rechazada', 'borrada', 'fallo_envio'])
 export const COSTO_ESTIMADO_USD = 0.9 // por video (medido: académico de 4:39 ≈ US$0,91; podcast de 6:32 ≈ US$0,67)
 
 export const configurado = () => Boolean(config.servicioVideosClave && config.servicioVideosUrl)
+// Interruptor de la administración en «Conexión n8n» (tabla configuracion): «1» = encendido. Sin valor guardado, APAGADO.
+export const CLAVE_VIDEOS_ACTIVO = 'videos.activo'
+export async function activo() {
+  try { const f = (await sinUsuario(Q.configLeer, [[CLAVE_VIDEOS_ACTIVO]])).rows[0]; return !!(f && f.valor === '1') } catch { return false }
+}
 
 // ¿Este recurso de la matriz es un video (lo genera el servicio de videos, no H5P)?
 // Los de unidad sin tema (U1-VI: bienvenida, intro o cierre de la asignatura) no son del servicio de videos (su lector los salta): no se listan.
