@@ -1,9 +1,11 @@
-// «Videos del curso»: los videos de los guiones (podcast, video académico, microlearning) se piden al servicio de videos DIEPO desde aquí.
+// «Videos del curso»: en el curso hay un botón («Generación de videos») que abre esta vista a pantalla completa. Los videos de los guiones (podcast, video académico, microlearning) se piden al servicio de videos DIEPO desde aquí.
 // Por video y por unidad (con el costo estimado); el servicio pasa por su revisión previa (enlace «Revisar») y deja el resultado en Drive,
 // en <carpeta del curso>/Audiovisuales/Unidad N. Praxia guarda el estado y los enlaces (el servicio borra sus trabajos a los 3 días).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api as apiBase, conPropietario } from '../lib/api.js'
 import { useConfirmar } from './Confirmar.jsx'
+import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import './videos-curso.css'
 
 const ETIQUETA = {
@@ -25,25 +27,25 @@ function FilaVideo({ v, puede, ocupado, generar, accion }) {
   const archivo = t && (html || t.archivos[0])
   const video = t && (t.archivos.find((a) => a.videoUrl) || {}).videoUrl
   return (
-    <li className="vc-fila">
+    <li className="vc-video">
+      <div className="vc-v-cab">
+        <b className="vc-cod">{v.codigo || v.id}</b>
+        {t ? <span className={'vc-pill ' + (TONO[t.estado] || 'act')}>{ETIQUETA[t.estado] || t.estado}{t.estado === 'procesando' && t.progreso != null ? ' · ' + t.progreso + '%' : ''}</span> : <span className="vc-pill gris">Sin generar</span>}
+      </div>
       <div className="vc-id">
-        <b>{v.codigo || v.id}</b>
         <span>{v.titulo || v.formato}</span>
         {v.formato && <small>{v.formato}</small>}
       </div>
-      <div className="vc-estado">
-        {t ? <span className={'vc-pill ' + (TONO[t.estado] || 'act')}>{ETIQUETA[t.estado] || t.estado}{t.estado === 'procesando' && t.progreso != null ? ' · ' + t.progreso + '%' : ''}</span> : <span className="vc-pill gris">Sin generar</span>}
-        {activo && t.estado === 'procesando' && <span className="vc-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.progreso || 0}><i style={{ width: (t.progreso || 0) + '%' }} /></span>}
-        {t && (t.error || (activo && t.mensaje)) && <small className={t.error ? 'vc-err' : ''}>{t.error || t.mensaje}</small>}
-        {v.noSePuede && <small className="vc-err">{v.noSePuede}</small>}
-      </div>
+      {activo && t.estado === 'procesando' && <span className="vc-barra" role="progressbar" aria-label={'Avance de ' + (v.codigo || v.id)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.progreso || 0}><i style={{ width: (t.progreso || 0) + '%' }} /></span>}
+      {t && (t.error || (activo && t.mensaje)) && <small className={'vc-msj' + (t.error ? ' vc-err' : '')}>{t.error || t.mensaje}</small>}
+      {v.noSePuede && <small className="vc-msj vc-err">{v.noSePuede}</small>}
       <div className="vc-acc">
+        {puede && pendiente(v) && <button type="button" className="btn sm" disabled={ocupado} onClick={() => generar([v])}>{t ? 'Generar de nuevo' : 'Generar video'}</button>}
         {t && t.revisionUrl && <a className="btn sm" href={t.revisionUrl} target="_blank" rel="noopener noreferrer">Revisar en el servicio de videos ↗</a>}
+        {puede && t && (t.estado === 'error' || t.estado === 'error_drive') && <button type="button" className="btn sm" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>Reintentar</button>}
         {archivo && archivo.enlace && <a className="btn sm sec" href={archivo.enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}
         {video && <a className="btn sm sec" href={video} target="_blank" rel="noopener noreferrer">Ver video ↗</a>}
         {puede && activo && t.estado !== 'enviando' && <button type="button" className="btn sm sec" disabled={ocupado} onClick={() => accion(t, 'cancelar')}>Cancelar</button>}
-        {puede && t && (t.estado === 'error' || t.estado === 'error_drive') && <button type="button" className="btn sm" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>Reintentar</button>}
-        {puede && pendiente(v) && <button type="button" className="btn sm" disabled={ocupado} onClick={() => generar([v])}>{t ? 'Generar de nuevo' : 'Generar video'}</button>}
         {puede && t && t.estado === 'subido' && <button type="button" className="btn sm sec" disabled={ocupado} onClick={() => generar([v], true)}>Generar de nuevo</button>}
       </div>
     </li>
@@ -57,6 +59,10 @@ export default function VideosCurso({ s, propietario, soloLectura = false }) {
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [abierta, setAbierta] = useState(() => leerHash('videos') === '1') // la vista queda en la dirección: recargar no saca de ella
+  const [unidad, setUnidad] = useState(null) // unidad elegida en la vista
+  const vista = useRef(null)
+  const botonAbrir = useRef(null)
   const ruta = '/videos/proyectos/' + encodeURIComponent(s.id)
 
   const cargar = useCallback(async () => {
@@ -70,6 +76,28 @@ export default function VideosCurso({ s, propietario, soloLectura = false }) {
     const id = setInterval(cargar, 10000)
     return () => clearInterval(id)
   }, [hayActivos, cargar])
+
+  const visible = abierta && !!(d ? d.activo && d.videos.length > 0 : error)
+  const cerrar = useCallback(() => { setAbierta(false); ponerHash({ videos: '' }); setTimeout(() => botonAbrir.current && botonAbrir.current.focus(), 0) }, [])
+  const abrirVista = () => { setAbierta(true); ponerHash({ videos: '1' }) }
+  // Vista a pantalla completa (como el editor): sin desplazamiento detrás, foco dentro y Escape para cerrar.
+  useEffect(() => {
+    if (!visible) return undefined
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (vista.current) vista.current.focus()
+    const tecla = (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) { cerrar(); return }
+      if (e.key !== 'Tab' || !vista.current || !vista.current.contains(document.activeElement)) return
+      const l = [...vista.current.querySelectorAll('button:not([disabled]),[href]')]
+      if (!l.length) return
+      const a = document.activeElement
+      if (e.shiftKey && (a === l[0] || a === vista.current)) { e.preventDefault(); l[l.length - 1].focus() }
+      else if (!e.shiftKey && a === l[l.length - 1]) { e.preventDefault(); l[0].focus() }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => { document.body.style.overflow = antes; window.removeEventListener('keydown', tecla) }
+  }, [visible, cerrar])
 
   if (!d && !error) return null
   if (d && (!d.activo || d.videos.length === 0)) return null // apagada en «Conexión n8n», o el curso no tiene videos
@@ -99,33 +127,54 @@ export default function VideosCurso({ s, propietario, soloLectura = false }) {
   }
 
   const unidades = d ? [...new Set(d.videos.map((v) => v.unidad ?? 0))].sort((a, b) => a - b) : []
+  const u = unidades.includes(unidad) ? unidad : unidades[0]
+  const vs = d ? d.videos.filter((v) => (v.unidad ?? 0) === u) : []
+  const pend = vs.filter(pendiente)
+  const nombreUnidad = (n) => (n ? 'Unidad ' + n : 'Sin unidad')
   return (
-    <section className="vc card" aria-label="Videos del curso">
-      {dialogo}
-      <div className="vc-cab">
-        <div>
-          <h4>Videos del curso</h4>
-          <p>Podcast, video académico y microlearning de los guiones. Los genera el servicio de videos DIEPO y quedan en Drive, en <b>Audiovisuales/Unidad N</b>.</p>
-        </div>
+    <>
+      <div className="vc-entrada">
+        <button type="button" className="vc-abrir" ref={botonAbrir} onClick={abrirVista}>Generación de videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
       </div>
-      {error && <p className="vc-err" role="alert">{error}</p>}
-      {d && !d.configurado && <p className="vc-nota">La generación de videos no está activada en este servidor (falta la clave del servicio de videos).</p>}
-      {aviso && <p className="vc-nota" role="status">{aviso}</p>}
-      {d && unidades.map((u) => {
-        const vs = d.videos.filter((v) => (v.unidad ?? 0) === u)
-        const pend = vs.filter(pendiente)
-        return (
-          <div key={u} className="vc-unidad">
-            <div className="vc-u-cab">
-              <h5>{u ? 'Unidad ' + u : 'Sin unidad'}</h5>
-              {puede && pend.length > 1 && <button type="button" className="btn sm" disabled={ocupado} onClick={() => generar(pend)}>Generar los pendientes ({pend.length})</button>}
+      {visible && createPortal(
+        <div className="vc-fondo">
+          <div className="vc-caja" ref={vista} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Generación de videos">
+            <header className="vc-cab">
+              <h3>Generación de videos</h3>
+              <button type="button" className="vc-x" onClick={cerrar} aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            </header>
+            {error && <p className="vc-msg mal" role="alert">{error}</p>}
+            {d && !d.configurado && <p className="vc-msg">La generación de videos no está activada en este servidor (falta la clave del servicio de videos).</p>}
+            {aviso && <p className="vc-msg" role="status">{aviso}</p>}
+            <div className="vc-cuerpo">
+              <nav className="vc-unidades" aria-label="Unidades">
+                {unidades.map((n) => {
+                  const de = d.videos.filter((v) => (v.unidad ?? 0) === n)
+                  return (
+                    <button key={n} type="button" className={n === u ? 'on' : ''} aria-current={n === u ? 'true' : undefined} onClick={() => setUnidad(n)}>
+                      <span>{nombreUnidad(n)}</span>
+                      <i>{de.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length}/{de.length}</i>
+                    </button>
+                  )
+                })}
+              </nav>
+              {d && (
+                <section className="vc-zona" aria-label={nombreUnidad(u)}>
+                  <div className="vc-u-cab">
+                    <h4>{nombreUnidad(u)}</h4>
+                    {puede && pend.length > 1 && <button type="button" className="btn sm" disabled={ocupado} onClick={() => generar(pend)}>Generar los pendientes ({pend.length})</button>}
+                  </div>
+                  <ul className="vc-lista">
+                    {vs.map((v) => <FilaVideo key={v.id} v={v} puede={puede} ocupado={ocupado} generar={generar} accion={accion} />)}
+                  </ul>
+                </section>
+              )}
             </div>
-            <ul className="vc-lista">
-              {vs.map((v) => <FilaVideo key={v.id} v={v} puede={puede} ocupado={ocupado} generar={generar} accion={accion} />)}
-            </ul>
           </div>
-        )
-      })}
-    </section>
+        </div>,
+        document.body
+      )}
+      {dialogo}
+    </>
   )
 }
