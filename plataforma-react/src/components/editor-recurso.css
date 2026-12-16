@@ -254,6 +254,8 @@
 .er-var-acc{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}
 @media (max-width:480px){.er-var-fondo{align-items:flex-end;padding:8px}.er-var-caja{padding:16px}.er-var-acc .er-b{flex:1 1 140px;min-height:44px}}
 .er-dlg{background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:18px;width:min(520px,100%);display:flex;flex-direction:column;gap:10px;color:var(--nav)}
+.er-img-campo{display:flex;flex-direction:column;gap:4px}.er-img-campo small{color:#4b5563}
+.er-img-campo select{font:inherit;font-size:.88rem;padding:7px 8px;border:1px solid #c9d0db;border-radius:8px;background:#fff;max-width:100%}
 .er-dlg input{font:inherit;font-size:.9rem;padding:8px 10px;border:1px solid #c9d0db;border-radius:8px}.er-dlg input[aria-invalid=true]{border-color:#c0392b}
 .er-dlg .mal{color:#c0392b}.er-dlg-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.er-dlg-acc .er-sp{flex:1}
 /* Encuadre de la imagen: el marco toma la forma del cuadro real (aspect-ratio y ancho se calculan en el JSX) */

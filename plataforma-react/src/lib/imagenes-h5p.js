@@ -1,0 +1,243 @@
+// Imágenes en la vista previa del editor, con las MISMAS reglas que la librería del .h5p (servicio de plantillas: src/h5p.mjs e imagenes_rutas.mjs).
+// Módulo puro (sin DOM) para probarlo con node. Si cambian las reglas del servicio, hay que cambiarlas aquí también.
+//
+// Plantilla con imágenes PROPIAS (campos *_url, imagen.src o ilustraciones que pinta): en el .h5p la imagen principal del recurso NO rellena los campos vacíos;
+// un campo vacío se ve como la imagen de ejemplo con el rótulo «Imagen pendiente». Plantilla MIXTA (campos propios + figuras que usan la principal): la
+// principal va solo en esas figuras y los campos vacíos quedan «Imagen pendiente». Antes la vista previa rellenaba cualquier hueco con la principal:
+// en Praxia se veía una foto que no estaba en el campo, y al elegir otra se cambiaba la principal en vez del campo.
+
+export const RE_IMAGEN_EJEMPLO = /((?:var|let|const)\s+IMAGEN_EJEMPLO\s*=\s*)(?:'([^'\n]*)'|"([^"\n]*)")/
+const RE_IMG_SERVICIO = /((?:var|let|const)\s+IMAGEN_EJEMPLO\s*=\s*)(?:'[^'\n]*'|"[^"\n]*")/
+const STEM_IMG = /(img|imagen|foto|figura)/i
+
+const esObj = (x) => x && typeof x === 'object' && !Array.isArray(x)
+const ultimo = (p) => { const m = /([A-Za-z0-9_]+)(?:\[\d+\])*$/.exec(p); return m ? m[1].toLowerCase() : '' }
+const padreDe = (p) => p.replace(/(?:\.)?[A-Za-z0-9_]+$/, '')
+const padreRuta = (p) => p.replace(/(?:\.)?[A-Za-z0-9_]+(?:\[\d+\])*$/, '')
+const leer = (o, p) => p.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean).reduce((a, k) => (a == null ? a : a[k]), o)
+function recorrer(v, p, f) { f(p, v); if (Array.isArray(v)) v.forEach((x, i) => recorrer(x, p + '[' + i + ']', f)); else if (esObj(v)) Object.keys(v).forEach((k) => recorrer(v[k], p ? p + '.' + k : k, f)) }
+function unir(a, b) {
+  const r = { ...a }
+  for (const k of Object.keys(b)) {
+    if (r[k] === undefined) r[k] = b[k]
+    else if (esObj(r[k]) && esObj(b[k])) r[k] = unir(r[k], b[k])
+    else if (Array.isArray(r[k]) && Array.isArray(b[k]) && esObj(r[k][0]) && esObj(b[k][0])) r[k] = [unir(r[k][0], b[k][0])]
+  }
+  return r
+}
+// Forma vacía del ejemplo (une las claves de todos los elementos de cada lista).
+export function vacio(v) {
+  if (typeof v === 'string') return ''
+  if (typeof v === 'number') return 0
+  if (typeof v === 'boolean') return false
+  if (Array.isArray(v)) { let m = {}; v.forEach((x) => { if (esObj(x)) m = unir(m, vacio(x)) }); return [Object.keys(m).length ? m : vacio(v[0] === undefined ? '' : v[0])] }
+  if (esObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, vacio(x)]))
+  return ''
+}
+
+// Código que se ejecuta: sin comentarios y sin funciones que nadie llama.
+export function codigoVivo(html) {
+  let t = String(html || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1')
+  const cuerpo = (txt, m) => {
+    const a = txt.indexOf('{', m.index); if (a < 0) return null
+    let n = 0, i = a
+    for (; i < txt.length; i++) { if (txt[i] === '{') n++; else if (txt[i] === '}' && --n === 0) break }
+    return [m.index, i + 1]
+  }
+  for (let vuelta = 0; vuelta < 20; vuelta++) {
+    const re = /function\s+([A-Za-z_$][\w$]*)\s*\(/g
+    let m, quitado = false
+    const defs = []
+    while ((m = re.exec(t))) { const r = cuerpo(t, m); if (r) defs.push({ nombre: m[1], r }) }
+    for (const d of defs.reverse()) {
+      const fuera = t.slice(0, d.r[0]) + ' ' + t.slice(d.r[1])
+      if (!new RegExp('(^|[^\\w$])' + d.nombre.replace(/\$/g, '\\$') + '(?![\\w$])').test(fuera)) { t = fuera; quitado = true; break }
+    }
+    if (!quitado) break
+  }
+  return t
+}
+function sinFunciones(t, nombres) {
+  for (const f of nombres) {
+    const ini = new RegExp('function\\s+' + f + '\\s*\\(', 'g')
+    let m
+    while ((m = ini.exec(t))) {
+      const a = t.indexOf('{', m.index); if (a < 0) break
+      let n = 0, i = a
+      for (; i < t.length; i++) { if (t[i] === '{') n++; else if (t[i] === '}' && --n === 0) break }
+      t = t.slice(0, m.index) + t.slice(i + 1); ini.lastIndex = m.index
+    }
+  }
+  return t
+}
+export function usoDirectoPrincipal(html) {
+  const s = String(html || '')
+  if (!RE_IMG_SERVICIO.test(s)) return false
+  const t = sinFunciones(codigoVivo(s.replace(/<!--[\s\S]*?-->/g, '')).replace(RE_IMG_SERVICIO, ''), ['imagenEjemplo', 'urlImagen'])
+    .replace(/(?:[!=]==?|\|\|)\s*IMAGEN_EJEMPLO\b/g, '').replace(/\bIMAGEN_EJEMPLO\s*[!=]==?/g, '')
+  if (/\bIMAGEN_EJEMPLO\b/.test(t)) return true
+  const re = /\bimagenEjemplo\s*\(/g
+  let m
+  while ((m = re.exec(t))) {
+    let n = 1, i = m.index + m[0].length
+    for (; i < t.length && n > 0; i++) { if (t[i] === '(') n++; else if (t[i] === ')') n-- }
+    if (!/\b(?:url|src)\b/.test(t.slice(m.index + m[0].length, i))) return true
+  }
+  return false
+}
+export function identidadDe(html) {
+  const m = /<script[^>]*id="identidad"[^>]*>([\s\S]*?)<\/script>/.exec(String(html || ''))
+  if (!m) return null
+  try { return JSON.parse(m[1]) } catch { return null }
+}
+const esIlustracion = (v) => esObj(v) && typeof v.descripcion === 'string' && typeof v.imagen_url === 'string'
+const pintaIlustraciones = (html) => /(^|[^\w$.])pintarIlustracion\s*\(/.test(sinFunciones(codigoVivo(html), ['pintarIlustracion']))
+
+// Campos de imagen que la plantilla pinta, en un contenido CONCRETO: [{ ruta (donde va la URL), desc (ruta del texto que la describe o null) }].
+// vivo / ilus: código vivo y «pinta ilustraciones» ya calculados (son lo caro).
+function camposDe(contenido, html, vivo, ilus) {
+  const ident = identidadDe(html)
+  if (ident && ident.imagen === false) return []
+  const lee = (nom) => new RegExp('(^|[^\\w$])' + nom + '(?![\\w$])').test(vivo)
+  const objIlus = new Set()
+  if (ilus) recorrer(contenido, '', (p, v) => { if (p && esIlustracion(v)) objIlus.add(p) })
+  const salida = []
+  recorrer(contenido, '', (p, v) => {
+    if (!p) return
+    if (ilus && esIlustracion(v)) { salida.push({ ruta: p + '.imagen_url', desc: p + '.descripcion' }); return }
+    if (typeof v !== 'string' || /\]$/.test(p)) return
+    const nom = ultimo(p)
+    if (nom === 'imagen_url' && objIlus.has(padreDe(p))) return
+    const mu = /^(.*)_url$/.exec(nom)
+    if (mu && STEM_IMG.test(mu[1]) && lee(nom)) {
+      const base = padreDe(p) ? padreDe(p) + '.' + mu[1] : mu[1]
+      salida.push({ ruta: p, desc: typeof leer(contenido, base) === 'string' ? base : null })
+    } else if (nom === 'src' && lee('src')) {
+      const po = leer(contenido, padreDe(p))
+      if (STEM_IMG.test(ultimo(padreDe(p))) || (esObj(po) && (typeof po.alt === 'string' || typeof po.icono === 'string'))) salida.push({ ruta: p, desc: esObj(po) && typeof po.alt === 'string' ? padreDe(p) + '.alt' : null })
+    }
+  })
+  return salida
+}
+
+// Igual que transformarMixta del servicio: en una plantilla MIXTA el respaldo de los campos propios pasa de IMAGEN_EJEMPLO a IMAGEN_PENDIENTE
+// (mismo valor que la de ejemplo original), así la principal solo sustituye las figuras que la usan directamente.
+export function transformarMixta(html) {
+  const s = String(html || ''), mo = RE_IMG_SERVICIO.exec(s)
+  if (!mo) return { ok: false }
+  const lit = /('[^'\n]*'|"[^"\n]*")$/.exec(mo[0])[1]
+  const rangos = []
+  for (const f of ['urlImagen', 'imagenEjemplo']) {
+    const fi = new RegExp('function\\s+' + f + '\\s*\\(').exec(s)
+    if (!fi) continue
+    const a = s.indexOf('{', fi.index); let n = 0, i = a
+    for (; i < s.length; i++) { if (s[i] === '{') n++; else if (s[i] === '}' && --n === 0) break }
+    rangos.push([f, a, i + 1])
+  }
+  const url = rangos.find((r) => r[0] === 'urlImagen')
+  const orden = rangos.slice().sort((p, q) => p[1] - q[1])
+  let t = '', pos = 0, cambios = 0, directos = 0
+  for (const r of orden.concat([['fin', s.length, s.length]])) {
+    t += s.slice(pos, r[1]).replace(/(\|\|\s*(?:\(\s*)?)IMAGEN_EJEMPLO\b/g, (m, pre) => { cambios++; return pre + 'IMAGEN_PENDIENTE' })
+    if (r[0] === 'urlImagen') t += s.slice(r[1], r[2]).replace(/\bIMAGEN_EJEMPLO\b/g, () => { cambios++; return '(directo ? IMAGEN_EJEMPLO : IMAGEN_PENDIENTE)' })
+    else if (r[0] === 'imagenEjemplo') t += s.slice(r[1], r[2]).replace(/\burlImagen\(\s*(opciones\.\w+(?:\s*\|\|\s*opciones\.\w+)?)\s*\)/g, (m, a) => { directos++; return 'urlImagen(' + a + ', opciones.url === undefined && opciones.src === undefined)' })
+    else t += s.slice(r[1], r[2])
+    pos = r[2]
+  }
+  if (!url && !cambios) return { ok: false }
+  if (!cambios) return { ok: false }
+  if (url) {
+    if (!directos) return { ok: false }
+    t = t.replace(/(function\s+urlImagen\s*\(\s*[\w$]+)\s*\)/, '$1, directo)')
+  }
+  const mo2 = RE_IMG_SERVICIO.exec(t), fin = mo2.index + mo2[0].length
+  return { ok: true, html: t.slice(0, fin) + ';var IMAGEN_PENDIENTE = ' + lit + t.slice(fin) }
+}
+
+// Ejemplo de la plantilla (bloque /*CONTENIDO*/…/*FIN-CONTENIDO*/); null si no se puede leer.
+function ejemploDe(html) {
+  const m = /\/\*CONTENIDO\*\/([\s\S]*?)\/\*FIN-CONTENIDO\*\//.exec(String(html || ''))
+  if (!m) return null
+  try { return JSON.parse(m[1]) } catch { return null }
+}
+
+// Cómo trata el .h5p las imágenes de una plantilla. { propias, mixta, html } — html: la plantilla como la usa la librería (transformada si es mixta).
+// La forma sale del ejemplo de la plantilla (bloque /*CONTENIDO*/…/*FIN-CONTENIDO*/) o, si el esqueleto publicado no lo trae (el de /plantillas-html no lo
+// trae), del contenido del recurso: el servicio genera el contenido con todos los campos de esa forma.
+const cacheModo = new Map()
+export function modoPlantilla(esqueleto, contenido) {
+  const s = String(esqueleto || '')
+  const ej = ejemploDe(s) || (contenido && typeof contenido === 'object' ? contenido : null)
+  const forma = ej ? vacio(ej) : null
+  let hs = 2166136261
+  for (let i = 0; i < s.length; i++) { hs ^= s.charCodeAt(i); hs = Math.imul(hs, 16777619) }
+  const clave = s.length + ':' + (hs >>> 0) + '|' + JSON.stringify(forma)
+  if (cacheModo.has(clave)) return cacheModo.get(clave)
+  let r = { propias: false, mixta: false, html: s, vivo: '', ilus: false }
+  try {
+    const ident = identidadDe(s)
+    if (!(ident && ident.imagen === false) && forma) {
+      const vivo = codigoVivo(s), ilus = pintaIlustraciones(s)
+      const poblar = (v) => (Array.isArray(v) ? [poblar(v[0])] : esObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, poblar(x)])) : v)
+      if (camposDe(poblar(forma), s, vivo, ilus).length) {
+        const t = usoDirectoPrincipal(s) ? transformarMixta(s) : null
+        r = { propias: true, mixta: !!(t && t.ok), html: t && t.ok ? t.html : s, vivo, ilus }
+      }
+    }
+  } catch { r = { propias: false, mixta: false, html: s, vivo: '', ilus: false } }
+  if (cacheModo.size > 20) cacheModo.clear()
+  cacheModo.set(s, r)
+  return r
+}
+
+// Campos de imagen propios que están VACÍOS en el contenido (los que en el .h5p salen como «Imagen pendiente»): [{ ruta, texto }] (texto = su descripción).
+export function camposVacios(esqueleto, contenido) {
+  const m = modoPlantilla(esqueleto, contenido)
+  if (!m.propias || !contenido || typeof contenido !== 'object') return []
+  return camposDe(contenido, m.html, m.vivo, m.ilus)
+    .filter((c) => { const v = leer(contenido, c.ruta); return typeof v === 'string' && !v.trim() })
+    .map((c) => { const d = c.desc ? leer(contenido, c.desc) : ''; const pa = leer(contenido, padreRuta(c.ruta)); const tit = esObj(pa) ? (pa.titulo || pa.nombre || '') : ''; return { ruta: c.ruta, texto: String((typeof d === 'string' && d.trim()) || tit || '').slice(0, 120) } })
+}
+
+// Código que corre en la página (copia de guardiaRotulo del servicio): figura cuyo <img> es la imagen de ejemplo original → «Imagen pendiente».
+export const GUARDIA_ROTULO = function guardiaRotulo(orig, pendiente) {
+  function ok(img) {
+    var s = img.getAttribute('src') || ''
+    if (!s || s === orig || img.src === orig) return false
+    if (img.classList.contains('sin-imagen')) return false
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) return false
+    return true
+  }
+  function revisar() {
+    var ms = document.querySelectorAll('.figura-marca')
+    for (var i = 0; i < ms.length; i++) {
+      var f = ms[i].closest('figure, .figura'), img = f && f.querySelector('img')
+      var hay = img && ok(img)
+      if (pendiente && img && !hay && (img.getAttribute('src') || '') === orig) {
+        if (f && !f.classList.contains('sin-imagen')) f.classList.add('sin-imagen')
+        if (ms[i].textContent !== 'Imagen pendiente') ms[i].textContent = 'Imagen pendiente'
+      }
+      ms[i].style.display = hay ? 'none' : ''
+    }
+    if (!pendiente) return
+    var is = document.querySelectorAll('img')
+    for (var j = 0; j < is.length; j++) {
+      if ((is[j].getAttribute('src') || '') !== orig) continue
+      var g = is[j].closest('figure, .figura')
+      if (!g) continue
+      if (!g.classList.contains('sin-imagen')) g.classList.add('sin-imagen')
+      var mk = g.querySelector('.figura-marca')
+      if (!mk) { mk = document.createElement('span'); mk.className = 'figura-marca'; g.appendChild(mk) }
+      if (mk.textContent !== 'Imagen pendiente') mk.textContent = 'Imagen pendiente'
+      mk.style.display = ''
+    }
+  }
+  var pend = 0
+  function pronto() { if (!pend) pend = setTimeout(function () { pend = 0; revisar() }, 30) }
+  document.addEventListener('DOMContentLoaded', revisar)
+  window.addEventListener('load', revisar)
+  document.addEventListener('load', pronto, true)
+  document.addEventListener('error', pronto, true)
+  new MutationObserver(pronto).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] })
+  revisar()
+}.toString()

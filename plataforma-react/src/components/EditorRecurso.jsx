@@ -10,7 +10,8 @@ import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
-import { rutaDeImagen, rutaLegible } from '../lib/ruta-imagen.js'
+import { rutaDeImagen, rutaLegible, mismaUrl } from '../lib/ruta-imagen.js'
+import { modoPlantilla, camposVacios, GUARDIA_ROTULO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import './editor-recurso.css'
@@ -64,16 +65,20 @@ function editorMarcas() {
 // marcado: { rutas } → página para el iframe oculto (contenido ya marcado); calcula el mapa ruta → posición en el DOM y lo envía al padre.
 function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl, marcado, token) {
   const marca = NIVEL[formacion] ? '<script>window.__NIVEL=' + JSON.stringify(NIVEL[formacion]) + '</script>' : ''
-  const m = RE_IMAGEN_EJEMPLO.exec(esqueleto)
+  // Plantilla con imágenes propias: como en el .h5p, la principal no rellena los campos vacíos (salen «Imagen pendiente»); si es mixta, solo va en las figuras que la usan.
+  const modo = modoPlantilla(esqueleto, contenido)
+  const base = modo.html
+  const m = RE_IMAGEN_EJEMPLO.exec(base)
   const original = m ? (m[2] ?? m[3]) : undefined // undefined: la plantilla no declara IMAGEN_EJEMPLO; la vista queda como el .h5p (sin la imagen principal)
-  const usar = esUrlImagen(imagenUrl) ? imagenUrl : ''
-  let h = usar && original !== undefined ? esqueleto.replace(RE_IMAGEN_EJEMPLO, (_m, pre) => pre + JSON.stringify(usar)) : esqueleto
+  const usar = esUrlImagen(imagenUrl) && (!modo.propias || modo.mixta) ? imagenUrl : ''
+  let h = usar && original !== undefined ? base.replace(RE_IMAGEN_EJEMPLO, (_m, pre) => pre + JSON.stringify(usar)) : base
   // Contenido como en la librería: el bloque /*CONTENIDO*/…/*FIN-CONTENIDO*/ si lo hay; si no, la marca sola.
   const datos = json(contenido)
   h = h.replace('{{TITULO}}', () => esc(titulo || 'Recurso')).replace(/\/\*CONTENIDO\*\/[\s\S]*?\/\*FIN-CONTENIDO\*\//, () => datos).replace('/*CONTENIDO*/', () => datos)
   const imagenes = [usar, original].filter((u) => u)
   { const leyendas = '<style>figure figcaption{display:none!important}</style>'; h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + leyendas) : leyendas + h } // las leyendas no se ven (igual que en la librería H5P)
-  if (usar && original !== undefined) { const est = '<style>.figura-marca{display:none !important}</style>'; h = /<\/head>/i.test(h) ? h.replace(/<\/head>/i,() => est + '</head>') : est + h } // con imagen reemplazada no se muestra el rótulo «Imagen de ejemplo»
+  if (usar && original !== undefined && !modo.propias) { const est = '<style>.figura-marca{display:none !important}</style>'; h = /<\/head>/i.test(h) ? h.replace(/<\/head>/i,() => est + '</head>') : est + h } // con imagen reemplazada no se muestra el rótulo «Imagen de ejemplo»
+  if (modo.propias && original) { const g = '<script>(' + GUARDIA_ROTULO + ')(' + JSON.stringify(original).split('</').join('<\\/') + ',true)</script>'; h = /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => g + '</body>') : h + g } // campo de imagen vacío → «Imagen pendiente», como en el .h5p
   if (marca) h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + marca) : marca + h
   if (marcado) {
     const err = '<script>window.__praxiaErr=0;window.addEventListener("error",function(){window.__praxiaErr++});window.addEventListener("unhandledrejection",function(){window.__praxiaErr++})</script>'
@@ -639,6 +644,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // // items que reporta la vista previa sobre la carga de sus imágenes (null = aún sin reporte)
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
   const [dlgImgRuta, setDlgImgRuta] = useState('') // '' = imagen principal del recurso; si no, ruta del campo del contenido cuya imagen se cambia
+  const [dlgImgOpciones, setDlgImgOpciones] = useState([]) // campos de imagen vacíos entre los que elegir (clic en una «Imagen pendiente»): [{ ruta, texto }]
   const [dlgEnf, setDlgEnf] = useState({ x: 50, y: 50 }) // punto de enfoque (% de object-position) de la imagen del diálogo; 50,50 = centro
   const [cajaImg, setCajaImg] = useState(null) // { ancho, alto } del último cuadro de imagen pulsado en la vista (mensaje «imagen_caja»); da la forma del marco de encuadre
   const [imgNat, setImgNat] = useState(null) // tamaño natural de la imagen del diálogo
@@ -779,10 +785,17 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         else {
           const u = typeof d.url === 'string' ? d.url : ''
           const rc = u && ref.current.partes[p] ? rutaDeImagen(ref.current.partes[p].contenido, u) : null
+          // Imagen de ejemplo en una plantilla con imágenes propias = campo de imagen VACÍO («Imagen pendiente»): se llena ese campo, no la imagen principal.
+          const pp = ref.current.partes[p]
+          const vacios = !rc && pp ? camposVacios(pp.esqueleto, pp.contenido) : []
+          const mo = vacios.length ? RE_IMAGEN_EJEMPLO.exec(modoPlantilla(pp.esqueleto, pp.contenido).html) : null
+          const orig = mo ? (mo[2] ?? mo[3]) : ''
           if (rc) { // imagen que viene de un campo del contenido (también «imagen_url» de primer nivel: hay plantillas que la muestran antes que IMAGEN_EJEMPLO): se cambia ese campo
             const v = leerRuta(ref.current.partes[p].contenido, rc)
-            setDlgImgRuta(rc); abrirDlgImg(typeof v === 'string' ? v : u)
-          } else { setDlgImgRuta(''); abrirDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
+            setDlgImgOpciones([]); setDlgImgRuta(rc); abrirDlgImg(typeof v === 'string' ? v : u)
+          } else if (vacios.length && (!u || (orig && mismaUrl(u, orig)))) {
+            setDlgImgOpciones(vacios); setDlgImgRuta(vacios[0].ruta); abrirDlgImg('')
+          } else { setDlgImgOpciones([]); setDlgImgRuta(''); abrirDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
         }
       } else if (d.tipo === 'sin_campo') setMsg({ tipo: 'warn', texto: 'Ese texto no viene de un campo que se pueda editar por clic.' })
     }
@@ -1278,6 +1291,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) setDlgImg(null) }}>
           <form className="er-dlg" role="dialog" aria-modal="true" aria-label={dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen'} onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(ponerEnfoque(dlgImg.trim(), dlgEnf.x, dlgEnf.y)) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null); setDlgImgRuta('') } }}>
             <b>{dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen (https)'}{esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
+            {dlgImgOpciones.length > 1 && (
+              <label className="er-img-campo">
+                <small>Esta plantilla tiene {dlgImgOpciones.length} imágenes sin llenar. ¿Cuál es la que pulsó?</small>
+                <select value={dlgImgRuta} onChange={(e) => setDlgImgRuta(e.target.value)}>
+                  {dlgImgOpciones.map((o) => <option key={o.ruta} value={o.ruta}>{rutaLegible(o.ruta) + (o.texto ? ' — ' + o.texto : '')}</option>)}
+                </select>
+              </label>
+            )}
             <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => { setDlgImg(e.target.value); setDlgEnf({ x: 50, y: 50 }); setImgNat(null) }} aria-invalid={!imgDlgValida} />
             {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
             {esFotoBanco(dlgImg) && <small className="er-cons" style={{ color: '#6b7280' }}>Foto del banco: no se regenera.</small>}
