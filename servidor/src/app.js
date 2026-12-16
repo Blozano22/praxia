@@ -22,6 +22,7 @@ import { rutasAuditor } from './auditor/rutas.js'
 import { rutasBancoFotos } from './banco-fotos.js'
 import { rutasMatrizAula } from './matriz-aula/rutas.js'
 import { rutasPresentacionesMoodle } from './presentaciones-moodle/rutas.js'
+import { rutasVideos } from './videos/rutas.js'
 import { rutasTaller } from './plantillas/taller.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
@@ -71,6 +72,7 @@ export function crearApp() {
   app.use('/api/plantillas-imagenes', exigirCabecera, rutasImagenes) // pantalla «Plantillas con imágenes» (permiso plantillas.imagenes)
   app.use('/api/banco-fotos', exigirCabecera, rutasBancoFotos) // catálogo de fotos del banco (S3) para el editor de recursos
   app.use('/api/matriz-aula', exigirCabecera, rutasMatrizAula) // pantalla «Matriz del aula» (permiso proyectos.ver_propios)
+  app.use('/api/videos', exigirCabecera, rutasVideos) // «Videos del curso»: pide al servicio de videos DIEPO los videos de los guiones (migración 048)
   app.use('/api/presentaciones-moodle', exigirCabecera, rutasPresentacionesMoodle) // «Presentación de tema para Moodle» (permiso presentaciones.crear, migración 047; no guarda datos)
   app.use('/api/taller-plantillas', exigirCabecera, rutasTaller) // «Taller de plantillas»: borradores que se ajustan con Claude (tabla propia, migración 045)
   app.use('/api', exigirCabecera, rutas)
