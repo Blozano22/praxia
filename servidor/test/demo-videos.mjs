@@ -111,7 +111,7 @@ for (const [id, tema, cod, formato, tit, quien, hace, clip] of [
   await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, 3, $3, $4, $5, $6, 'Videos', 'PENDIENTE', $7, now())`, [yo, id, tema, cod, formato, tit, G])
   const url = clip ? urlClip(clip) : ''
   const arch = formato === 'Microlearning' ? [{ tipo: 'zip', nombre: cod + ' - ' + tit + '.zip', enlace: 'https://drive.google.com/file/d/' + id + '/view' }]
-    : [{ tipo: 'html', nombre: cod + ' - ' + tit + '.html', enlace: 'https://drive.google.com/file/d/' + id + '/view', ...(url ? { video_url: url } : {}), carpeta: 'Audiovisuales/Unidad 3' }]
+    : [{ tipo: 'html', nombre: cod + ' - ' + tit + '.html', enlace: 'https://drive.google.com/file/d/' + id + '/view', ...(url ? { videoUrl: url, paginaUrl: url } : {}), carpeta: 'Audiovisuales/Unidad 3' }]
   await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, 'subido', 'lote-' || $2, 'trab-' || $2, $5::jsonb, $6, ${HORA(hace + 6)}, ${HORA(hace)})`, [yo, id, cod, tit, JSON.stringify(arch), quien])
 }
 crearApp().listen(PUERTO, () => console.log('Demo en http://127.0.0.1:' + PUERTO + ' (admi@u.co / ClaveSegura123)'))

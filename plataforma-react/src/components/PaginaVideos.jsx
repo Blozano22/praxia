@@ -124,6 +124,9 @@ const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x
 const tonoDe = (n) => { let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
 const IcoPlay = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
 
+// Dónde se ve un video ya generado: la página con el video (Spaces, ya dibujada); si no la hay, el mp4 suelto.
+const urlVideo = (archivos) => ((archivos || []).find((a) => a.paginaUrl) || {}).paginaUrl || ((archivos || []).find((a) => a.videoUrl) || {}).videoUrl || ""
+
 function TarjetaGaleria({ it, i, abrir }) {
   const k = tipoDe(it.formato)
   const raiz = useRef(null), vid = useRef(null)
@@ -157,7 +160,8 @@ function TarjetaGaleria({ it, i, abrir }) {
         </div>
         <div className="vg-acc">
           {it.videoUrl && <button type="button" className="pv-boton chico" onClick={() => abrir(it.id)}>Ver video</button>}
-          {it.enlace && <a className="pv-boton sec chico" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.tipo === 'html' ? 'Abrir página ↗' : 'Abrir en Drive ↗'}</a>}
+          {it.paginaUrl && <a className="pv-boton chico" href={it.paginaUrl} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
+          {it.enlace && <a className="pv-boton sec chico" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.paginaUrl ? 'Drive ↗' : 'Abrir en Drive ↗'}</a>}
         </div>
       </div>
     </li>
@@ -182,7 +186,8 @@ function Visor({ lista, id, cerrar, ir }) {
         <div className="vg-info">
           <div className="vg-info-t"><small>{[it.formato, it.codigo].filter(Boolean).join(' · ')}</small><b>{it.titulo}</b>
             <span>{(it.pedidoPor || 'Sin dato de quién lo pidió') + ' · ' + cuando(it.terminadoEn)}</span></div>
-          {it.enlace && <a className="vg-b" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.tipo === 'html' ? 'Abrir página ↗' : 'Abrir en Drive ↗'}</a>}
+          {it.paginaUrl && <a className="vg-b" href={it.paginaUrl} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
+          {it.enlace && <a className="vg-b" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.paginaUrl ? 'Drive ↗' : 'Abrir en Drive ↗'}</a>}
           {lista.length > 1 && <div className="vg-nav"><button type="button" onClick={() => ir(-1)} aria-label="Anterior">‹</button><button type="button" onClick={() => ir(1)} aria-label="Siguiente">›</button></div>}
         </div>
       </div>
@@ -286,7 +291,7 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const activo = !t.final
   const html = t.archivos.find((a) => a.tipo === 'html')
   const archivo = html || t.archivos[0]
-  const video = (t.archivos.find((a) => a.videoUrl) || {}).videoUrl
+  const video = urlVideo(t.archivos)
   const nombre = (v && (v.codigo || v.id)) || t.codigo || t.titulo || ''
   const titulo = (v && v.titulo) || t.titulo || t.codigo || 'Guion'
   const avisos = t.estado === 'subido' || t.estado === 'error_drive' ? (d.avisos || []) : []
@@ -320,8 +325,8 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
         {(archivo && archivo.enlace) || video ? (
           <div className="pv-arch"><span>📁 {(archivo && archivo.nombre) || nombre}{archivo && archivo.carpeta ? <small> · {archivo.carpeta}</small> : null}</span>
             <span className="acc">
-              {video && <a className="pv-boton sec chico" href={video} target="_blank" rel="noopener noreferrer">Ver video ↗</a>}
-              {archivo && archivo.enlace && <a className="pv-boton chico" href={archivo.enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}
+              {video && <a className="pv-boton chico" href={video} target="_blank" rel="noopener noreferrer">Abrir video ↗</a>}
+              {archivo && archivo.enlace && <a className={'pv-boton' + ' chico' + (video ? ' sec' : '')} href={archivo.enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}
             </span></div>
         ) : null}
         {puede && (t.estado === 'error' || t.estado === 'error_drive') && <div><button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>{t.estado === 'error' ? '↻ Regenerar el video' : 'Reintentar la subida'}</button></div>}
@@ -468,7 +473,8 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       <div className="pv-item-cab"><b>{p.titulo || p.codigo || 'Guion'}</b><span className={'pv-pill ' + p.estado}>{ETIQUETA[p.estado] || p.estado}</span></div>
       <div className="pv-item-meta">{[p.codigo, p.manual ? 'guion suelto' : ''].filter(Boolean).join(' · ')}</div>
       <div className="pv-item-pie"><small>{new Date(p.pedidoEn).toLocaleString('es-CO')}</small>
-        {p.archivos[0] && p.archivos[0].enlace && <a className="pv-boton sec chico" href={p.archivos[0].enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}</div>
+        <span className="acc">{urlVideo(p.archivos) && <a className="pv-boton chico" href={urlVideo(p.archivos)} target="_blank" rel="noopener noreferrer">Abrir video ↗</a>}
+        {p.archivos[0] && p.archivos[0].enlace && <a className="pv-boton sec chico" href={p.archivos[0].enlace} target="_blank" rel="noopener noreferrer">Drive ↗</a>}</span></div>
     </div>
   )
 
@@ -548,6 +554,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                     {v.noSePuede && <span className="pv-alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17v.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg><span>{v.noSePuede}</span></span>}
                                   </span>
                                 </label>
+                                {t && t.estado === 'subido' && urlVideo(t.archivos) && <a className="pv-v-abrir" href={urlVideo(t.archivos)} target="_blank" rel="noopener noreferrer">{IcoPlay}Abrir video ↗</a>}
                               </li>
                             )
                           })}

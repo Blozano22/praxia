@@ -56,7 +56,7 @@ before(async () => {
       }
       const lote = () => ({ id: 'lote-abc', referencia: 'x', plantillas: [{ trabajo: 'trab-1', estado: estadoLote, progreso: estadoLote === 'subido' ? 100 : 40, paso: 'render', mensaje: 'Va bien',
         revision: estadoLote === 'en_revision' ? { token: 'tok123', estado: 'pendiente' } : undefined,
-        archivos_drive: estadoLote === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1', id: 'htmlid' }] : [] }] })
+        archivos_drive: estadoLote === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', pagina_url: 'https://diepo.sfo3.digitaloceanspaces.com/v.html', carpeta: 'Audiovisuales/Unidad 1', id: 'htmlid' }] : [] }] })
       if (req.url === '/lotes/archivos') return json(202, lote())
       if (req.url === '/lotes/lote-abc') return json(200, lote())
       if (req.url === '/lotes/lote-abc/cancelar') { estadoLote = 'cancelado'; return json(200, { ok: true }) }
@@ -161,7 +161,7 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.equal(t.estado, 'subido')
   assert.equal(t.final, true)
   assert.equal(t.revisionUrl, '')
-  assert.deepEqual(t.archivos, [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1' }])
+  assert.deepEqual(t.archivos, [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', paginaUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.html', carpeta: 'Audiovisuales/Unidad 1' }])
   // La clave del servicio nunca llega al navegador
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
 })
@@ -217,12 +217,12 @@ test('galería: solo los videos generados, con quién los pidió (nombre) y cuá
   const admi = await entrar('admi@u.co')
   const doce = await entrar('doce@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
-  const arch = [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/g1/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4' }]
+  const arch = [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/g1/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4', paginaUrl: 'https://diepo.sfo3.digitaloceanspaces.com/g1.html' }]
   const ins = (rec, estado, archivos, token) => dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token, archivos, pedido_por)
     VALUES ($1, 'c1', $2, 'U1-T1-R6', 'Podcast listo', $3, 'lote-g', 'trab-g', $4, $5::jsonb, $1)`, [yo, rec, estado, token, JSON.stringify(archivos)])
   await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id = 'c1'")
   await ins('r-pod', 'subido', arch, 'secreto-token')
-  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', video_url: 'http://inseguro/v.mp4' }], null)
+  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', videoUrl: 'http://inseguro/v.mp4' }], null)
   await ins('r-op', 'error', arch, null)
   await ins('r-ap', 'en_revision', [], 'otro-token')
 
@@ -234,9 +234,10 @@ test('galería: solo los videos generados, con quién los pidió (nombre) y cuá
   assert.equal(pod.pedidoPor, 'Admi', 'quién lo pidió: el nombre, no el correo')
   assert.equal(pod.formato, 'Podcast'); assert.equal(pod.tipo, 'html')
   assert.equal(pod.videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4')
+  assert.equal(pod.paginaUrl, 'https://diepo.sfo3.digitaloceanspaces.com/g1.html', 'la página con el video sale para abrirla')
   assert.ok(pod.pedidoEn && pod.terminadoEn)
   const malo = items.find((x) => x !== pod)
-  assert.equal(malo.enlace, '', 'un enlace que no es https no sale'); assert.equal(malo.videoUrl, '')
+  assert.equal(malo.enlace, '', 'un enlace que no es https no sale'); assert.equal(malo.videoUrl, ''); assert.equal(malo.paginaUrl, '')
   const texto = JSON.stringify(items)
   for (const prohibido of ['secreto-token', 'otro-token', 'trab-g', 'lote-g', 'revisionToken', 'trabajoId', 'loteId', 'admi@u.co', CLAVE_VIDEOS]) assert.ok(!texto.includes(prohibido), prohibido + ' no sale al navegador')
   // Un docente no la ve: ni en un curso ajeno ni en el suyo

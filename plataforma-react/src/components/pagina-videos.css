@@ -448,3 +448,8 @@
   .pv-mini .pv-volver span{display:none}
 }
 .pv-cabecera{isolation:isolate}
+.pv-v-abrir{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border-radius:12px;background:var(--lime,#d7ff1e);color:#0f1d3a;font-weight:800;font-size:.8rem;text-decoration:none;box-shadow:0 10px 20px -12px rgba(120,160,0,.8);transition:transform .2s,box-shadow .2s}
+.pv-v-abrir svg{width:13px;height:13px;fill:currentColor}
+.pv-v-abrir:hover{transform:translateY(-2px);box-shadow:0 14px 24px -12px rgba(120,160,0,.9)}
+.pv-v-abrir:focus-visible{outline:2px solid var(--v-teal);outline-offset:2px}
+.pv-item-pie .acc{display:flex;gap:6px;flex-wrap:wrap}

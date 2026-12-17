@@ -113,11 +113,13 @@ const soloHttps = (u) => (typeof u === 'string' && /^(https:\/\/|http:\/\/(local
 const itemGaleria = (f) => {
   const a = (Array.isArray(f.archivos) ? f.archivos : []).filter((x) => x && typeof x === 'object')
   const principal = a.find((x) => x.tipo === 'html') || a.find((x) => x.enlace) || null // la página que se generó; si no, el mp4/zip
-  const conVideo = a.find((x) => x.video_url)
+  // Praxia guarda los archivos como los arma servicio.js (videoUrl, paginaUrl); se aceptan también con guion bajo, como los manda el servicio.
+  const conVideo = a.find((x) => x.videoUrl || x.video_url)
+  const conPagina = a.find((x) => x.paginaUrl || x.pagina_url)
   return {
     id: f.id, codigo: f.codigo || '', titulo: f.titulo || '', formato: f.formato || '', unidad: f.unidad ?? null, tema: f.tema ?? null,
     tipo: principal ? String(principal.tipo || '') : '', nombreArchivo: principal ? String(principal.nombre || '') : '',
-    enlace: soloHttps(principal && principal.enlace), videoUrl: soloHttps(conVideo && conVideo.video_url),
+    enlace: soloHttps(principal && principal.enlace), videoUrl: soloHttps(conVideo && (conVideo.videoUrl || conVideo.video_url)), paginaUrl: soloHttps(conPagina && (conPagina.paginaUrl || conPagina.pagina_url)),
     pedidoPor: f.pedidoPor || '', pedidoEn: f.pedidoEn, terminadoEn: f.terminadoEn,
   }
 }

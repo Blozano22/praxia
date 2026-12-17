@@ -103,7 +103,7 @@ export function estadoDeLote(lote) {
   const p = lote && Array.isArray(lote.plantillas) ? (lote.plantillas.find((x) => x && x.trabajo) || lote.plantillas[0]) : null
   if (!p) return { estado: 'error', error: 'El servicio de videos no devolvió el video del pedido.' }
   const archivos = Array.isArray(p.archivos_drive) ? p.archivos_drive.map((a) => ({
-    tipo: a.tipo || '', nombre: a.nombre || '', enlace: a.enlace || '', videoUrl: a.video_url || '', carpeta: a.carpeta || '',
+    tipo: a.tipo || '', nombre: a.nombre || '', enlace: a.enlace || '', videoUrl: a.video_url || '', paginaUrl: a.pagina_url || '', carpeta: a.carpeta || '',
   })) : []
   return {
     loteId: lote.id || null, trabajoId: p.trabajo || null, estado: String(p.estado || 'en_cola'),
