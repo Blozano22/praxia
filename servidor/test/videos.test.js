@@ -73,7 +73,7 @@ before(async () => {
   const { hashClave } = await import('../src/seguridad.js')
   const { Q } = await import('../src/consultas.js')
   pool = db.pool
-  for (const [nombre, correo, roles] of [['Admi', 'admi@u.co', ['admin', 'coordinador']], ['Doce', 'doce@u.co', ['docente']]]) await pool.query(Q.usuarioCrear, [nombre, correo, await hashClave(CLAVE), roles])
+  for (const [nombre, correo, roles] of [['Admi', 'admi@u.co', ['admin', 'coordinador']], ['Doce', 'doce@u.co', ['docente']], ['Dise', 'dise@u.co', ['disenador']]]) await pool.query(Q.usuarioCrear, [nombre, correo, await hashClave(CLAVE), roles])
   servidor = crearApp().listen(0)
   base = 'http://127.0.0.1:' + servidor.address().port
 })
@@ -255,6 +255,31 @@ test('galería: solo los videos generados, con quién los pidió (nombre) y cuá
   assert.equal((await fetch(base + '/api/videos/proyectos/c1/galeria')).status, 401, 'sin sesión')
 })
 
+test('galería general: todos los cursos para administración; el diseñador solo los asignados; el docente no la ve', async () => {
+  const admi = await entrar('admi@u.co'), doce = await entrar('doce@u.co'), dise = await entrar('dise@u.co')
+  const id = async (c) => (await dueno.query('SELECT id FROM usuarios WHERE correo = $1', [c])).rows[0].id
+  const [idAdmi, idDoce, idDise] = [await id('admi@u.co'), await id('doce@u.co'), await id('dise@u.co')]
+  for (const [prop, p] of [[idAdmi, 'c1'], [idDoce, 'c3']]) if (!(await dueno.query('SELECT 1 FROM proyectos WHERE propietario_id = $1 AND id = $2', [prop, p])).rowCount) await proyecto(prop, p)
+  await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id IN ('c1', 'c3')")
+  const arch = JSON.stringify([{ tipo: 'html', nombre: 'a.html', enlace: 'https://drive.google.com/file/d/g/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/g.mp4' }])
+  for (const [prop, p, rec] of [[idAdmi, 'c1', 'r-1'], [idDoce, 'c3', 'r-2']]) {
+    await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por) VALUES ($1, $2, $3, 'U1-T1-R1', 'Video ' || $2, 'subido', $4::jsonb, $5)`, [prop, p, rec, arch, idAdmi])
+  }
+  const lista = async (quien) => { const r = await quien('GET', '/videos/galeria'); assert.equal(r.status, 200); return (await r.json()).items }
+  const todos = await lista(admi)
+  assert.equal(todos.length, 2, 'administración ve los de todos los cursos')
+  const uno = todos.find((x) => x.proyectoId === 'c3')
+  assert.equal(uno.curso, 'Curso'); assert.equal(uno.programa, 'P'); assert.equal(uno.docente, 'Doce'); assert.equal(uno.pedidoPor, 'Admi')
+  assert.equal((await lista(dise)).length, 0, 'un diseñador sin cursos asignados no ve ninguno')
+  await dueno.query("INSERT INTO curso_diseno (propietario_id, proyecto_id, estado, disenador_id) VALUES ($1, 'c3', 'asignado', $2) ON CONFLICT (propietario_id, proyecto_id) DO UPDATE SET disenador_id = $2, estado = 'asignado'", [idDoce, idDise])
+  await dueno.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c3', $2) ON CONFLICT DO NOTHING", [idDoce, idDise])
+  const suyos = await lista(dise)
+  assert.deepEqual(suyos.map((x) => x.proyectoId), ['c3'], 'el diseñador ve solo el curso que tiene asignado')
+  assert.equal((await doce('GET', '/videos/galeria')).status, 403, 'un docente no la ve')
+  assert.equal((await fetch(base + '/api/videos/galeria')).status, 401, 'sin sesión')
+  const texto = JSON.stringify(todos)
+  for (const prohibido of ['revisionToken', 'trabajoId', 'loteId', 'admi@u.co', CLAVE_VIDEOS]) assert.ok(!texto.includes(prohibido), prohibido + ' no sale al navegador')
+})
 test('videos: sin permiso de escritura (docente dueño no admin) no se pide nada', async () => {
   const doce = await entrar('doce@u.co')
   await proyecto((await dueno.query("SELECT id FROM usuarios WHERE correo = 'doce@u.co'")).rows[0].id, 'c2')

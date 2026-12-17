@@ -67,10 +67,10 @@ function useContar(n) {
   }, [n])
   return v
 }
-function Cifra({ n }) { return useContar(n) }
+export function Cifra({ n }) { return useContar(n) }
 
 // Luz del banner: un foco que ilumina los hexágonos del fondo. Sigue al puntero; sin él, pasea solo. Se detiene cuando el banner no se ve.
-function useLuz(ref, listo) {
+export function useLuz(ref, listo) {
   useEffect(() => {
     const el = ref.current
     if (!el || !listo || sinMovimiento()) return undefined
@@ -134,7 +134,7 @@ const datosVer = (titulo, archivos) => {
 const verVideo = (d) => window.dispatchEvent(new CustomEvent('praxia:ver-video', { detail: d }))
 
 // Ventana con el video del pedido: la página completa (video + transcripción) en un marco; los videos antiguos, solo el mp4 y el enlace a Drive.
-function VerVideo({ d, cerrar }) {
+export function VerVideo({ d, cerrar }) {
   useEffect(() => {
     const f = (e) => { if (e.key === 'Escape') cerrar() }
     document.addEventListener('keydown', f)
@@ -186,6 +186,7 @@ function TarjetaGaleria({ it, i, abrir }) {
       <div className="vg-cuerpo">
         <b className="vg-cod">{it.codigo}</b>
         <h3 title={it.titulo}>{it.titulo}</h3>
+        {it.curso && <small className="vg-curso" title={[it.programa, it.curso].filter(Boolean).join(' · ')}>{it.curso}</small>}
         <div className="vg-quien">
           <span className="vg-av" style={{ background: 'hsl(' + tonoDe(it.pedidoPor) + ' 52% 38%)' }} aria-hidden="true">{iniciales(it.pedidoPor)}</span>
           <span><b>{it.pedidoPor || 'Sin dato de quién lo pidió'}</b><small>{hace(it.terminadoEn)}</small><small className="exacta">{cuando(it.terminadoEn)}</small></span>
@@ -228,16 +229,29 @@ function Visor({ lista, id, cerrar, ir }) {
   )
 }
 
-function Galeria({ datos }) {
+// `general`: la galería de todos los cursos (menú «Galería de videos»): suma filtros por curso, persona y fecha, y muestra el curso en cada tarjeta.
+const PERIODOS = [['todo', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 3 meses']]
+const unicos = (items, campo) => [...new Set(items.map((x) => x[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+export function Galeria({ datos, general = false }) {
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState('todos')
+  const [curso, setCurso] = useState('')
+  const [persona, setPersona] = useState('')
+  const [periodo, setPeriodo] = useState('todo')
   const [abierto, setAbierto] = useState(null)
   const items = useMemo(() => (datos ? datos.items : []), [datos])
   const cuentas = useMemo(() => { const c = { todos: items.length, acad: 0, podcast: 0, micro: 0 }; items.forEach((x) => { c[tipoDe(x.formato)] += 1 }); return c }, [items])
   const visibles = useMemo(() => {
     const b = q.trim().toLowerCase()
-    return items.filter((x) => (filtro === 'todos' || tipoDe(x.formato) === filtro) && (!b || [x.titulo, x.codigo, x.pedidoPor, x.formato].join(' ').toLowerCase().includes(b)))
-  }, [items, q, filtro])
+    const desde = periodo === 'todo' ? 0 : Date.now() - Number(periodo) * 86400000
+    return items.filter((x) => (filtro === 'todos' || tipoDe(x.formato) === filtro)
+      && (!curso || x.curso === curso) && (!persona || x.pedidoPor === persona) && (!desde || new Date(x.terminadoEn).getTime() >= desde)
+      && (!b || [x.titulo, x.codigo, x.pedidoPor, x.formato, x.curso, x.programa, x.docente].join(' ').toLowerCase().includes(b)))
+  }, [items, q, filtro, curso, persona, periodo])
+  const cursos = useMemo(() => unicos(items, 'curso'), [items])
+  const personas = useMemo(() => unicos(items, 'pedidoPor'), [items])
+  const hayFiltro = !!(q || curso || persona || periodo !== 'todo' || filtro !== 'todos')
+  const limpiar = () => { setQ(''); setCurso(''); setPersona(''); setPeriodo('todo'); setFiltro('todos') }
   const conVideo = useMemo(() => visibles.filter((x) => x.videoUrl), [visibles])
   const cerrar = useCallback(() => setAbierto(null), [])
   const ir = useCallback((paso) => setAbierto((id) => {
@@ -251,8 +265,8 @@ function Galeria({ datos }) {
       <section className="pg" aria-label="Galería de videos generados">
         <div className="vg-vacio">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10 9.5 5 2.5-5 2.5z" /></svg>
-          <h2>Aún no hay videos generados en este curso</h2>
-          <p>Cuando termine el primero aparecerá aquí, con quién lo pidió y a qué hora.</p>
+          <h2>{general ? 'Aún no hay videos generados' : 'Aún no hay videos generados en este curso'}</h2>
+          <p>{general ? 'Cuando termine el primero, desde cualquier curso, aparecerá aquí, con quién lo pidió y a qué hora.' : 'Cuando termine el primero aparecerá aquí, con quién lo pidió y a qué hora.'}</p>
         </div>
       </section>
     )
@@ -262,14 +276,23 @@ function Galeria({ datos }) {
       <div className="vg-barra">
         <label className="vg-buscar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por título, código o persona" aria-label="Buscar en la galería" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={general ? 'Buscar por título, código, curso o persona' : 'Buscar por título, código o persona'} aria-label="Buscar en la galería" />
         </label>
         <div className="vg-filtros" role="group" aria-label="Filtrar por formato">
           {[['todos', 'Todos'], ['acad', 'Video académico'], ['podcast', 'Podcast'], ['micro', 'Microlearning']].filter(([k]) => k === 'todos' || cuentas[k]).map(([k, rot]) => (
             <button key={k} type="button" aria-pressed={filtro === k} className={'vg-filtro' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{rot}<em>{cuentas[k]}</em></button>
           ))}
         </div>
+        {general && (
+          <div className="vg-selectores">
+            <label className="vg-sel"><span>Curso</span><select value={curso} onChange={(e) => setCurso(e.target.value)}><option value="">Todos los cursos ({cursos.length})</option>{cursos.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+            <label className="vg-sel"><span>Pedido por</span><select value={persona} onChange={(e) => setPersona(e.target.value)}><option value="">Todas las personas ({personas.length})</option>{personas.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+            <label className="vg-sel"><span>Fecha</span><select value={periodo} onChange={(e) => setPeriodo(e.target.value)}>{PERIODOS.map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
+            {hayFiltro && <button type="button" className="vg-limpiar" onClick={limpiar}>Quitar filtros</button>}
+          </div>
+        )}
       </div>
+      {general && <p className="vg-cuenta" role="status">{visibles.length === items.length ? items.length + ' videos' : visibles.length + ' de ' + items.length + ' videos'}</p>}
       {visibles.length === 0
         ? <p className="pv-texto vg-nada">Ningún video coincide con la búsqueda.</p>
         : <ul className="vg-grid" key={filtro}>{visibles.map((it, i) => <TarjetaGaleria key={it.id} it={it} i={i} abrir={setAbierto} />)}</ul>}
