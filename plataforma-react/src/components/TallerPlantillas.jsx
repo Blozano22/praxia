@@ -46,7 +46,7 @@ const ATAJOS = [
 ]
 
 
-function Chat({ id, onVolver }) {
+function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   const [b, setB] = useState(null)
   const [texto, setTexto] = useState('')
   const [espera, setEspera] = useState(false)
@@ -71,11 +71,11 @@ function Chat({ id, onVolver }) {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([b.html], { type: 'text/html;charset=utf-8' })); a.download = (b.nombre || 'plantilla').replace(/[^\w.-]+/g, '-') + '.html'; a.click(); URL.revokeObjectURL(a.href)
   }
-  if (!b) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}<button type="button" className="tp-b" onClick={onVolver}>Volver</button></div>
+  if (!b) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}<button type="button" className="tp-b" onClick={onVolver}>{etiqueta}</button></div>
   return (
     <div className="tp-taller">
       <header className="tp-cab">
-        <button type="button" className="tp-b" onClick={onVolver}>Volver</button>
+        <button type="button" className="tp-b" onClick={onVolver}>{etiqueta}</button> {irCurso && <button type="button" className="tp-b" onClick={irCurso}>Ir al curso del recurso</button>}
         <h1>{b.nombre}<small>desde {b.base || '—'}{b.recurso ? ' · recurso ' + b.recurso : ''}</small></h1>
         {b.aprobadaEn && <span className="tp-ok">Aprobada y aplicada</span>}
         <button type="button" className="tp-b pri" onClick={aprobar} disabled={espera || !b.historial.some((m) => m.aplicado > 0)} title={'Reemplaza la plantilla ' + b.base + ' por esta versión; la anterior queda guardada'}>{b.aprobadaEn ? 'Aplicar de nuevo' : 'Aprobar y reemplazar'}</button>
@@ -104,7 +104,7 @@ function Chat({ id, onVolver }) {
   )
 }
 
-export default function TallerPlantillas({ abrir = null }) {
+export default function TallerPlantillas({ abrir = null, retornoDe = null, irAlCurso = null }) {
   const [datos, setDatos] = useState(null)
   const [abierto, setAbierto] = useState(abrir ? abrir.id : null)
   const [error, setError] = useState('')
@@ -120,7 +120,14 @@ export default function TallerPlantillas({ abrir = null }) {
     if (!window.confirm('¿Eliminar el borrador «' + b.nombre + '»? No se puede deshacer.')) return
     try { await api('DELETE', RUTA + '/' + b.id); cargar() } catch (e) { setError(msg(e)) }
   }
-  if (abierto) return <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} />
+  if (abierto) {
+    const hayCurso = Boolean(retornoDe && irAlCurso && retornoDe(abierto))
+    const alCurso = hayCurso ? () => irAlCurso(abierto) : null
+    // Recién abierto desde un recurso: «Volver» regresa a él. Abierto desde la lista: «Volver» va a la lista y aparte hay «Ir al curso del recurso».
+    return abrir && alCurso
+      ? <Chat id={abierto} etiqueta="Volver al recurso" onVolver={alCurso} />
+      : <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} irCurso={alCurso} />
+  }
   if (!datos) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}</div>
   return <Lista datos={datos} onAbrir={setAbierto} onCrear={crear} onEliminar={eliminar} error={error} ocupado={ocupado} />
 }

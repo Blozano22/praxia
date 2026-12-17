@@ -444,12 +444,13 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   }
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
   const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: true, sinRespuesta: false }) : r)) }))
-  const regenerarRecurso = async (r, selFijo) => {
+  const regenerarRecurso = async (r, selFijo, parte) => {
     const sel = selFijo !== undefined ? selFijo : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), true) // undefined = canceló; null = todo
     if (sel === undefined) return false
     if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
       const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
-      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: r.plantilla, recurso: r.codigo, contenido: c.contenido })
+      const act = parte === 'actividad' && c.actividad && c.actividad.plantilla && c.actividad.contenido ? c.actividad : null // desde la pestaña Actividad se rediseña el entregable, con su propia plantilla
+      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + (act ? '.1 Entregable' : '') + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: act ? act.plantilla : r.plantilla, recurso: r.codigo, contenido: act ? act.contenido : c.contenido })
       window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id } }))
       return false
     }

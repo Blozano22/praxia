@@ -24,7 +24,7 @@
 /* ---------- Menú lateral ---------- */
 .shell{grid-template-columns:238px 1fr;min-height:calc(100vh - var(--alto-top))}
 .shell.min{grid-template-columns:68px 1fr}
-.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));padding:22px 14px;gap:2px;border-right:1px solid rgba(255,255,255,.1)}
+.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));overflow-y:auto;overflow-x:hidden;padding:22px 14px;gap:2px;border-right:1px solid rgba(255,255,255,.1)}
 .rail-ola{position:absolute;left:0;bottom:0;width:100%;height:190px;pointer-events:none}
 .rail>*:not(.rail-ola){position:relative}
 .rail .rail-tog{padding:0 14px 14px;min-height:0;margin-bottom:10px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);color:#9fb0e6;font-size:.7rem;letter-spacing:.14em}

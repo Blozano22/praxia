@@ -1032,7 +1032,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const regenerarEste = async () => {
     if (!(await antesDeLanzar('regenerar'))) return
     setOcupado('regenerar'); setMsg(null)
-    try { const hecho = await onRegenerar(actual); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
+    try { const hecho = await onRegenerar(actual, undefined, parte); if (hecho) { setMsg({ tipo: 'ok', texto: 'Regenerando… el borrador nuevo aparecerá como «Por revisar».' }) } }
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo regenerar el recurso.' }) }
     finally { setOcupado('') }
   }

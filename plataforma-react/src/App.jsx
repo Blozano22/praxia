@@ -134,7 +134,7 @@ export default function App() {
     else if (vista === 'seguimiento-curso' && supSel) h = '#/seguimiento/' + supSel.propietario + '/' + supSel.id + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
     else if (vista === 'seguimiento-curso') h = '#/seguimiento'
     else if (vista === 'videos' && videosSel) h = '#/videos/' + videosSel.id + (videosSel.propietario || videosSel.soloLectura ? '?' + [videosSel.propietario ? 'p=' + encodeURIComponent(videosSel.propietario) : '', videosSel.soloLectura ? 'l=1' : ''].filter(Boolean).join('&') : '')
-    if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(null, '', h)
+    if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(null, '', h)
   }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel])
 
   // El botón «Generación de videos» del curso abre su página (ver VideosCurso.jsx); al volver se regresa al curso desde el que se abrió.
@@ -151,7 +151,12 @@ export default function App() {
   useEffect(() => { api('GET', '/auth/yo').then(setYo).catch(() => setYo(null)) }, [])
   // «Rediseñar con Claude» (desde Regenerar) pide abrir el taller con un borrador recién creado.
   const [tallerAbrir, setTallerAbrir] = useState(null)
-  useEffect(() => { const f = (e) => { setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
+  // Se recuerda la pantalla y la dirección (curso, recurso y pestaña abiertos) para que «Volver al recurso» deje todo como estaba.
+  const vistaAhora = useRef(vista); vistaAhora.current = vista
+  // shortcut: el retorno vive en este navegador (localStorage); un borrador abierto en otro equipo o creado antes no lo tiene.
+  const retornoDe = (id) => { try { return JSON.parse(localStorage.getItem('praxia:taller-ret:' + id)) } catch { return null } }
+  useEffect(() => { const f = (e) => { try { localStorage.setItem('praxia:taller-ret:' + e.detail.id, JSON.stringify({ vista: vistaAhora.current, hash: location.hash })) } catch { /* sin almacenamiento: no habrá botón de regreso */ } setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
+  const irAlCurso = (id) => { const r = retornoDe(id); if (r) { setTallerAbrir(null); history.replaceState(null, '', r.hash); setVista(r.vista) } }
 
   // Con sesión iniciada se cargan SOLO los syllabus de esta persona (el servidor no entrega otros).
   useEffect(() => {
@@ -385,7 +390,7 @@ export default function App() {
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}
       {vista === 'guia' && verGuia && <GuiaAsignatura />}
-      {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} />}
+      {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} retornoDe={retornoDe} irAlCurso={irAlCurso} />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
