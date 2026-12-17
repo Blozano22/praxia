@@ -41,6 +41,25 @@ function ponerRuta(obj, ruta, valor) {
   a[ks[ks.length - 1]] = valor
   return true
 }
+// Descripción con la que se generó una imagen, junto a su URL: para «x.imagen_url» es «x.imagen» (texto, u objeto con descripcion/texto_alternativo);
+// en {descripcion, imagen_url} es «descripcion»; la imagen principal (ruta '') usa «imagen» de primer nivel. null = no se puede ubicar con seguridad.
+function ubicarDescripcion(contenido, ruta) {
+  if (!contenido || typeof contenido !== 'object') return null
+  const i = ruta.lastIndexOf('.')
+  const clave = ruta ? ruta.slice(i + 1) : 'imagen_url'
+  if (/\]$/.test(clave)) return null
+  const padre = ruta ? (i < 0 ? contenido : leerRuta(contenido, ruta.slice(0, i))) : contenido
+  if (!padre || typeof padre !== 'object' || Array.isArray(padre)) return null
+  const esTexto = (v) => typeof v === 'string' && !esUrlImagen(v.trim())
+  const textoDe = (v) => typeof v === 'string' ? v : v && typeof v === 'object' ? String(v.descripcion || v.texto_alternativo || '') : ''
+  const nombres = clave === 'imagen_url' ? ['imagen', 'descripcion'] : ['descripcion']
+  for (const campo of nombres) {
+    const v = padre[campo]
+    if (esTexto(v)) return { padre, campo, objeto: false, texto: v }
+    if (v && typeof v === 'object' && !Array.isArray(v)) return { padre, campo, objeto: true, texto: textoDe(v) }
+  }
+  return clave === 'imagen_url' && !('imagen' in padre && padre.imagen != null && padre.imagen !== '') ? { padre, campo: 'imagen', objeto: false, texto: '' } : null
+}
 
 // La página de la plantilla con el contenido puesto (igual que la vista de ejemplo) y el editor inyectado.
 // IMAGEN_EJEMPLO: la plantilla declara la imagen de ejemplo en una constante; en el .h5p la librería pone ahí la imagen principal (imagen_url). Aquí se hace
@@ -645,6 +664,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [dlgImg, setDlgImg] = useState(null) // null = cerrado; texto = enlace que se está escribiendo
   const [dlgImgRuta, setDlgImgRuta] = useState('') // '' = imagen principal del recurso; si no, ruta del campo del contenido cuya imagen se cambia
   const [dlgImgOpciones, setDlgImgOpciones] = useState([]) // campos de imagen vacíos entre los que elegir (clic en una «Imagen pendiente»): [{ ruta, texto }]
+  const [dlgDesc, setDlgDesc] = useState('') // descripción (prompt) de la imagen del diálogo, para generar una nueva
   const [dlgEnf, setDlgEnf] = useState({ x: 50, y: 50 }) // punto de enfoque (% de object-position) de la imagen del diálogo; 50,50 = centro
   const [cajaImg, setCajaImg] = useState(null) // { ancho, alto } del último cuadro de imagen pulsado en la vista (mensaje «imagen_caja»); da la forma del marco de encuadre
   const [imgNat, setImgNat] = useState(null) // tamaño natural de la imagen del diálogo
@@ -1120,6 +1140,48 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // Al guardar otro enlace, la vista previa se vuelve a armar con la imagen nueva (el texto editado sin guardar se conserva en memoria).
   useEffect(() => { if (estado === 'listo' && pintadaImg.current !== imgUrlRef.current) pintar(ref.current.activo) }, [imgActual, estado, pintar])
   useEffect(() => { setDlgImg(null) }, [recurso.id])
+  // Al abrir el diálogo (o cambiar de imagen con el selector), el campo de descripción se llena con la guardada en el contenido.
+  const dlgAbierto = dlgImg !== null
+  useEffect(() => {
+    if (!dlgAbierto) return
+    const p = ref.current.partes[ref.current.parte]
+    const u = p ? ubicarDescripcion(p.contenido, dlgImgRuta) : null
+    setDlgDesc(u ? u.texto : '')
+  }, [dlgAbierto, dlgImgRuta]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Generar una imagen nueva desde el diálogo: guarda la descripción en el contenido, deja vacía la URL si era foto del banco (el servicio no regenera esas) y regenera solo esa imagen.
+  const parteDlg = ref.current.parte === 'actividad' ? 'actividad' : 'recurso'
+  const ubicDlg = dlgAbierto && estado === 'listo' && ref.current.partes[ref.current.parte] && (parteDlg === 'recurso' || dlgImgRuta) ? ubicarDescripcion(ref.current.partes[ref.current.parte].contenido, dlgImgRuta) : null
+  const puedeGenerarImg = !soloLectura && puedePublicar && puedeGenerar && !!onRegenerar && estado === 'listo' && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta)
+  const bloqueadoImg = !!ocupado || publicandoAhora || !!actual.enColaRegenerar || !!(actual.correccion && actual.correccion.estado === 'abierta')
+  const generarImagenNueva = async () => {
+    const desc = dlgDesc.trim()
+    const p = ref.current.partes[ref.current.parte]
+    if (!desc) { setMsg({ tipo: 'warn', texto: 'Escribe la descripción con la que se generará la imagen.' }); return }
+    if (!p || !ubicDlg || lecturaRef.current) return
+    const principal = parteDlg === 'recurso' && (dlgImgRuta === '' || (dlgImgRuta === 'imagen_url' && esUrlImagen(imgActual)))
+    const rutaGen = principal ? 'IMAGEN_EJEMPLO' : (parteDlg === 'actividad' ? 'actividad:' : '') + dlgImgRuta
+    const guardada = dlgImgRuta ? leerRuta(p.contenido, dlgImgRuta) : imgActual
+    const eraBanco = typeof guardada === 'string' && esFotoBanco(guardada)
+    if (!(await confirmar({ titulo: '¿Generar una imagen nueva?', texto: (eraBanco ? 'La foto del banco se reemplazará por una imagen generada con IA. ' : 'La imagen actual se reemplazará por una generada con IA. ') + 'Se guardan los cambios pendientes del recurso y solo se regenera esta imagen; el recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar imagen' }))) return
+    // Descripción en su campo del contenido (objeto → .descripcion; si no existe, se crea como texto en la hermana «imagen»)
+    const { padre, campo, objeto } = ubicDlg
+    if (objeto) padre[campo] = { ...padre[campo], descripcion: desc }; else padre[campo] = desc
+    // Foto del banco: URL vacía antes de pedir la generación
+    if (eraBanco) {
+      if (dlgImgRuta) ponerRuta(p.contenido, dlgImgRuta, '')
+      if (principal) {
+        try { await api('PUT', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/imagen', { recursoId: actual.id, imagenUrl: '', parte: 'recurso' }); setImgGuardada((g) => ({ ...g, [actual.id]: '' })) }
+        catch (e) { setMsg({ tipo: 'bad', texto: 'No se pudo dejar vacía la foto del banco: ' + ((e && e.message) || 'error') }); return }
+      }
+    }
+    ref.current.sucias.add(ref.current.parte); tocar(ref.current.parte); setSucio(true)
+    setDlgImg(null); setDlgImgRuta(''); setDlgImgOpciones([])
+    if (!(await guardar())) return
+    setOcupado('regenerar'); setMsg(null)
+    try { const hecho = await onRegenerar(actual, { partes: ['imagenes'], imagenes: [rutaGen] }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando la imagen nueva… el recurso aparecerá como «Por revisar».' }) }
+    catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo generar la imagen nueva.' }) }
+    finally { setOcupado('') }
+  }
   useEffect(() => { setImgGuardada({}) }, [actual.imagenUrl, actual.actualizadoEn, recarga]) // la lista ya trae lo vigente (una versión nueva o una imagen distinta): lo guardado en esta sesión deja de valer
   const elegirRecurso = async (r, p = 'recurso') => {
     if (r.id === recurso.id) { if (estado === 'listo' && ref.current.partes[p]) cambiarParte(p); return } // mismo recurso: solo cambia de parte (Recurso / Actividad)
@@ -1302,7 +1364,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       {dlgImg !== null && (
         <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) setDlgImg(null) }}>
           <form className="er-dlg" role="dialog" aria-modal="true" aria-label={dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen'} onSubmit={(e) => { e.preventDefault(); if (imgDlgValida && !ocupado) guardarImagen(ponerEnfoque(dlgImg.trim(), dlgEnf.x, dlgEnf.y)) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDlgImg(null); setDlgImgRuta('') } }}>
-            <b>{dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Enlace de la imagen (https)'}{esFotoBanco(dlgImg) && <span className="er-banco-et" style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, background: '#dbeafe', color: '#1d4ed8', fontSize: 12, fontWeight: 600 }}>Banco de fotos</span>}</b>
+            <div className="er-dlg-cab">
+              <b>{dlgImgRuta ? 'Imagen · ' + rutaLegible(dlgImgRuta) : 'Imagen principal del recurso'}</b>
+              {esFotoBanco(dlgImg) ? <span className="er-banco-et">Banco de fotos</span> : verEnc ? <span className="er-banco-et ia">Generada con IA</span> : <span className="er-banco-et sin">Sin imagen</span>}
+            </div>
+            <div className="er-dlg-cuerpo">
             {dlgImgOpciones.length > 1 && (
               <label className="er-img-campo">
                 <small>Esta plantilla tiene {dlgImgOpciones.length} imágenes sin llenar. ¿Cuál es la que pulsó?</small>
@@ -1311,14 +1377,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 </select>
               </label>
             )}
-            <input type="url" autoFocus value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => { setDlgImg(e.target.value); setDlgEnf({ x: 50, y: 50 }); setImgNat(null) }} aria-invalid={!imgDlgValida} />
-            {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
-            {esFotoBanco(dlgImg) && <small className="er-cons" style={{ color: '#6b7280' }}>Foto del banco: no se regenera.</small>}
-            {verEnc && (
+            {verEnc ? (
               <div className="er-enc">
                 <span className="er-enc-tit">Encuadre</span>
                 <div
-                  ref={marcoEnc} className="er-enc-marco" style={{ aspectRatio: String(razonEnc), width: 'min(100%, ' + (50 * razonEnc).toFixed(2) + 'vh)' }}
+                  ref={marcoEnc} className="er-enc-marco" style={{ aspectRatio: String(razonEnc), width: 'min(100%, ' + (34 * razonEnc).toFixed(2) + 'vh)' }}
                   tabIndex={0} role="slider" aria-label="Encuadre de la imagen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dlgEnf.y}
                   aria-valuetext={dlgEnf.x + ' % horizontal, ' + dlgEnf.y + ' % vertical'}
                   onPointerDown={empezarEnc} onPointerMove={moverEnc} onPointerUp={soltarEnc} onPointerCancel={soltarEnc} onKeyDown={teclaEnc}
@@ -1330,10 +1393,35 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   <button type="button" className="er-b" onClick={() => setDlgEnf({ x: 50, y: 50 })} disabled={dlgEnf.x === 50 && dlgEnf.y === 50}>Centrar</button>
                 </div>
               </div>
+            ) : <small className="er-cons">Esta imagen aún no tiene enlace: genere una nueva o use otra imagen.</small>}
+            {puedeGenerarImg && (
+              <section className="er-dlg-sec">
+                <span className="er-enc-tit">Generar una imagen nueva</span>
+                {ubicDlg ? (
+                  <>
+                    <label className="er-img-campo">
+                      <small>Descripción para generar la imagen</small>
+                      <textarea className="er-dlg-desc" rows={4} maxLength={1500} value={dlgDesc} onChange={(e) => setDlgDesc(e.target.value)} placeholder="Describa la escena que debe tener la imagen…" disabled={bloqueadoImg} />
+                    </label>
+                    {esFotoBanco(dlgImg) && <small className="er-cons">Al generar, se reemplaza la foto del banco por una imagen creada con IA.</small>}
+                    <div className="er-dlg-acc">
+                      <button type="button" className="er-b pri" onClick={generarImagenNueva} disabled={bloqueadoImg || !dlgDesc.trim() || !imgDlgValida}>Generar imagen nueva</button>
+                    </div>
+                  </>
+                ) : <small className="er-cons">No se puede ubicar con seguridad la descripción de esta imagen en el contenido; no se puede generar una nueva desde aquí.</small>}
+              </section>
             )}
-            <div className="er-dlg-acc">
-              <button type="button" className="er-b" onClick={() => setBancoAbierto(true)} disabled={!!ocupado}>Elegir del banco</button>
-              <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || (!dlgImgRuta && !imgActual)}>Quitar imagen</button>
+            <section className="er-dlg-sec">
+              <span className="er-enc-tit">Usar otra imagen</span>
+              <input type="url" autoFocus={!puedeGenerarImg} value={dlgImg} maxLength={2000} placeholder="https://…" onChange={(e) => { setDlgImg(e.target.value); setDlgEnf({ x: 50, y: 50 }); setImgNat(null) }} aria-invalid={!imgDlgValida} />
+              {!imgDlgValida && <small className="mal">Debe empezar con https:// y no llevar espacios ni comillas.</small>}
+              <div className="er-dlg-acc">
+                <button type="button" className="er-b" onClick={() => setBancoAbierto(true)} disabled={!!ocupado}>Elegir del banco</button>
+                <button type="button" className="er-b" onClick={() => guardarImagen('')} disabled={!!ocupado || (!dlgImgRuta && !imgActual)}>Quitar imagen</button>
+              </div>
+            </section>
+            </div>
+            <div className="er-dlg-acc er-dlg-pie">
               <span className="er-sp" />
               <button type="button" className="er-b" onClick={() => setDlgImg(null)} disabled={!!ocupado}>Cancelar</button>
               <button type="submit" className="er-b pri" disabled={!!ocupado || !imgDlgValida}>{ocupado === 'imagen' ? 'Guardando…' : 'Guardar'}</button>
