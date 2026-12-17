@@ -90,12 +90,12 @@ export function aplicarEdiciones(html, ediciones) {
   return { html: salida }
 }
 
-export async function preguntarAClaude(html, historial, texto) {
-  const equipo = await consultarEspecialistas(html, texto)
+export async function preguntarAClaude(html, historial, texto, correccion = '') {
+  const equipo = correccion ? [] : await consultarEspecialistas(html, texto) // en el reintento no se vuelve a consultar al equipo
   const recomendaciones = equipo.length ? '\n\n<recomendaciones_del_equipo>\n' + equipo.map((x) => `## ${x.nombre}\n${x.notas}`).join('\n\n') + '\n</recomendaciones_del_equipo>\nIntegra lo que sea pertinente de estas recomendaciones (resuelve los choques entre ellas a favor de la petición de la persona) y aplícalo en las ediciones; menciona brevemente en «respuesta» qué tomaste del equipo.' : ''
   const previo = historial.slice(-MAX_HISTORIAL_A_CLAUDE).map((m) => ({ role: m.rol === 'claude' ? 'assistant' : 'user', content: m.texto }))
   while (previo.length && previo[0].role !== 'user') previo.shift()
-  const mensajes = [...previo, { role: 'user', content: `<plantilla_html_actual>\n${html}\n</plantilla_html_actual>\n\nPetición: ${texto}${recomendaciones}` }]
+  const mensajes = [...previo, { role: 'user', content: `<plantilla_html_actual>\n${html}\n</plantilla_html_actual>\n\nPetición: ${texto}${recomendaciones}${correccion}` }]
   // Dos mensajes seguidos del mismo rol no se admiten: se unen.
   const unidos = []
   for (const m of mensajes) { const u = unidos[unidos.length - 1]; if (u && u.role === m.role) u.content += '\n\n' + m.content; else unidos.push({ ...m }) }
@@ -171,20 +171,21 @@ rutasTaller.post('/:id/mensaje', async (req, res, next) => {
     const p = z.object({ texto: z.string().trim().min(1).max(4000) }).strict().safeParse(req.body)
     if (!p.success) return res.status(400).json({ error: 'Escriba lo que quiere cambiar (hasta 4000 caracteres).' })
     const f = await propio(req, res); if (!f) return
-    let out
-    try { out = await preguntarAClaude(f.htmlCrudo, f.historial, p.data.texto) } catch (e) { return res.status(e.estado || 504).json({ error: e.estado ? e.message : 'Claude no respondió a tiempo. Intente de nuevo.' }) }
-    let html = f.htmlCrudo; let aplicado = 0; let aviso = ''
-    if (out.ediciones.length) {
+    let out; let html = f.htmlCrudo; let aplicado = 0; let aviso = ''; let correccion = ''
+    for (let intento = 0; intento < 2; intento++) { // si las ediciones no encajan, Claude las rehace una vez con el motivo del fallo
+      try { out = await preguntarAClaude(f.htmlCrudo, f.historial, p.data.texto, correccion) } catch (e) { return res.status(e.estado || 504).json({ error: e.estado ? e.message : 'Claude no respondió a tiempo. Intente de nuevo.' }) }
+      aviso = ''
+      if (!out.ediciones.length) break
       const a = aplicarEdiciones(f.htmlCrudo, out.ediciones)
-      if (a.error) aviso = a.error + ' No se cambió nada; pida el ajuste de nuevo.'
-      else {
-        const v = armarSubida(a.html)
-        if (!v.ok) aviso = 'Los cambios dejaban la plantilla inválida (' + v.error + '). No se cambió nada.'
-        else { html = a.html; aplicado = out.ediciones.length }
-      }
+      if (a.error) { aviso = a.error; correccion = '\n\nTu intento anterior falló: ' + a.error + ' Vuelve a hacerlo copiando cada «buscar» LITERAL desde el HTML actual (corto, con un poco de contexto y único).'; continue }
+      const v = armarSubida(a.html)
+      if (!v.ok) { aviso = 'Los cambios dejaban la plantilla inválida (' + v.error + ').'; correccion = '\n\nTu intento anterior dejó la plantilla inválida: ' + v.error + ' Hazlo de nuevo con ediciones más pequeñas.'; continue }
+      html = a.html; aplicado = out.ediciones.length; break
     }
+    // Si no se pudo aplicar, la respuesta de Claude (que diría «ya lo hice») no se muestra: se avisa con claridad.
+    if (aviso) out.respuesta = 'No pude aplicar el cambio: ' + aviso + ' No se modificó nada; vuelva a pedirlo (puede ayudar pedir un cambio más pequeño).'
     const hora = new Date().toISOString()
-    const historial = [...f.historial, { rol: 'usuario', texto: p.data.texto, hora }, { rol: 'claude', texto: out.respuesta + (aviso ? '\n\n⚠ ' + aviso : ''), hora, aplicado, consultados: out.consultados }].slice(-200)
+    const historial = [...f.historial, { rol: 'usuario', texto: p.data.texto, hora }, { rol: 'claude', texto: out.respuesta, hora, aplicado, consultados: out.consultados }].slice(-200)
     await sinUsuario(Q.borradorGuardar, [req.usuario.id, req.params.id, html, JSON.stringify(historial)])
     res.json({ borrador: completo({ ...f, htmlCrudo: html, historial, aprobadaEn: aplicado ? null : f.aprobadaEn }), aplicado, aviso: aviso || null })
   } catch (err) { next(err) }
