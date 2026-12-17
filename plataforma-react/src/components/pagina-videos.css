@@ -460,3 +460,13 @@ button.pv-v-abrir{font-weight:800;font-size:.8rem}
 .pv-ver-solo p{margin:0;max-width:60ch;font-size:.9rem;opacity:.85}
 .pv-rev-cab .pv-boton.sec{background:#fff;color:#142749;border-color:transparent}
 .pv-rev-cab .pv-boton.sec:hover{background:var(--lime,#d7ff1e)}
+/* Acciones de un video ya listo: Abrir (principal, azul de Praxia), Regenerar y Eliminar (secundarias) */
+.pv-v-acc{display:flex;flex-wrap:wrap;gap:6px}
+button.pv-v-abrir{flex:1 1 100%;background:var(--v-navy,#142749);color:#fff;box-shadow:0 10px 20px -12px rgba(20,39,73,.8)}
+button.pv-v-abrir svg{fill:var(--lime,#d7ff1e)}
+button.pv-v-abrir:hover{background:#1d3a73;box-shadow:0 14px 24px -12px rgba(20,39,73,.9)}
+button.pv-v-sec{flex:1;min-height:34px;padding:0 10px;border:1.5px solid var(--v-linea,#dbe2ec);border-radius:11px;background:#fff;color:var(--v-navy,#142749);font:inherit;font-weight:700;font-size:.76rem;cursor:pointer;transition:background .2s,border-color .2s}
+button.pv-v-sec:hover:not(:disabled){background:#eef3f9;border-color:#b9c6d8}
+button.pv-v-sec.peligro{color:var(--v-mal,#b3261e)}
+button.pv-v-sec.peligro:hover:not(:disabled){background:#fff1f0;border-color:#f0b9b4}
+button.pv-v-sec:disabled{opacity:.55;cursor:default}

@@ -234,6 +234,8 @@ export const Q = Object.freeze({
     UPDATE videos_trabajos SET lote_id = coalesce($4, lote_id), trabajo_id = coalesce($5, trabajo_id), estado = $3, progreso = $6, paso = $7, mensaje = $8,
            error = $9, revision_token = $10, archivos = coalesce($11::jsonb, archivos), consultado_en = now(), actualizado_en = now()
      WHERE id = $1 AND proyecto_id = $2`,
+  // Quita de la lista de videos del recurso lo ya terminado (el video eliminado y sus intentos anteriores): vuelve a «Sin generar». Los que están en curso no se tocan.
+  videosEliminarTerminados: `DELETE FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = ANY($4::text[])`,
   videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
   // Los últimos pedidos del curso (del más nuevo al más viejo): los de sus videos y los de guiones sueltos (recurso_id «manual-…»).
   videosHistorial: `

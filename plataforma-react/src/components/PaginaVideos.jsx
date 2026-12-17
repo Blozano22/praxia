@@ -488,6 +488,32 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     setOcupado(true); setAviso(null)
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/' + cual) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo.' }) } finally { setOcupado(false); cargar() }
   }
+  // Regenerar un video ya listo: se pide de nuevo con las opciones del panel «Generar»; el nuevo reemplaza al anterior (mismo enlace de Drive).
+  const regenerar = async (v) => {
+    if (!puede) return
+    const ok = await confirmar({
+      titulo: '¿Regenerar este video?', texto: 'Se genera de nuevo (de 3 a 9 minutos' + (conRevision ? ', con revisión previa' : '') + ') y reemplaza al actual: el enlace de la página en Drive es el mismo.',
+      textoConfirmar: 'Regenerar', tono: 'aviso',
+    })
+    if (!ok) return
+    setEnviando(true); setAviso(null)
+    try {
+      const r = await api('POST', ruta + '/generar', { recursos: [v.id], formato_video: formato, voz: voz === 'aleatoria' ? '' : voz, revision: conRevision })
+      const mal = (r.pedidos || []).find((x) => !x.ok)
+      setAviso(mal ? { tipo: 'mal', texto: 'No se pidió: ' + mal.error } : { tipo: 'ok', texto: 'Pedido enviado: se está regenerando ' + (v.codigo || v.titulo) + '.' })
+    } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo pedir.' }) } finally { setEnviando(false); cargar() }
+  }
+  // Eliminar un video ya listo: se borra de Spaces (video y página incrustada) y el recurso vuelve a «Sin generar». La página de Drive se queda.
+  const eliminar = async (v, t) => {
+    if (!puede) return
+    const ok = await confirmar({
+      titulo: '¿Eliminar este video?', texto: 'Se borra el video y su página del servidor y ' + (v.codigo || v.titulo) + ' vuelve a quedar «Sin generar». La página que ya está en Drive no se toca: se actualiza sola cuando lo vuelvas a generar.',
+      textoConfirmar: 'Eliminar el video', tono: 'aviso',
+    })
+    if (!ok) return
+    setOcupado(true); setAviso(null)
+    try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/eliminar'); setAviso({ tipo: 'ok', texto: 'Video eliminado: ' + (v.codigo || v.titulo) + ' quedó pendiente.' }) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo eliminar.' }) } finally { setOcupado(false); cargar() }
+  }
   const alternar = (v) => setSel((s) => { const n = new Set(s); if (n.has(v.id)) n.delete(v.id); else n.add(v.id); return n })
   const marcarPendientes = (u) => setSel((s) => { const n = new Set(s); videos.filter((v) => (v.unidad ?? 0) === u && claveVideo(v) && !(v.trabajo && !v.trabajo.final)).forEach((v) => n.add(v.id)); return n })
 
@@ -592,7 +618,13 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                     {v.noSePuede && <span className="pv-alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17v.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg><span>{v.noSePuede}</span></span>}
                                   </span>
                                 </label>
-                                {t && t.estado === 'subido' && urlVideo(t.archivos) && <button type="button" className="pv-v-abrir" onClick={() => verVideo(datosVer(v.titulo, t.archivos))}>{IcoPlay}Abrir video</button>}
+                                {t && t.estado === 'subido' && (
+                                  <div className="pv-v-acc">
+                                    {urlVideo(t.archivos) && <button type="button" className="pv-v-abrir" onClick={() => verVideo(datosVer(v.titulo, t.archivos))}>{IcoPlay}Abrir video</button>}
+                                    {puede && <button type="button" className="pv-v-sec" disabled={ocupado || enviando} onClick={() => regenerar(v)}>Regenerar</button>}
+                                    {puede && <button type="button" className="pv-v-sec peligro" disabled={ocupado || enviando} onClick={() => eliminar(v, t)}>Eliminar</button>}
+                                  </div>
+                                )}
                               </li>
                             )
                           })}

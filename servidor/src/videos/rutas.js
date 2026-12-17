@@ -225,6 +225,28 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exig
   }
 })
 
+// Eliminar un video ya generado: el servicio borra de Spaces el video y su página (la de Drive se queda y, al regenerar, se actualiza en el mismo
+// archivo), y en Praxia el recurso vuelve a «Sin generar». Solo si ya terminó; uno en curso se cancela primero.
+rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
+  try {
+    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+    const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
+    if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
+    if (!ESTADOS_FINALES.has(t.estado)) return res.status(409).json({ error: 'Ese video sigue en curso: cancélalo primero.' })
+    if (t.loteId) {
+      try { await llamar('DELETE', '/lotes/' + encodeURIComponent(t.loteId) + '?publicado=true', undefined, { tiempoMs: 60000 }) } catch (e) {
+        if (!(e && /no existe/i.test(e.message || ''))) throw e // ya no estaba en el servicio: se quita igual de Praxia
+      }
+    }
+    await sinUsuario(Q.videosEliminarTerminados, [req.pipe.propietarioId, req.paramsOk.id, t.recursoId, [...ESTADOS_FINALES]])
+    auditar(req.usuario.id, 'videos.eliminar', 'proyecto', req.paramsOk.id, req)
+    res.json({ ok: true })
+  } catch (err) {
+    if (err && err.status) return res.status(err.status).json({ error: err.message })
+    next(err)
+  }
+})
+
 const errorServicio = (res, next) => (err) => (err && err.status ? res.status(err.status).json({ error: err.message }) : next(err))
 
 rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {

@@ -60,6 +60,7 @@ before(async () => {
       if (req.url === '/lotes/archivos') return json(202, lote())
       if (req.url === '/lotes/lote-abc') return json(200, lote())
       if (req.url === '/lotes/lote-abc/cancelar') { estadoLote = 'cancelado'; return json(200, { ok: true }) }
+      if (req.method === 'DELETE' && req.url === '/lotes/lote-abc?publicado=true') return json(200, { ok: true })
       json(404, { detail: 'No existe' })
     })
   }).listen(0)
