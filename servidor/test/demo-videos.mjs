@@ -71,6 +71,12 @@ const { Q } = await import('../src/consultas.js')
 await db.pool.query(Q.usuarioCrear, ['Admi', 'admi@u.co', await hashClave('ClaveSegura123'), ['admin', 'coordinador']])
 const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
 await dueno.query("INSERT INTO proyectos (propietario_id, id, programa, curso, datos) VALUES ($1, 'c1', 'Especialización', 'Curso demo', $2)", [yo, JSON.stringify({ id: 'c1', programa: 'Especialización', curso: 'Curso demo', creado: Date.now(), carpetaUrl: 'https://drive.google.com/drive/folders/demo', recursos: [], guiones: [], info: {} })])
+// Un diseñador asignado al curso (entra como dise@u.co): ve «Cursos asignados» y no «Dashboard»
+await db.pool.query(Q.usuarioCrear, ['Owen', 'dise@u.co', await hashClave('ClaveSegura123'), ['disenador']])
+const dis = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'dise@u.co'")).rows[0].id
+await dueno.query("INSERT INTO curso_diseno (propietario_id, proyecto_id, estado) VALUES ($1, 'c1', 'asignado')", [yo])
+await dueno.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c1', $2)", [yo, dis])
+console.log('Diseñador: dise@u.co / ClaveSegura123; dueño del curso:', yo)
 await dueno.query("INSERT INTO configuracion (clave, valor) VALUES ('videos.activo', '1') ON CONFLICT (clave) DO UPDATE SET valor = '1'") // interruptor de «Conexión n8n» encendido
 const G = 'https://docs.google.com/document/d/guionDemoabcdefghijklmnop/edit'
 for (const [id, u, t, cod, formato, gen, tit] of [['r1', 1, 1, 'U1-T1-R1', 'Línea de tiempo', 'H5P', 'Línea de tiempo'], ['r3', 1, 1, 'U1-T1-R3', 'Video académico', 'Videos', 'Consecuencias sociales de la violencia'], ['r6', 1, 1, 'U1-T1-R6', 'Podcast', 'Videos', 'Problema aplicado sobre factores estructurales'], ['r22', 1, 2, 'U1-T2-R2', 'Microlearning', 'Videos', 'Conceptos clave en 3 minutos'], ['r9', 2, 1, 'U2-T1-R9', 'Video académico', 'Videos', 'Sin guion enlazado']]) {

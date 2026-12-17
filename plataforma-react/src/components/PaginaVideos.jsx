@@ -334,7 +334,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (actual && actual.estado !== 'en_revision') setRevisando(null)
   }, [d, revisando])
 
-  if (!d && !error) return <div className="wrapx fade pv"><p className="pv-cargando"><span className="pv-giro" />Cargando…</p></div>
+  if (!d && !error) return <div className="pv pv-pagina"><p className="pv-cargando" style={{ padding: 28 }}><span className="pv-giro" />Cargando…</p></div>
   const ahora = Date.now()
   const recientes = d ? d.pedidos.filter((p) => !p.final || ahora - new Date(p.actualizadoEn).getTime() < RECIENTE_MS || p.estado === 'error' || p.estado === 'error_drive') : []
   const enAvance = recientes.filter((p) => p.estado !== 'borrada')
@@ -351,9 +351,13 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   )
 
   return (
-    <div className="wrapx fade pv">
+    <div className="pv pv-pagina">
       {dialogo}
-      <div className="crumbs"><button className="lnk" onClick={onVolver}>{(d && d.curso) || 'Curso'}</button> › <b>Generación de videos</b></div>
+      <header className="pv-barra"><div className="in">
+        <button type="button" className="pv-volver" onClick={onVolver}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>{(d && d.curso) || 'Volver al curso'}</button>
+        <h1>Generación de videos</h1>
+      </div></header>
+      <main className="pv-main">
       {error && <p className="pv-resultado mal" role="alert">{error}</p>}
       {d && !d.activo && <p className="pv-resultado mal">La generación de videos está apagada (se enciende en «Conexión n8n»).</p>}
       {d && d.activo && !d.configurado && <p className="pv-resultado mal">La generación de videos no está activada en este servidor (falta la clave del servicio de videos).</p>}
@@ -457,6 +461,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
           </aside>
         </div>
       )}
+      </main>
       {revisando && createPortal(
         <div className="pv-rev" role="dialog" aria-modal="true" aria-label={'Revisión de ' + revisando.titulo}>
           <div className="pv-rev-cab">

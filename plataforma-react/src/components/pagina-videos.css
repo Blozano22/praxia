@@ -6,10 +6,18 @@
   --v-sombra:0 1px 2px rgba(20,39,73,.05),0 8px 24px -12px rgba(20,39,73,.18);--v-ease:cubic-bezier(.2,.7,.2,1);
   color:var(--v-tinta);line-height:1.5}
 .pv *{box-sizing:border-box}
+.pv-pagina{min-height:100dvh;padding:0 20px 72px;font-family:var(--fuente,"Montserrat","Segoe UI",sans-serif);
+  background:radial-gradient(900px 420px at 8% -6%,rgba(0,102,95,.10),transparent 70%),radial-gradient(700px 380px at 96% 0%,rgba(20,39,73,.08),transparent 70%),#f2f5f9}
+.pv-barra{position:sticky;top:0;z-index:10;margin:0 -20px;padding:0 20px;background:rgba(242,245,249,.82);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-bottom:1px solid var(--v-linea)}
+.pv-barra .in{max-width:1160px;margin:0 auto;height:64px;display:flex;align-items:center;gap:16px}
+.pv-barra h1{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--v-tinta)}
+.pv-volver{display:inline-flex;align-items:center;gap:6px;max-width:46%;min-height:40px;padding:0 14px;border:1px solid var(--v-linea2);border-radius:12px;background:#fff;color:var(--v-tinta);font:inherit;font-weight:700;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-volver:hover{border-color:var(--v-navy)}
+.pv-main{max-width:1160px;margin:0 auto;padding-top:28px}
 .pv :focus-visible{outline:2px solid var(--v-teal);outline-offset:2px}
-.pv-app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px 24px;align-items:start;margin-top:14px}
+.pv-app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px 24px;align-items:start}
 .pv-col{display:grid;gap:20px;min-width:0}
-.pv-lateral{display:grid;gap:20px;position:sticky;top:12px;max-height:calc(100dvh - 24px);align-content:start;min-width:0}
+.pv-lateral{display:grid;gap:20px;position:sticky;top:84px;max-height:calc(100dvh - 104px);align-content:start;min-width:0}
 
 .pv-paso{background:#fff;border:1px solid var(--v-linea);border-radius:22px;padding:24px 26px 26px;box-shadow:var(--v-sombra);animation:pv-entra .45s var(--v-ease) both;min-width:0}
 .pv-paso h2{margin:0 0 16px;font-size:17px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:12px;color:var(--v-tinta)}
@@ -167,7 +175,7 @@
 .pv-accion .pv-gen.inactivo{background:rgba(255,255,255,.14);color:rgba(255,255,255,.55);box-shadow:none}
 .pv-aviso-gen{font-size:12.5px;font-weight:600;line-height:1.45;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(186,255,0,.55);border-radius:12px;padding:10px 13px;overflow-wrap:anywhere}
 .pv-aviso-gen.mal{border-color:#ff9d94}
-.pv-hist{max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
+.pv-hist{display:flex;flex-direction:column;min-height:0}
 .pv-hist-l{display:grid;gap:8px;overflow-y:auto;min-height:0;padding-right:6px;margin-right:-6px;max-height:420px}
 .pv-grupo{display:flex;align-items:center;gap:8px;margin:6px 2px 0;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--v-tinta2)}
 .pv-grupo em{font-style:normal;background:#e8edf5;color:var(--v-tinta);border-radius:7px;padding:1px 7px;letter-spacing:0}
@@ -201,6 +209,7 @@
   .pv-lateral{position:relative;top:0;max-height:none;order:-1}
 }
 @media (max-width:720px){
+  .pv-pagina{padding:0 14px 60px}.pv-barra{margin:0 -14px;padding:0 14px}
   .pv-paso{padding:18px 14px;border-radius:18px}
   .pv-campo{flex-direction:column}
 }

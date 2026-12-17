@@ -90,9 +90,9 @@ export default function App() {
       setActualId(proy.id); setTab(['syllabus', 'docs', 'unidades', 'recursos', 'matrices'].includes(p[2]) ? p[2] : 'syllabus'); setUnidadSel(p[3] ? (Number(p[3]) || null) : null); setVista('workspace')
     } else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) {
       if (p[1] && p[2]) { setSupSel({ propietario: p[1], id: p[2] }); setTab(['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) ? p[3] : 'syllabus'); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista('seguimiento')
-    } else if (p[0] === 'videos' && p[1] && perm('proyectos.ver_propios')) {
+    } else if (p[0] === 'videos' && p[1] && (perm('proyectos.ver_propios') || yo.roles.includes('disenador'))) {
       const qs = new URLSearchParams(location.hash.split('?')[1] || '')
-      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: qs.get('p') ? 'seguimiento-curso' : 'workspace' })
+      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: !qs.get('p') ? 'workspace' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : 'seguimiento-curso' })
       if (qs.get('p')) setSupSel({ propietario: qs.get('p'), id: p[1] })
       else if (proy) setActualId(proy.id)
       setVista('videos')
@@ -137,7 +137,7 @@ export default function App() {
   useEffect(() => {
     const f = (e) => {
       const d = e.detail || {}
-      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: d.propietario ? 'seguimiento-curso' : 'workspace' })
+      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: vistaRef.current === 'mis-cursos-diseno' ? 'mis-cursos-diseno' : d.propietario ? 'seguimiento-curso' : 'workspace' })
       setVista('videos'); window.scrollTo(0, 0)
     }
     window.addEventListener('praxia:videos', f)
@@ -312,6 +312,20 @@ export default function App() {
   const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: ve el avance de todos los cursos
   const abrirSeguimiento = (propietario, id) => { setSupSel({ propietario, id }); setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); ir('seguimiento-curso') }
 
+  // «Generación de videos»: página completa, sin el menú ni la cabecera de Praxia. Volver regresa al curso desde el que se abrió.
+  const volverDeVideos = () => {
+    if (videosSel.volver === 'mis-cursos-diseno') { history.replaceState(null, '', '#/mis-cursos-diseno?p=' + encodeURIComponent(videosSel.propietario) + '&c=' + encodeURIComponent(videosSel.id)); setVista('mis-cursos-diseno'); window.scrollTo(0, 0) }
+    else { setTab('matrices'); ir(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace') }
+  }
+  if (vista === 'videos' && videosSel && (puedeVer || esDisenador)) {
+    return (
+      <>
+        <PaginaVideos key={videosSel.id + (videosSel.propietario || '')} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={volverDeVideos} />
+        {toast && <div className="toast-app">{toast}</div>}
+      </>
+    )
+  }
+
   return (
     <>
       <div className={'top' + (actual && vista !== 'dashboard' ? ' con-curso' : '')}>
@@ -362,7 +376,6 @@ export default function App() {
       {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}
-      {vista === 'videos' && videosSel && puedeVer && <PaginaVideos key={videosSel.id + (videosSel.propietario || '')} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={() => ir(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace')} />}
       {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
