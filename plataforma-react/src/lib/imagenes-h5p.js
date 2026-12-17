@@ -35,9 +35,10 @@ export function vacio(v) {
   return ''
 }
 
-// Código que se ejecuta: sin comentarios y sin funciones que nadie llama.
+// Código que se ejecuta: sin comentarios y sin funciones que nadie llama. Los comentarios HTML (la ficha) tampoco son código:
+// la ficha nombra «imagen_url» aunque la variante no dibuje esa imagen (G-11 DOC/ESP, G-12 DOC/PRE). Igual que el servicio.
 export function codigoVivo(html) {
-  let t = String(html || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1')
+  let t = String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1')
   const cuerpo = (txt, m) => {
     const a = txt.indexOf('{', m.index); if (a < 0) return null
     let n = 0, i = a

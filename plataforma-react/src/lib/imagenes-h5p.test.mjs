@@ -32,3 +32,13 @@ test('campos vacíos: solo los que están sin URL, con su descripción', () => {
   assert.deepEqual(camposVacios(propia, contenido), [{ ruta: 'items[0].imagen_url', texto: 'Tres bloques conceptuales' }])
   assert.deepEqual(camposVacios(principal, { titulo: 'T' }), [])
 })
+
+// La ficha (comentario HTML) nombra imagen_url en todas las variantes del recurso, pero solo es de imágenes propias la que la dibuja.
+test('la ficha no cuenta como código: sin dibujo no hay imágenes propias', () => {
+  const ficha = '<!--\nFICHA DE LA PLANTILLA\n- imagen · imagen_url: URL https de esa imagen (opcional; vacío = imagen de ejemplo)\n-->'
+  const sinDibujo = `<html><head>${ficha}</head><body><script>var IMAGEN_EJEMPLO = '${EJ}';
+var datos = JSON.parse('{}'); (datos.items || []).forEach(function (it) { document.body.innerHTML += '<h2>' + it.titulo + '</h2>'; });</script></body></html>`
+  assert.equal(modoPlantilla(sinDibujo, contenido).propias, false)
+  assert.deepEqual(camposVacios(sinDibujo, contenido), [])
+  assert.equal(modoPlantilla(propia.replace('<html>', '<html><head>' + ficha + '</head>'), contenido).propias, true)
+})
