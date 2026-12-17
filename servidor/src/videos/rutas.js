@@ -3,7 +3,8 @@
 // administradores (pipelineCurso con escritura, igual que los recursos H5P).
 // Solo los videos de los guiones del curso, en la carpeta de Drive del curso (Praxia ya sabe ambas cosas: no se suben guiones ni se elige carpeta).
 //   GET  /api/videos/proyectos/:id                               → { activo, configurado, curso, carpeta, voces, pedidos, videos: [{ recurso…, trabajo }] } (actualiza los activos)
-//   POST /api/videos/proyectos/:id/generar          { recursos }  → { pedidos: [{ recursoId, ok, error? }] } (el envío sigue en segundo plano)
+//   GET  /api/videos/proyectos/:id/galeria                       → { items: [{ codigo, titulo, formato, tipo, enlace, videoUrl, pedidoPor, pedidoEn, terminadoEn }] } (solo los generados)
+//   POST /api/videos/proyectos/:id/generar         { recursos }  → { pedidos: [{ recursoId, ok, error? }] } (el envío sigue en segundo plano)
 //   POST /api/videos/proyectos/:id/trabajos/:t/cancelar
 //   POST /api/videos/proyectos/:id/trabajos/:t/reintentar         (error → regenerar; error_drive → reintentar la subida)
 //   POST /api/videos/proyectos/:id/trabajos/:t/aprobar            (aprueba la revisión previa sin cambios)
@@ -104,6 +105,31 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
         return { id: r.id, codigo: r.codigo, titulo: r.titulo, formato: r.formato, unidad: r.unidad, tema: r.tema, enlaceGuion: r.enlaceGuion, noSePuede: falta, trabajo: publico(porRecurso.get(r.id)) }
       }),
     })
+  } catch (err) { next(err) }
+})
+
+// Galería: los videos ya generados del curso, para quien ve el curso (coordinadores, diseñadores, administradores). Solo enlaces https.
+const soloHttps = (u) => (typeof u === 'string' && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/i.test(u) ? u : '') // http solo hacia la propia máquina (demo local)
+const itemGaleria = (f) => {
+  const a = (Array.isArray(f.archivos) ? f.archivos : []).filter((x) => x && typeof x === 'object')
+  const principal = a.find((x) => x.tipo === 'html') || a.find((x) => x.enlace) || null // la página que se generó; si no, el mp4/zip
+  const conVideo = a.find((x) => x.video_url)
+  return {
+    id: f.id, codigo: f.codigo || '', titulo: f.titulo || '', formato: f.formato || '', unidad: f.unidad ?? null, tema: f.tema ?? null,
+    tipo: principal ? String(principal.tipo || '') : '', nombreArchivo: principal ? String(principal.nombre || '') : '',
+    enlace: soloHttps(principal && principal.enlace), videoUrl: soloHttps(conVideo && conVideo.video_url),
+    pedidoPor: f.pedidoPor || '', pedidoEn: f.pedidoEn, terminadoEn: f.terminadoEn,
+  }
+}
+// Solo el equipo (administración, coordinación y diseño); un docente no la ve ni en su propio curso. pipelineCurso ya limita el curso: el administrador
+// ve todos, la coordinación (proyectos.ver_todos) los lee, y el diseñador solo los que tiene asignados.
+const soloEquipo = (req, res, next) => (['admin', 'coordinador', 'disenador'].some((r) => (req.usuario.roles || []).includes(r)) ? next() : res.status(403).json({ error: 'No tienes permiso para esto' }))
+rutasVideos.get('/proyectos/:id/galeria', exigirSesion, soloEquipo, pipelineCurso('proyectos.ver_propios', false), validar(ParamsCurso, 'params'), async (req, res, next) => {
+  try {
+    if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ items: [] })
+    let filas = []
+    try { filas = (await sinUsuario(Q.videosGaleria, [req.pipe.propietarioId, req.paramsOk.id])).rows } catch { /* sin la tabla (migración 048 pendiente) */ }
+    res.set('Cache-Control', 'no-store').json({ items: filas.map(itemGaleria) })
   } catch (err) { next(err) }
 })
 

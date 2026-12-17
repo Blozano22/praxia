@@ -20,12 +20,27 @@ await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOB
 for (const f of fs.readdirSync(path.join(aqui, '..', 'sql')).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) {
   try { await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8')) } catch (e) { console.log('migración', f, '→', e.message.slice(0, 100)) }
 }
+// Videos de muestra para la galería (tres clips cortos de colores, hechos con ffmpeg si está instalado). Se sirven con soporte de rangos para que se pueda mover el video.
+const clips = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-clips-'))
+let hayClips = true
+try {
+  const { execFileSync } = await import('node:child_process')
+  ;[0, 120, 240].forEach((matiz, i) => execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:d=6:r=24', '-f', 'lavfi', '-i', 'sine=frequency=' + (300 + i * 120) + ':duration=6', '-vf', `hue=h=${matiz},format=yuv420p`, '-movflags', '+faststart', '-shortest', path.join(clips, `${i + 1}.mp4`)], { stdio: 'ignore' }))
+} catch { hayClips = false; console.log('Sin ffmpeg: la galería se verá con las portadas sin video.') }
 // Servicio de videos simulado: cada consulta avanza el estado del lote.
 const lotes = new Map()
 const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revision', 'procesando', 'subido']
 const FASE = ['', 'guion', 'dibujos', '', '', 'render', 'drive']
 const videos = http.createServer((req, res) => {
   const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
+  const clip = /^\/demo\/([123])\.mp4$/.exec(req.url)
+  if (clip) {
+    const f = path.join(clips, clip[1] + '.mp4'); const total = fs.statSync(f).size
+    const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '')
+    const ini = r && r[1] ? +r[1] : 0, fin = r && r[2] ? Math.min(+r[2], total - 1) : total - 1
+    res.writeHead(r ? 206 : 200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': fin - ini + 1, ...(r ? { 'content-range': `bytes ${ini}-${fin}/${total}` } : {}) })
+    return fs.createReadStream(f, { start: ini, end: fin }).pipe(res)
+  }
   const partes = []
   req.on('data', (c) => partes.push(c))
   req.on('end', () => {
@@ -82,6 +97,23 @@ const G = 'https://docs.google.com/document/d/guionDemoabcdefghijklmnop/edit'
 for (const [id, u, t, cod, formato, gen, tit] of [['r1', 1, 1, 'U1-T1-R1', 'Línea de tiempo', 'H5P', 'Línea de tiempo'], ['r3', 1, 1, 'U1-T1-R3', 'Video académico', 'Videos', 'Consecuencias sociales de la violencia'], ['r6', 1, 1, 'U1-T1-R6', 'Podcast', 'Videos', 'Problema aplicado sobre factores estructurales'], ['r22', 1, 2, 'U1-T2-R2', 'Microlearning', 'Videos', 'Conceptos clave en 3 minutos'], ['r9', 2, 1, 'U2-T1-R9', 'Video académico', 'Videos', 'Sin guion enlazado']]) {
   await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, $5, $6, $7, $8, 'PENDIENTE', $9, now())`, [yo, id, u, t, cod, formato, tit, gen, id === 'r9' ? null : G])
 }
+// Videos ya generados (galería): unidad 3, con distintas personas, horas y formatos. Los de video llevan un clip de muestra; el microlearning solo el zip de Drive.
+const urlClip = (n) => (hayClips ? `http://127.0.0.1:${videos.address().port}/demo/${n}.mp4` : '')
+const HORA = (min) => `now() - interval '${min} minutes'`
+for (const [id, tema, cod, formato, tit, quien, hace, clip] of [
+  ['g1', 1, 'U3-T1-R2', 'Video académico', 'Teorías de la criminalidad', yo, 25, 1],
+  ['g2', 1, 'U3-T1-R5', 'Podcast', 'Voces del territorio: seguridad y convivencia', dis, 130, 2],
+  ['g3', 2, 'U3-T2-R1', 'Microlearning', 'Prevención situacional en 3 minutos', yo, 60 * 26, 0],
+  ['g4', 2, 'U3-T2-R4', 'Video académico', 'Violencia de género: del diagnóstico a la ruta de atención', dis, 60 * 24 * 3, 3],
+  ['g5', 3, 'U3-T3-R2', 'Podcast', 'Cuando el barrio conversa', yo, 60 * 24 * 6, 1],
+  ['g6', 3, 'U3-T3-R6', 'Video académico', 'Justicia restaurativa', dis, 60 * 24 * 14, 2],
+]) {
+  await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, 3, $3, $4, $5, $6, 'Videos', 'PENDIENTE', $7, now())`, [yo, id, tema, cod, formato, tit, G])
+  const url = clip ? urlClip(clip) : ''
+  const arch = formato === 'Microlearning' ? [{ tipo: 'zip', nombre: cod + ' - ' + tit + '.zip', enlace: 'https://drive.google.com/file/d/' + id + '/view' }]
+    : [{ tipo: 'html', nombre: cod + ' - ' + tit + '.html', enlace: 'https://drive.google.com/file/d/' + id + '/view', ...(url ? { video_url: url } : {}), carpeta: 'Audiovisuales/Unidad 3' }]
+  await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, 'subido', 'lote-' || $2, 'trab-' || $2, $5::jsonb, $6, ${HORA(hace + 6)}, ${HORA(hace)})`, [yo, id, cod, tit, JSON.stringify(arch), quien])
+}
 crearApp().listen(PUERTO, () => console.log('Demo en http://127.0.0.1:' + PUERTO + ' (admi@u.co / ClaveSegura123)'))
-const salir = async () => { try { await db.pool.end(); await dueno.end(); await servidorPg.stop() } finally { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0) } }
+const salir = async () => { try { await db.pool.end(); await dueno.end(); await servidorPg.stop() } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(clips, { recursive: true, force: true }); process.exit(0) } }
 process.on('SIGINT', salir); process.on('SIGTERM', salir)

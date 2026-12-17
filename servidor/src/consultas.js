@@ -240,6 +240,15 @@ export const Q = Object.freeze({
     SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
            error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY pedido_en DESC LIMIT 60`,
+  // Galería: los videos ya generados del curso (estado «subido»), con quién los pidió y cuándo terminaron. usuarios no tiene RLS.
+  videosGaleria: `
+    SELECT v.id, v.recurso_id AS "recursoId", v.codigo, v.titulo, v.archivos, v.pedido_en AS "pedidoEn", v.actualizado_en AS "terminadoEn",
+           u.nombre AS "pedidoPor", r.formato, r.unidad, r.tema
+      FROM videos_trabajos v
+      LEFT JOIN usuarios u ON u.id = v.pedido_por
+      LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
+     WHERE v.propietario_id = $1 AND v.proyecto_id = $2 AND v.estado = 'subido'
+     ORDER BY v.actualizado_en DESC LIMIT 200`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   // Matriz del aula: complementa a bibInformeProyectos (fecha y nº de unidades del syllabus) para armar la lista de syllabus elegibles.
   matrizProyectosExtra: `SELECT propietario_id, id, actualizado,

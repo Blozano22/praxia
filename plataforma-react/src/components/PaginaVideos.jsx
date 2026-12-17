@@ -47,6 +47,200 @@ const IcoFormato = ({ f }) => {
   )
 }
 const Trazo = ({ children }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
+const sinMovimiento = () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Las cifras del resumen suben hasta su valor (y se ajustan cuando cambian).
+function useContar(n) {
+  const [v, setV] = useState(0)
+  const ant = useRef(0)
+  useEffect(() => {
+    if (sinMovimiento()) { setV(n); ant.current = n; return undefined }
+    const de = ant.current, t0 = performance.now()
+    let raf = 0
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / 800)
+      setV(Math.round(de + (n - de) * (1 - Math.pow(1 - k, 3))))
+      if (k < 1) raf = requestAnimationFrame(paso); else ant.current = n
+    }
+    raf = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(raf)
+  }, [n])
+  return v
+}
+function Cifra({ n }) { return useContar(n) }
+
+// Luz del banner: un foco que ilumina los hexágonos del fondo. Sigue al puntero; sin él, pasea solo. Se detiene cuando el banner no se ve.
+function useLuz(ref, listo) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !listo || sinMovimiento()) return undefined
+    let raf = 0, visible = true, objetivo = null
+    const pos = { x: 0.72, y: 0.4 }
+    const mover = (e) => { const r = el.getBoundingClientRect(); objetivo = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } }
+    const salir = () => { objetivo = null }
+    const paso = (t) => {
+      raf = 0
+      if (!visible) return
+      const o = objetivo || { x: 0.5 + 0.4 * Math.sin(t / 4300), y: 0.5 + 0.34 * Math.sin(t / 3000 + 1.2) }
+      pos.x += (o.x - pos.x) * 0.07; pos.y += (o.y - pos.y) * 0.07
+      el.style.setProperty('--lx', (pos.x * 100).toFixed(1) + '%'); el.style.setProperty('--ly', (pos.y * 100).toFixed(1) + '%')
+      raf = requestAnimationFrame(paso)
+    }
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf) raf = requestAnimationFrame(paso) })
+    io.observe(el)
+    el.addEventListener('pointermove', mover); el.addEventListener('pointerleave', salir)
+    raf = requestAnimationFrame(paso)
+    return () => { cancelAnimationFrame(raf); io.disconnect(); el.removeEventListener('pointermove', mover); el.removeEventListener('pointerleave', salir) }
+  }, [ref, listo])
+}
+
+function Pestanas({ vista, cambiar, n, compacta = false }) {
+  return (
+    <div className={'pv-tabs' + (compacta ? ' compacta' : '')} role="tablist" aria-label="Secciones">
+      <span className="pv-tab-luz" style={{ transform: vista === 'galeria' ? 'translateX(100%)' : 'none' }} />
+      <button type="button" role="tab" aria-selected={vista === 'generar'} className={vista === 'generar' ? 'on' : ''} onClick={() => cambiar('generar')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>Generar</button>
+      <button type="button" role="tab" aria-selected={vista === 'galeria'} className={vista === 'galeria' ? 'on' : ''} onClick={() => cambiar('galeria')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" /></svg>Galería<em>{n}</em></button>
+    </div>
+  )
+}
+
+// ---------- Galería: los videos ya generados del curso, quién los pidió y cuándo ----------
+const cuando = (iso) => {
+  const f = new Date(iso)
+  if (isNaN(f)) return ''
+  return f.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace(' de ', ' ') + ', ' + f.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
+}
+const hace = (iso) => {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000
+  if (!(s >= 0)) return 'ahora'
+  if (s < 60) return 'hace un momento'
+  const m = Math.floor(s / 60); if (m < 60) return 'hace ' + m + ' min'
+  const h = Math.floor(m / 60); if (h < 24) return 'hace ' + h + ' h'
+  const d = Math.floor(h / 24); return d === 1 ? 'ayer' : d < 30 ? 'hace ' + d + ' días' : cuando(iso).split(',')[0]
+}
+const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?'
+const tonoDe = (n) => { let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
+const IcoPlay = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+
+function TarjetaGaleria({ it, i, abrir }) {
+  const k = tipoDe(it.formato)
+  const raiz = useRef(null), vid = useRef(null)
+  const [src, setSrc] = useState('')
+  useEffect(() => { // el video se pide solo cuando la tarjeta está por verse
+    if (!it.videoUrl || !raiz.current) return undefined
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSrc(it.videoUrl + '#t=0.8'); io.disconnect() } }, { rootMargin: '240px' })
+    io.observe(raiz.current)
+    return () => io.disconnect()
+  }, [it.videoUrl])
+  const jugar = () => { const v = vid.current; if (v && !sinMovimiento()) { v.currentTime = 0; v.play().catch(() => {}) } }
+  const parar = () => { const v = vid.current; if (v) { v.pause(); v.currentTime = 0.8 } }
+  const portada = (
+    <>
+      {src ? <video ref={vid} src={src} muted loop playsInline preload="metadata" /> : <span className="vg-sin"><IcoFormato f={it.formato} /></span>}
+      {it.videoUrl && <span className="vg-play">{IcoPlay}</span>}
+      <span className="vg-chip">{it.formato || 'Video'}</span>
+    </>
+  )
+  return (
+    <li ref={raiz} className={'vg-card ' + k} style={{ '--i': Math.min(i, 16) }} onMouseEnter={jugar} onMouseLeave={parar} onFocus={jugar} onBlur={parar}>
+      {it.videoUrl
+        ? <button type="button" className="vg-portada" onClick={() => abrir(it.id)} aria-label={'Ver el video ' + it.titulo}>{portada}</button>
+        : <div className="vg-portada sin">{portada}</div>}
+      <div className="vg-cuerpo">
+        <b className="vg-cod">{it.codigo}</b>
+        <h3 title={it.titulo}>{it.titulo}</h3>
+        <div className="vg-quien">
+          <span className="vg-av" style={{ background: 'hsl(' + tonoDe(it.pedidoPor) + ' 52% 38%)' }} aria-hidden="true">{iniciales(it.pedidoPor)}</span>
+          <span><b>{it.pedidoPor || 'Sin dato de quién lo pidió'}</b><small>{hace(it.terminadoEn)}</small><small className="exacta">{cuando(it.terminadoEn)}</small></span>
+        </div>
+        <div className="vg-acc">
+          {it.videoUrl && <button type="button" className="pv-boton chico" onClick={() => abrir(it.id)}>Ver video</button>}
+          {it.enlace && <a className="pv-boton sec chico" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.tipo === 'html' ? 'Abrir página ↗' : 'Abrir en Drive ↗'}</a>}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function Visor({ lista, id, cerrar, ir }) {
+  const it = lista.find((x) => x.id === id)
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') ir(1); else if (e.key === 'ArrowLeft') ir(-1) }
+    window.addEventListener('keydown', tecla)
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', tecla); document.body.style.overflow = antes }
+  }, [cerrar, ir])
+  if (!it) return null
+  return createPortal(
+    <div className="vg-visor" role="dialog" aria-modal="true" aria-label={it.titulo} onClick={(e) => { if (e.target === e.currentTarget) cerrar() }}>
+      <div className={'vg-panel ' + tipoDe(it.formato)}>
+        <button type="button" className="vg-x" onClick={cerrar} aria-label="Cerrar">×</button>
+        <video key={it.id} src={it.videoUrl} controls autoPlay playsInline />
+        <div className="vg-info">
+          <div className="vg-info-t"><small>{[it.formato, it.codigo].filter(Boolean).join(' · ')}</small><b>{it.titulo}</b>
+            <span>{(it.pedidoPor || 'Sin dato de quién lo pidió') + ' · ' + cuando(it.terminadoEn)}</span></div>
+          {it.enlace && <a className="vg-b" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.tipo === 'html' ? 'Abrir página ↗' : 'Abrir en Drive ↗'}</a>}
+          {lista.length > 1 && <div className="vg-nav"><button type="button" onClick={() => ir(-1)} aria-label="Anterior">‹</button><button type="button" onClick={() => ir(1)} aria-label="Siguiente">›</button></div>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function Galeria({ datos }) {
+  const [q, setQ] = useState('')
+  const [filtro, setFiltro] = useState('todos')
+  const [abierto, setAbierto] = useState(null)
+  const items = useMemo(() => (datos ? datos.items : []), [datos])
+  const cuentas = useMemo(() => { const c = { todos: items.length, acad: 0, podcast: 0, micro: 0 }; items.forEach((x) => { c[tipoDe(x.formato)] += 1 }); return c }, [items])
+  const visibles = useMemo(() => {
+    const b = q.trim().toLowerCase()
+    return items.filter((x) => (filtro === 'todos' || tipoDe(x.formato) === filtro) && (!b || [x.titulo, x.codigo, x.pedidoPor, x.formato].join(' ').toLowerCase().includes(b)))
+  }, [items, q, filtro])
+  const conVideo = useMemo(() => visibles.filter((x) => x.videoUrl), [visibles])
+  const cerrar = useCallback(() => setAbierto(null), [])
+  const ir = useCallback((paso) => setAbierto((id) => {
+    const k = conVideo.findIndex((x) => x.id === id)
+    return k < 0 || !conVideo.length ? id : conVideo[(k + paso + conVideo.length) % conVideo.length].id
+  }), [conVideo])
+  if (!datos) return <p className="pv-cargando" style={{ padding: 28 }}><span className="pv-giro" />Cargando la galería…</p>
+  if (datos.error && !items.length) return <p className="pv-resultado mal" role="alert">{datos.error}</p>
+  if (!items.length) {
+    return (
+      <section className="pg" aria-label="Galería de videos generados">
+        <div className="vg-vacio">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10 9.5 5 2.5-5 2.5z" /></svg>
+          <h2>Aún no hay videos generados en este curso</h2>
+          <p>Cuando termine el primero aparecerá aquí, con quién lo pidió y a qué hora.</p>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section className="pg" aria-label="Galería de videos generados">
+      <div className="vg-barra">
+        <label className="vg-buscar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por título, código o persona" aria-label="Buscar en la galería" />
+        </label>
+        <div className="vg-filtros" role="group" aria-label="Filtrar por formato">
+          {[['todos', 'Todos'], ['acad', 'Video académico'], ['podcast', 'Podcast'], ['micro', 'Microlearning']].filter(([k]) => k === 'todos' || cuentas[k]).map(([k, rot]) => (
+            <button key={k} type="button" aria-pressed={filtro === k} className={'vg-filtro' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{rot}<em>{cuentas[k]}</em></button>
+          ))}
+        </div>
+      </div>
+      {visibles.length === 0
+        ? <p className="pv-texto vg-nada">Ningún video coincide con la búsqueda.</p>
+        : <ul className="vg-grid" key={filtro}>{visibles.map((it, i) => <TarjetaGaleria key={it.id} it={it} i={i} abrir={setAbierto} />)}</ul>}
+      {abierto && <Visor lista={conVideo} id={abierto} cerrar={cerrar} ir={ir} />}
+    </section>
+  )
+}
+
 const IcoReloj = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></svg>
 
 // ---------- Avance de un video: porcentaje, barra, reloj, fases y línea de estado ----------
@@ -173,6 +367,10 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [voz, setVoz] = useState('aleatoria')
   const [conRevision, setConRevision] = useState(true)
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
+  const [vista, setVista] = useState('generar') // 'generar' | 'galeria'
+  const [galeria, setGaleria] = useState(null) // { items, negado?, error? }
+  const [compacto, setCompacto] = useState(false) // la cabecera resumida aparece al bajar
+  const cabecera = useRef(null), hero = useRef(null)
   const montado = useRef(true)
   useEffect(() => () => { montado.current = false }, [])
 
@@ -191,6 +389,29 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     const id2 = setInterval(() => { if (!document.hidden) cargar() }, hayActivos ? 5000 : 30000)
     return () => clearInterval(id2)
   }, [hayActivos, cargar])
+
+  const cargada = !!(d || error)
+  const activa = !!(d && d.activo)
+  const nSubidos = d ? d.pedidos.filter((p) => p.estado === 'subido').length : 0
+  const cargarGaleria = useCallback(async () => {
+    try { const r = await api('GET', ruta + '/galeria'); if (montado.current) setGaleria({ items: Array.isArray(r.items) ? r.items : [] }) }
+    catch (e) { if (montado.current) setGaleria({ items: [], negado: /permiso/i.test(e.message || ''), error: e.message || 'No se pudo cargar la galería.' }) }
+  }, [api, ruta])
+  useEffect(() => { if (activa) cargarGaleria() }, [activa, nSubidos, cargarGaleria]) // se recarga cuando termina un video
+  useLuz(cabecera, cargada)
+  useEffect(() => {
+    const el = hero.current
+    if (!el || !('IntersectionObserver' in window)) return undefined
+    const io = new IntersectionObserver(([e]) => setCompacto(!e.isIntersecting), { rootMargin: '-72px 0px 0px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [cargada])
+  const hayGaleria = !!(galeria && !galeria.negado)
+  const verVista = hayGaleria ? vista : 'generar'
+  const cambiarVista = (v) => {
+    setVista(v)
+    requestAnimationFrame(() => { const m = document.querySelector('.pv-main'); if (m && window.scrollY > m.offsetTop) window.scrollTo({ top: Math.max(0, m.offsetTop - 70), behavior: 'smooth' }) })
+  }
 
   const puede = !soloLectura && !!(d && d.configurado)
   const videos = d ? d.videos : []
@@ -254,20 +475,34 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const nListos = videos.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length
   const nProceso = activos.filter((p) => p.estado !== 'en_revision').length
   const nRevisar = activos.filter((p) => p.estado === 'en_revision').length
-  const estadisticas = [[videos.length, 'Videos del curso'], [nListos, 'Listos'], [nProceso, 'En proceso'], [nRevisar, 'Por revisar']]
+  const estadisticas = [[videos.length, 'Videos del curso', ''], [nListos, 'Listos', ''], [nProceso, 'En proceso', nProceso ? 'vivo' : ''], [nRevisar, 'Por revisar', nRevisar ? 'vivo' : '']]
+  const volver = <button type="button" className="pv-volver" onClick={onVolver}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg><span>{(d && d.curso) || 'Volver al curso'}</span></button>
 
   return (
     <div className="pv pv-pagina">
       {dialogo}
-      <header className="pv-cabecera">
+      {activa && (
+        <div className={'pv-mini' + (compacto ? ' ver' : '')} inert={!compacto}>
+          <div className="pv-mini-in">
+            <div className="pv-mini-marca"><Praxia claro /></div>
+            <b className="pv-mini-t">Generación de <span>videos</span></b>
+            <ul className="pv-mini-s" aria-label="Resumen">{estadisticas.slice(1).map(([n, rotulo, clase]) => <li key={rotulo} className={clase}><b>{n}</b>{rotulo}</li>)}</ul>
+            {hayGaleria && <Pestanas vista={verVista} cambiar={cambiarVista} n={galeria.items.length} compacta />}
+            {volver}
+          </div>
+        </div>
+      )}
+      <header className="pv-cabecera" ref={cabecera}>
+        <div className="pv-fondo" aria-hidden="true"><i className="pv-orbe a" /><i className="pv-orbe b" /><i className="pv-orbe c" /><i className="pv-brillo" /></div>
         <div className="pv-cab-in">
           <div className="pv-top">
             <div className="pv-marca"><Praxia claro /><small>{LEMA}</small></div>
-            <button type="button" className="pv-volver" onClick={onVolver}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>{(d && d.curso) || 'Volver al curso'}</button>
+            {volver}
           </div>
-          <div className="pv-hero">
+          <div className="pv-hero" ref={hero}>
             <h1>Generación de <span>videos</span></h1>
-            {d && d.activo && <ul className="pv-stats" aria-label="Resumen">{estadisticas.map(([n, rotulo]) => <li key={rotulo}><b>{n}</b><span>{rotulo}</span></li>)}</ul>}
+            {activa && <ul className="pv-stats" aria-label="Resumen">{estadisticas.map(([n, rotulo, clase]) => <li key={rotulo} className={clase}><b><Cifra n={n} /></b><span>{rotulo}</span></li>)}</ul>}
+            {hayGaleria && <Pestanas vista={verVista} cambiar={cambiarVista} n={galeria.items.length} />}
           </div>
         </div>
       </header>
@@ -275,7 +510,8 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       {error && <p className="pv-resultado mal" role="alert">{error}</p>}
       {d && !d.activo && <p className="pv-resultado mal">La generación de videos está apagada (se enciende en «Conexión n8n»).</p>}
       {d && d.activo && !d.configurado && <p className="pv-resultado mal">La generación de videos no está activada en este servidor (falta la clave del servicio de videos).</p>}
-      {d && d.activo && (
+      {activa && verVista === 'galeria' && <Galeria datos={galeria} />}
+      {activa && verVista === 'generar' && (
         <div className="pv-app">
           <div className="pv-col">
             <section className="pv-paso">
@@ -295,12 +531,12 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                           {puede && libres > 1 && <button type="button" className="pv-boton sec chico" onClick={() => marcarPendientes(u)}>Marcar los pendientes ({libres})</button>}
                         </div>
                         <ul className="pv-lista">
-                          {vs.map((v) => {
+                          {vs.map((v, k) => {
                             const t = v.trabajo
                             const libre = claveVideo(v) && !(t && !t.final)
                             const malo = !!v.noSePuede || !!(t && ['error', 'error_drive', 'rechazada', 'fallo_envio'].includes(t.estado))
                             return (
-                              <li key={v.id} className={'pv-vid ' + tipoDe(v.formato) + (sel.has(v.id) ? ' marcado' : '') + (libre ? '' : ' fijo') + (malo ? ' malo' : '')}>
+                              <li key={v.id} style={{ '--i': k }} className={'pv-vid ' + tipoDe(v.formato) + (sel.has(v.id) ? ' marcado' : '') + (libre ? '' : ' fijo') + (malo ? ' malo' : '')}>
                                 <label className="pv-check">
                                   <input type="checkbox" checked={sel.has(v.id)} disabled={!puede || !libre} onChange={() => alternar(v)} />
                                   <span className="pv-tarjeta">

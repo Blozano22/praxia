@@ -213,6 +213,38 @@ test('página de videos: quien no es administrador ni diseñador asignado no pid
     assert.ok([403, 409].includes((await doce(m, ruta, cuerpo)).status), ruta)
   }
 })
+test('galería: solo los videos generados, con quién los pidió (nombre) y cuándo; sin datos internos; un docente no la ve', async () => {
+  const admi = await entrar('admi@u.co')
+  const doce = await entrar('doce@u.co')
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  const arch = [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/g1/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4' }]
+  const ins = (rec, estado, archivos, token) => dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token, archivos, pedido_por)
+    VALUES ($1, 'c1', $2, 'U1-T1-R6', 'Podcast listo', $3, 'lote-g', 'trab-g', $4, $5::jsonb, $1)`, [yo, rec, estado, token, JSON.stringify(archivos)])
+  await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id = 'c1'")
+  await ins('r-pod', 'subido', arch, 'secreto-token')
+  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', video_url: 'http://inseguro/v.mp4' }], null)
+  await ins('r-op', 'error', arch, null)
+  await ins('r-ap', 'en_revision', [], 'otro-token')
+
+  const r = await admi('GET', '/videos/proyectos/c1/galeria')
+  assert.equal(r.status, 200)
+  const { items } = await r.json()
+  assert.equal(items.length, 2, 'solo los generados (ni el error ni el que espera revisión)')
+  const pod = items.find((x) => x.enlace.includes('/g1/'))
+  assert.equal(pod.pedidoPor, 'Admi', 'quién lo pidió: el nombre, no el correo')
+  assert.equal(pod.formato, 'Podcast'); assert.equal(pod.tipo, 'html')
+  assert.equal(pod.videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4')
+  assert.ok(pod.pedidoEn && pod.terminadoEn)
+  const malo = items.find((x) => x !== pod)
+  assert.equal(malo.enlace, '', 'un enlace que no es https no sale'); assert.equal(malo.videoUrl, '')
+  const texto = JSON.stringify(items)
+  for (const prohibido of ['secreto-token', 'otro-token', 'trab-g', 'lote-g', 'revisionToken', 'trabajoId', 'loteId', 'admi@u.co', CLAVE_VIDEOS]) assert.ok(!texto.includes(prohibido), prohibido + ' no sale al navegador')
+  // Un docente no la ve: ni en un curso ajeno ni en el suyo
+  assert.equal((await doce('GET', '/videos/proyectos/c1/galeria?propietario=' + yo)).status, 403, 'curso ajeno')
+  assert.equal((await doce('GET', '/videos/proyectos/c3/galeria')).status, 403, 'su propio curso')
+  assert.equal((await fetch(base + '/api/videos/proyectos/c1/galeria')).status, 401, 'sin sesión')
+})
+
 test('videos: sin permiso de escritura (docente dueño no admin) no se pide nada', async () => {
   const doce = await entrar('doce@u.co')
   await proyecto((await dueno.query("SELECT id FROM usuarios WHERE correo = 'doce@u.co'")).rows[0].id, 'c2')

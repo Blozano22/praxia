@@ -44,6 +44,8 @@ const app = express()
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         // Vista previa de los documentos y carpetas de Google (solo esos dos sitios).
         frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', origenServicioVideos],
+        // Videos de la galería de «Generación de videos»: el espacio S3 de la DIEPO (allí quedan los .mp4) y el servicio de videos.
+        mediaSrc: ["'self'", 'blob:', 'https://diepo.sfo3.digitaloceanspaces.com', origenServicioVideos],
         connectSrc: ["'self'", 'https://n8n.americana.edu.co'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
