@@ -1,0 +1,460 @@
+{
+ "u": 2,
+ "t": 1,
+ "subtemas": [
+  {
+   "subtema": "Herramientas para el análisis del entorno institucional",
+   "descartadas": "",
+   "teorias": [
+    {
+     "subtema": "Herramientas para el análisis del entorno institucional",
+     "teoria": "Escaneo del entorno empresarial (análisis de factores externos económicos, tecnológicos, políticos y sociales)",
+     "autores": "Francis J. Aguilar",
+     "anio_obra": "1967",
+     "contexto": "Hacia los años sesenta, las empresas de Estados Unidos recibían gran cantidad de información del exterior sin criterio para seleccionarla. Los directivos no sabían qué observar del entorno ni cómo organizar esa información para la toma de decisiones. Aguilar propuso un método sistemático de vigilancia del entorno para dar orden a ese flujo de datos.",
+     "conceptos_clave": [
+      {
+       "termino": "Escaneo del entorno (environmental scanning)",
+       "explicacion": "Proceso sistemático de captar, seleccionar y organizar información sobre sucesos externos que pueden afectar a la organización."
+      },
+      {
+       "termino": "Sectores de observación",
+       "explicacion": "Aguilar distingue cuatro ámbitos externos: económico, técnico-tecnológico, político-legal y social, que luego sirvieron de base a los análisis tipo PEST."
+      },
+      {
+       "termino": "Fuentes de información",
+       "explicacion": "Se diferencian fuentes formales (informes, estadísticas, publicaciones) e informales (contactos personales, rumores, redes), con distinto valor para el directivo."
+      },
+      {
+       "termino": "Señales débiles",
+       "explicacion": "Indicios tempranos de cambio que todavía no son tendencias claras y que el escaneo busca detectar a tiempo."
+      },
+      {
+       "termino": "Toma de decisiones basada en información",
+       "explicacion": "El escaneo tiene sentido solo si sus hallazgos se traducen en decisiones concretas sobre la estrategia."
+      },
+      {
+       "termino": "Escaneo ambiental",
+       "explicacion": "Proceso sistemático de observar y recopilar información sobre acontecimientos y tendencias externas que pueden afectar a la organización."
+      },
+      {
+       "termino": "Información estratégica",
+       "explicacion": "Datos externos seleccionados por su utilidad para la toma de decisiones de largo plazo."
+      },
+      {
+       "termino": "Tendencias",
+       "explicacion": "Patrones relativamente persistentes de cambio en factores políticos, económicos, sociales, tecnológicos o institucionales."
+      },
+      {
+       "termino": "Proceso de vigilancia",
+       "explicacion": "Rutina organizacional para buscar, interpretar, comunicar y usar información del entorno."
+      }
+     ],
+     "desarrollo": "Aguilar parte de la premisa de que el directivo necesita información externa para anticipar cambios, pero que esa información llega desordenada y en exceso. Su estudio, basado en entrevistas a ejecutivos de empresas, muestra cómo los gerentes captaban datos del mercado, de la competencia, del gobierno y de la tecnología, y cómo lo hacían sin un método común.\n\nLa propuesta componente central es clasificar el entorno en sectores (económico, tecnológico, político y social) y definir qué información recoger en cada uno, con qué fuente y con qué frecuencia. Así el escaneo deja de ser una lectura casual de prensa y se convierte en un proceso con responsables, insumos y registro de hallazgos.\n\nEl funcionamiento se completa con la difusión de la información a quien debe decidir. Aguilar advierte que el escaneo no sirve si la información no llega a la alta dirección en forma utilizable, por lo que el diseño debe incluir canales y resúmenes periódicos.",
+     "aplicacion_policia": "En una comisaría o estación de un municipio, el comandante puede aplicar este escaneo clasificando el entorno en sectores: económico (presupuesto municipal y comercio del sector), social (denuncias de convivencia, organizaciones comunitarias, medios locales), político-legal (decretos, planes de seguridad de la alcaldía, cambios normativos) y tecnológico (cámaras, sistemas de denuncia en línea). Un registro mensual de señales, con responsables por sector, permite anticipar, por ejemplo, un aumento de hurtos en una zona antes de que se refleje en las estadísticas del trimestre.",
+     "criticas_limites": "El escaneo de Aguilar es descriptivo y no ofrece un criterio para evaluar la importancia de cada señal, lo que deja la priorización en manos del juicio del directivo. Además, el modelo se diseñó pensando en grandes empresas privadas y su aplicación en organizaciones públicas con presupuestos y objetivos distintos requiere adaptación. El escaneo puede producir sobrecarga informativa y sesgos, porque los directivos tienden a buscar datos que confirmen sus expectativas. También puede confundir correlaciones coyunturales con tendencias estructurales. Su utilidad depende de la calidad de las fuentes, la capacidad analítica y la disposición institucional para actuar sobre señales incómodas.",
+     "relacion_otras": "Es antecedente directo de los análisis PEST/PESTEL usados hoy en la planeación estratégica. Complementa el análisis de cinco fuerzas de Porter, que se centra en la estructura competitiva de un sector. Complementa el análisis SWOT y el análisis de actores al suministrar información sobre oportunidades, amenazas y cambios relevantes. Se relaciona con la teoría de sistemas abiertos porque concibe a la organización como dependiente de intercambios continuos con el entorno.",
+     "referencia_apa": "Aguilar, F. J. (1967). Scanning the business environment. Macmillan.",
+     "enlace": "https://libcat.library.tamu.edu/Record/in00000219301",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Herramientas para el análisis del entorno institucional",
+     "teoria": "Modelo de las cinco fuerzas competitivas",
+     "autores": "Michael E. Porter",
+     "anio_obra": "1979",
+     "contexto": "Los modelos de estrategia de finales de los años setenta analizaban sobre todo a los competidores directos. Porter buscó explicar por qué algunos sectores son más rentables que otros y qué fuerzas, más allá de la rivalidad inmediata, determinan esa rentabilidad.",
+     "conceptos_clave": [
+      {
+       "termino": "Rivalidad entre competidores",
+       "explicacion": "Intensidad de la competencia existente en el sector; crece con el número de actores, el crecimiento lento y la baja diferenciación."
+      },
+      {
+       "termino": "Amenaza de nuevos entrantes",
+       "explicacion": "Probabilidad de que nuevos actores ingresen al sector, limitada por barreras de entrada como costos, regulación o economías de escala."
+      },
+      {
+       "termino": "Poder de negociación de proveedores",
+       "explicacion": "Capacidad de los proveedores para subir precios o reducir la calidad de lo que suministran."
+      },
+      {
+       "termino": "Poder de negociación de clientes",
+       "explicacion": "Capacidad de los usuarios o compradores para exigir precios bajos o mejor calidad."
+      },
+      {
+       "termino": "Amenaza de productos sustitutos",
+       "explicacion": "Existencia de productos o servicios diferentes que cumplen la misma necesidad y limitan los precios."
+      },
+      {
+       "termino": "Estrategia competitiva",
+       "explicacion": "Decisión de posicionarse frente a las fuerzas del sector para obtener una ventaja sostenible."
+      },
+      {
+       "termino": "Estrategias genéricas",
+       "explicacion": "Liderazgo en costos, diferenciación y enfoque, propuestas por Porter como posiciones básicas frente al entorno."
+      },
+      {
+       "termino": "Barreras de entrada",
+       "explicacion": "Elementos que protegen a la organización de nuevos competidores y que la estrategia puede construir o aprovechar."
+      },
+      {
+       "termino": "Rentabilidad del sector",
+       "explicacion": "Resultado económico que depende de la intensidad combinada de las cinco fuerzas."
+      }
+     ],
+     "desarrollo": "Porter sostiene que la rentabilidad de un sector depende de cinco fuerzas: los competidores actuales, los nuevos entrantes, los sustitutos, y el poder de negociación de proveedores y clientes. El análisis debe hacerse por sector, no solo por empresa, porque la estructura del sector condiciona las ganancias posibles.\n\nLa estrategia consiste en situar a la organización en una posición donde esas fuerzas sean menos dañinas, por ejemplo mediante diferenciación, liderazgo en costos o enfoque en un segmento. Porter insiste en que el entorno no es un dato fijo, sino algo que la empresa puede influir.\n\nPara aplicarlo se valora cada fuerza como alta, media o baja y se identifican las amenazas y oportunidades que de ella se derivan. El resultado sirve de insumo para el diagnóstico estratégico.",
+     "aplicacion_policia": "En el Servicio de Policía, los «clientes» son ciudadanos y comunidades, y los «sustitutos» pueden ser seguridad privada, justicia comunitaria o la acción de otras entidades. Un comando departamental puede aplicar el modelo para analizar cómo la presencia de vigilancia privada en zonas comerciales (sustituto) y la exigencia de las comunidades organizadas (poder de los clientes) condicionan la asignación de patrullas y la estrategia de prevención.",
+     "criticas_limites": "El modelo fue pensado para mercados con competencia y lucro, y su traslado a entidades públicas que no compiten por clientes exige reinterpretar sus fuerzas. Críticos como Mintzberg señalan que el análisis de fuerzas tiende a ser estático y no capta bien los cambios rápidos. Las estrategias genéricas son demasiado simples para entidades con mandatos legales y metas múltiples, y no son directamente aplicables a la prestación de un servicio público sin ánimo de lucro. El modelo también supone que la empresa puede escoger su posición, algo limitado en instituciones con reglas impuestas.",
+     "relacion_otras": "Se complementa con el escaneo de Aguilar, que identifica la información externa, y con la cadena de valor de Porter, que analiza el interior de la organización. Su aplicación estratégica se apoya en la cadena de valor de Porter y en la visión de Ansoff sobre la brecha entre situación actual y objetivos.",
+     "referencia_apa": "Porter, M. E. (1979). How competitive forces shape strategy. Harvard Business Review, 57(2), 137-145.",
+     "enlace": "https://sk.sagepub.com/book/edvol/embed/navigator-strategy-and-globalization/chpt/how-competitive-forces-shape-strategy",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Herramientas para el análisis del entorno institucional",
+     "teoria": "Escuela del diseño y marco de ajuste entre capacidades y entorno",
+     "autores": "Edmund P. Learned, C. Roland Christensen, Kenneth R. Andrews y William D. Guth; Kenneth R. Andrews",
+     "anio_obra": 1965,
+     "contexto": "Durante los años sesenta, la administración estratégica buscaba superar la separación entre planeación corporativa y análisis organizacional. Las empresas necesitaban relacionar sus capacidades internas con las condiciones externas antes de formular estrategias. El enfoque de Harvard respondió a ese problema mediante un proceso de evaluación externa e interna, elección estratégica e implementación. Más tarde se popularizó como la lógica SWOT, aunque la obra original no presentó necesariamente la sigla en su forma actual.",
+     "conceptos_clave": [
+      {
+       "termino": "Oportunidades",
+       "explicacion": "Condiciones externas que pueden favorecer el cumplimiento de propósitos institucionales."
+      },
+      {
+       "termino": "Riesgos o amenazas",
+       "explicacion": "Condiciones externas que pueden dificultar objetivos, desempeño o legitimidad."
+      },
+      {
+       "termino": "Fortalezas",
+       "explicacion": "Capacidades, recursos o competencias internas que favorecen la acción."
+      },
+      {
+       "termino": "Debilidades",
+       "explicacion": "Limitaciones internas que reducen la capacidad de responder eficazmente."
+      },
+      {
+       "termino": "Ajuste estratégico",
+       "explicacion": "Correspondencia entre condiciones externas, competencias internas, valores directivos y alternativas de acción."
+      }
+     ],
+     "desarrollo": "El modelo sostiene que la estrategia surge de comparar la situación externa con la situación interna. Primero se identifican oportunidades y riesgos del entorno; después se examinan fortalezas y debilidades; finalmente se valoran alternativas según los propósitos, responsabilidades y valores de la organización. Su lógica es diagnóstica y prescriptiva: ayuda a pasar de la descripción de la realidad a la selección de cursos de acción.\n\nLa herramienta es especialmente útil en talleres de aprendizaje basado en problemas porque permite organizar evidencia heterogénea en una matriz de discusión. Sin embargo, el análisis no debe reducirse a listas genéricas. Cada factor debe sustentarse con evidencia, indicar su horizonte temporal y explicar su impacto sobre objetivos concretos, riesgos, actores y capacidades institucionales.",
+     "aplicacion_policia": "Ante un problema de violencia alrededor de establecimientos nocturnos, un comando de Policía podría identificar como oportunidades la coordinación con Alcaldía, gestores de convivencia y comerciantes; como riesgos, la presencia de armas y baja denuncia; como fortalezas, la capacidad de reacción y la información georreferenciada; y como debilidades, la limitada disponibilidad de personal en ciertos turnos. El diagnóstico permitiría seleccionar una combinación de prevención, patrullaje focalizado, control administrativo y trabajo comunitario.",
+     "criticas_limites": "El marco puede simplificar relaciones complejas y presentar factores externos e internos como categorías independientes cuando en realidad interactúan. También puede generar diagnósticos estáticos, subjetivos o excesivamente dependientes de la percepción de quienes elaboran la matriz. La evidencia contemporánea sobre la historia de SWOT muestra que la atribución de una matriz formal a una única obra es discutible.",
+     "relacion_otras": "Se articula con el escaneo ambiental de Aguilar, que provee información para identificar oportunidades y riesgos. También se complementa con la visión basada en recursos, que profundiza el examen de capacidades internas.",
+     "referencia_apa": "Learned, E. P., Christensen, C. R., Andrews, K. R., & Guth, W. D. (1965). Business policy: Text and cases. Irwin.",
+     "enlace": "https://research.utwente.nl/files/307255422/1_s2.0_S0024630123000110_main.pdf",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Análisis del entorno en la administración estratégica",
+   "descartadas": "",
+   "teorias": [
+    {
+     "subtema": "Análisis del entorno en la administración estratégica",
+     "teoria": "Teoría de la dependencia de recursos",
+     "autores": "Jeffrey Pfeffer y Gerald R. Salancik",
+     "anio_obra": 1978,
+     "contexto": "Las organizaciones eran analizadas con frecuencia como unidades autónomas, aunque dependían de recursos controlados por otras organizaciones y grupos. Pfeffer y Salancik respondieron al problema de explicar cómo las restricciones externas influyen en decisiones, estructuras y comportamientos. Plantearon que la supervivencia depende de gestionar interdependencias, no solo de optimizar procesos internos. La teoría trasladó la atención hacia poder, recursos y relaciones interorganizacionales.",
+     "conceptos_clave": [
+      {
+       "termino": "Dependencia",
+       "explicacion": "Situación en la que una organización necesita recursos controlados por actores externos."
+      },
+      {
+       "termino": "Interdependencia",
+       "explicacion": "Relación en la que dos o más organizaciones dependen mutuamente de recursos, información o decisiones."
+      },
+      {
+       "termino": "Control externo",
+       "explicacion": "Influencia que ejercen actores externos sobre conductas organizacionales mediante el control de recursos o condiciones."
+      },
+      {
+       "termino": "Cooptación",
+       "explicacion": "Incorporación de representantes o vínculos externos para reducir incertidumbre y asegurar apoyo."
+      },
+      {
+       "termino": "Gestión de dependencias",
+       "explicacion": "Estrategias como alianzas, negociación, diversificación, coordinación o absorción para reducir vulnerabilidad."
+      }
+     ],
+     "desarrollo": "La dependencia aumenta cuando un recurso es importante, escaso y controlado por pocos actores. Una organización puede responder adaptándose a las demandas externas, negociando, formando alianzas, diversificando fuentes o intentando modificar el entorno. La autonomía no es absoluta: las decisiones internas reflejan relaciones de poder y restricciones sociales.\n\nPara el análisis estratégico, la teoría invita a construir mapas de recursos críticos y de actores que los controlan. En una institución policial, esos recursos pueden incluir presupuesto, información, tecnología, capacidades judiciales, cooperación territorial, legitimidad ciudadana y apoyo político-administrativo. El diagnóstico debe identificar qué dependencias son aceptables, cuáles generan riesgos y qué mecanismos pueden disminuirlas.",
+     "aplicacion_policia": "Para enfrentar una red de extorsión, una unidad de Policía puede depender de información ciudadana, Fiscalía, operadores de telecomunicaciones, autoridades territoriales y capacidades tecnológicas. El análisis de dependencia permite establecer convenios, protocolos de intercambio, canales seguros de denuncia y equipos interinstitucionales. Así se evita diseñar un plan suponiendo que la Policía controla por sí sola todos los recursos necesarios.",
+     "criticas_limites": "El enfoque puede presentar a la organización como excesivamente reactiva frente a su entorno y subestimar valores, profesionalismo y acción basada en derechos. También puede normalizar estrategias de cooptación que, en el sector público, deben someterse a controles de transparencia y legalidad. No toda dependencia es negativa: algunas interdependencias son necesarias para la cooperación y la producción de valor público.",
+     "relacion_otras": "Se relaciona con la teoría de sistemas abiertos porque analiza intercambios organizacionales, pero añade explícitamente poder y control. Complementa la teoría de grupos de interés al explicar por qué ciertos actores adquieren influencia sobre decisiones estratégicas.",
+     "referencia_apa": "Pfeffer, J., & Salancik, G. R. (1978). The external control of organizations: A resource dependence perspective. Harper & Row.",
+     "enlace": "https://www.gsb.stanford.edu/faculty-research/books/external-control-organizations-resource-dependence-perspective",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Análisis del entorno en la administración estratégica",
+     "teoria": "Crítica a la planeación estratégica formal (la ascensión y caída de la planeación estratégica)",
+     "autores": "Henry Mintzberg",
+     "anio_obra": "1994",
+     "contexto": "Durante los años setenta y ochenta muchas grandes empresas instalaron departamentos de planeación estratégica con proyecciones detalladas, que no siempre mejoraron los resultados. Mintzberg analizó la distancia entre lo que la planeación prometía y lo que produjo en la práctica.",
+     "conceptos_clave": [
+      {
+       "termino": "Análisis frente a síntesis",
+       "explicacion": "Mintzberg sostiene que el análisis descompone la información, pero la estrategia requiere una síntesis creativa que no puede delegarse a un proceso formal."
+      },
+      {
+       "termino": "Falacias de la planeación",
+       "explicacion": "Tres supuestos que, según el autor, invalidan la planeación formal: predecir discontinuidades, separar a los estrategas de las operaciones y separar la formulación de la ejecución."
+      },
+      {
+       "termino": "Estrategia emergente",
+       "explicacion": "Patrones de acción que surgen de la experiencia y no siempre fueron planeados de antemano."
+      },
+      {
+       "termino": "Planeación como programación",
+       "explicacion": "Uso de la planeación para formalizar estrategias ya existentes, no para crear nuevas."
+      }
+     ],
+     "desarrollo": "Mintzberg distingue entre planear y estrategizar. La planeación formal trabaja con datos, análisis y proyecciones; la estrategia nace de la intuición, la experiencia y la síntesis de información. Según el autor, cuando la planeación se convierte en el centro del proceso, desplaza a la creación de estrategias.\n\nSu crítica se basa en tres falacias: que los cambios del entorno son predecibles, que los planificadores pueden estar separados de las operaciones y que pensar la estrategia puede separarse de formularla. Mintzberg propone que los planificadores aporten sobre todo en la detección de estrategias emergentes dentro de la organización.\n\nPara el diagnóstico del entorno, el mensaje es que los análisis externos sirven como insumo para pensar, pero no reemplazan el juicio de quienes conocen la operación.",
+     "aplicacion_policia": "Una dirección de planeación de la Policía que elabora un plan de seguridad anual puede usar esta crítica para no confiar solo en proyecciones de delitos. Conviene incorporar a comandantes de estación y a patrulleros, que detectan cambios en el territorio antes que los datos oficiales, y tratar como estrategia válida las prácticas exitosas que surgen en una estación concreta.",
+     "criticas_limites": "Mintzberg describe más que prescribe: su obra ofrece pocos procedimientos alternativos, y defensores de la planeación, como Campbell, argumentan que la planeación bien hecha sí aporta valor. Tampoco resuelve cómo equilibrar planeación y emergencia en organizaciones con mandatos legales fijos.",
+     "relacion_otras": "Matiza el modelo de Ansoff y el análisis de fuerzas de Porter, y conecta con el escaneo de Aguilar al señalar que la información externa debe ser interpretada por personas.",
+     "referencia_apa": "Mintzberg, H. (1994). The rise and fall of strategic planning. Free Press.",
+     "enlace": "https://search.worldcat.org/oclc/28675146",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Análisis del entorno en la administración estratégica",
+     "teoria": "Análisis de brecha (gap analysis) en la estrategia de crecimiento",
+     "autores": "H. Igor Ansoff",
+     "anio_obra": "1965",
+     "contexto": "Las empresas de posguerra crecían en mercados cambiantes sin un método para decidir hacia dónde dirigir sus recursos. Ansoff buscó un enfoque analítico para la política de negocios que relacionara el punto en que se encuentra la organización con el punto al que quiere llegar.",
+     "conceptos_clave": [
+      {
+       "termino": "Brecha estratégica (gap)",
+       "explicacion": "Diferencia entre el desempeño proyectado con la estrategia actual y el objetivo deseado."
+      },
+      {
+       "termino": "Matriz producto-mercado de Ansoff",
+       "explicacion": "Cuatro opciones de crecimiento: penetración, desarrollo de mercado, desarrollo de producto y diversificación."
+      },
+      {
+       "termino": "Planeación estratégica",
+       "explicacion": "Proceso que define objetivos y recursos para cerrar la brecha entre situación actual y meta."
+      },
+      {
+       "termino": "Parálisis por análisis",
+       "explicacion": "Riesgo señalado por el propio Ansoff: planes muy detallados que no se ejecutan."
+      }
+     ],
+     "desarrollo": "Ansoff define la estrategia como una decisión sobre el crecimiento de la organización frente a su entorno. El método comienza estimando hacia dónde se dirige la organización si no cambia nada y comparando ese escenario con el objetivo deseado. La diferencia es la brecha que la estrategia debe cerrar.\n\nPara cerrar la brecha se evalúan las alternativas de crecimiento de la matriz producto-mercado: penetrar el mercado actual, desarrollar nuevos mercados, crear nuevos productos o diversificarse. Cada opción implica un nivel distinto de riesgo y de conocimiento del entorno.\n\nLa fase final es traducir la elección en planes, presupuestos y responsables, con seguimiento del avance respecto de la brecha original.",
+     "aplicacion_policia": "Un comando que quiere reducir los índices de hurto en un municipio puede proyectar la tendencia actual, fijar la meta y calcular la brecha. Luego evalúa opciones: intensificar la presencia en los mismos puntos (penetración), replicar el modelo de cuadrantes en otros municipios (desarrollo de mercado), o incorporar nuevos programas, como prevención comunitaria o analítica de datos (desarrollo de producto). Cada opción se compara con los recursos disponibles.",
+     "criticas_limites": "El modelo asume que las metas y las proyecciones pueden cuantificarse, lo cual es difícil en seguridad y convivencia, donde los resultados dependen de factores que la institución no controla. Ansoff mismo advirtió sobre la parálisis por análisis, es decir, planes exhaustivos sin ejecución.",
+     "relacion_otras": "Su lógica de brecha es el punto de partida de la crítica de Mintzberg a la planeación formal, y se relaciona con el análisis de fuerzas de Porter para decidir qué opción conviene.",
+     "referencia_apa": "Ansoff, H. I. (1965). Corporate strategy: An analytic approach to business policy for growth and expansion. McGraw-Hill.",
+     "enlace": "https://thinkers50.com/blog/strategy-seriously/",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+   "descartadas": "3 ficha(s) fusionadas descartadas por puntaje bajo: Modelo causal de desempeño y cambio organizacional (Burke-Litwin); Modelo de campo de fuerzas y cambio en tres etapas (descongelar, mover, recongelar); Cadena de valor",
+   "teorias": [
+    {
+     "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+     "teoria": "Modelo de ocho etapas para liderar el cambio",
+     "autores": "John P. Kotter",
+     "anio_obra": 1995,
+     "contexto": "Durante los años noventa, muchas organizaciones intentaron transformarse mediante reestructuración, calidad total, reingeniería y cambios culturales, pero numerosas iniciativas perdieron impulso. Kotter analizó patrones de fracaso y éxito en procesos de transformación empresarial. Propuso ocho etapas relacionadas con urgencia, coalición, visión, comunicación, eliminación de obstáculos, victorias tempranas, consolidación e institucionalización. El modelo respondió al problema práctico de convertir una intención estratégica en cambio organizacional sostenido.",
+     "conceptos_clave": [
+      {
+       "termino": "Sentido de urgencia",
+       "explicacion": "Reconocimiento compartido de que mantener el estado actual implica riesgos o desaprovecha oportunidades."
+      },
+      {
+       "termino": "Coalición guía",
+       "explicacion": "Grupo con suficiente autoridad, credibilidad y capacidad para conducir la transformación."
+      },
+      {
+       "termino": "Visión de cambio",
+       "explicacion": "Descripción clara del futuro deseado y de la dirección que orienta decisiones y comportamientos."
+      },
+      {
+       "termino": "Victorias de corto plazo",
+       "explicacion": "Resultados tempranos, visibles y verificables que fortalecen credibilidad y apoyo."
+      },
+      {
+       "termino": "Institucionalización",
+       "explicacion": "Integración de las nuevas prácticas en normas, cultura, procesos, formación y sistemas de desempeño."
+      },
+      {
+       "termino": "Coalición guiadora",
+       "explicacion": "Grupo con poder, credibilidad y liderazgo que conduce el cambio."
+      },
+      {
+       "termino": "Visión y comunicación",
+       "explicacion": "Definir una visión clara del futuro y comunicarla con reiteración."
+      },
+      {
+       "termino": "Victorias a corto plazo",
+       "explicacion": "Resultados visibles que dan credibilidad y mantienen el impulso."
+      },
+      {
+       "termino": "Anclar el cambio en la cultura",
+       "explicacion": "Último paso: consolidar las nuevas prácticas en la cultura para que perduren."
+      }
+     ],
+     "desarrollo": "Kotter plantea una secuencia de ocho etapas: establecer urgencia; formar una coalición guía; desarrollar visión y estrategia; comunicar la visión; empoderar la acción y remover obstáculos; producir victorias de corto plazo; consolidar avances y generar más cambio; e institucionalizar nuevos enfoques. El modelo subraya que saltarse etapas puede producir la apariencia de velocidad sin consolidar la transformación.\n\nAplicado al diagnóstico interno, el modelo exige identificar barreras estructurales, culturales, políticas y de recursos. También requiere traducir la estrategia a comportamientos concretos y sistemas de apoyo. Las victorias tempranas deben ser significativas, no simples actividades cumplidas, y deben medirse mediante indicadores de servicio, calidad, legalidad, seguridad y confianza.",
+     "aplicacion_policia": "Para mejorar la atención de violencia intrafamiliar en una estación, el mando puede mostrar datos de reincidencia y tiempos de respuesta para crear urgencia; formar una coalición con vigilancia, infancia y adolescencia, Fiscalía, salud y organizaciones comunitarias; definir una visión de atención integral; capacitar al personal; eliminar obstáculos de remisión; probar un protocolo en un cuadrante; medir resultados tempranos; y convertir el protocolo eficaz en procedimiento institucional.",
+     "criticas_limites": "El modelo se apoya principalmente en experiencia gerencial y casos empresariales, no en una teoría causal ampliamente demostrada; algunos autores han cuestionado que sus explicaciones de fracaso carezcan de suficiente respaldo empírico. Su secuencia puede ser demasiado lineal para organizaciones públicas complejas, donde las etapas se superponen y los cambios políticos alteran prioridades. También puede sobredimensionar el liderazgo directivo y subestimar participación, conflicto y aprendizaje emergente. El modelo es prescriptivo y se basa en casos de empresas privadas, sin evidencia sistemática de que la secuencia de ocho pasos garantice el éxito. Estudios posteriores lo consideran útil, pero demasiado lineal para cambios complejos en organizaciones públicas.",
+     "relacion_otras": "Se complementa con Weick y Quinn al ofrecer una guía para cambios episódicos, mientras que el enfoque de capacidades dinámicas explica cómo sostener la renovación. También requiere diagnóstico interno basado en recursos, barreras, actores y capacidades. Desarrolla la idea de Lewin de descongelar y recongelar en acciones concretas, y puede complementarse con el modelo de Burke-Litwin para diagnosticar qué factores internos bloquean el cambio.",
+     "referencia_apa": "Kotter, J. P. (1995). Leading change: Why transformation efforts fail. Harvard Business Review, 73(2), 59–67.",
+     "enlace": "https://hbr.org/1995/03/leading-change-why-transformation-efforts-fail-2",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+     "teoria": "Visión basada en recursos",
+     "autores": "Jay B. Barney",
+     "anio_obra": 1991,
+     "contexto": "La administración estratégica había explicado parte de la ventaja organizacional por la posición externa y la estructura del sector. Barney respondió al problema de por qué organizaciones ubicadas en entornos semejantes obtenían resultados distintos. Su propuesta centró el análisis en recursos y capacidades internos que pueden ser valiosos, escasos, difíciles de imitar y no sustituibles. El enfoque ofreció una base para diagnosticar fortalezas internas y sostenibilidad estratégica.",
+     "conceptos_clave": [
+      {
+       "termino": "Recursos valiosos",
+       "explicacion": "Activos o capacidades que permiten aprovechar oportunidades o reducir amenazas."
+      },
+      {
+       "termino": "Rareza",
+       "explicacion": "Condición de un recurso que no está ampliamente disponible entre organizaciones competidoras o comparables."
+      },
+      {
+       "termino": "Imitabilidad imperfecta",
+       "explicacion": "Dificultad de otras organizaciones para reproducir un recurso debido a historia, ambigüedad causal o complejidad social."
+      },
+      {
+       "termino": "No sustituibilidad",
+       "explicacion": "Ausencia de recursos alternativos equivalentes para producir el mismo efecto estratégico."
+      },
+      {
+       "termino": "Ventaja sostenida",
+       "explicacion": "Desempeño superior que persiste porque los recursos que lo sustentan no son fácilmente adquiribles o copiados."
+      },
+      {
+       "termino": "Recursos estratégicos",
+       "explicacion": "Activos y capacidades de la organización que pueden generar ventaja competitiva."
+      },
+      {
+       "termino": "Valor, rareza, imitabilidad y sustituibilidad",
+       "explicacion": "Criterios que, según Barney, determinan si un recurso puede sostener una ventaja en el tiempo."
+      },
+      {
+       "termino": "Heterogeneidad de recursos",
+       "explicacion": "Las empresas poseen recursos distintos, y esas diferencias persisten en el tiempo."
+      },
+      {
+       "termino": "Diagnóstico interno",
+       "explicacion": "Evaluación de fortalezas y debilidades según el aporte de cada recurso a la estrategia."
+      }
+     ],
+     "desarrollo": "La visión basada en recursos plantea que las organizaciones poseen combinaciones heterogéneas de recursos y que algunos son estratégicamente más importantes que otros. El diagnóstico interno debe examinar recursos físicos, humanos, tecnológicos, financieros, informacionales, organizacionales y relacionales. No basta con tener recursos: deben estar coordinados y aplicados a objetivos relevantes.\n\nEn una administración pública, la noción de ventaja debe traducirse en capacidad institucional y valor público, no en superioridad comercial. El análisis puede preguntar qué capacidades permiten prestar un servicio confiable, legal, oportuno y legítimo; cuáles son frágiles; cuáles dependen de personas específicas; y qué conocimientos deben transferirse para evitar pérdida de capacidad.",
+     "aplicacion_policia": "Una unidad policial puede evaluar como recursos estratégicos la experiencia en análisis criminal, confianza comunitaria, bases de datos, capacidad de coordinación con Fiscalía, formación en mediación y conocimiento territorial. Si el conocimiento sobre una zona está concentrado en pocos funcionarios, existe una vulnerabilidad interna. La estrategia puede incluir documentación de procedimientos, tutorías, rotación planificada y fortalecimiento de analítica para convertir capacidades individuales en capacidades institucionales.",
+     "criticas_limites": "La teoría fue formulada para explicar ventaja competitiva empresarial y requiere adaptación al sector público. Sus criterios pueden ser difíciles de medir y pueden producir explicaciones tautológicas: un recurso parece valioso porque la organización tiene buen desempeño. Además, concentrarse en recursos internos puede hacer olvidar cambios del entorno, relaciones de poder y obligaciones legales. El enfoque fue formulado para empresas que compiten en mercados y puede resultar abstracto en entidades públicas, donde la ventaja se mide en seguridad y confianza y no en utilidades. Además, los criterios son cualitativos y su evaluación depende del juicio de quien analiza.",
+     "relacion_otras": "Se complementa con el marco SWOT al profundizar qué convierte una fortaleza interna en capacidad estratégica. Se relaciona con capacidades dinámicas porque estas explican cómo renovar recursos cuando cambia el entorno. Complementa la cadena de valor de Porter, que describe las actividades internas, y ofrece un criterio para priorizar qué capacidades sostener durante un cambio organizacional.",
+     "referencia_apa": "Barney, J. B. (1991). Firm resources and sustained competitive advantage. Journal of Management, 17(1), 99–120. https://doi.org/10.1177/014920639101700108",
+     "enlace": "https://journals.sagepub.com/doi/10.1177/014920639101700108",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+     "teoria": "Modelo de cambio episódico y cambio continuo",
+     "autores": "Karl E. Weick y Robert E. Quinn",
+     "anio_obra": 1999,
+     "contexto": "Los enfoques tradicionales solían representar el cambio como un episodio excepcional con inicio y fin definidos. La investigación organizacional mostró que algunas instituciones cambian mediante transformaciones planificadas, mientras otras se modifican continuamente a través de ajustes pequeños. Weick y Quinn respondieron al problema de distinguir ritmos y formas diferentes de cambio. Su modelo permite evitar aplicar una receta única a todos los procesos de transformación.",
+     "conceptos_clave": [
+      {
+       "termino": "Cambio episódico",
+       "explicacion": "Cambio poco frecuente, discontinuo e intencional que suele responder a una crisis, ruptura o intervención planificada."
+      },
+      {
+       "termino": "Cambio continuo",
+       "explicacion": "Cambio permanente, acumulativo y emergente producido por ajustes cotidianos y aprendizaje."
+      },
+      {
+       "termino": "Inercia",
+       "explicacion": "Fuerzas que mantienen rutinas, estructuras, interpretaciones y prácticas existentes."
+      },
+      {
+       "termino": "Descongelar-transicionar-recongelar",
+       "explicacion": "Secuencia asociada al cambio episódico, en la que se cuestiona el estado actual, se implementa una transición y se estabilizan nuevas prácticas."
+      },
+      {
+       "termino": "Congelar-rebalancear-descongelar",
+       "explicacion": "Secuencia conceptual asociada al cambio continuo, donde los ajustes modifican temporalmente el equilibrio y abren nuevos cambios."
+      }
+     ],
+     "desarrollo": "Weick y Quinn distinguen el cambio episódico, que altera deliberadamente un equilibrio, del cambio continuo, que emerge de modificaciones constantes en las prácticas. El primero suele requerir diagnóstico, liderazgo, intervención y consolidación; el segundo depende de aprendizaje local, reflexión sobre la práctica y capacidad de reequilibrar continuamente.\n\nPara el análisis interno, la pregunta central es qué ritmo de cambio necesita el problema. Una reforma de estructura o doctrina puede requerir un proyecto episódico; la mejora de atención al ciudadano puede depender de ciclos continuos de observación, retroalimentación y ajuste. Confundir ambos ritmos puede provocar fatiga por reformas permanentes o rigidez ante problemas que exigen adaptación constante.",
+     "aplicacion_policia": "Si una Policía Metropolitana debe reorganizar su modelo de vigilancia, puede tratarlo como cambio episódico: diagnosticar, diseñar, capacitar, pilotear, evaluar e institucionalizar. En cambio, la mejora cotidiana del trato al ciudadano puede gestionarse como cambio continuo mediante reuniones breves de aprendizaje, revisión de quejas, observación de procedimientos y ajustes de comunicación. El mando debe distinguir cuándo se necesita una reforma formal y cuándo conviene promover mejoras incrementales.",
+     "criticas_limites": "La distinción entre cambio episódico y continuo puede ser difícil porque ambos ocurren simultáneamente. El modelo ofrece una tipología útil, pero no prescribe con suficiente detalle cómo resolver conflictos, resistencia o distribución de poder. Además, el cambio continuo puede convertirse en inestabilidad si no existen prioridades, límites y mecanismos de evaluación.",
+     "relacion_otras": "Se relaciona con las capacidades dinámicas al considerar la adaptación como capacidad organizacional. También permite matizar modelos lineales de cambio como el de Kotter, especialmente en contextos donde la transformación es gradual.",
+     "referencia_apa": "Weick, K. E., & Quinn, R. E. (1999). Organizational change and development. Annual Review of Psychology, 50, 361–386. https://doi.org/10.1146/annurev.psych.50.1.361",
+     "enlace": "https://www.annualreviews.org/content/journals/10.1146/annurev.psych.50.1.361",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+     "teoria": "Teoría de las capacidades dinámicas",
+     "autores": "David J. Teece, Gary Pisano y Amy Shuen",
+     "anio_obra": 1997,
+     "contexto": "La visión basada en recursos explicaba la importancia de capacidades valiosas, pero enfrentaba dificultades para explicar cómo las organizaciones sobreviven cuando las tecnologías, mercados y reglas cambian rápidamente. Teece, Pisano y Shuen respondieron al problema de la renovación estratégica. Propusieron estudiar la capacidad de integrar, construir y reconfigurar competencias internas y externas. El enfoque conecta diagnóstico interno con adaptación y cambio continuo.",
+     "conceptos_clave": [
+      {
+       "termino": "Capacidades dinámicas",
+       "explicacion": "Habilidades organizacionales para integrar, construir y reconfigurar competencias ante cambios del entorno."
+      },
+      {
+       "termino": "Integración",
+       "explicacion": "Combinación de conocimientos, recursos y competencias dispersas para producir nuevas respuestas."
+      },
+      {
+       "termino": "Construcción de competencias",
+       "explicacion": "Desarrollo deliberado de conocimientos, procesos y habilidades que antes no estaban disponibles."
+      },
+      {
+       "termino": "Reconfiguración",
+       "explicacion": "Rediseño o recombinación de recursos y procesos existentes para responder a nuevas condiciones."
+      },
+      {
+       "termino": "Dependencia de trayectoria",
+       "explicacion": "Influencia de decisiones y aprendizajes pasados sobre las capacidades actuales y las opciones futuras."
+      }
+     ],
+     "desarrollo": "El enfoque diferencia entre recursos estáticos y capacidades para cambiar esos recursos. Una organización puede tener personal, tecnología y procedimientos, pero carecer de mecanismos para aprender, integrar conocimiento y rediseñar rutinas. Las capacidades dinámicas incluyen detectar cambios relevantes, movilizar respuestas y transformar activos, procesos y estructuras.\n\nEl diagnóstico interno debe examinar no solo qué posee la institución, sino cómo aprende y cambia. Conviene analizar velocidad de decisión, transferencia de conocimiento, experimentación, coordinación interdependencial, uso de datos y capacidad para abandonar rutinas ineficaces. En organizaciones policiales, la renovación debe mantenerse dentro de la legalidad, la doctrina institucional, los derechos humanos y la rendición de cuentas.",
+     "aplicacion_policia": "Frente a nuevas modalidades de ciberdelito, una unidad policial puede detectar el cambio mediante análisis de denuncias, movilizar una respuesta formando investigadores y creando alianzas con Fiscalía y proveedores tecnológicos, y reconfigurar sus protocolos de recepción de evidencia digital. La capacidad dinámica no consiste solo en comprar software, sino en combinar formación, procedimientos, coordinación y aprendizaje operativo.",
+     "criticas_limites": "El concepto puede ser amplio y difícil de distinguir de capacidades organizacionales generales. La literatura también ha cuestionado que algunas formulaciones sean poco precisas sobre cómo se miden y cómo producen desempeño. En el sector público, la rapidez de reconfiguración está limitada por normas, presupuesto, carrera administrativa y controles jurídicos.",
+     "relacion_otras": "Extiende la visión basada en recursos desde la posesión de capacidades hacia su renovación. Se articula con los modelos de cambio organizacional porque explica qué capacidades internas hacen posible sostener una transformación.",
+     "referencia_apa": "Teece, D. J., Pisano, G., & Shuen, A. (1997). Dynamic capabilities and strategic management. Strategic Management Journal, 18(7), 509–533. https://doi.org/10.1002/(SICI)1097-0266(199708)18:7<509::AID-SMJ882>3.0.CO;2-Z",
+     "enlace": "https://onlinelibrary.wiley.com/doi/10.1002/%28SICI%291097-0266%28199708%2918%3A7%3C509%3A%3AAID-SMJ882%3E3.0.CO%3B2-Z",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  }
+ ]
+}

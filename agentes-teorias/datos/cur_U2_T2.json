@@ -1,0 +1,528 @@
+{
+  "u": 2,
+  "t": 2,
+  "subtemas": [
+    {
+      "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+      "descartadas": "Ninguna teoría de este subtema quedó por fuera.",
+      "teorias": [
+        {
+          "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+          "teoria": "Teoría de los grupos de interés (stakeholders)",
+          "autores": "R. Edward Freeman",
+          "anio_obra": 1984,
+          "contexto": "La teoría surgió frente a los límites del enfoque que entendía la administración estratégica principalmente como maximización del valor para los accionistas. En las décadas de 1970 y 1980, las organizaciones enfrentaban mayor presión de empleados, comunidades, gobiernos, proveedores y clientes. Freeman propuso analizar la organización como una red de relaciones que condicionan su supervivencia y desempeño. El problema histórico era cómo formular estrategias considerando intereses múltiples y potencialmente contradictorios.",
+          "conceptos_clave": [
+            {
+              "termino": "Grupo de interés",
+              "explicacion": "Persona, grupo u organización que puede afectar o ser afectada por el logro de los objetivos institucionales."
+            },
+            {
+              "termino": "Interdependencia",
+              "explicacion": "La organización depende de recursos, legitimidad, cooperación e información provenientes de distintos actores."
+            },
+            {
+              "termino": "Creación de valor",
+              "explicacion": "La estrategia debe producir beneficios legítimos para varios grupos relacionados, no solo para un propietario."
+            },
+            {
+              "termino": "Relación organización-entorno",
+              "explicacion": "El entorno estratégico se comprende mediante relaciones, demandas, recursos y expectativas de los actores."
+            },
+            {
+              "termino": "Mapa de actores",
+              "explicacion": "Representación analítica de los actores relevantes y de sus vínculos con la organización."
+            },
+            {
+              "termino": "Stakeholder",
+              "explicacion": "Grupo o individuo que puede afectar o ser afectado por el logro de los objetivos de la organización."
+            },
+            {
+              "termino": "Mapa de stakeholders",
+              "explicacion": "Inventario de actores internos y externos con sus intereses y su relación con la organización."
+            },
+            {
+              "termino": "Gestión estratégica",
+              "explicacion": "Formulación de la estrategia considerando las relaciones con todos los grupos relevantes, no solo con los dueños del capital."
+            },
+            {
+              "termino": "Legitimidad de intereses",
+              "explicacion": "Idea de que los intereses de los grupos afectados merecen consideración en las decisiones."
+            },
+            {
+              "termino": "Gestión de relaciones",
+              "explicacion": "Desarrollo de vínculos continuos con los grupos para anticipar conflictos y ajustar la estrategia."
+            }
+          ],
+          "desarrollo": "La premisa central sostiene que una organización no opera de manera aislada: existe dentro de una red de relaciones con actores internos y externos, y su éxito estratégico depende de gestionar esa red. Grupo de interés es quien puede afectar o ser afectado por las decisiones de la organización.\n\nEl primer paso del diagnóstico es identificar sistemáticamente a esos actores preguntando quién afecta las decisiones, quién aporta recursos o legitimidad, quién recibe impactos y quién puede facilitar u obstaculizar la estrategia; luego se clasifican por el tipo de relación que mantienen (económica, política, social o de conocimiento). El enfoque funciona en tres componentes: identificar los grupos, comprender sus intereses y expectativas, y diseñar respuestas estratégicas para cada uno.\n\nCon inventarios de actores, análisis de intereses, identificación de recursos y representación de relaciones, las herramientas básicas de diagnóstico se convierten en el punto de partida de los planes. La utilidad administrativa está en anticipar conflictos, reconocer apoyos e integrar expectativas relevantes en lugar de tratarlas como variables externas secundarias.",
+          "aplicacion_policia": "En una estrategia policial para reducir hurtos en una zona comercial, la unidad puede identificar como actores a comerciantes, residentes, alcaldía, Fiscalía, cámaras de comercio, empresas de vigilancia, líderes comunitarios, víctimas y patrullas. El diagnóstico debe establecer qué aporta cada actor, qué espera, qué riesgos percibe y qué decisiones puede apoyar u obstaculizar. Con esa información, el comandante puede formular un plan con responsabilidades compartidas, canales de reporte y compromisos verificables.",
+          "criticas_limites": "La teoría puede producir listas extensas de actores sin establecer prioridades claras. También puede ocultar relaciones de poder, pues tratar a todos los grupos como interlocutores equivalentes no refleja desigualdades reales. Su formulación original se desarrolló principalmente para organizaciones empresariales y requiere adaptación al contexto jurídico y jerárquico policial. Además, el marco describe mejor a los actores de lo que prescribe cómo decidir cuando sus intereses chocan.",
+          "relacion_otras": "Se complementa con la teoría de saliencia de Mitchell, Agle y Wood, que ayuda a priorizar actores, y con el análisis de redes de Rowley, que explica sus interdependencias.",
+          "referencia_apa": "Freeman, R. E. (1984). Strategic management: A stakeholder approach. Pitman.",
+          "enlace": "https://books.google.com/books/about/Strategic_Management.html?id=4PUJAQAAMAAJ",
+          "verificada_en_web": true,
+          "fuente": "ambas",
+          "nota_curaduria": "Fusión de Haiku y Codex. Base Codex; de Haiku se añade la clasificación por tipo de relación y los tres componentes del enfoque. Ambas búsquedas coinciden en la referencia; enlace a la ficha de Google Books (Haiku daba WorldCat)."
+        },
+        {
+          "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+          "teoria": "Teoría de identificación y saliencia (prominencia) de los grupos de interés",
+          "autores": "Ronald K. Mitchell, Bradley R. Agle y Donna J. Wood",
+          "anio_obra": 1997,
+          "contexto": "La obra respondió a la falta de acuerdo sobre quién debía ser considerado grupo de interés y por qué algunos actores reciben mayor atención administrativa que otros. La literatura previa ofrecía definiciones amplias, pero no explicaba suficientemente la priorización gerencial. Los autores buscaron convertir la noción de grupo de interés en un modelo analítico. El problema histórico era decidir quién cuenta realmente en la toma de decisiones.",
+          "conceptos_clave": [
+            {
+              "termino": "Poder",
+              "explicacion": "Capacidad de un actor para imponer, inducir o influir en decisiones y conductas organizacionales."
+            },
+            {
+              "termino": "Legitimidad",
+              "explicacion": "Percepción de que la relación, demanda o actuación del actor es apropiada dentro de normas y valores sociales."
+            },
+            {
+              "termino": "Urgencia",
+              "explicacion": "Grado en que una demanda requiere atención inmediata por su sensibilidad temporal o criticidad."
+            },
+            {
+              "termino": "Saliencia",
+              "explicacion": "Prioridad relativa que los directivos conceden a un actor o demanda."
+            },
+            {
+              "termino": "Tipos de actores",
+              "explicacion": "La combinación de atributos permite distinguir actores latentes, expectantes y definitivos."
+            },
+            {
+              "termino": "Tipología de stakeholders",
+              "explicacion": "Clasificación latente, expectante y definitiva según cuántos atributos posea el actor."
+            },
+            {
+              "termino": "Prominencia (salience)",
+              "explicacion": "Grado en que los gerentes perciben y priorizan a un actor, que crece con el número de atributos."
+            }
+          ],
+          "desarrollo": "El modelo propone identificar actores según la posesión de tres atributos de su relación con la organización: poder, legitimidad y urgencia. Un actor con un solo atributo es latente y recibe atención limitada; uno con dos es expectante y adquiere mayor saliencia, y uno con los tres es definitivo y exige atención prioritaria.\n\nLa herramienta funciona como un filtro o matriz de diagnóstico: primero se identifican los actores, luego se evalúa para cada uno la evidencia de su poder, la legitimidad de su relación con la institución y la urgencia de su demanda, y finalmente se priorizan las respuestas. La clasificación es dinámica y debe actualizarse: una comunidad poco visible puede adquirir urgencia y poder mediante movilización, cobertura pública o respaldo institucional.\n\nEn el sector público la legitimidad no puede subordinarse al poder, porque comunidades con poco poder formal pueden tener derechos constitucionales y demandas legítimas.",
+          "aplicacion_policia": "Ante protestas vecinales por violencia en un parque, la Policía puede valorar a residentes, alcaldía, personería, medios, organizaciones juveniles y comerciantes. La alcaldía puede tener poder y legitimidad institucional; las víctimas, legitimidad y urgencia; los medios, poder e influencia; y los líderes juveniles, legitimidad comunitaria. La priorización permite diseñar respuestas diferenciadas sin confundir visibilidad mediática con legitimidad ni autoridad formal con conocimiento del problema.",
+          "criticas_limites": "Los atributos pueden ser valorados subjetivamente por quienes realizan el diagnóstico. El poder se puede sobreestimar si se reduce a autoridad formal y se ignoran redes informales, conocimiento o capacidad de movilización. El modelo también puede favorecer a actores poderosos y relegar grupos vulnerables con baja capacidad de presión. La saliencia se evalúa desde la mirada de los directivos y no de los propios grupos; según la ficha de Haiku, un estudio posterior en el Journal of Business Ethics encontró que el poder pesa más que la legitimidad en la percepción directiva.",
+          "relacion_otras": "Extiende a Freeman al ofrecer un criterio de priorización y se conecta con la matriz poder-interés de Mendelow. Se relaciona con Frooman porque la saliencia ayuda a anticipar qué actores pueden ejercer estrategias de influencia sobre la institución.",
+          "referencia_apa": "Mitchell, R. K., Agle, B. R., & Wood, D. J. (1997). Toward a theory of stakeholder identification and salience: Defining the principle of who and what really counts. Academy of Management Review, 22(4), 853–886. https://doi.org/10.5465/amr.1997.9711022105",
+          "enlace": "https://journals.aom.org/doi/abs/10.5465/amr.1997.9711022105",
+          "verificada_en_web": true,
+          "fuente": "ambas",
+          "nota_curaduria": "Fusión de Haiku y Codex (Codex también la registró en U2_T1). Conflicto de DOI: Haiku citaba 10.2307/259247 (JSTOR) y Codex 10.5465/amr.1997.9711022105 (editorial, Academy of Management); se conserva el DOI de la editorial. De Haiku se añade la tipología latente, expectante y definitivo y el hallazgo posterior sobre el peso del poder."
+        },
+        {
+          "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+          "teoria": "Escaneo ambiental basado en grupos de interés y matriz poder-interés (Mendelow)",
+          "autores": "Aubrey L. Mendelow",
+          "anio_obra": 1981,
+          "contexto": "El modelo surgió cuando el análisis del entorno se concentraba en variables generales, como economía, tecnología o competencia, sin distinguir suficientemente a los actores que podían ejercer presión directa. Las organizaciones necesitaban decidir qué información observar y con qué intensidad. Mendelow relacionó el dinamismo ambiental con el poder relativo de los grupos de interés. El problema histórico era asignar atención analítica limitada en entornos complejos.",
+          "conceptos_clave": [
+            {
+              "termino": "Escaneo ambiental",
+              "explicacion": "Búsqueda sistemática de información relevante sobre condiciones externas que pueden afectar a la organización."
+            },
+            {
+              "termino": "Dinamismo del entorno",
+              "explicacion": "Velocidad e imprevisibilidad con que cambian las condiciones externas."
+            },
+            {
+              "termino": "Poder relativo",
+              "explicacion": "Capacidad comparada de un grupo de interés para influir sobre decisiones o resultados."
+            },
+            {
+              "termino": "Foco de observación",
+              "explicacion": "Selección de asuntos, actores y señales que requieren seguimiento administrativo."
+            },
+            {
+              "termino": "Contingencia",
+              "explicacion": "La forma de analizar el entorno debe ajustarse al nivel de dinamismo y poder existente."
+            },
+            {
+              "termino": "Poder",
+              "explicacion": "Capacidad del actor para influir en el resultado de la estrategia."
+            },
+            {
+              "termino": "Interés",
+              "explicacion": "Nivel en que el actor se ve afectado o se preocupa por la decisión."
+            },
+            {
+              "termino": "Gestionar de cerca",
+              "explicacion": "Cuadrante de alto poder y alto interés."
+            },
+            {
+              "termino": "Mantener satisfechos y mantener informados",
+              "explicacion": "Cuadrantes de alto poder y bajo interés, y de bajo poder y alto interés."
+            },
+            {
+              "termino": "Monitorear",
+              "explicacion": "Cuadrante de bajo poder y bajo interés, con seguimiento periódico."
+            }
+          ],
+          "desarrollo": "La premisa es que no todos los elementos del entorno merecen la misma atención. Cuando el entorno es dinámico y los grupos tienen poder elevado, se necesita un escaneo amplio, frecuente y participativo; en ambientes estables y con actores de bajo poder pueden bastar mecanismos rutinarios.\n\nEn su forma más difundida, la herramienta ubica a cada actor en un plano de dos ejes, poder e interés, y de esa posición deriva una forma de gestión: gestionar de cerca a quienes tienen alto poder y alto interés, mantener satisfechos a los de alto poder y bajo interés, mantener informados a los de bajo poder y alto interés, y monitorear al resto. El procedimiento es directo: listar los actores, calificar su poder y su interés, ubicarlos en el cuadrante y asignar la forma de gestión.\n\nSu aporte es vincular el diagnóstico del entorno con decisiones concretas sobre qué información recolectar, quién debe analizarla y con qué periodicidad actualizarla. Como las posiciones cambian durante un proyecto, el mapa debe revisarse con regularidad.",
+          "aplicacion_policia": "Para diagnosticar el aumento de violencia digital contra adolescentes, una unidad policial puede escanear cambios tecnológicos, denuncias, dinámicas escolares, plataformas utilizadas, familias, docentes, Fiscalía, operadores de internet y organizaciones de protección. Si el fenómeno cambia rápidamente y hay alta presión institucional, el equipo debe establecer monitoreo frecuente, intercambio de información y revisión periódica de riesgos. El resultado puede orientar un programa preventivo y no solo una respuesta reactiva. Para el plan de seguridad de un evento masivo en una ciudad colombiana, la Policía ubica a la alcaldía local y a los gremios de vendedores en alto poder y alto interés (gestionar de cerca), y a los vecinos en bajo poder y alto interés (mantener informados), y así distribuye el tiempo de coordinación.",
+          "criticas_limites": "La matriz poder-interés puede simplificar excesivamente fenómenos sociales complejos. El poder de los actores puede cambiar rápidamente y ser difícil de medir. Además, el enfoque puede privilegiar señales visibles y dejar fuera actores silenciosos o problemas emergentes. Tampoco incluye la actitud de los actores (apoyo u oposición).",
+          "relacion_otras": "Se articula con Mitchell, Agle y Wood al aportar una lógica de priorización contextual. También complementa el enfoque de Bryson, que traduce el diagnóstico de actores en técnicas de formulación e implementación estratégica.",
+          "referencia_apa": "Mendelow, A. L. (1981). Environmental scanning: The impact of the stakeholder concept. In Proceedings of the International Conference on Information Systems, 20. Association for Information Systems.",
+          "enlace": "https://aisel.aisnet.org/icis1981/20/",
+          "verificada_en_web": true,
+          "fuente": "ambas",
+          "nota_curaduria": "Fusión de Haiku y Codex. Conflicto de año: Haiku dudaba entre 1981 y 1991 y no tenía enlace; Codex aporta el registro de las actas de la conferencia ICIS de 1981 en AIS eLibrary, por lo que se adopta 1981. La ficha de Codex describe el artículo como relación entre dinamismo del entorno y poder de los actores; la matriz poder-interés de Haiku es la forma en que el modelo se difundió como herramienta."
+        },
+        {
+          "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+          "teoria": "Análisis estratégico de grupos de interés en la gestión pública",
+          "autores": "John M. Bryson",
+          "anio_obra": 2004,
+          "contexto": "El enfoque respondió a la dificultad de las organizaciones públicas para formular estrategias en escenarios donde no existe un único propietario ni una medida simple de éxito. Las agencias públicas deben atender mandatos legales, demandas ciudadanas, restricciones políticas y expectativas profesionales. Bryson integró técnicas de identificación de actores con la planificación estratégica pública. El problema histórico era convertir el análisis político y social en decisiones estratégicas implementables.",
+          "conceptos_clave": [
+            {
+              "termino": "Análisis de grupos de interés",
+              "explicacion": "Proceso de identificar actores, intereses, recursos, posiciones y relaciones relevantes para una estrategia."
+            },
+            {
+              "termino": "Mandato",
+              "explicacion": "Conjunto de obligaciones formales e informales que delimitan la actuación de una organización pública."
+            },
+            {
+              "termino": "Coalición de apoyo",
+              "explicacion": "Conjunto de actores que respalda una propuesta y contribuye a su adopción o ejecución."
+            },
+            {
+              "termino": "Racionalidad política",
+              "explicacion": "Consideración de legitimidad, poder, conflicto y apoyo en la toma de decisiones públicas."
+            },
+            {
+              "termino": "Valor público",
+              "explicacion": "Beneficio colectivo que una organización pública busca producir de forma legítima y sostenible."
+            }
+          ],
+          "desarrollo": "Bryson plantea que el análisis debe ayudar a identificar quiénes importan, qué desean, qué recursos controlan, qué obligaciones tienen y cómo pueden afectar la estrategia. Propone técnicas como listas de actores, matrices de poder e interés, análisis de apoyo y oposición, mapas de relaciones y análisis de problemas.\n\nEl modelo vincula diagnóstico, formulación, implementación, monitoreo y evaluación. Una estrategia es más viable cuando es técnicamente posible, políticamente aceptable y conectada con el valor público. En aprendizaje basado en problemas, permite pasar de un caso concreto a la identificación de actores, causas, conflictos, opciones y condiciones de implementación.",
+          "aplicacion_policia": "En un problema de violencia intrafamiliar recurrente, el análisis puede incluir víctimas, agresores, vecinos, comisarías de familia, Fiscalía, salud, educación, jueces, organizaciones sociales y patrullas. La Policía puede construir una coalición de apoyo para rutas de atención, intercambio de alertas y seguimiento de casos, delimitando claramente sus competencias. El diagnóstico ayuda a evitar que el plan se reduzca a aumentar patrullajes cuando el problema requiere coordinación interinstitucional.",
+          "criticas_limites": "El análisis de actores no garantiza por sí mismo acuerdos ni capacidad de ejecución. Puede convertirse en una actividad instrumental que busca neutralizar oposición en vez de promover participación genuina. También exige capacidades políticas y analíticas que no siempre están disponibles en las unidades operativas.",
+          "relacion_otras": "Se apoya en Freeman y Mendelow para identificar actores y priorizar información. Se conecta con Ansell y Gash cuando la implementación requiere colaboración sostenida entre entidades públicas y actores sociales.",
+          "referencia_apa": "Bryson, J. M. (2004). What to do when stakeholders matter: Stakeholder identification and analysis techniques. Public Management Review, 6(1), 21–53. https://doi.org/10.1080/14719030410001675722",
+          "enlace": "https://www.tandfonline.com/doi/full/10.1080/14719030410001675722",
+          "verificada_en_web": true,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. Enlace al artículo en Public Management Review (editorial). Es la única teoría del subtema formulada para la gestión pública."
+        }
+      ]
+    },
+    {
+      "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+      "descartadas": "Dependencia de recursos de Pfeffer y Salancik (Haiku): ya se trata en U2_T1, subtema 2, y su aplicación a la influencia de los grupos la recoge Frooman. Mapeo visual de influencia de Bourne y Walker (Codex): herramienta de dirección de proyectos que se solapa con Mendelow y Mitchell, con enlace a una copia no oficial. Escalera de participación de Arnstein (Codex): se trasladó al subtema 3 porque describe mecanismos de participación más que influencia.",
+      "teorias": [
+        {
+          "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+          "teoria": "Estrategias de influencia de los grupos de interés",
+          "autores": "Jeff Frooman",
+          "anio_obra": 1999,
+          "contexto": "La teoría surgió porque la literatura sobre grupos de interés identificaba relaciones e intereses, pero explicaba menos cómo los actores intentan modificar decisiones organizacionales. Las organizaciones dependen de recursos controlados por actores externos y, por tanto, son vulnerables a presiones. Frooman vinculó las estrategias de influencia con la dependencia de recursos. El problema histórico era explicar los mecanismos concretos mediante los cuales los grupos de interés obtienen respuesta institucional.",
+          "conceptos_clave": [
+            {
+              "termino": "Dependencia de recursos",
+              "explicacion": "La organización depende de recursos externos que pueden ser controlados, condicionados o retirados por otros actores."
+            },
+            {
+              "termino": "Influencia directa",
+              "explicacion": "Presión ejercida directamente sobre la organización para modificar una decisión o conducta."
+            },
+            {
+              "termino": "Influencia indirecta",
+              "explicacion": "Presión ejercida mediante otro actor que controla recursos o relaciones críticas para la organización."
+            },
+            {
+              "termino": "Retención de recursos",
+              "explicacion": "Estrategia mediante la cual un actor limita o suspende recursos para inducir cambios."
+            },
+            {
+              "termino": "Uso de recursos",
+              "explicacion": "Aplicación condicionada de recursos para premiar, negociar o sancionar comportamientos organizacionales."
+            }
+          ],
+          "desarrollo": "La premisa es que la capacidad de influencia depende de cómo se distribuyen los recursos y de quién controla los vínculos críticos. Un grupo de interés puede actuar directamente ante la institución o movilizar a otro actor con mayor acceso, autoridad o capacidad de presión. Las estrategias incluyen retener recursos, imponer condiciones, formar alianzas o utilizar canales regulatorios, políticos y reputacionales.\n\nEl modelo permite analizar responsabilidades y expectativas junto con los riesgos de ejecución. Para cada actor conviene preguntar qué recurso aporta, qué puede retirar, qué conducta espera y qué mecanismo de influencia posee. Así, el administrador puede diseñar respuestas de negociación, transparencia, coordinación o mitigación de dependencia.",
+          "aplicacion_policia": "En un plan de seguridad para un evento masivo, la Policía puede depender de la alcaldía para permisos y logística, de salud para atención de emergencias, de empresas privadas para infraestructura y de organizadores para información sobre asistentes. Cada actor puede condicionar la ejecución si no se cumplen sus expectativas. El comandante debe formalizar responsabilidades, anticipar dependencias críticas y establecer protocolos de escalamiento cuando un recurso no esté disponible.",
+          "criticas_limites": "El modelo puede reducir relaciones institucionales complejas a intercambios de recursos y presión. Su énfasis estratégico puede subestimar obligaciones legales, deberes éticos y cooperación basada en confianza. Además, no siempre permite distinguir con claridad entre influencia legítima y presión indebida.",
+          "relacion_otras": "Complementa la saliencia de Mitchell al explicar cómo el poder se convierte en influencia efectiva. Se relaciona con Rowley porque las estrategias de influencia pueden depender de redes y alianzas entre varios actores.",
+          "referencia_apa": "Frooman, J. (1999). Stakeholder influence strategies. Academy of Management Review, 24(2), 191–205. https://doi.org/10.5465/amr.1999.1893928",
+          "enlace": "https://doi.org/10.5465/amr.1999.1893928",
+          "verificada_en_web": false,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. El enlace original remitía a un artículo de 2023 que cita a Frooman, no a la obra; se reemplaza por el DOI que la misma ficha trae en la referencia y se marca verificada_en_web=false porque ese enlace no fue comprobado en la búsqueda."
+        },
+        {
+          "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+          "teoria": "Teoría de redes de influencia de los grupos de interés",
+          "autores": "Timothy J. Rowley",
+          "anio_obra": 1997,
+          "contexto": "La investigación previa tendía a estudiar relaciones bilaterales entre una organización y un actor individual. Ese enfoque era insuficiente cuando varios grupos ejercían demandas simultáneas y estaban conectados entre sí. Rowley aplicó el análisis de redes sociales al estudio de los grupos de interés. El problema histórico era explicar cómo las interdependencias externas condicionan la respuesta organizacional.",
+          "conceptos_clave": [
+            {
+              "termino": "Red de actores",
+              "explicacion": "Conjunto de actores conectados por relaciones de información, recursos, autoridad, cooperación o conflicto."
+            },
+            {
+              "termino": "Densidad",
+              "explicacion": "Grado en que los actores de una red están conectados entre sí."
+            },
+            {
+              "termino": "Centralidad",
+              "explicacion": "Posición de un actor según la cantidad o importancia de sus conexiones."
+            },
+            {
+              "termino": "Interdependencia",
+              "explicacion": "Situación en la que las decisiones y recursos de varios actores se afectan mutuamente."
+            },
+            {
+              "termino": "Respuesta organizacional",
+              "explicacion": "Patrón mediante el cual la organización atiende, negocia o resiste demandas simultáneas."
+            }
+          ],
+          "desarrollo": "Rowley sostiene que la respuesta institucional depende no solo de la relación con cada actor, sino también de la estructura completa de la red. Una red densa puede generar normas compartidas y presión colectiva; un actor central puede difundir información o coordinar apoyos; y una red fragmentada puede dificultar la construcción de acuerdos.\n\nLa aplicación práctica consiste en identificar nodos, vínculos, intermediarios, canales de información y posibles coaliciones. El análisis permite asignar responsabilidades considerando no solo la autoridad formal, sino también quién conecta comunidades, quién posee información crítica y quién puede facilitar la coordinación entre instituciones.",
+          "aplicacion_policia": "Para intervenir una problemática de microtráfico alrededor de colegios, la Policía debe mapear relaciones entre estudiantes, familias, docentes, orientadores, comerciantes, líderes barriales, autoridades locales, Fiscalía y organizaciones juveniles. Un líder comunitario puede no tener autoridad formal, pero sí ocupar una posición central para transmitir alertas y generar confianza. La estrategia debe aprovechar esos nodos sin exponerlos innecesariamente ni convertirlos en informantes informales sin protección.",
+          "criticas_limites": "El análisis de redes puede representar vínculos, pero no siempre explica la calidad, legitimidad o significado de esas relaciones. Las redes cambian con rapidez y su levantamiento puede requerir información sensible. Además, una posición central no implica necesariamente capacidad legítima para asumir responsabilidades institucionales.",
+          "relacion_otras": "Amplía la teoría de Freeman al pasar de relaciones individuales a estructuras de interdependencia. Complementa a Frooman porque permite identificar por qué una presión se vuelve colectiva o indirecta.",
+          "referencia_apa": "Rowley, T. J. (1997). Moving beyond dyadic ties: A network theory of stakeholder influences. Academy of Management Review, 22(4). https://doi.org/10.5465/amr.1997.9711022107",
+          "enlace": "https://journals.aom.org/doi/pdf/10.5465/amr.1997.9711022107",
+          "verificada_en_web": true,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. Enlace al PDF del artículo en el sitio de la editorial (Academy of Management). La referencia no trae páginas y no se añaden."
+        },
+        {
+          "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+          "teoria": "Modelo de cooperación y amenaza de stakeholders",
+          "autores": "Grant T. Savage, Timothy W. Nix, Carlton J. Whitehead y John D. Blair",
+          "anio_obra": "1991",
+          "contexto": "Los ejecutivos necesitaban evaluar no solo cuánto importa un grupo, sino si va a colaborar o a obstaculizar la estrategia, para decidir cómo responder.",
+          "conceptos_clave": [
+            {
+              "termino": "Potencial de cooperación",
+              "explicacion": "Probabilidad de que el stakeholder apoye la estrategia."
+            },
+            {
+              "termino": "Potencial de amenaza",
+              "explicacion": "Probabilidad de que el stakeholder obstaculice o perjudique la estrategia."
+            },
+            {
+              "termino": "Estrategia de involucramiento",
+              "explicacion": "Respuesta que busca convertir a un actor de amenaza en aliado."
+            },
+            {
+              "termino": "Estrategia de defensa",
+              "explicacion": "Respuesta de control cuando la amenaza es alta y la cooperación baja."
+            },
+            {
+              "termino": "Estrategia de colaboración",
+              "explicacion": "Alianza con actores de alta cooperación y baja amenaza."
+            }
+          ],
+          "desarrollo": "El modelo clasifica a los grupos de interés en un plano de dos dimensiones: su potencial de cooperación con la organización y su potencial de amenaza. La idea central es que la influencia de un actor se entiende mejor por su disposición a apoyar u obstaculizar que solo por su tamaño o su poder.\n\nCada cuadrante sugiere una estrategia genérica de gestión: involucrar a quienes pueden tanto cooperar como amenazar, colaborar con quienes tienen alto potencial de cooperación, y defenderse frente a quienes representan sobre todo una amenaza. El funcionamiento consiste en evaluar a cada actor en ambas dimensiones, ubicarlo en la matriz y asignarle la estrategia.\n\nAplicado a la ejecución de planes, el modelo ayuda a fijar con claridad qué responsabilidad y qué expectativa corresponde a cada grupo y a anticipar dónde puede surgir oposición, por lo que conviene revisarlo a medida que la estrategia avanza.",
+          "aplicacion_policia": "Frente a un proyecto de cámaras de videovigilancia, la Policía identifica a organizaciones de defensa de la privacidad como actores de alta amenaza y bajo apoyo, y a la junta de acción comunal como de alta cooperación. La estrategia es involucrar a las primeras mediante audiencias públicas y aliarse con la segunda para la ejecución.",
+          "criticas_limites": "La clasificación en dos dimensiones es simplificada y no mide la dinámica del poder ni la legitimidad. Además, depende del juicio del analista que la aplica.",
+          "relacion_otras": "Complementa la matriz de Mendelow y el modelo de Mitchell, Agle y Wood al centrarse en la respuesta estratégica frente a cada actor.",
+          "referencia_apa": "Savage, G. T., Nix, T. W., Whitehead, C. J., & Blair, J. D. (1991). Strategies for assessing and managing organizational stakeholders. Academy of Management Executive, 5(2), 61-75.",
+          "enlace": "",
+          "verificada_en_web": false,
+          "fuente": "haiku",
+          "nota_curaduria": "Solo Haiku, sin enlace: verificada_en_web=false. Se amplía el desarrollo solo con lo que ya dicen sus conceptos clave (estrategias de involucramiento, defensa y colaboración)."
+        },
+        {
+          "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+          "teoria": "Teoría de stakeholders: enfoques descriptivo, instrumental y normativo",
+          "autores": "Thomas Donaldson y Lee E. Preston",
+          "anio_obra": "1995",
+          "contexto": "La teoría de stakeholders se usaba con tres propósitos distintos sin diferenciarlos (describir, predecir resultados y justificar moralmente), lo que generaba confusión en la gestión. Donaldson y Preston separaron esas dimensiones.",
+          "conceptos_clave": [
+            {
+              "termino": "Enfoque descriptivo",
+              "explicacion": "Explica cómo son y cómo se comportan las organizaciones y sus grupos de interés."
+            },
+            {
+              "termino": "Enfoque instrumental",
+              "explicacion": "Relaciona la gestión de stakeholders con el logro de objetivos como la rentabilidad o la legitimidad."
+            },
+            {
+              "termino": "Enfoque normativo",
+              "explicacion": "Establece que todos los grupos con intereses legítimos merecen consideración por sí mismos."
+            },
+            {
+              "termino": "Intereses legítimos",
+              "explicacion": "Intereses que una organización debe considerar aunque el grupo no tenga poder económico."
+            },
+            {
+              "termino": "Coherencia de los tres enfoques",
+              "explicacion": "Idea de que los tres aspectos se apoyan mutuamente y el normativo es el fundamento."
+            }
+          ],
+          "desarrollo": "Los autores sostienen que la teoría de los grupos de interés se usaba con tres propósitos distintos sin diferenciarlos, y que cada uno requiere un tipo de evidencia propio. El enfoque descriptivo muestra cómo son de hecho las relaciones de la organización con sus grupos; el instrumental muestra qué resultados produce atenderlos, y el normativo justifica los deberes morales hacia ellos.\n\nArgumentan que los tres enfoques son compatibles y que el normativo es el fundamento: los grupos tienen intereses legítimos que valen por sí mismos, no solo como medio para obtener resultados. Por eso la organización tiene responsabilidades hacia quienes resultan afectados, aunque no tengan poder para presionarla.\n\nEn la práctica, el enfoque permite identificar a los actores afectados, reconocer las expectativas que tienen sobre la organización y definir qué responsabilidades asume la institución hacia cada grupo al ejecutar sus planes.",
+          "aplicacion_policia": "Una comandancia puede usar el enfoque instrumental para mostrar que la confianza ciudadana facilita la denuncia, y el normativo para exigir trato respetuoso a todas las comunidades en cualquier operativo. El descriptivo ayuda a reconocer quién resulta realmente afectado por los servicios de seguridad.",
+          "criticas_limites": "El enfoque normativo es debatido por quienes defienden la maximización de valor para los accionistas, y el instrumental puede reducir la ética a un medio para lograr resultados.",
+          "relacion_otras": "Justifica por qué Freeman (1984) y Mitchell, Agle y Wood (1997) incluyen intereses no económicos al identificar actores.",
+          "referencia_apa": "Donaldson, T., & Preston, L. E. (1995). The stakeholder theory of the corporation: Concepts, evidence, and implications. Academy of Management Review, 20(1), 65-91.",
+          "enlace": "https://scilit.net/publications/96e233fcf4bdbb6779bef9b42aad7f2a",
+          "verificada_en_web": false,
+          "fuente": "haiku",
+          "nota_curaduria": "Solo Haiku. El enlace es un índice bibliográfico (Scilit), no la obra, por lo que verificada_en_web=false. Se amplía el desarrollo con lo que la ficha ya dice sobre los intereses legítimos y la coherencia de los tres enfoques."
+        }
+      ]
+    },
+    {
+      "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+      "descartadas": "Diferenciación e integración de Lawrence y Lorsch (Haiku): ya se trata en U2_T1, subtema 2. Freeman y otros, 2010 (Haiku): es una síntesis del estado del arte que se solapa con Freeman (1984) y, según su propia ficha, carece de mecanismos operativos de coordinación. Interdependencia de Thompson (Haiku): sin enlace y cubierta por los mecanismos de coordinación de Mintzberg. Procesamiento de información de Galbraith (Codex): se centra en el diseño interno y se solapa con Mintzberg. Construcción de sentido de Weick (Codex): explica la interpretación y el aprendizaje después de la acción más que la comunicación y coordinación con los grupos de interés.",
+      "teorias": [
+        {
+          "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+          "teoria": "Gobernanza colaborativa",
+          "autores": "Chris Ansell y Alison Gash",
+          "anio_obra": 2008,
+          "contexto": "La gobernanza colaborativa surgió como respuesta a los límites de modelos exclusivamente jerárquicos o adversariales para resolver problemas públicos complejos. Muchos asuntos requerían cooperación entre agencias, empresas, organizaciones sociales y comunidades. Ansell y Gash analizaron 137 casos para explicar las condiciones que favorecen la colaboración. El problema histórico era cómo coordinar decisiones y ejecución cuando ningún actor controla por sí solo los recursos necesarios.",
+          "conceptos_clave": [
+            {
+              "termino": "Foro colaborativo",
+              "explicacion": "Espacio institucionalizado donde actores públicos y privados participan directamente en decisiones orientadas al consenso."
+            },
+            {
+              "termino": "Diálogo cara a cara",
+              "explicacion": "Interacción directa que permite aclarar intereses, construir comprensión y reducir malentendidos."
+            },
+            {
+              "termino": "Confianza",
+              "explicacion": "Expectativa de que los actores actuarán de manera previsible, honesta y cooperativa."
+            },
+            {
+              "termino": "Compromiso con el proceso",
+              "explicacion": "Disposición de los participantes a sostener la colaboración y asumir responsabilidades."
+            },
+            {
+              "termino": "Resultados intermedios",
+              "explicacion": "Logros tempranos que demuestran utilidad y fortalecen la continuidad de la colaboración."
+            }
+          ],
+          "desarrollo": "El modelo explica la colaboración mediante condiciones iniciales, diseño institucional, liderazgo facilitador y proceso colaborativo. La historia previa de conflicto o cooperación, los incentivos para participar y los desequilibrios de poder afectan las posibilidades de éxito. El diálogo, la construcción de confianza, el compromiso y la comprensión compartida son procesos acumulativos.\n\nLa coordinación no consiste únicamente en convocar reuniones. Requiere reglas de participación, transparencia, información común, liderazgo imparcial, acuerdos verificables y mecanismos para revisar resultados. Los logros intermedios son importantes porque permiten demostrar que la cooperación produce beneficios concretos y no solo declaraciones.",
+          "aplicacion_policia": "Para implementar una estrategia contra la violencia en entornos escolares, la Policía puede establecer una mesa colaborativa con rectores, familias, estudiantes, alcaldía, salud, comisarías de familia y organizaciones juveniles. La mesa debe definir reglas de participación, responsabilidades, indicadores y reuniones de seguimiento. La Policía conserva sus competencias operativas, pero coordina prevención, atención, remisión y evaluación con los demás actores.",
+          "criticas_limites": "La colaboración puede ser lenta y costosa, especialmente cuando existen urgencias operativas. Los desequilibrios de poder pueden hacer que el consenso sea aparente o que algunos actores participen solo formalmente. El modelo también depende de liderazgo, confianza y recursos que no siempre están disponibles.",
+          "relacion_otras": "Se conecta con Arnstein al exigir participación con influencia real y no solo información. Complementa a Mintzberg y Galbraith al aportar una perspectiva interorganizacional para coordinar tareas e información.",
+          "referencia_apa": "Ansell, C., & Gash, A. (2008). Collaborative governance in theory and practice. Journal of Public Administration Research and Theory, 18(4), 543–571. https://doi.org/10.1093/jopart/mum032",
+          "enlace": "https://academic.oup.com/jpart/article-abstract/18/4/543/1090370",
+          "verificada_en_web": true,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. Enlace al resumen del artículo en la revista (Oxford Academic); la referencia incluye el DOI."
+        },
+        {
+          "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+          "teoria": "Teoría de la excelencia en relaciones públicas y comunicación gerencial",
+          "autores": "James E. Grunig (ed.), con David M. Dozier y colaboradores",
+          "anio_obra": "1992",
+          "contexto": "Muchas organizaciones comunicaban de forma unidireccional (propaganda o publicidad) y no escuchaban a sus públicos, lo que generaba conflictos. El proyecto de excelencia buscó identificar qué prácticas de comunicación contribuyen al éxito organizacional.",
+          "conceptos_clave": [
+            {
+              "termino": "Modelo simétrico bidireccional",
+              "explicacion": "Comunicación de diálogo en la que la organización también cambia por lo que escucha de sus públicos."
+            },
+            {
+              "termino": "Modelo de información pública",
+              "explicacion": "Difusión unidireccional de información veraz sobre la organización."
+            },
+            {
+              "termino": "Públicos estratégicos",
+              "explicacion": "Grupos cuyas decisiones o acciones afectan la capacidad de la organización para cumplir sus objetivos."
+            },
+            {
+              "termino": "Relaciones de largo plazo",
+              "explicacion": "Vínculos sostenidos que generan confianza y reducen conflictos."
+            },
+            {
+              "termino": "Comunicación como función gerencial",
+              "explicacion": "Idea de que la comunicación debe participar en la toma de decisiones estratégicas."
+            }
+          ],
+          "desarrollo": "La teoría sostiene que la comunicación con los públicos es una función de gestión y no solo de difusión: contribuye al éxito de la organización cuando construye relaciones de largo plazo con sus públicos estratégicos. Distingue cuatro modelos de comunicación, desde la propaganda y la información pública, que van en una sola dirección, hasta el simétrico bidireccional, que busca el entendimiento mutuo.\n\nSegún la teoría, el modelo simétrico bidireccional produce mejores resultados de relación y de desempeño, porque la organización no solo informa sino que escucha y está dispuesta a ajustar sus decisiones. Un boletín que solo informa logros corresponde al modelo de información pública; una mesa de diálogo con capacidad de modificar el plan corresponde al simétrico.\n\nEn la práctica, la organización identifica sus públicos estratégicos, establece canales de diálogo y retroalimentación y ajusta sus planes según lo que escucha. Así la comunicación apoya la implementación y el seguimiento de las estrategias.",
+          "aplicacion_policia": "Una estación de Policía que convoca a comerciantes y líderes barriales a mesas de diálogo periódicas, con canales para responder inquietudes y ajustes a sus planes de vigilancia, aplica el modelo simétrico bidireccional. Un boletín que solo informa logros corresponde al modelo de información pública.",
+          "criticas_limites": "Se critica su orientación empresarial y su idealización de la simetría, que no siempre es posible en relaciones de autoridad como la policial. Además, el modelo tiene un fuerte componente normativo.",
+          "relacion_otras": "Se complementa con la coordinación de Lawrence y Lorsch (1967) y con el enfoque de diálogo de Freeman et al. (2010).",
+          "referencia_apa": "Grunig, J. E. (Ed.). (1992). Excellence in public relations and communication management. Lawrence Erlbaum Associates.",
+          "enlace": "https://www.routledge.com/Excellence-in-Public-Relations-and-Communication-Management/Grunig/p/book/9780805802276",
+          "verificada_en_web": true,
+          "fuente": "haiku",
+          "nota_curaduria": "Solo Haiku. Enlace a la página del libro en la editorial (Routledge). Se amplía el desarrollo con lo que la ficha ya dice sobre los modelos de comunicación y los públicos estratégicos."
+        },
+        {
+          "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+          "teoria": "Escalera de participación ciudadana",
+          "autores": "Sherry R. Arnstein",
+          "anio_obra": 1969,
+          "contexto": "El modelo surgió en medio de conflictos urbanos y programas públicos estadounidenses que proclamaban participación ciudadana, pero con frecuencia mantenían las decisiones en manos de autoridades y expertos. Arnstein observó una brecha entre informar a la ciudadanía y transferirle capacidad real de decisión. Propuso una tipología crítica de niveles de participación. El problema histórico era distinguir participación simbólica de influencia efectiva sobre planes y programas.",
+          "conceptos_clave": [
+            {
+              "termino": "No participación",
+              "explicacion": "Prácticas como manipulación o terapia que aparentan involucrar a la ciudadanía, pero no le otorgan poder real."
+            },
+            {
+              "termino": "Tokenismo",
+              "explicacion": "Información, consulta o apaciguamiento sin garantía de que las opiniones modifiquen decisiones."
+            },
+            {
+              "termino": "Asociación",
+              "explicacion": "Distribución negociada del poder entre autoridades y ciudadanos para decidir o ejecutar."
+            },
+            {
+              "termino": "Poder delegado",
+              "explicacion": "Transferencia de capacidad decisoria a los ciudadanos sobre determinados asuntos."
+            },
+            {
+              "termino": "Control ciudadano",
+              "explicacion": "Nivel en que la comunidad tiene control sustancial sobre decisiones y recursos del programa."
+            }
+          ],
+          "desarrollo": "La escalera ordena ocho niveles de participación desde manipulación y terapia hasta control ciudadano. Su premisa es que la participación debe evaluarse por la distribución real del poder, no por la existencia de reuniones o canales de información. El modelo ayuda a reconocer qué responsabilidades se mantienen en la institución y cuáles se comparten o delegan.\n\nEn la ejecución de estrategias, la escalera permite definir expectativas realistas: informar no equivale a consultar, consultar no equivale a decidir y colaborar exige acuerdos sobre poder, responsabilidades y rendición de cuentas. Aplicada con cuidado, orienta el diseño de mesas, presupuestos participativos, consultas comunitarias y mecanismos de seguimiento.",
+          "aplicacion_policia": "En un plan de seguridad para un barrio, la Policía puede comenzar informando riesgos y medidas, pero avanzar hacia consultas estructuradas con residentes, comerciantes y jóvenes. En asuntos compatibles con la ley y la doctrina institucional, puede establecer una asociación con la comunidad para definir puntos críticos, horarios preventivos y mecanismos de evaluación. La autoridad policial no se delega, pero sí pueden compartirse diagnóstico, seguimiento y control social de compromisos.",
+          "criticas_limites": "Arnstein presenta una jerarquía normativa que puede sugerir que siempre es mejor subir hacia el control ciudadano. En instituciones policiales existen límites legales, de seguridad y de reserva que hacen imposible delegar ciertas decisiones. También puede subestimar conflictos internos dentro de las comunidades y la dificultad de identificar quién representa legítimamente a un grupo.",
+          "relacion_otras": "Complementa a Bryson al distinguir la participación meramente consultiva de la influencia efectiva. Se articula con Ansell y Gash porque la colaboración requiere diseño institucional, diálogo y reglas claras de decisión.",
+          "referencia_apa": "Arnstein, S. R. (1969). A ladder of citizen participation. Journal of the American Institute of Planners, 35(4), 216–224. https://doi.org/10.1080/01944366908977225",
+          "enlace": "https://www.tandfonline.com/doi/10.1080/01944366908977225",
+          "verificada_en_web": true,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. Trasladada desde el subtema 2: describe niveles y mecanismos de participación (informar, consultar, asociarse), que es lo que pide este subtema. Enlace al DOI del artículo en la revista."
+        },
+        {
+          "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+          "teoria": "Teoría de la estructura organizacional y mecanismos de coordinación",
+          "autores": "Henry Mintzberg",
+          "anio_obra": 1979,
+          "contexto": "Mintzberg desarrolló su síntesis frente a la fragmentación de investigaciones sobre estructura, división del trabajo y coordinación. Las organizaciones modernas combinaban especialización, jerarquía, profesionalización y ambientes cambiantes. El problema histórico era explicar cómo se integran tareas diferenciadas para producir servicios y resultados. Su obra organizó mecanismos de coordinación y configuraciones estructurales.",
+          "conceptos_clave": [
+            {
+              "termino": "Ajuste mutuo",
+              "explicacion": "Coordinación mediante comunicación informal entre quienes realizan tareas interdependientes."
+            },
+            {
+              "termino": "Supervisión directa",
+              "explicacion": "Una persona coordina dando instrucciones y controlando el trabajo de otras."
+            },
+            {
+              "termino": "Estandarización de procesos",
+              "explicacion": "Coordinación mediante procedimientos y formas de trabajo previamente especificadas."
+            },
+            {
+              "termino": "Estandarización de resultados",
+              "explicacion": "Coordinación mediante objetivos o productos esperados, dejando flexibilidad sobre cómo lograrlos."
+            },
+            {
+              "termino": "Dispositivos de enlace",
+              "explicacion": "Equipos, comités, coordinadores y estructuras laterales que conectan unidades."
+            }
+          ],
+          "desarrollo": "La teoría sostiene que la división del trabajo crea una necesidad equivalente de coordinación. Las organizaciones pueden coordinar mediante ajuste mutuo, supervisión directa o estandarización de procesos, resultados y habilidades. La elección depende del tamaño, complejidad, ambiente, tecnología y nivel de profesionalización.\n\nPara implementar una estrategia, el administrador debe definir qué tareas requieren protocolo, cuáles necesitan supervisión, cuáles deben medirse por resultados y dónde se necesitan equipos o enlaces. En el seguimiento, los indicadores de desempeño, las reuniones de revisión y la comunicación horizontal complementan la cadena jerárquica.",
+          "aplicacion_policia": "En un plan de reacción ante violencia en una zona crítica, la Policía puede usar estandarización de procesos para patrullaje y atención inicial, supervisión directa para operaciones excepcionales, estandarización de resultados para metas de reducción de incidentes y ajuste mutuo entre inteligencia, vigilancia, prevención y policía judicial. Un oficial de enlace puede coordinar con alcaldía, Fiscalía y comunidad. Así se evita que la jerarquía sustituya la comunicación necesaria entre unidades especializadas.",
+          "criticas_limites": "Las configuraciones estructurales pueden simplificar organizaciones híbridas y altamente cambiantes. La estandarización puede generar rigidez o desplazamiento de objetivos cuando se aplica sin criterio. Además, los mecanismos informales de coordinación son difíciles de controlar y evaluar.",
+          "relacion_otras": "Se articula con Galbraith porque los mecanismos de coordinación aumentan la capacidad de procesar información. También complementa a Ansell y Gash al trasladar la coordinación desde la colaboración interorganizacional hacia el diseño interno de responsabilidades y enlaces. Retoma la lógica de Thompson (1967), que asocia cada tipo de interdependencia (agrupada, secuencial, recíproca) a un mecanismo de coordinación.",
+          "referencia_apa": "Mintzberg, H. (1979). The structuring of organizations: A synthesis of the research. Prentice-Hall.",
+          "enlace": "https://books.google.com.mt/books?id=cmVPAAAAMAAJ",
+          "verificada_en_web": true,
+          "fuente": "codex",
+          "nota_curaduria": "Solo Codex. Haiku propuso la interdependencia de Thompson con una idea cercana (reglas, planes y ajuste mutuo), pero sin enlace; se conserva Mintzberg. Enlace a la ficha de Google Books de la obra."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,466 @@
+[
+  {
+    "subtema": "1. Concepto, finalidad y características de la administración pública",
+    "teoria": "Enfoque clásico de la dicotomía política-administración",
+    "autores": "Woodrow Wilson",
+    "anio_obra": 1887,
+    "contexto": "Surgió en Estados Unidos durante la expansión del gobierno moderno y la preocupación por el clientelismo político. Wilson respondía a la necesidad de profesionalizar el servicio civil y superar el sistema de patronazgo. El problema central era cómo lograr una administración competente, estable y eficiente sin confundirla con la lucha partidista.",
+    "conceptos_clave": [
+      {
+        "termino": "Administración como campo especializado",
+        "explicacion": "La administración pública debe estudiarse sistemáticamente como una actividad específica del gobierno."
+      },
+      {
+        "termino": "Eficiencia administrativa",
+        "explicacion": "La acción gubernamental debe alcanzar sus fines con el menor costo posible de dinero, energía y tiempo."
+      },
+      {
+        "termino": "Profesionalización",
+        "explicacion": "Los funcionarios requieren conocimientos, capacitación y métodos propios para desempeñar sus responsabilidades."
+      },
+      {
+        "termino": "Separación analítica entre política y administración",
+        "explicacion": "La política define orientaciones generales, mientras la administración organiza y ejecuta su realización."
+      },
+      {
+        "termino": "Responsabilidad pública",
+        "explicacion": "La administración debe estar subordinada a las autoridades legítimas y orientada al interés general."
+      }
+    ],
+    "desarrollo": "Wilson sostiene que estudiar administración implica responder dos preguntas: qué puede hacer legítimamente el gobierno y cómo puede hacerlo con máxima eficiencia. La administración aparece como el instrumento operativo mediante el cual las decisiones públicas se convierten en programas, procedimientos y servicios.\n\nEl enfoque promueve estructuras profesionales, procedimientos uniformes, especialización funcional y control de la ejecución. Aunque su separación entre política y administración es principalmente analítica, permite diferenciar responsabilidades: las autoridades fijan objetivos públicos y los administradores coordinan recursos, personas y procesos para cumplirlos.\n\nLa teoría es especialmente útil para comprender la administración pública como actividad orientada al interés general, pero no debe interpretarse como una separación absoluta, porque las decisiones administrativas también involucran valores, prioridades y efectos políticos.",
+    "aplicacion_policia": "En una estación de Policía, el comandante recibe una política institucional de prevención del hurto y debe convertirla en planes de vigilancia, asignación de patrullas, horarios, procedimientos de atención y reportes de resultados. La dirección política e institucional define prioridades de seguridad, mientras la administración policial organiza recursos humanos, logísticos y tecnológicos para ejecutarlas, con controles de legalidad y rendición de cuentas ante la ciudadanía.",
+    "criticas_limites": "La dicotomía política-administración ha sido criticada porque los funcionarios influyen en la definición de políticas al interpretar normas y decidir prioridades. También subestima conflictos de valores, desigualdades de poder y discrecionalidad presentes en toda acción pública.",
+    "relacion_otras": "Prepara el terreno para la burocracia racional-legal de Weber, pero es cuestionado por Waldo, quien subraya que la administración pública contiene elecciones políticas y valores democráticos.",
+    "referencia_apa": "Wilson, W. (1887). The study of administration. Political Science Quarterly, 2(2), 197–222.",
+    "enlace": "https://www.jstor.org/stable/2139277",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Concepto, finalidad y características de la administración pública",
+    "teoria": "Modelo burocrático racional-legal",
+    "autores": "Max Weber",
+    "anio_obra": 1922,
+    "contexto": "Weber analizó la transición desde formas patrimoniales y personalistas de dominación hacia organizaciones estatales modernas. El problema histórico era cómo administrar territorios, poblaciones y recursos cada vez más complejos de manera previsible. Su modelo buscó explicar la autoridad basada en normas impersonales, cargos definidos y competencia técnica.",
+    "conceptos_clave": [
+      {
+        "termino": "Autoridad racional-legal",
+        "explicacion": "La obediencia se dirige a normas y cargos legítimos, no a la persona del gobernante."
+      },
+      {
+        "termino": "Jerarquía",
+        "explicacion": "Los cargos se organizan en niveles de autoridad y supervisión claramente establecidos."
+      },
+      {
+        "termino": "Competencia técnica",
+        "explicacion": "El acceso y desempeño en los cargos dependen de conocimientos, formación y reglas formales."
+      },
+      {
+        "termino": "Impersonalidad",
+        "explicacion": "Las decisiones deben aplicarse de manera general, evitando favoritismos personales."
+      },
+      {
+        "termino": "Continuidad del cargo",
+        "explicacion": "La organización permanece aunque cambien las personas que ocupan sus posiciones."
+      },
+      {
+        "termino": "Expediente y formalización",
+        "explicacion": "Las actuaciones se documentan y se apoyan en reglas, registros y procedimientos."
+      }
+    ],
+    "desarrollo": "Para Weber, la burocracia racional-legal es una forma de organización basada en normas generales, división del trabajo, jerarquía, especialización y carrera administrativa. Su finalidad es producir decisiones previsibles, coordinadas y técnicamente justificables.\n\nLa administración funciona mediante cargos con competencias delimitadas. Las órdenes, decisiones y responsabilidades se vinculan al puesto, no a la voluntad personal del funcionario. Esto permite continuidad institucional, trazabilidad documental y control de la actuación pública.\n\nEl modelo no afirma que toda burocracia funcione perfectamente; es un tipo ideal para comparar organizaciones reales. Su principal aporte es explicar por qué la administración pública necesita reglas, autoridad formal, registros y funcionarios profesionalizados.",
+    "aplicacion_policia": "La Policía Nacional puede analizarse burocráticamente mediante su estructura jerárquica, manuales de funciones, reglamentos, protocolos operativos, carrera institucional, sistemas de información y canales formales de supervisión. Por ejemplo, una actuación de captura debe ser ejecutada por funcionarios competentes, siguiendo procedimientos legales y dejando registros que permitan revisión disciplinaria, judicial y administrativa.",
+    "criticas_limites": "La burocracia puede producir rigidez, exceso de trámites, lentitud y desplazamiento de los fines por el cumplimiento mecánico de reglas. También puede reducir la sensibilidad frente a contextos territoriales diversos y generar una falsa apariencia de neutralidad.",
+    "relacion_otras": "Complementa a Wilson al explicar la estructura organizativa necesaria para administrar. Contrasta con Lipsky, quien muestra que los funcionarios de primera línea deben ejercer discrecionalidad frente a reglas generales y situaciones concretas.",
+    "referencia_apa": "Weber, M. (1978). Economy and society: An outline of interpretive sociology (G. Roth & C. Wittich, Eds.). University of California Press. (Trabajo original publicado en 1922).",
+    "enlace": "https://sourcelibrary.org/book/wirtschaft-und-gesellschaft-weber/chapter/69-chapter-vi-bureaucracy",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Concepto, finalidad y características de la administración pública",
+    "teoria": "Teoría política del Estado administrativo",
+    "autores": "Dwight Waldo",
+    "anio_obra": 1948,
+    "contexto": "Waldo escribió después de la expansión del Estado administrativo estadounidense durante el New Deal y la Segunda Guerra Mundial. En ese periodo se discutía si la administración podía ser una ciencia neutral basada únicamente en eficiencia. Su obra respondió mostrando que la administración pública está vinculada con democracia, autoridad, valores y teoría política.",
+    "conceptos_clave": [
+      {
+        "termino": "Estado administrativo",
+        "explicacion": "El gobierno moderno depende de organizaciones administrativas permanentes para realizar sus funciones."
+      },
+      {
+        "termino": "Valores administrativos",
+        "explicacion": "La administración debe equilibrar eficiencia con legalidad, equidad, responsabilidad y democracia."
+      },
+      {
+        "termino": "Neutralidad cuestionada",
+        "explicacion": "Las decisiones administrativas nunca son completamente técnicas porque distribuyen beneficios, cargas y oportunidades."
+      },
+      {
+        "termino": "Democracia administrativa",
+        "explicacion": "La administración debe responder a principios democráticos y no solo a criterios de productividad."
+      },
+      {
+        "termino": "Teoría y práctica",
+        "explicacion": "La administración pública exige analizar tanto métodos organizativos como fundamentos políticos y normativos."
+      }
+    ],
+    "desarrollo": "Waldo sostiene que la administración pública no puede reducirse a una técnica para maximizar eficiencia. Las organizaciones administrativas ejercen autoridad, interpretan normas, asignan recursos y afectan derechos, por lo que sus decisiones tienen una dimensión política y ética.\n\nEl Estado administrativo necesita capacidades técnicas, pero también controles democráticos, responsabilidad pública y orientación hacia fines colectivos. La eficiencia es importante, aunque no determina por sí sola qué objetivos son legítimos ni cómo deben distribuirse los resultados.\n\nEste enfoque permite comprender la administración como una práctica institucional situada entre derecho, política, organización y ciudadanía. También exige analizar quién define los fines, quién controla a los administradores y cómo se protegen los derechos de las personas afectadas.",
+    "aplicacion_policia": "En el servicio de Policía, reducir el tiempo de respuesta es un objetivo administrativo relevante, pero no suficiente. Una operación también debe respetar derechos humanos, legalidad, igualdad, proporcionalidad, transparencia y confianza ciudadana. Por ejemplo, la asignación de patrullas a una zona con alta conflictividad debe combinar datos operativos con criterios de no discriminación, diálogo comunitario y control institucional.",
+    "criticas_limites": "El enfoque puede ser menos operativo para diseñar procedimientos concretos y ofrece criterios normativos difíciles de traducir en indicadores. Además, su énfasis en valores puede generar conflictos entre eficiencia, seguridad, equidad y participación sin proporcionar siempre una regla única para resolverlos.",
+    "relacion_otras": "Critica la pretensión de neutralidad presente en las versiones más estrictas de Wilson y Weber. Se aproxima a Moore al considerar que la administración debe justificar públicamente sus fines y resultados.",
+    "referencia_apa": "Waldo, D. (1948). The administrative state: A study of the political theory of American public administration. Ronald Press Company.",
+    "enlace": "https://books.google.com/books/about/The_Administrative_State.html?id=ckAVAAAAIAAJ",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Concepto, finalidad y características de la administración pública",
+    "teoria": "Nueva gestión pública",
+    "autores": "Christopher Hood",
+    "anio_obra": 1991,
+    "contexto": "La nueva gestión pública surgió en las décadas de 1980 y 1990 frente a críticas sobre burocracias costosas, lentas y poco orientadas a resultados. Las reformas buscaban introducir prácticas de gestión empresarial, medición del desempeño y mayor control de productos. Hood sistematizó doctrinas que ya se aplicaban en varios gobiernos, especialmente anglosajones.",
+    "conceptos_clave": [
+      {
+        "termino": "Gestión por resultados",
+        "explicacion": "La administración debe valorar productos, efectos y desempeño, no solo cumplimiento de procedimientos."
+      },
+      {
+        "termino": "Desagregación organizativa",
+        "explicacion": "Las grandes estructuras se dividen en unidades con responsabilidades y resultados definidos."
+      },
+      {
+        "termino": "Competencia",
+        "explicacion": "Se promueven mecanismos competitivos o comparativos para mejorar eficiencia y calidad."
+      },
+      {
+        "termino": "Disciplina en el uso de recursos",
+        "explicacion": "Se enfatiza el control de costos, presupuestos y productividad."
+      },
+      {
+        "termino": "Gestión profesional",
+        "explicacion": "Los directivos reciben mayor responsabilidad para administrar recursos y alcanzar objetivos."
+      },
+      {
+        "termino": "Indicadores de desempeño",
+        "explicacion": "Se utilizan métricas para comparar resultados, controlar avances y orientar decisiones."
+      }
+    ],
+    "desarrollo": "Hood identifica un conjunto de doctrinas que desplazan el énfasis desde la administración de insumos y reglas hacia la gestión de resultados. La organización pública se concibe como responsable de metas verificables, con directivos que deben responder por desempeño, costos y calidad.\n\nEl enfoque promueve presupuestos orientados a resultados, indicadores, auditorías de desempeño, unidades operativas con responsabilidades claras y evaluación comparativa. En el servicio público, estas herramientas pueden hacer visibles problemas de cobertura, tiempos de atención, productividad y calidad.\n\nSu aplicación debe adaptarse al carácter público de la administración. Los resultados no pueden medirse únicamente por volumen o costo, porque también importan legalidad, equidad, legitimidad, seguridad y confianza ciudadana.",
+    "aplicacion_policia": "Una unidad policial podría establecer indicadores de tiempo de respuesta, atención efectiva de llamadas, reducción de reincidencia en puntos críticos, calidad del registro de casos, satisfacción ciudadana y cumplimiento de protocolos. El comandante usaría estos datos para reasignar personal, ajustar patrullajes y rendir cuentas, evitando convertir la medición en una presión para aumentar capturas sin considerar la legalidad o el impacto real en la seguridad.",
+    "criticas_limites": "La nueva gestión pública puede privilegiar eficiencia y productividad sobre equidad, derechos y deliberación democrática. También puede generar indicadores manipulables, fragmentación institucional y competencia artificial en servicios donde la cooperación es indispensable.",
+    "relacion_otras": "Complementa la burocracia con herramientas de medición y gestión del desempeño, pero entra en tensión con Waldo y Denhardt cuando trata a los ciudadanos principalmente como usuarios o clientes.",
+    "referencia_apa": "Hood, C. (1991). A public management for all seasons? Public Administration, 69(1), 3–19.",
+    "enlace": "https://onlinelibrary.wiley.com/doi/epdf/10.1111/j.1467-9299.1991.tb00779.x",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Relación entre función administrativa, servicio público y valor para la ciudadanía",
+    "teoria": "Creación de valor público",
+    "autores": "Mark H. Moore",
+    "anio_obra": 1995,
+    "contexto": "Moore desarrolló su propuesta frente a la dificultad de aplicar criterios empresariales de valor y rentabilidad a las organizaciones públicas. El problema era definir qué significa gestionar bien cuando no existe un precio de mercado que indique el valor de un servicio. Su enfoque buscó orientar a los directivos públicos en contextos de autorización política, necesidades ciudadanas y restricciones institucionales.",
+    "conceptos_clave": [
+      {
+        "termino": "Valor público",
+        "explicacion": "Es el valor que una sociedad reconoce en resultados, servicios, derechos, seguridad, confianza y bienes colectivos."
+      },
+      {
+        "termino": "Triángulo estratégico",
+        "explicacion": "La gestión debe articular valor sustantivo, legitimidad y apoyo, y capacidad operativa."
+      },
+      {
+        "termino": "Autorización",
+        "explicacion": "Los objetivos públicos requieren respaldo legal, político, institucional y ciudadano."
+      },
+      {
+        "termino": "Capacidad operativa",
+        "explicacion": "La organización debe disponer de recursos, competencias, procesos y alianzas para producir resultados."
+      },
+      {
+        "termino": "Gestor público",
+        "explicacion": "El directivo interpreta necesidades, moviliza recursos y conecta decisiones políticas con resultados públicos."
+      }
+    ],
+    "desarrollo": "Moore propone que la administración pública debe preguntarse qué resultados valiosos puede producir para la sociedad, no simplemente qué actividades puede ejecutar. La creación de valor exige conectar objetivos sustantivos con legitimidad y capacidad real de implementación.\n\nEl triángulo estratégico funciona cuando una iniciativa es valiosa para la ciudadanía, cuenta con autorización política y jurídica, y puede ser realizada por la organización con sus recursos y alianzas. Si falta cualquiera de los tres vértices, el programa puede fracasar: puede ser legítimo pero inviable, viable pero socialmente irrelevante, o popular pero ilegal.\n\nLa teoría transforma la función administrativa en una tarea de interpretación, coordinación y aprendizaje. El administrador debe combinar datos, participación, juicio profesional, responsabilidad y evaluación de resultados.",
+    "aplicacion_policia": "Para diseñar un plan de seguridad en un municipio colombiano, el comandante debe identificar qué valor esperan los habitantes —por ejemplo, protección frente al hurto y atención respetuosa—, verificar la autorización normativa y política del plan, y evaluar si cuenta con patrullas, personal, tecnología, coordinación con alcaldía y Fiscalía. El éxito no sería únicamente aumentar operativos, sino mejorar seguridad, confianza, acceso y legitimidad.",
+    "criticas_limites": "El concepto de valor público puede ser ambiguo cuando distintos grupos ciudadanos tienen intereses incompatibles. También puede otorgar demasiado margen de interpretación a los directivos y depender de contextos políticos donde la participación o la autorización no sean equilibradas.",
+    "relacion_otras": "Se diferencia de la nueva gestión pública porque no reduce el valor a eficiencia o productividad. Se relaciona con Denhardt y Ostrom al considerar ciudadanía, colaboración y legitimidad en la producción de servicios.",
+    "referencia_apa": "Moore, M. H. (1995). Creating public value: Strategic management in government. Harvard University Press.",
+    "enlace": "https://markmoore.scholars.harvard.edu/publications/creating-public-value-0",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Relación entre función administrativa, servicio público y valor para la ciudadanía",
+    "teoria": "Nuevo servicio público",
+    "autores": "Robert B. Denhardt y Janet V. Denhardt",
+    "anio_obra": 2000,
+    "contexto": "El nuevo servicio público apareció como respuesta crítica a la nueva gestión pública y a la idea de que el gobierno debía comportarse como una empresa. Sus autores consideraron insuficiente tratar a las personas como clientes individuales. Propusieron recuperar ciudadanía democrática, interés público, diálogo, responsabilidad múltiple y servicio colaborativo.",
+    "conceptos_clave": [
+      {
+        "termino": "Servir a ciudadanos, no dirigir clientes",
+        "explicacion": "La administración debe ayudar a las personas a construir intereses compartidos, no imponerlos desde una lógica gerencial."
+      },
+      {
+        "termino": "Interés público",
+        "explicacion": "El interés público se construye mediante diálogo y deliberación, no se identifica únicamente con preferencias individuales."
+      },
+      {
+        "termino": "Ciudadanía democrática",
+        "explicacion": "Los habitantes participan como sujetos de derechos y responsabilidades, no solo como consumidores de servicios."
+      },
+      {
+        "termino": "Rendición de cuentas múltiple",
+        "explicacion": "Los servidores responden ante la ley, autoridades, ciudadanía, valores profesionales y estándares éticos."
+      },
+      {
+        "termino": "Colaboración",
+        "explicacion": "La solución de problemas públicos requiere redes entre Estado, comunidad, organizaciones y otros actores."
+      },
+      {
+        "termino": "Valor de las personas",
+        "explicacion": "La calidad del servicio depende también de respeto, confianza, participación y dignidad."
+      }
+    ],
+    "desarrollo": "Denhardt y Denhardt plantean siete principios, entre ellos servir a ciudadanos, buscar el interés público, valorar la ciudadanía, pensar estratégicamente y actuar democráticamente, reconocer la complejidad de la rendición de cuentas y valorar a las personas por encima de la productividad.\n\nLa función administrativa se entiende como facilitación de procesos colectivos. El servidor público no debe limitarse a ejecutar órdenes ni a maximizar indicadores; debe escuchar, explicar, coordinar, proteger derechos y ayudar a construir respuestas legítimas a problemas compartidos.\n\nEn este modelo, el servicio público genera valor cuando fortalece capacidades ciudadanas y confianza institucional. La eficiencia sigue siendo importante, pero está subordinada a la democracia, la justicia, la legalidad y la calidad de las relaciones entre administración y comunidad.",
+    "aplicacion_policia": "En un barrio con conflictos recurrentes por ruido, consumo de alcohol y riñas, la Policía puede convocar mesas con residentes, comerciantes, jóvenes, alcaldía y gestores de convivencia. En lugar de medir únicamente número de comparendos, el servicio se evalúa por la construcción de acuerdos, prevención, trato respetuoso, reducción del conflicto y confianza de la comunidad en la actuación policial.",
+    "criticas_limites": "El modelo puede ser lento y costoso cuando se requiere responder con rapidez ante amenazas graves. Además, la participación puede estar dominada por grupos organizados y no representar a toda la población, y el enfoque ofrece menos precisión para medir resultados operativos inmediatos.",
+    "relacion_otras": "Complementa a Moore al reforzar la legitimidad y la ciudadanía como fuentes de valor público. Contrasta con Hood al cuestionar que los ciudadanos sean tratados principalmente como clientes y que la productividad sea el criterio dominante.",
+    "referencia_apa": "Denhardt, R. B., & Denhardt, J. V. (2000). The new public service: Serving rather than steering. Public Administration Review, 60(6), 549–559.",
+    "enlace": "https://onlinelibrary.wiley.com/doi/pdf/10.1111/0033-3352.00117",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Relación entre función administrativa, servicio público y valor para la ciudadanía",
+    "teoria": "Burocracia de nivel de calle",
+    "autores": "Michael Lipsky",
+    "anio_obra": 1980,
+    "contexto": "Lipsky estudió a funcionarios que interactúan directamente con la población y ejecutan políticas en condiciones de alta demanda. El problema era explicar por qué las políticas formales producen resultados distintos cuando llegan a escuelas, hospitales, oficinas sociales o cuerpos de seguridad. Su análisis mostró que la escasez de recursos, la ambigüedad de objetivos y la presión de casos obligan a ejercer discrecionalidad.",
+    "conceptos_clave": [
+      {
+        "termino": "Burocracia de nivel de calle",
+        "explicacion": "Son organizaciones y funcionarios que tienen contacto directo con ciudadanos y aplican políticas en situaciones concretas."
+      },
+      {
+        "termino": "Discrecionalidad",
+        "explicacion": "Es el margen de decisión necesario para interpretar reglas y responder a circunstancias particulares."
+      },
+      {
+        "termino": "Ambigüedad de objetivos",
+        "explicacion": "Las instituciones suelen perseguir fines múltiples o difíciles de medir simultáneamente."
+      },
+      {
+        "termino": "Escasez de recursos",
+        "explicacion": "La demanda supera el tiempo, personal, presupuesto o información disponible."
+      },
+      {
+        "termino": "Rutinas de afrontamiento",
+        "explicacion": "Los funcionarios desarrollan atajos, prioridades y categorías para manejar cargas de trabajo."
+      },
+      {
+        "termino": "Política en la práctica",
+        "explicacion": "Las decisiones cotidianas de primera línea contribuyen a definir el contenido real de una política pública."
+      }
+    ],
+    "desarrollo": "Lipsky sostiene que los funcionarios de primera línea no son simples ejecutores mecánicos. Deben decidir a quién atender primero, qué recursos asignar, cómo interpretar una norma y cómo responder ante situaciones ambiguas. Por esa razón, sus decisiones tienen efectos distributivos y pueden modificar la política pública.\n\nLa discrecionalidad surge porque los objetivos públicos son complejos, los casos son diferentes y los recursos son limitados. Para enfrentar la presión, los funcionarios crean rutinas, categorías, prioridades y mecanismos informales de selección. Estas prácticas pueden mejorar la capacidad de respuesta, pero también producir desigualdades o sesgos.\n\nLa teoría exige que la administración combine reglas claras con formación ética, supervisión, datos, canales de queja y criterios de decisión justificables. Controlar la discrecionalidad no significa eliminarla, sino hacerla responsable, transparente y compatible con los derechos.",
+    "aplicacion_policia": "Un patrullero que atiende simultáneamente una riña, una denuncia de violencia intrafamiliar y una persona en crisis debe priorizar, interpretar riesgos y decidir qué respuesta activar. La institución puede orientar esa discrecionalidad mediante protocolos, capacitación en derechos humanos, valoración del riesgo, supervisión y registro de decisiones, evitando que las respuestas dependan únicamente de prejuicios o preferencias personales.",
+    "criticas_limites": "El enfoque puede concentrarse tanto en la primera línea que subestima estructuras superiores, legislación y relaciones interinstitucionales. Además, no toda discrecionalidad mejora el servicio: sin controles puede reproducir discriminación, corrupción o aplicación desigual de la ley.",
+    "relacion_otras": "Profundiza el límite práctico del modelo burocrático de Weber, porque muestra cómo las reglas se transforman durante su aplicación. También conecta con Denhardt al destacar que la interacción cotidiana determina la experiencia ciudadana del servicio público.",
+    "referencia_apa": "Lipsky, M. (1980). Street-level bureaucracy: Dilemmas of the individual in public services. Russell Sage Foundation.",
+    "enlace": "https://www.russellsage.org/publications/book/street-level-bureaucracy",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Relación entre función administrativa, servicio público y valor para la ciudadanía",
+    "teoria": "Teoría de la coproducción de servicios públicos",
+    "autores": "Elinor Ostrom",
+    "anio_obra": 1996,
+    "contexto": "Ostrom desarrolló la coproducción a partir del estudio de servicios urbanos y experiencias de desarrollo donde los resultados dependían tanto de instituciones formales como de la acción de las comunidades. El problema histórico era la insuficiencia de modelos que suponían que el Estado produce servicios unilateralmente. Su trabajo mostró que ciudadanos y funcionarios pueden combinar recursos, conocimientos y esfuerzos para producir resultados colectivos.",
+    "conceptos_clave": [
+      {
+        "termino": "Coproducción",
+        "explicacion": "Los usuarios y proveedores públicos participan conjuntamente en la producción de un servicio."
+      },
+      {
+        "termino": "Recursos ciudadanos",
+        "explicacion": "La comunidad aporta tiempo, información, vigilancia, conocimiento local, cooperación y legitimidad."
+      },
+      {
+        "termino": "Acción colectiva",
+        "explicacion": "Los resultados dependen de acuerdos y esfuerzos coordinados entre varios actores."
+      },
+      {
+        "termino": "Conocimiento local",
+        "explicacion": "Los habitantes poseen información contextual que puede mejorar el diseño y la implementación del servicio."
+      },
+      {
+        "termino": "Sinergia institucional",
+        "explicacion": "La combinación de capacidades estatales y comunitarias puede producir mejores resultados que la acción aislada."
+      }
+    ],
+    "desarrollo": "La coproducción cuestiona la imagen del ciudadano como receptor pasivo. Un servicio público se produce en la interacción entre capacidades institucionales y comportamientos, información y cooperación de quienes lo utilizan o reciben.\n\nLa administración debe crear reglas, canales y condiciones para que la participación ciudadana sea efectiva y segura. Esto implica reconocer conocimientos locales, distribuir responsabilidades, establecer mecanismos de coordinación y evitar que la comunidad sea utilizada para suplir obligaciones estatales básicas.\n\nLa teoría no sostiene que toda tarea pueda delegarse a ciudadanos. Su aporte consiste en identificar cuándo la colaboración mejora la prevención, la vigilancia, el cuidado de bienes públicos y la legitimidad del servicio.",
+    "aplicacion_policia": "En una zona rural de Colombia, la Policía puede trabajar con juntas de acción comunal, líderes campesinos y autoridades locales para mapear rutas inseguras, reportar riesgos, prevenir violencia y organizar redes de comunicación. La comunidad aporta conocimiento territorial y alertas tempranas; la Policía aporta capacidad legal, respuesta operativa y protección. El acuerdo debe respetar confidencialidad, evitar señalamientos y no transferir a civiles funciones coercitivas.",
+    "criticas_limites": "La coproducción puede excluir a personas con menos organización, tiempo o recursos, y puede reforzar desigualdades comunitarias. También existe riesgo de vigilancia informal, presión social o privatización encubierta de responsabilidades estatales.",
+    "relacion_otras": "Se articula con el nuevo servicio público porque entiende a la ciudadanía como participante democrática. Complementa el valor público de Moore al mostrar cómo la capacidad operativa puede construirse mediante alianzas y recursos comunitarios.",
+    "referencia_apa": "Ostrom, E. (1996). Crossing the great divide: Coproduction, synergy, and development. World Development, 24(6), 1073–1087.",
+    "enlace": "https://www.sciencedirect.com/science/article/pii/0305750X9600023X",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Aplicación de la administración en la prestación del servicio de Policía",
+    "teoria": "Policía orientada a problemas",
+    "autores": "Herman Goldstein",
+    "anio_obra": 1979,
+    "contexto": "Goldstein formuló su propuesta frente al modelo policial reactivo centrado en responder incidentes aislados y mejorar principalmente la administración interna. El problema era que una organización podía aumentar patrullas, personal o eficiencia operativa sin reducir las causas recurrentes del delito y el desorden. Su enfoque trasladó la atención desde los medios policiales hacia los problemas concretos que afectan a la comunidad.",
+    "conceptos_clave": [
+      {
+        "termino": "Problema recurrente",
+        "explicacion": "Conjunto de incidentes relacionados por lugar, víctimas, infractores, condiciones o causas comunes."
+      },
+      {
+        "termino": "Orientación a resultados",
+        "explicacion": "La Policía debe evaluar si sus acciones reducen el problema, no solo si ejecuta actividades."
+      },
+      {
+        "termino": "Análisis de causas",
+        "explicacion": "La respuesta debe investigar condiciones que producen o mantienen el delito y el desorden."
+      },
+      {
+        "termino": "Respuesta adaptada",
+        "explicacion": "Cada problema requiere una combinación específica de prevención, control, coordinación y servicio."
+      },
+      {
+        "termino": "Colaboración interinstitucional",
+        "explicacion": "Muchos problemas policiales exigen acciones de alcaldías, salud, educación, justicia y comunidad."
+      },
+      {
+        "termino": "Evaluación",
+        "explicacion": "Las intervenciones deben revisarse según sus efectos sustantivos y no solo por su ejecución formal."
+      }
+    ],
+    "desarrollo": "Goldstein propone organizar la actividad policial alrededor de problemas sustantivos y no únicamente alrededor de llamadas o incidentes individuales. El proceso comprende identificar patrones, analizar causas, diseñar respuestas específicas y evaluar si el problema disminuye.\n\nLa teoría exige que la administración policial conecte planeación, información, asignación de responsabilidades, coordinación territorial y control de resultados. También desplaza la idea de que toda solución debe ser exclusivamente policial: algunas causas requieren iluminación, regulación urbana, atención social, mediación o acciones judiciales.\n\nEl modelo convierte el servicio en un ciclo de aprendizaje. Los datos operativos sirven para formular hipótesis, las unidades ejecutan respuestas y la evaluación permite ajustar o abandonar medidas ineficaces.",
+    "aplicacion_policia": "Si en un sector de Bogotá se presentan repetidos hurtos a personas alrededor de una estación de transporte, la unidad no debería limitarse a aumentar capturas. Puede analizar horarios, rutas de escape, iluminación, vendedores informales, cámaras, puntos de concentración y coordinación con TransMilenio y alcaldía; después puede combinar patrullaje focalizado, recuperación del espacio, prevención situacional y seguimiento de la reincidencia.",
+    "criticas_limites": "La policía orientada a problemas requiere información, tiempo, análisis y alianzas que muchas unidades no poseen. Además, los problemas pueden desplazarse territorialmente o producir efectos difíciles de atribuir a una sola intervención, y existe riesgo de definir como problema la presencia de ciertos grupos sociales en lugar de las conductas específicas.",
+    "relacion_otras": "Se relaciona con la gestión por resultados de Hood, pero exige medir efectos sustantivos y no solo productividad. También es compatible con Sherman porque puede incorporar evaluación científica de las respuestas.",
+    "referencia_apa": "Goldstein, H. (1979). Improving policing: A problem-oriented approach. Crime & Delinquency, 25(2), 236–258.",
+    "enlace": "https://journals.sagepub.com/doi/pdf/10.1177/001112877902500207",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Aplicación de la administración en la prestación del servicio de Policía",
+    "teoria": "Policía basada en evidencia",
+    "autores": "Lawrence W. Sherman",
+    "anio_obra": 1998,
+    "contexto": "Sherman formuló este enfoque ante la persistencia de prácticas policiales apoyadas en tradición, intuición o autoridad profesional sin evaluación suficiente. El problema era que las instituciones podían mantener tácticas costosas sin saber si prevenían delitos, reducían victimización o producían daños. La propuesta trasladó al ámbito policial la lógica de usar investigación rigurosa, datos institucionales y evaluación continua.",
+    "conceptos_clave": [
+      {
+        "termino": "Evidencia científica",
+        "explicacion": "Las decisiones policiales deben apoyarse en investigaciones sobre qué funciona, para quién y bajo qué condiciones."
+      },
+      {
+        "termino": "Evaluación de resultados",
+        "explicacion": "Las intervenciones deben medirse por sus efectos en delito, victimización, seguridad, legitimidad y daños."
+      },
+      {
+        "termino": "Capacidad analítica",
+        "explicacion": "La organización necesita sistemas de información, análisis y personal capaz de interpretar datos."
+      },
+      {
+        "termino": "Aprendizaje institucional",
+        "explicacion": "Los resultados de la práctica deben retroalimentar políticas, protocolos, formación y asignación de recursos."
+      },
+      {
+        "termino": "Comparación",
+        "explicacion": "El análisis puede comparar unidades, tácticas, poblaciones y periodos teniendo en cuenta factores de riesgo."
+      },
+      {
+        "termino": "Responsabilidad por efectos",
+        "explicacion": "La gestión policial debe responder por consecuencias observables, no únicamente por actividad realizada."
+      }
+    ],
+    "desarrollo": "Sherman distingue entre investigar qué funciona en condiciones controladas y medir qué resultados produce una agencia al aplicar una práctica en su contexto real. Por ello, la administración policial debe integrar investigación, datos operativos, evaluación y toma de decisiones.\n\nEl enfoque requiere sistemas de información confiables, indicadores válidos, evaluaciones periódicas, auditorías de registros y personal que traduzca evidencia en guías operativas. También exige reconocer que una intervención puede funcionar para reducir un delito y al mismo tiempo afectar confianza, equidad o derechos.\n\nLa Policía basada en evidencia convierte la planeación y el control en procesos de aprendizaje. Una unidad debe formular objetivos, seleccionar tácticas justificadas, monitorear resultados y modificar la estrategia cuando los datos indiquen efectos insuficientes o adversos.",
+    "aplicacion_policia": "Para enfrentar violencia intrafamiliar repetida, una unidad policial podría identificar factores de riesgo, priorizar víctimas con mayor probabilidad de nueva agresión, coordinar medidas de protección con Fiscalía y comisarías, y evaluar si disminuyen las reincidencias. El indicador principal no sería el número de visitas o capturas, sino la reducción de nuevas agresiones, junto con calidad de atención y protección efectiva de las víctimas.",
+    "criticas_limites": "La evidencia disponible puede ser insuficiente, transferirse mal entre territorios o ignorar valores democráticos y derechos. Además, los indicadores pueden incentivar respuestas estratégicas, y la presión por resultados cuantificables puede desvalorizar tareas preventivas o relacionales difíciles de medir.",
+    "relacion_otras": "Refuerza la policía orientada a problemas al proporcionar métodos para evaluar respuestas. Se vincula con Hood mediante indicadores y gestión del desempeño, pero exige que las métricas tengan fundamento causal y no sean simples conteos de actividad.",
+    "referencia_apa": "Sherman, L. W. (1998). Evidence-based policing. Police Foundation.",
+    "enlace": "https://www.policinginstitute.org/publication/evidence-based-policing/",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Aplicación de la administración en la prestación del servicio de Policía",
+    "teoria": "Organizaciones de alta confiabilidad y organización consciente",
+    "autores": "Karl E. Weick y Kathleen M. Sutcliffe",
+    "anio_obra": 2001,
+    "contexto": "La teoría surgió del estudio de organizaciones que operan con tecnologías peligrosas y consecuencias potencialmente catastróficas, como aviación, plantas nucleares y equipos de emergencia. El problema era explicar cómo algunas organizaciones mantienen operaciones seguras en entornos complejos e inciertos. Weick y Sutcliffe observaron que la confiabilidad depende menos de eliminar toda sorpresa que de detectarla y responder antes de que escale.",
+    "conceptos_clave": [
+      {
+        "termino": "Alta confiabilidad",
+        "explicacion": "Capacidad organizativa para mantener resultados seguros y consistentes en contextos de riesgo y complejidad."
+      },
+      {
+        "termino": "Preocupación por el fracaso",
+        "explicacion": "La organización busca señales débiles, errores pequeños y anomalías antes de que se conviertan en crisis."
+      },
+      {
+        "termino": "Renuencia a simplificar",
+        "explicacion": "Se evitan explicaciones demasiado simples sobre situaciones complejas o ambiguas."
+      },
+      {
+        "termino": "Sensibilidad a las operaciones",
+        "explicacion": "Los directivos mantienen atención sobre lo que ocurre realmente en la primera línea del servicio."
+      },
+      {
+        "termino": "Compromiso con la resiliencia",
+        "explicacion": "La organización desarrolla capacidad para contener, recuperarse y aprender de eventos inesperados."
+      },
+      {
+        "termino": "Deferencia a la experiencia",
+        "explicacion": "En una crisis, la decisión debe acercarse a quien posee conocimiento técnico relevante, no necesariamente al cargo más alto."
+      }
+    ],
+    "desarrollo": "Las organizaciones de alta confiabilidad administran riesgos mediante atención continua, comunicación abierta, entrenamiento, redundancias y aprendizaje. No presuponen que los planes eliminarán la incertidumbre; preparan a las personas para reconocer señales, reportar errores y ajustar decisiones rápidamente.\n\nLa organización consciente se basa en cinco procesos: preocupación por el fracaso, rechazo de simplificaciones, sensibilidad a las operaciones, compromiso con la resiliencia y deferencia a la experiencia. Estos procesos permiten que la información crítica ascienda y que la autoridad se adapte a la situación.\n\nPara el servicio policial, el enfoque resulta útil en emergencias, operaciones de alto riesgo, atención de crisis y coordinación interinstitucional. Requiere protocolos, pero también capacidad para apartarse de rutinas cuando el contexto cambia y para aprender de incidentes sin ocultar errores.",
+    "aplicacion_policia": "Durante una emergencia por deslizamiento, protesta o amenaza armada, una unidad policial puede aplicar principios de alta confiabilidad mediante reportes de señales tempranas, comunicación entre patrullas y mando, revisión de supuestos, protocolos de relevo, coordinación con gestión del riesgo y autoridad temporal para el funcionario con mayor conocimiento del terreno. Después del evento, una revisión estructurada debe identificar fallas y aprendizajes sin limitarse a buscar culpables.",
+    "criticas_limites": "La teoría fue desarrollada principalmente en organizaciones tecnológicas y de alto riesgo, por lo que su transferencia a la Policía requiere adaptación. También puede generar una cultura de vigilancia permanente, sobrecarga informativa y presión emocional si no se equilibra con bienestar, confianza y límites claros de responsabilidad.",
+    "relacion_otras": "Complementa a Weber al mostrar que las reglas y jerarquías deben coexistir con flexibilidad experta en situaciones críticas. Se articula con la policía basada en evidencia mediante aprendizaje sistemático de incidentes y fallas.",
+    "referencia_apa": "Weick, K. E., & Sutcliffe, K. M. (2001). Managing the unexpected: Assuring high performance in an age of complexity. Jossey-Bass.",
+    "enlace": "https://catalogimages.wiley.com/images/db/pdf/0787956279.pdf",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Aplicación de la administración en la prestación del servicio de Policía",
+    "teoria": "Teoría de la contingencia y diferenciación-integración organizacional",
+    "autores": "Paul R. Lawrence y Jay W. Lorsch",
+    "anio_obra": 1967,
+    "contexto": "Lawrence y Lorsch estudiaron organizaciones que enfrentaban entornos tecnológicos y de mercado diferentes. El problema era explicar por qué una estructura uniforme no funcionaba igual para todas las organizaciones ni para todas sus unidades. Su investigación mostró que la eficacia depende del ajuste entre ambiente, tareas, diferenciación interna y mecanismos de integración.",
+    "conceptos_clave": [
+      {
+        "termino": "Contingencia",
+        "explicacion": "No existe una estructura administrativa universalmente óptima; su conveniencia depende del contexto."
+      },
+      {
+        "termino": "Diferenciación",
+        "explicacion": "Las unidades desarrollan objetivos, lenguajes, tiempos y métodos distintos según sus tareas y ambientes."
+      },
+      {
+        "termino": "Integración",
+        "explicacion": "La organización necesita mecanismos para coordinar unidades diferenciadas y resolver conflictos."
+      },
+      {
+        "termino": "Ajuste estructura-entorno",
+        "explicacion": "La forma de organizar recursos y autoridad debe corresponder a la complejidad y variabilidad del ambiente."
+      },
+      {
+        "termino": "Conflicto interdepartamental",
+        "explicacion": "Las diferencias entre unidades pueden generar tensiones que deben gestionarse mediante coordinación."
+      },
+      {
+        "termino": "Eficacia contextual",
+        "explicacion": "El desempeño depende de qué tan bien la organización responde a las condiciones específicas que enfrenta."
+      }
+    ],
+    "desarrollo": "La teoría de la contingencia sostiene que la administración debe diseñar estructuras de acuerdo con el entorno y la naturaleza de las tareas. Una organización que opera en ambientes estables puede usar mayor formalización, mientras que una que enfrenta incertidumbre necesita comunicación rápida, adaptación y coordinación flexible.\n\nLa diferenciación permite que unidades especializadas respondan a sus propios problemas; la integración evita que esas unidades actúen como compartimentos aislados. La eficacia requiere mecanismos como equipos interfuncionales, enlaces, protocolos compartidos, sistemas de información y autoridad para resolver conflictos.\n\nEn una institución policial, el territorio, el tipo de amenaza, la ruralidad, la densidad urbana, la presencia de grupos armados, la movilidad y las condiciones comunitarias demandan adaptaciones. La estandarización institucional debe establecer mínimos comunes, sin impedir respuestas diferenciadas y legalmente controladas.",
+    "aplicacion_policia": "La prestación del servicio en una capital, una zona rural dispersa y un municipio fronterizo no puede organizarse con idénticos medios y prioridades. La Policía puede diferenciar unidades y recursos según amenazas, distancias, conectividad, movilidad y relaciones comunitarias, pero integrar sus actuaciones mediante protocolos nacionales, sistemas de información, coordinación con autoridades locales y supervisión de derechos humanos.",
+    "criticas_limites": "La contingencia puede volverse una explicación demasiado amplia que justifica casi cualquier estructura después de observar sus resultados. Además, adaptar organizaciones a cada contexto puede aumentar costos, fragmentar estándares y dificultar la comparación del desempeño institucional.",
+    "relacion_otras": "Complementa a Goldstein porque permite adaptar respuestas policiales a problemas y territorios específicos. También ayuda a operacionalizar la gestión pública de Hood al mostrar que los indicadores y estructuras deben interpretarse según el contexto.",
+    "referencia_apa": "Lawrence, P. R., & Lorsch, J. W. (1967). Organization and environment: Managing differentiation and integration. Harvard University, Graduate School of Business Administration, Division of Research.",
+    "enlace": "https://books.google.com/books/about/Organization_and_Environment.html?id=-SZHAAAAMAAJ",
+    "verificada_en_web": true
+  }
+]

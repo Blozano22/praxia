@@ -1,0 +1,470 @@
+[
+  {
+    "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+    "teoria": "Teoría administrativa clásica",
+    "autores": "Henri Fayol",
+    "anio_obra": "1916; traducción inglesa de 1949",
+    "contexto": "Fayol formuló su teoría en el contexto de la industrialización europea y del crecimiento de organizaciones complejas. El problema histórico era coordinar grandes cantidades de trabajadores, funciones y unidades productivas bajo una autoridad relativamente estable. La administración se entendía como una actividad universal, distinta de la operación técnica. Su propuesta buscó ordenar responsabilidades, autoridad, coordinación y control.",
+    "conceptos_clave": [
+      {
+        "termino": "Autoridad y responsabilidad",
+        "explicacion": "Quien tiene autoridad para emitir órdenes debe responder por las consecuencias de sus decisiones."
+      },
+      {
+        "termino": "Unidad de mando",
+        "explicacion": "Cada empleado debe recibir instrucciones principales de un superior claramente identificado."
+      },
+      {
+        "termino": "División del trabajo",
+        "explicacion": "La especialización mejora el desempeño cuando las tareas, competencias y responsabilidades están delimitadas."
+      },
+      {
+        "termino": "Coordinación",
+        "explicacion": "Las actividades diferenciadas deben integrarse para orientar los esfuerzos hacia objetivos comunes."
+      },
+      {
+        "termino": "Control",
+        "explicacion": "La organización debe verificar que las actividades se ejecuten conforme a planes, órdenes y normas."
+      }
+    ],
+    "desarrollo": "La teoría sostiene que administrar implica prever, organizar, dirigir, coordinar y controlar. La estructura funciona cuando existe correspondencia entre autoridad, responsabilidad y competencias; si se exige responsabilidad sin recursos o autoridad, aparece una falla administrativa. La coordinación integra unidades especializadas y evita duplicidad, omisiones y conflictos de mando.\n\nEn organizaciones públicas jerárquicas, el modelo ayuda a distinguir niveles de dirección, supervisión y ejecución. También permite analizar la cadena de mando, la delegación y la disciplina operativa. Sin embargo, Fayol no concibe la coordinación como simple obediencia: requiere planes comunes, comunicación y articulación entre funciones.",
+    "aplicacion_policia": "En una estación de Policía, el comandante asigna al personal por cuadrantes, vigilancia, recepción de denuncias y apoyo investigativo. Cada patrullero debe conocer su responsabilidad, el superior que coordina su turno y los procedimientos para reportar novedades. Si ocurre una riña masiva, la unidad de vigilancia solicita apoyo mediante la cadena de mando, mientras el comandante integra información, redistribuye efectivos y verifica que se preserve la seguridad, la legalidad y los derechos de la comunidad.",
+    "criticas_limites": "El modelo puede favorecer excesiva centralización, rigidez y dependencia de la jerarquía. Sus principios fueron derivados principalmente de organizaciones industriales y no explican suficientemente la informalidad, la autonomía profesional, la diversidad territorial ni la incertidumbre del servicio policial. La unidad de mando puede entrar en tensión con la coordinación interinstitucional y el trabajo basado en información compartida.",
+    "relacion_otras": "Se complementa con Weber para explicar la autoridad formal y con Mintzberg para analizar los roles reales de los mandos. También puede contrastarse con los enfoques de contingencia, que cuestionan la existencia de principios universales.",
+    "referencia_apa": "Fayol, H. (1949). General and industrial management (C. Storrs, Trans.). Pitman. (Trabajo original publicado en 1916).",
+    "enlace": "https://cuklib.cuk.ac.ke/cgi-bin/koha/opac-MARCdetail.pl?biblionumber=12716",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+    "teoria": "Modelo burocrático de la autoridad racional-legal",
+    "autores": "Max Weber",
+    "anio_obra": "1922",
+    "contexto": "Weber estudió la transformación de las formas tradicionales y patrimoniales de dominación hacia administraciones modernas basadas en reglas. El problema histórico era cómo gobernar grandes territorios y organizaciones sin depender exclusivamente de vínculos personales, favoritismos o lealtades privadas. Propuso la burocracia como un tipo ideal de organización racional-legal. El modelo buscaba previsibilidad, continuidad y profesionalización del servicio público.",
+    "conceptos_clave": [
+      {
+        "termino": "Competencia oficial",
+        "explicacion": "Cada cargo posee funciones y límites definidos por normas."
+      },
+      {
+        "termino": "Jerarquía",
+        "explicacion": "Los cargos se organizan en niveles de supervisión y apelación."
+      },
+      {
+        "termino": "Impersonalidad",
+        "explicacion": "Las decisiones deben basarse en reglas y no en relaciones personales."
+      },
+      {
+        "termino": "Profesionalización",
+        "explicacion": "Los funcionarios ocupan cargos por capacidades, formación y carrera."
+      },
+      {
+        "termino": "Continuidad documental",
+        "explicacion": "Los actos administrativos se registran para asegurar memoria, trazabilidad y control."
+      }
+    ],
+    "desarrollo": "La burocracia funciona mediante cargos estables, competencias formalizadas, jerarquía, procedimientos escritos y separación entre la función pública y la propiedad privada del funcionario. La coordinación se logra mediante reglas generales que permiten que distintas personas actúen de manera relativamente previsible. La responsabilidad se atribuye al cargo y a los procedimientos, no únicamente a la personalidad del jefe.\n\nEl modelo es especialmente útil para analizar instituciones uniformadas porque conecta roles, autoridad, carrera, disciplina, documentación y control. La organización no depende de que cada integrante conozca personalmente a los demás: depende de que las funciones estén institucionalizadas. La obediencia válida es la obediencia a la norma y al cargo legítimo, no a la voluntad privada del superior.",
+    "aplicacion_policia": "En una unidad policial que recibe una denuncia por violencia intrafamiliar, la actuación debe seguir competencias y protocolos definidos: recepción, valoración del riesgo, protección inmediata, registro, remisión y seguimiento. El funcionario no puede alterar el procedimiento por amistad, presión comunitaria o interés personal. La trazabilidad del caso permite que el comandante, los organismos de control y la ciudadanía examinen qué cargo actuó, qué decisión tomó y con qué fundamento.",
+    "criticas_limites": "La burocracia puede producir formalismo, lentitud, fragmentación y desplazamiento de los fines por el cumplimiento mecánico de reglas. La jerarquía no garantiza por sí misma coordinación efectiva ni buen juicio profesional. El tipo ideal tampoco explica completamente las redes informales, la adaptación rápida al territorio o las tensiones entre obediencia institucional y discrecionalidad operativa.",
+    "relacion_otras": "Complementa a Fayol al explicar cómo se institucionalizan autoridad y responsabilidades. Se relaciona con la teoría de la agencia porque las reglas y registros funcionan como mecanismos para vigilar decisiones delegadas.",
+    "referencia_apa": "Weber, M. (1978). Economy and society: An outline of interpretive sociology (G. Roth & C. Wittich, Eds.). University of California Press. (Trabajo original publicado en 1922).",
+    "enlace": "https://academic.oup.com/edited-volume/62239/chapter-abstract/550755246",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+    "teoria": "Teoría de los roles gerenciales",
+    "autores": "Henry Mintzberg",
+    "anio_obra": "1973",
+    "contexto": "Mintzberg cuestionó la imagen del directivo como planificador que trabaja de manera pausada, analítica y exclusivamente formal. Su investigación observó directamente la actividad cotidiana de administradores. El problema era comprender qué hacen realmente los responsables de coordinar personas y recursos en organizaciones complejas. Encontró trabajo fragmentado, intenso, basado en comunicación, negociación y decisiones rápidas.",
+    "conceptos_clave": [
+      {
+        "termino": "Roles interpersonales",
+        "explicacion": "Incluyen representación, liderazgo y enlace con personas y unidades."
+      },
+      {
+        "termino": "Roles informativos",
+        "explicacion": "Comprenden monitoreo, distribución y comunicación de información relevante."
+      },
+      {
+        "termino": "Roles decisorios",
+        "explicacion": "Incluyen emprendedor, gestor de conflictos, asignador de recursos y negociador."
+      },
+      {
+        "termino": "Enlace",
+        "explicacion": "Conecta la unidad con actores internos y externos."
+      },
+      {
+        "termino": "Asignación de recursos",
+        "explicacion": "Convierte prioridades institucionales en decisiones sobre personas, tiempo, equipos y presupuesto."
+      }
+    ],
+    "desarrollo": "El modelo organiza la actividad administrativa en diez roles agrupados en dimensiones interpersonales, informativas y decisorias. La coordinación no ocurre únicamente mediante planes escritos: también depende de conversaciones, circulación de información, negociación y resolución de interrupciones. El mando debe representar a la institución, liderar al personal, mantener redes de enlace y decidir bajo presión.\n\nLa propuesta es útil para estudiar la administración policial porque permite observar el trabajo real del comandante de estación, jefe de vigilancia o coordinador de turno. Un jefe puede pasar en pocas horas de asignar patrullas a interpretar información de seguridad, mediar conflictos entre funcionarios, negociar apoyos y comunicar decisiones a la comunidad. La efectividad depende de integrar información, relaciones y acción.",
+    "aplicacion_policia": "Durante un evento público de alta concurrencia, el comandante de distrito monitorea reportes de inteligencia y comunicaciones, informa cambios al personal, enlaza con alcaldía, gestión del riesgo y organismos de socorro, redistribuye patrullas y resuelve incidentes imprevistos. Su desempeño no se limita a aplicar un plan: debe interpretar información incompleta, negociar apoyos y mantener alineados a varios equipos con responsabilidades diferentes.",
+    "criticas_limites": "El modelo describe con precisión la actividad gerencial, pero ofrece menos orientación normativa sobre qué decisiones son éticamente correctas. Se desarrolló inicialmente con observaciones de directivos y puede subestimar estructuras colectivas, procedimientos formales y diferencias entre administración privada y servicio público. La fragmentación del trabajo no debe confundirse con improvisación eficiente.",
+    "relacion_otras": "Complementa a Fayol mostrando cómo se ejecutan en la práctica funciones como coordinar y controlar. Se relaciona con Tuckman porque los roles de enlace y liderazgo influyen en la maduración de los equipos.",
+    "referencia_apa": "Mintzberg, H. (1973). The nature of managerial work. Harper & Row.",
+    "enlace": "https://books.google.com/books/about/The_nature_of_managerial_work.html?id=3o8uAAAAMAAJ",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+    "teoria": "Modelo de desarrollo de grupos de Tuckman",
+    "autores": "Bruce W. Tuckman",
+    "anio_obra": "1965",
+    "contexto": "Tuckman revisó investigaciones sobre grupos terapéuticos, educativos, naturales y experimentales. El problema era explicar cómo los grupos pasan de la dependencia y la incertidumbre inicial a la cooperación orientada a tareas. La literatura mostraba cambios tanto en las relaciones interpersonales como en la organización del trabajo. Tuckman propuso una secuencia de desarrollo grupal que vinculó conflicto, cohesión, roles y desempeño.",
+    "conceptos_clave": [
+      {
+        "termino": "Forming",
+        "explicacion": "Etapa de orientación, dependencia inicial y búsqueda de reglas y liderazgo."
+      },
+      {
+        "termino": "Storming",
+        "explicacion": "Fase de conflicto, resistencia, competencia y disputa por influencia."
+      },
+      {
+        "termino": "Norming",
+        "explicacion": "Se consolidan normas, cohesión, expectativas y roles funcionales."
+      },
+      {
+        "termino": "Performing",
+        "explicacion": "El grupo coordina esfuerzos y concentra su energía en la tarea."
+      },
+      {
+        "termino": "Roles funcionales",
+        "explicacion": "Las posiciones y conductas se estabilizan para facilitar cooperación y resultados."
+      }
+    ],
+    "desarrollo": "El modelo plantea que los equipos no alcanzan automáticamente la coordinación por el hecho de reunir personas competentes. Primero deben orientarse, enfrentar tensiones, construir normas y establecer relaciones de confianza. La coordinación mejora cuando las responsabilidades son comprendidas, las reglas son aceptadas y el equipo puede concentrarse en la misión.\n\nEn unidades policiales, la secuencia ayuda a interpretar relevos, grupos nuevos, operaciones conjuntas y equipos temporales. El comandante puede intervenir con inducción clara, reglas de comunicación, manejo de conflictos, retroalimentación y evaluación posterior. El paso hacia el desempeño no elimina el conflicto, pero lo convierte en una fuente regulada de aprendizaje y ajuste.",
+    "aplicacion_policia": "Una unidad policial creada para atender una zona rural comienza con incertidumbre sobre rutas, riesgos, comunicaciones y distribución de tareas. En la fase inicial, el jefe establece objetivos y responsabilidades; después aparecen desacuerdos sobre turnos y prioridades; posteriormente se acuerdan protocolos de apoyo y reporte; finalmente, el equipo coordina patrullajes, respuesta a emergencias y relación con autoridades locales con menor supervisión directa.",
+    "criticas_limites": "La secuencia de cuatro etapas puede ser demasiado lineal y no todos los grupos atraviesan las fases en el mismo orden. La evidencia original era una revisión heterogénea y no una prueba longitudinal definitiva de cada transición. Factores como jerarquía, cultura, urgencia operativa y rotación pueden hacer que un equipo retroceda o permanezca en varias fases simultáneamente.",
+    "relacion_otras": "Complementa a Mintzberg al explicar cómo el liderazgo y el enlace se transforman durante la vida de un equipo. También aporta una dimensión dinámica a los modelos burocráticos y clásicos, que suelen describir estructuras más estables.",
+    "referencia_apa": "Tuckman, B. W. (1965). Developmental sequence in small groups. Psychological Bulletin, 63(6), 384–399. https://doi.org/10.1037/h0022100",
+    "enlace": "https://pubmed.ncbi.nlm.nih.gov/14314073/",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+    "teoria": "Teoría de sistemas sociotécnicos",
+    "autores": "Eric L. Trist y Ken W. Bamforth",
+    "anio_obra": "1951",
+    "contexto": "La teoría surgió de estudios sobre minas de carbón británicas después de la Segunda Guerra Mundial. El problema era que una nueva tecnología de extracción aumentaba la mecanización, pero desorganizaba equipos autónomos y relaciones de trabajo que sostenían la productividad. Trist y Bamforth observaron que el desempeño no dependía solo de la tecnología disponible. Propusieron analizar conjuntamente el sistema social y el sistema técnico.",
+    "conceptos_clave": [
+      {
+        "termino": "Sistema social",
+        "explicacion": "Incluye roles, normas, comunicación, liderazgo, confianza y formas de cooperación."
+      },
+      {
+        "termino": "Sistema técnico",
+        "explicacion": "Comprende equipos, herramientas, procedimientos, información y condiciones materiales de trabajo."
+      },
+      {
+        "termino": "Optimización conjunta",
+        "explicacion": "El diseño debe mejorar simultáneamente el desempeño técnico y la calidad de la vida laboral."
+      },
+      {
+        "termino": "Autonomía responsable",
+        "explicacion": "Los equipos deben disponer de margen para regular su trabajo dentro de objetivos y límites institucionales."
+      },
+      {
+        "termino": "Interdependencia",
+        "explicacion": "Cambios en tecnología, tareas o estructura afectan el conjunto del sistema."
+      }
+    ],
+    "desarrollo": "La teoría sostiene que comprar equipos o implantar una plataforma no garantiza mejoras. La tecnología modifica tareas, flujos de información, autoridad, habilidades y relaciones entre unidades. Por eso, la disponibilidad debe analizarse junto con capacitación, mantenimiento, interoperabilidad, protocolos y capacidad real de uso.\n\nEl enfoque recomienda diseñar recursos con participación de quienes ejecutan el servicio. Una herramienta es efectiva cuando se ajusta a las condiciones del territorio y cuando el sistema social puede incorporarla sin crear sobrecarga, duplicidad o pérdida de coordinación. En ambientes de emergencia, la optimización conjunta exige que personas, comunicaciones, vehículos y procedimientos funcionen como una arquitectura integrada.",
+    "aplicacion_policia": "Antes de desplegar cámaras corporales y una aplicación móvil de reporte en una estación rural, la Policía debe evaluar conectividad, autonomía de baterías, protección de datos, capacitación, mantenimiento, protocolos de evidencia y tiempos de respuesta. Si el sistema se instala sin considerar zonas sin señal o la carga documental del patrullero, la tecnología puede reducir la capacidad operativa. Un piloto con los usuarios permite ajustar el diseño al territorio.",
+    "criticas_limites": "La teoría puede ser difícil de operacionalizar porque no siempre define cómo ponderar objetivos sociales y técnicos en conflicto. Sus estudios iniciales se concentraron en contextos industriales y no en organizaciones públicas de seguridad. La participación y la autonomía tienen límites cuando existen riesgos inmediatos, reserva de información o exigencias legales estrictas.",
+    "relacion_otras": "Se relaciona con la teoría de contingencia porque ambas exigen ajustar el diseño a la tarea y al entorno. Complementa el modelo de aceptación tecnológica al mostrar que la utilidad percibida depende también de la estructura social y de las condiciones materiales.",
+    "referencia_apa": "Trist, E. L., & Bamforth, K. W. (1951). Some social and psychological consequences of the longwall method of coal-getting. Human Relations, 4(1), 3–38.",
+    "enlace": "https://technav.ieee.org/topic/sociotechnical-systems/",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+    "teoria": "Modelo de aceptación de la tecnología",
+    "autores": "Fred D. Davis",
+    "anio_obra": "1989",
+    "contexto": "Davis desarrolló el modelo ante la escasez de instrumentos válidos para explicar por qué las personas aceptaban o rechazaban sistemas informáticos. En los años ochenta, las organizaciones invertían en computadores y aplicaciones sin poder predecir su uso efectivo. El problema administrativo era distinguir entre disponibilidad técnica y utilización real. El modelo vinculó creencias de los usuarios con intención y comportamiento de uso.",
+    "conceptos_clave": [
+      {
+        "termino": "Utilidad percibida",
+        "explicacion": "Grado en que una persona cree que la tecnología mejora su desempeño."
+      },
+      {
+        "termino": "Facilidad de uso percibida",
+        "explicacion": "Grado en que la persona espera utilizar el sistema con poco esfuerzo."
+      },
+      {
+        "termino": "Actitud",
+        "explicacion": "Evaluación favorable o desfavorable que media entre las creencias y la disposición a usar."
+      },
+      {
+        "termino": "Intención de uso",
+        "explicacion": "Probabilidad subjetiva de que el usuario utilice el sistema."
+      },
+      {
+        "termino": "Uso efectivo",
+        "explicacion": "Comportamiento observable de utilización, no solo disponibilidad o capacitación recibida."
+      }
+    ],
+    "desarrollo": "El modelo propone que la utilidad y la facilidad de uso influyen en la actitud y en la intención de utilizar una tecnología. La facilidad también puede aumentar la utilidad percibida, porque un sistema sencillo permite dedicar más atención a la tarea. Por tanto, la gestión tecnológica debe evaluar experiencia del usuario, carga operativa, confiabilidad y valor concreto para el servicio.\n\nPara administrar recursos policiales, el modelo ayuda a explicar por qué una plataforma institucional puede estar instalada y, aun así, ser subutilizada. La capacitación debe mostrar cómo el recurso mejora la respuesta, reduce duplicidades o protege al funcionario. La evaluación debe combinar percepción, frecuencia de uso, calidad del registro y resultados operativos.",
+    "aplicacion_policia": "Si se implementa una aplicación para consultar antecedentes y registrar procedimientos, los patrulleros la usarán más probablemente cuando funcione en dispositivos disponibles, requiera pocos pasos, tenga conectividad razonable y reduzca el tiempo de diligenciamiento. La Policía puede medir utilidad percibida, facilidad, intención y uso real por estación, relacionándolos con tiempos de respuesta, calidad del registro y reducción de errores.",
+    "criticas_limites": "El modelo tiende a explicar el uso como decisión individual y puede subestimar órdenes institucionales, cultura, presión de pares, privacidad, seguridad y disponibilidad presupuestal. La utilidad percibida no equivale necesariamente a utilidad pública o legalidad. También puede ignorar factores posteriores a la adopción, como mantenimiento, interoperabilidad y cambios en el contexto operativo.",
+    "relacion_otras": "Complementa la teoría sociotécnica al concentrarse en la experiencia del usuario. Se articula con la visión basada en recursos, porque una tecnología solo genera capacidad institucional cuando se incorpora efectivamente a rutinas y competencias.",
+    "referencia_apa": "Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. MIS Quarterly, 13(3), 319–340. https://doi.org/10.2307/249008",
+    "enlace": "https://www.tandfonline.com/servlet/linkout?type=Scholix&url=https%3A%2F%2Fdx.doi.org%2F10.2307%252F249008",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+    "teoria": "Teoría de la contingencia estructural",
+    "autores": "Paul R. Lawrence y Jay W. Lorsch",
+    "anio_obra": "1967",
+    "contexto": "Lawrence y Lorsch estudiaron organizaciones que operaban en entornos con diferentes niveles de incertidumbre y cambio. El problema era explicar por qué estructuras similares producían resultados distintos cuando enfrentaban ambientes diferentes. Rechazaron la idea de una única estructura administrativa óptima. Su propuesta vinculó diferenciación, integración, tecnología, tarea y entorno.",
+    "conceptos_clave": [
+      {
+        "termino": "Ajuste estructura-entorno",
+        "explicacion": "La estructura debe corresponder a la incertidumbre y exigencias del ambiente."
+      },
+      {
+        "termino": "Diferenciación",
+        "explicacion": "Las unidades desarrollan tareas, conocimientos y orientaciones distintas según sus problemas."
+      },
+      {
+        "termino": "Integración",
+        "explicacion": "Mecanismos que coordinan unidades diferenciadas para evitar fragmentación."
+      },
+      {
+        "termino": "Incertidumbre",
+        "explicacion": "Dificultad para prever condiciones, demandas y consecuencias de las decisiones."
+      },
+      {
+        "termino": "Adecuación",
+        "explicacion": "El desempeño depende de la compatibilidad entre diseño organizacional y contexto."
+      }
+    ],
+    "desarrollo": "La teoría plantea que la disponibilidad y uso de recursos no deben administrarse con criterios uniformes en todos los territorios. Una estación urbana con alta demanda de emergencias, una unidad rural dispersa y una zona fronteriza enfrentan incertidumbres, tiempos de respuesta y necesidades tecnológicas diferentes. La estructura debe diferenciarse para responder a esas condiciones, pero requiere integración para mantener objetivos y estándares comunes.\n\nLa administración logística debe identificar qué recursos son críticos según misión, territorio, amenaza y capacidad instalada. La integración se logra mediante centros de coordinación, protocolos, información compartida, apoyo entre unidades y evaluación de resultados. El principio no es descentralizar sin límites, sino adaptar la combinación de recursos y mecanismos de coordinación al contexto.",
+    "aplicacion_policia": "Una estación urbana puede requerir radios interoperables, analítica de llamadas y disponibilidad inmediata de motocicletas, mientras un distrito rural necesita vehículos de mayor autonomía, comunicaciones satelitales, combustible planificado y coordinación con autoridades locales. La Dirección puede mantener estándares nacionales, pero asignar recursos y procedimientos diferenciados según densidad poblacional, geografía, tiempos de desplazamiento y riesgos.",
+    "criticas_limites": "La contingencia puede convertirse en una explicación muy amplia que justifique casi cualquier diseño después de observar sus resultados. No siempre es sencillo medir cuál es el grado correcto de diferenciación o integración. Además, un ajuste local puede afectar equidad territorial, interoperabilidad y control institucional si no existen criterios nacionales transparentes.",
+    "relacion_otras": "Se complementa con la teoría sociotécnica al exigir que tecnología y estructura se ajusten a la tarea. También matiza el modelo burocrático, mostrando que las reglas generales necesitan mecanismos de adaptación contextual.",
+    "referencia_apa": "Lawrence, P. R., & Lorsch, J. W. (1967). Organization and environment: Managing differentiation and integration. Harvard University, Graduate School of Business Administration, Division of Research.",
+    "enlace": "https://books.google.com/books?id=CN8494fl4gkC",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+    "teoria": "Visión basada en recursos",
+    "autores": "Jay B. Barney",
+    "anio_obra": "1991",
+    "contexto": "Barney formuló la visión basada en recursos en el debate sobre las fuentes de desempeño diferencial de las organizaciones. El problema era explicar por qué entidades que operaban en entornos similares obtenían resultados distintos. La propuesta desplazó parte de la atención desde la posición externa hacia los recursos y capacidades controlados internamente. Aunque surgió en estrategia empresarial, sus categorías son aplicables al análisis de capacidades institucionales públicas.",
+    "conceptos_clave": [
+      {
+        "termino": "Valor",
+        "explicacion": "Un recurso es valioso cuando permite aprovechar oportunidades o reducir amenazas."
+      },
+      {
+        "termino": "Rareza",
+        "explicacion": "El recurso es poco común entre organizaciones competidoras o comparables."
+      },
+      {
+        "termino": "Imitabilidad costosa",
+        "explicacion": "Es difícil reproducirlo por historia, complejidad social o ambigüedad causal."
+      },
+      {
+        "termino": "No sustituibilidad",
+        "explicacion": "No existen recursos equivalentes que permitan obtener el mismo resultado."
+      },
+      {
+        "termino": "Capacidad",
+        "explicacion": "Es la habilidad institucional para combinar y utilizar recursos de manera efectiva."
+      }
+    ],
+    "desarrollo": "La teoría diferencia poseer activos de tener capacidades. Un parque automotor, una red de comunicaciones o un sistema de información solo generan capacidad cuando existen mantenimiento, conocimiento, procedimientos, liderazgo y coordinación para emplearlos. La ventaja institucional no proviene de acumular recursos, sino de combinarlos de forma valiosa, difícil de sustituir y coherente con la misión.\n\nEn el servicio policial, la perspectiva permite inventariar recursos tangibles e intangibles: talento humano, información territorial, confianza comunitaria, doctrina, infraestructura, tecnología y rutinas de coordinación. También ayuda a decidir qué capacidades deben desarrollarse internamente y cuáles pueden obtenerse mediante cooperación interinstitucional, siempre considerando legalidad, seguridad y sostenibilidad.",
+    "aplicacion_policia": "Una unidad puede disponer de drones, pero su capacidad de vigilancia dependerá de operadores certificados, protocolos de privacidad, mantenimiento, análisis de imágenes, coordinación con centros de mando y disponibilidad de baterías. La administración debe evaluar el conjunto como capacidad institucional y no como simple compra de equipos. En un municipio con topografía compleja, la combinación de conocimiento local, pilotos entrenados y comunicaciones confiables puede ser más decisiva que adquirir tecnología costosa sin soporte.",
+    "criticas_limites": "La visión basada en recursos fue concebida para explicar ventaja competitiva y no directamente valor público, derechos o legitimidad. Sus criterios pueden ser difíciles de medir y pueden inducir a retener recursos internamente aunque existan soluciones cooperativas más eficientes. También corre el riesgo de minimizar restricciones presupuestales, regulatorias y políticas del entorno.",
+    "relacion_otras": "Se complementa con la contingencia porque el valor de un recurso depende del contexto de uso. Se articula con la teoría sociotécnica al entender las capacidades como combinaciones de personas, tecnologías, procedimientos y estructura.",
+    "referencia_apa": "Barney, J. (1991). Firm resources and sustained competitive advantage. Journal of Management, 17(1), 99–120.",
+    "enlace": "https://www.ftms.edu.my/images/Document/MOD001074%20-%20Strategic%20Management%20Analysis/WK6_RR_MOD001074_Barney_1991.pdf",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+    "teoria": "Incrementalismo y decisiones sucesivas limitadas",
+    "autores": "Charles E. Lindblom",
+    "anio_obra": "1959",
+    "contexto": "Lindblom criticó el modelo racional-comprehensivo que suponía que los administradores podían identificar todos los objetivos, alternativas y consecuencias antes de decidir. El problema histórico era tomar decisiones públicas en ambientes complejos, con información limitada, conflicto de valores y tiempo escaso. Propuso comparar pocas alternativas cercanas a la situación existente. El enfoque se convirtió en una explicación influyente de la formulación de políticas y presupuestos públicos.",
+    "conceptos_clave": [
+      {
+        "termino": "Comparación sucesiva limitada",
+        "explicacion": "Las decisiones se construyen mediante comparaciones parciales y sucesivas, no mediante análisis total."
+      },
+      {
+        "termino": "Marginalidad",
+        "explicacion": "La atención se concentra en cambios pequeños respecto de programas y asignaciones existentes."
+      },
+      {
+        "termino": "Racionalidad limitada",
+        "explicacion": "La información, el tiempo y la capacidad de cálculo restringen la decisión."
+      },
+      {
+        "termino": "Ajuste mutuo",
+        "explicacion": "Las preferencias y decisiones se modifican mediante interacción entre actores."
+      },
+      {
+        "termino": "Aprendizaje",
+        "explicacion": "La ejecución y sus resultados retroalimentan las asignaciones posteriores."
+      }
+    ],
+    "desarrollo": "El incrementalismo entiende la asignación económica como una serie de ajustes sobre una base previa. En lugar de rediseñar cada año todo el presupuesto, los administradores revisan variaciones, necesidades urgentes, resultados y restricciones. Esto hace viable la decisión bajo incertidumbre, pero también puede conservar inercias, desigualdades y programas de bajo rendimiento.\n\nPara el control policial, el enfoque permite comparar costos y resultados de cambios graduales: redistribuir combustible, ampliar mantenimiento, modificar turnos o priorizar comunicaciones en determinadas zonas. El control debe incluir información sobre efectos reales, no solo ejecución financiera. Las decisiones sucesivas deben estar abiertas a revisión cuando cambian los riesgos o la evidencia.",
+    "aplicacion_policia": "Si un departamento recibe un aumento presupuestal limitado, puede comparar varias alternativas: reparar vehículos existentes, contratar mantenimiento preventivo, fortalecer comunicaciones o ampliar combustible para patrullaje rural. La decisión puede iniciar con un piloto en dos estaciones, medir disponibilidad vehicular, tiempos de respuesta y costo por servicio, y ajustar la asignación en el siguiente ciclo presupuestal.",
+    "criticas_limites": "El incrementalismo puede perpetuar la asignación histórica y favorecer unidades que ya poseen una base presupuestal mayor. Los cambios pequeños son insuficientes ante crisis, reformas estructurales o inequidades territoriales profundas. Además, la adaptación gradual no reemplaza controles de legalidad, evaluación de impacto ni priorización explícita de derechos y riesgos.",
+    "relacion_otras": "Se relaciona con Wildavsky porque ambos explican la persistencia de bases presupuestales y ajustes marginales. Contrasta con la nueva gestión pública, que busca vincular recursos con estándares y resultados explícitos.",
+    "referencia_apa": "Lindblom, C. E. (1959). The science of ‘muddling through’. Public Administration Review, 19(2), 79–88. https://doi.org/10.2307/973677",
+    "enlace": "https://www.jstor.org/stable/973677",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+    "teoria": "Teoría política del proceso presupuestario",
+    "autores": "Aaron Wildavsky",
+    "anio_obra": "1964",
+    "contexto": "Wildavsky analizó el presupuesto como un proceso político y organizacional, no como una operación puramente técnica de cálculo. El problema histórico era explicar cómo se negocian prioridades, incrementos y reducciones entre gobiernos, legislaturas, agencias y grupos profesionales. Su trabajo mostró que la base presupuestaria previa condiciona fuertemente las decisiones nuevas. La asignación de recursos refleja conflicto, negociación, rutinas y expectativas institucionales.",
+    "conceptos_clave": [
+      {
+        "termino": "Base presupuestaria",
+        "explicacion": "El presupuesto anterior funciona como punto de partida para la asignación siguiente."
+      },
+      {
+        "termino": "Incremento",
+        "explicacion": "La negociación suele centrarse en el cambio marginal sobre la base existente."
+      },
+      {
+        "termino": "Negociación",
+        "explicacion": "Las asignaciones resultan de interacción política entre actores con intereses y responsabilidades distintas."
+      },
+      {
+        "termino": "Rutina presupuestaria",
+        "explicacion": "Procedimientos repetidos reducen incertidumbre y costos de decisión."
+      },
+      {
+        "termino": "Responsabilidad fiscal",
+        "explicacion": "La disciplina exige vincular compromisos, recursos disponibles y capacidad de ejecución."
+      }
+    ],
+    "desarrollo": "La teoría explica que el presupuesto es simultáneamente un instrumento de planificación, una arena de negociación y un mecanismo de control. Las unidades defienden sus recursos porque estos sostienen personal, operaciones y capacidad de respuesta; las autoridades centrales buscan priorizar, limitar gastos y exigir justificación. El resultado no surge solo de una fórmula objetiva, sino de reglas, información, poder institucional y compromisos previos.\n\nAplicada a la Policía, permite examinar por qué algunas necesidades se vuelven visibles en el ciclo presupuestal y otras permanecen ocultas. El control responsable requiere documentos de necesidad, criterios de priorización, seguimiento a la ejecución, análisis de saldos y evaluación de resultados. También exige distinguir entre ejecutar el presupuesto y producir capacidad efectiva de servicio.",
+    "aplicacion_policia": "Para asignar recursos a estaciones, la institución puede combinar la base histórica con indicadores de población, extensión territorial, llamadas de emergencia, criminalidad, tiempos de respuesta, estado del parque automotor y compromisos operativos. Una estación no debería recibir recursos únicamente porque los recibió el año anterior; debe justificar variaciones y demostrar cómo el gasto mejora la prestación del servicio y la seguridad ciudadana.",
+    "criticas_limites": "El enfoque puede describir mejor la persistencia presupuestal que las decisiones de transformación o reasignación radical. Si la negociación domina, la evidencia técnica y las necesidades de comunidades con menor poder pueden quedar relegadas. También puede normalizar incrementos automáticos sin evaluar eficiencia, equidad o impacto.",
+    "relacion_otras": "Es una aplicación presupuestaria del incrementalismo de Lindblom. Se complementa con la teoría de la agencia y la nueva gestión pública, que agregan mecanismos de vigilancia, indicadores y rendición de cuentas.",
+    "referencia_apa": "Wildavsky, A. (1964). The politics of the budgetary process. Little, Brown.",
+    "enlace": "https://openyls.law.yale.edu/bitstream/handle/20.500.13051/14987/42_74YaleLJ588_1964_1965_.pdf?sequence=2",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+    "teoria": "Teoría de la burocracia maximizadora de presupuesto",
+    "autores": "William A. Niskanen",
+    "anio_obra": "1971",
+    "contexto": "Niskanen formuló su teoría para analizar la relación entre burocracias públicas, legisladores y ciudadanos. El problema era que las agencias producen servicios difíciles de valorar directamente y poseen más información sobre sus costos y necesidades que quienes las financian. Esa asimetría puede permitir que una oficina solicite presupuestos superiores a los necesarios para producir el nivel socialmente preferible de servicios. La teoría incorporó incentivos burocráticos al análisis de la asignación pública.",
+    "conceptos_clave": [
+      {
+        "termino": "Burocrata maximizador",
+        "explicacion": "El modelo supone que la agencia puede tener incentivos para aumentar presupuesto, tamaño, personal o producción."
+      },
+      {
+        "termino": "Asimetría de información",
+        "explicacion": "La agencia conoce mejor sus costos y operaciones que el órgano que aprueba sus recursos."
+      },
+      {
+        "termino": "Monopolio bilateral",
+        "explicacion": "La agencia y el financiador negocian en una relación donde ambos controlan información o aprobación."
+      },
+      {
+        "termino": "Producción pública",
+        "explicacion": "La agencia ofrece servicios financiados colectivamente y no siempre sujetos a precios de mercado."
+      },
+      {
+        "termino": "Supervisión",
+        "explicacion": "La información, comparación y evaluación son necesarias para limitar expansión ineficiente."
+      }
+    ],
+    "desarrollo": "El modelo sostiene que una agencia puede presentar el crecimiento presupuestal como necesario para mejorar el servicio, aunque parte del incremento financie expansión organizacional, holguras o actividades de bajo valor público. La dificultad surge porque el financiador no observa perfectamente costos, esfuerzo ni calidad. Por eso, la asignación debe apoyarse en información verificable, metas, comparación de alternativas y control posterior.\n\nEn la administración policial, la teoría no implica asumir que los funcionarios actúan de mala fe. Sirve como advertencia institucional: la misión legítima no elimina los incentivos a solicitar más vehículos, personal, contratos o tecnología. Un sistema de control debe conectar recursos con riesgos, resultados, niveles de servicio, mantenimiento y evidencia de uso, sin reducir la seguridad a indicadores simples de volumen.",
+    "aplicacion_policia": "Antes de aprobar una ampliación de vehículos para una región, la autoridad puede exigir inventario de disponibilidad, kilómetros recorridos, costos de mantenimiento, tiempos fuera de servicio, cobertura territorial y alternativas como reparación, redistribución o convenios. La información debe ser auditada y comparada entre unidades con condiciones semejantes. Así se reduce la posibilidad de que el presupuesto aumente sin capacidad operativa equivalente.",
+    "criticas_limites": "El supuesto de maximización presupuestal puede ser cínico y no representar motivaciones profesionales, éticas o de servicio público. La Policía no es una oficina ordinaria: enfrenta riesgos, derechos fundamentales y demandas difíciles de medir. El modelo puede sobrevalorar competencia y control externo, ignorando cooperación, confianza, aprendizaje y necesidad de capacidades de reserva.",
+    "relacion_otras": "Se relaciona directamente con la teoría de la agencia, pues ambas estudian delegación, información asimétrica y control. Complementa a Wildavsky al explicar los incentivos que pueden operar dentro de las negociaciones presupuestarias.",
+    "referencia_apa": "Niskanen, W. A. (1971). Bureaucracy and representative government. Aldine-Atherton.",
+    "enlace": "https://www.routledge.com/Bureaucracy-and-Representative%20Government/Niskanen/p/book/9780202309590",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+    "teoria": "Teoría de la agencia",
+    "autores": "Michael C. Jensen y William H. Meckling",
+    "anio_obra": "1976",
+    "contexto": "Jensen y Meckling estudiaron organizaciones en las que la propiedad, la decisión y el control se separan. El problema era explicar los costos que aparecen cuando una persona o unidad recibe autoridad para actuar en nombre de otra, pero posee información, intereses o incentivos diferentes. Aunque su formulación original se centró en empresas, el marco es útil para analizar delegación y control en organizaciones públicas. En el sector estatal, el principal puede ser la ciudadanía y sus representantes, mientras los agentes administran recursos y toman decisiones operativas.",
+    "conceptos_clave": [
+      {
+        "termino": "Principal",
+        "explicacion": "Actor que delega autoridad y espera que se cumplan objetivos acordados."
+      },
+      {
+        "termino": "Agente",
+        "explicacion": "Actor que recibe autoridad para decidir o ejecutar en nombre del principal."
+      },
+      {
+        "termino": "Asimetría de información",
+        "explicacion": "El agente puede conocer mejor sus acciones, costos y decisiones que quien lo supervisa."
+      },
+      {
+        "termino": "Costos de agencia",
+        "explicacion": "Incluyen vigilancia, garantías, controles y pérdidas residuales por desalineación."
+      },
+      {
+        "termino": "Monitoreo",
+        "explicacion": "Mecanismos de reporte, auditoría, trazabilidad e incentivos que reducen desviaciones."
+      }
+    ],
+    "desarrollo": "La teoría sostiene que delegar es necesario porque una organización compleja no puede concentrar todas las decisiones en un centro. Sin embargo, la delegación crea riesgos: ocultamiento de información, uso de recursos para fines particulares, esfuerzo insuficiente o decisiones que cumplen formalmente pero se apartan del objetivo. El control debe diseñarse considerando costos, información disponible y consecuencias de la conducta.\n\nEn el servicio policial, la agencia aparece cuando autoridades políticas, mandos superiores o responsables presupuestales delegan decisiones a comandantes, supervisores y funcionarios encargados de contratación, almacén o mantenimiento. Los controles efectivos combinan reglas, segregación de funciones, registros, supervisión, auditoría, rendición de cuentas y canales de denuncia. El objetivo no es paralizar la decisión, sino hacerla verificable y alineada con la misión pública.",
+    "aplicacion_policia": "En la administración de combustible, quien solicita, autoriza, entrega y registra el consumo no debería ser la misma persona. La unidad puede usar vales o registros digitales vinculados a vehículo, misión, kilometraje y responsable, con conciliaciones periódicas y revisión de anomalías. Si el comandante recibe información consolidada y el órgano de control puede rastrear cada operación, disminuyen los costos de agencia y el riesgo de uso indebido.",
+    "criticas_limites": "El enfoque puede reducir relaciones públicas y profesionales a intercambios de incentivos y sospecha. Su orientación original hacia propietarios y valor empresarial no incorpora plenamente derechos, legitimidad, equidad ni deberes constitucionales. Un exceso de monitoreo puede aumentar costos, generar desconfianza y desplazar la responsabilidad profesional por cumplimiento documental.",
+    "relacion_otras": "Complementa a Niskanen al explicar por qué la información asimétrica permite expansión o uso ineficiente de recursos. Se relaciona con Weber porque los procedimientos, registros y jerarquías son mecanismos institucionales de monitoreo.",
+    "referencia_apa": "Jensen, M. C., & Meckling, W. H. (1976). Theory of the firm: Managerial behavior, agency costs and ownership structure. Journal of Financial Economics, 3(4), 305–360. https://doi.org/10.1016/0304-405X(76)90026-X",
+    "enlace": "https://www.sciencedirect.com/science/article/pii/0304405X7690026X?showall%3Dtrue%26via%3Dihub=",
+    "verificada_en_web": true
+  },
+  {
+    "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+    "teoria": "Nueva gestión pública",
+    "autores": "Christopher Hood",
+    "anio_obra": "1991",
+    "contexto": "Hood analizó las reformas administrativas que se difundieron en países de la OCDE desde los años ochenta. El problema histórico era responder a críticas sobre crecimiento del gasto, rigidez burocrática, baja medición de resultados y débil orientación al desempeño. La nueva gestión pública promovió estándares explícitos, control de productos, profesionalización directiva y disciplina en el uso de recursos. También surgió en un contexto de automatización, privatización y búsqueda de eficiencia pública.",
+    "conceptos_clave": [
+      {
+        "termino": "Estándares explícitos",
+        "explicacion": "Los servicios deben tener objetivos, indicadores y niveles de desempeño definidos."
+      },
+      {
+        "termino": "Control por resultados",
+        "explicacion": "La evaluación se orienta a productos y efectos, no solo a insumos y procedimientos."
+      },
+      {
+        "termino": "Desagregación",
+        "explicacion": "Las unidades se separan para clarificar responsabilidades, costos y resultados."
+      },
+      {
+        "termino": "Disciplina y parsimonia",
+        "explicacion": "Se busca controlar costos y evitar el uso innecesario de recursos."
+      },
+      {
+        "termino": "Gestión profesional",
+        "explicacion": "Los directivos reciben responsabilidad por desempeño y administración de recursos."
+      }
+    ],
+    "desarrollo": "La nueva gestión pública propone hacer visible la relación entre recursos, producción institucional y resultados. En vez de preguntar únicamente cuánto se gastó, pregunta qué servicio se produjo, con qué calidad, para quién y a qué costo. Para ello utiliza indicadores, contratos o acuerdos de desempeño, descentralización operativa y responsabilidad gerencial.\n\nEn la Policía, el enfoque puede apoyar la administración de mantenimiento, combustible, comunicaciones, atención de llamadas y tiempos de respuesta. Sin embargo, los indicadores deben ser equilibrados: aumentar capturas, patrullajes o comparendos no equivale automáticamente a mejorar seguridad, confianza o garantía de derechos. El control económico debe integrar eficiencia, legalidad, equidad territorial, calidad del servicio y resultados ciudadanos.",
+    "aplicacion_policia": "Una unidad puede establecer metas de disponibilidad de vehículos, porcentaje de mantenimiento preventivo cumplido, tiempo promedio de respuesta, cobertura de patrullaje y satisfacción de usuarios, relacionándolas con el presupuesto ejecutado. El comandante revisa mensualmente desviaciones y justifica ajustes. La evaluación debe evitar premiar solo volumen de procedimientos y considerar calidad, proporcionalidad, reducción de riesgos y confianza comunitaria.",
+    "criticas_limites": "Hood reconoció críticas a la tensión entre eficiencia y equidad, así como al riesgo de trasladar modelos empresariales al servicio público. Los indicadores pueden provocar manipulación, selección de casos fáciles o desplazamiento de objetivos difíciles de medir. La competencia y la descentralización tampoco garantizan coordinación, integridad ni mejores resultados en servicios con monopolio legítimo de la fuerza.",
+    "relacion_otras": "Complementa la teoría de la agencia mediante indicadores y control de resultados. Se distancia del incrementalismo al intentar vincular explícitamente las asignaciones con desempeño, aunque puede coexistir con bases presupuestarias históricas.",
+    "referencia_apa": "Hood, C. (1991). A public management for all seasons? Public Administration, 69(1), 3–19. https://doi.org/10.1111/j.1467-9299.1991.tb00779.x",
+    "enlace": "https://onlinelibrary.wiley.com/doi/epdf/10.1111/j.1467-9299.1991.tb00779.x",
+    "verificada_en_web": true
+  }
+]

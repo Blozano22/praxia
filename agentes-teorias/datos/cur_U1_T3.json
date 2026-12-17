@@ -1,0 +1,530 @@
+{
+ "u": 1,
+ "t": 3,
+ "subtemas": [
+  {
+   "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+   "descartadas": "Ninguna: las tres teorías las encontraron ambas búsquedas y describen directamente estructura, jerarquía, funciones y procedimientos.",
+   "teorias": [
+    {
+     "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+     "teoria": "Modelo burocrático de la autoridad racional-legal",
+     "autores": "Max Weber",
+     "anio_obra": "1921-1922 (publicación póstuma)",
+     "contexto": "Respondió al problema histórico de administrar Estados modernos cada vez más grandes, complejos y sujetos a normas impersonales. Weber buscó explicar cómo reemplazar formas patrimoniales y personalistas de dominación por una autoridad legítima basada en reglas. También enfrentó la necesidad de profesionalizar el servicio público y hacerlo previsible. Su propuesta fue un tipo ideal analítico, no una descripción exacta de toda organización real.",
+     "conceptos_clave": [
+      {
+       "termino": "Autoridad racional-legal",
+       "explicacion": "La obediencia se dirige a normas y cargos formalmente establecidos, no a la persona que ocupa el puesto."
+      },
+      {
+       "termino": "Jerarquía",
+       "explicacion": "Los cargos se organizan en niveles de superioridad y subordinación, con supervisión y posibilidad de apelación."
+      },
+      {
+       "termino": "Competencia funcional",
+       "explicacion": "Cada cargo posee atribuciones, deberes y límites definidos dentro de un ámbito especializado."
+      },
+      {
+       "termino": "Formalización",
+       "explicacion": "Las decisiones y procedimientos se apoyan en reglas escritas, expedientes y rutinas institucionales."
+      },
+      {
+       "termino": "Profesionalización",
+       "explicacion": "El ingreso y la carrera dependen de calificaciones técnicas, formación y desempeño, no de vínculos personales."
+      },
+      {
+       "termino": "División del trabajo",
+       "explicacion": "Reparto de funciones oficiales fijas, con competencias delimitadas por reglas."
+      },
+      {
+       "termino": "Impersonalidad",
+       "explicacion": "Las decisiones se toman según la regla aplicable y no según afecto o favoritismo hacia las personas."
+      }
+     ],
+     "desarrollo": "Weber parte de que toda dominación necesita legitimidad. Distingue tres tipos: tradicional, carismática y legal-racional. En el tipo legal, la obediencia se dirige a un orden de normas y a quien ocupa un cargo conforme a esas normas. La burocracia es la forma más pura de este tipo de dominación en el sentido técnico.\n\nLa burocracia racional-legal parte de que una organización pública funciona mejor cuando la autoridad está separada de la persona que la ejerce. La estructura se sostiene en cargos estables, competencias delimitadas, jerarquía, reglas escritas, selección técnica y continuidad administrativa. La obediencia se debe al orden institucional y no a la voluntad arbitraria del superior.\n\nSu funcionamiento depende de procedimientos previsibles, documentación, especialización y control jerárquico. La división del trabajo permite asignar responsabilidades y recursos; la cadena de mando facilita la coordinación; y los expedientes hacen trazables las decisiones. El modelo favorece igualdad formal, disciplina y continuidad, aunque puede generar rigidez si las reglas sustituyen el juicio profesional.",
+     "aplicacion_policia": "En una estación de Policía, la recepción de una denuncia, la asignación de patrullas, la custodia de elementos materiales probatorios y la elaboración de informes deben seguir competencias, protocolos y líneas de mando previamente definidas. El comandante supervisa, pero no puede sustituir arbitrariamente los procedimientos legales ni asignar funciones por favoritismo. La trazabilidad escrita permite controlar responsabilidades y proteger tanto al ciudadano como al uniformado. Otro caso: En una estación de Policía de Colombia, el manual de procedimientos para atender una denuncia por hurto fija quién recibe el caso, qué formato se diligencia, a quién se reporta y en qué plazo. Un patrullero que atiende la denuncia aplica ese procedimiento sin importar su relación personal con el denunciante, y el comandante puede auditar el expediente por la vía jerárquica. Esto ilustra la impersonalidad y la trazabilidad que plantea Weber.",
+     "criticas_limites": "La burocracia puede producir formalismo, lentitud, exceso de trámites y desplazamiento de los fines públicos por el cumplimiento mecánico de reglas. También puede ocultar relaciones informales de poder y dificultar la innovación o la respuesta rápida ante situaciones territoriales excepcionales. Merton (1940) señaló que las reglas pueden volverse fines en sí mismas, generando rigidez y lentitud, lo que llamó disfunciones burocráticas. Crozier (1963) mostró que los funcionarios desarrollan márgenes de poder informal que escapan al control formal. El modelo describe poco la innovación y la adaptación rápida al territorio.",
+     "relacion_otras": "Se complementa con Fayol al explicar funciones administrativas y con Mintzberg al mostrar que la estructura formal requiere mecanismos adicionales de coordinación. El enfoque sistémico permite analizar cómo la burocracia se adapta o entra en tensión con su entorno.",
+     "referencia_apa": "Weber, M. (1978). Economy and society: An outline of interpretive sociology (G. Roth & C. Wittich, Eds.). University of California Press. (Trabajo original publicado en 1921-1922)",
+     "enlace": "https://academic.oup.com/edited-volume/62239/chapter-abstract/550755246",
+     "verificada_en_web": false,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Año: se unifica en 1921-1922, publicación póstuma (Haiku decía 1922). Referencia: edición inglesa de Roth y Wittich (Codex); Haiku citaba la edición en español del Fondo de Cultura Económica (2014), útil para estudiantes. Ninguno de los dos enlaces lleva a la obra primaria (capítulo académico en OUP; artículo de revista en Haiku), por eso verificada_en_web=false."
+    },
+    {
+     "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+     "teoria": "Teoría administrativa clásica",
+     "autores": "Henri Fayol",
+     "anio_obra": "1916",
+     "contexto": "Fayol escribió durante la expansión de grandes empresas industriales y de administraciones que necesitaban coordinar numerosas personas, recursos y operaciones. El problema central era cómo dirigir organizaciones complejas más allá de la supervisión directa del propietario. Su propuesta buscó formular principios generales aplicables a empresas, gobiernos y otras instituciones. También intentó convertir la administración en una función profesional diferenciada.",
+     "conceptos_clave": [
+      {
+       "termino": "Previsión o planeación",
+       "explicacion": "Anticipar escenarios, definir objetivos y establecer cursos de acción."
+      },
+      {
+       "termino": "Organización",
+       "explicacion": "Disponer personas, funciones, recursos y autoridad para alcanzar los objetivos."
+      },
+      {
+       "termino": "Mando",
+       "explicacion": "Dirigir al personal, mantener la disciplina y orientar la acción hacia los fines institucionales."
+      },
+      {
+       "termino": "Coordinación",
+       "explicacion": "Armonizar esfuerzos, tiempos, actividades y unidades para evitar duplicidades o conflictos."
+      },
+      {
+       "termino": "Control",
+       "explicacion": "Verificar que las actividades se ejecuten conforme a planes, órdenes, normas y resultados esperados."
+      },
+      {
+       "termino": "Unidad de mando",
+       "explicacion": "Cada empleado recibe órdenes de un solo superior."
+      },
+      {
+       "termino": "Unidad de dirección",
+       "explicacion": "Un solo plan y un solo responsable para actividades que persiguen el mismo objetivo."
+      },
+      {
+       "termino": "Cadena escalar",
+       "explicacion": "Línea jerárquica de autoridad desde la cúspide hasta la base, por la que fluye la comunicación formal."
+      },
+      {
+       "termino": "Centralización",
+       "explicacion": "Grado en que la autoridad de decisión se concentra en la dirección, ajustado a la dimensión de la empresa."
+      },
+      {
+       "termino": "Autoridad con responsabilidad",
+       "explicacion": "Quien tiene autoridad para mandar debe responder por los resultados de su mando."
+      }
+     ],
+     "desarrollo": "Fayol concibe la administración como una función universal compuesta por prever, organizar, mandar, coordinar y controlar. La estructura organizacional debe distribuir autoridad y responsabilidad, mantener unidad de mando, favorecer la disciplina y ordenar la división del trabajo. Sus principios pretenden orientar la acción directiva, aunque no deben entenderse como reglas rígidas aplicables idénticamente a toda organización.\n\nEl modelo conecta objetivos con actividades, responsabilidades y control. El administrador transforma propósitos institucionales en planes, asigna recursos y personas, coordina unidades y revisa resultados. En el sector público, este enfoque ayuda a distinguir la función administrativa de la función política y a comprender por qué los procedimientos deben estar articulados con la misión institucional.\n\nPropone catorce principios, entre ellos división del trabajo, autoridad y responsabilidad, disciplina, unidad de mando, unidad de dirección, jerarquía y orden. Aclara que no son leyes rígidas, sino reglas flexibles que se aplican según las circunstancias y que pueden ampliarse con la experiencia.",
+     "aplicacion_policia": "Para organizar un plan de vigilancia en una localidad, el mando policial puede prever riesgos y metas, organizar cuadrantes y turnos, dirigir al personal, coordinar con alcaldía, Fiscalía y comunidad, y controlar resultados mediante indicadores de respuesta, prevención y atención al ciudadano. El caso permite identificar quién decide, quién ejecuta, qué recursos se requieren y cómo se corrigen desviaciones. Otro caso: En un comando de Policía, el plan de seguridad de un municipio se organiza en etapas: planear la cobertura con base en el diagnóstico, organizar turnos y recursos, mandar mediante órdenes del comandante a los responsables de cada cuadrante, coordinar con otras entidades y controlar con indicadores semanales de casos atendidos. La regla de unidad de mando evita que un patrullero reciba órdenes contradictorias de dos superiores.",
+     "criticas_limites": "Sus principios pueden presentarse como universales y favorecer una visión excesivamente jerárquica, formal y centrada en la dirección. La teoría presta poca atención a conflictos, cultura organizacional, poder informal, incertidumbre y diferencias territoriales. Las críticas señalan que los principios son generales, difíciles de verificar empíricamente y poco adaptables a organizaciones de servicio o públicas. Mintzberg (1973) observó que los gerentes reales trabajan de forma fragmentada, lo que contradice la secuencia lineal de funciones.",
+     "relacion_otras": "Se relaciona con Weber en la importancia de la autoridad formal y la división del trabajo. Mintzberg y las teorías contingenciales revisan la idea de que exista una estructura administrativa óptima para todas las situaciones.",
+     "referencia_apa": "Fayol, H. (1916). Administration industrielle et générale: Prévoyance, organisation, commandement, coordination, contrôle. Dunod.",
+     "enlace": "https://bibnum-patrimoniale.univ-grenoble-alpes.fr/items/show/681",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Se prefiere la referencia y el enlace de Codex (edición original de 1916 en la biblioteca digital de la Université Grenoble Alpes) sobre el enlace divulgativo de Haiku (Economipedia). Haiku citaba la traducción inglesa de 1949."
+    },
+    {
+     "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+     "teoria": "Modelo de configuraciones organizacionales y mecanismos de coordinación",
+     "autores": "Henry Mintzberg",
+     "anio_obra": "1979 (libro); 1980 (artículo de síntesis)",
+     "contexto": "Mintzberg respondió a la insuficiencia de explicar las organizaciones únicamente mediante organigramas y jerarquías. La investigación organizacional mostraba que las instituciones coordinan el trabajo mediante formas diversas, según su tamaño, tecnología, entorno y distribución del poder. El problema era comprender por qué estructuras aparentemente similares producen resultados distintos. Su modelo integró partes, mecanismos de coordinación y configuraciones estructurales.",
+     "conceptos_clave": [
+      {
+       "termino": "Núcleo operativo",
+       "explicacion": "Personas que ejecutan directamente el trabajo sustantivo de la organización."
+      },
+      {
+       "termino": "Ápice estratégico",
+       "explicacion": "Nivel superior responsable de la dirección global, misión y relación con el entorno."
+      },
+      {
+       "termino": "Línea media",
+       "explicacion": "Mandos que conectan la dirección estratégica con las unidades operativas."
+      },
+      {
+       "termino": "Tecnoestructura",
+       "explicacion": "Analistas que diseñan estándares, procedimientos, indicadores y sistemas de control."
+      },
+      {
+       "termino": "Mecanismos de coordinación",
+       "explicacion": "Supervisión directa, ajuste mutuo y estandarización del trabajo, resultados o competencias."
+      },
+      {
+       "termino": "Staff de apoyo",
+       "explicacion": "Unidades que brindan servicios fuera del flujo operativo, como talento humano o jurídica."
+      }
+     ],
+     "desarrollo": "Mintzberg define la estructura como la forma en que se divide el trabajo y se logra coordinarlo. Distingue cinco partes básicas y varios mecanismos de coordinación. La organización puede apoyarse en supervisión directa, estandarización de procesos, resultados o habilidades, y ajuste mutuo entre actores.\n\nEl modelo identifica configuraciones como estructura simple, burocracia maquinal, burocracia profesional, forma divisional y adhocracia. No afirma que una configuración sea siempre superior: su pertinencia depende del ambiente, la edad, el tamaño, la tecnología y el poder. Para la administración pública, permite estudiar la tensión entre procedimientos estandarizados y autonomía profesional en el territorio.\n\nEn funcionamiento, el ápice fija rumbo, la línea media traduce los objetivos en planes, el núcleo ejecuta y la tecnoestructura y el staff sostienen las condiciones para hacerlo.",
+     "aplicacion_policia": "La Policía puede analizar una unidad de investigación criminal como una burocracia profesional: requiere formación especializada, protocolos, cadena de mando y autonomía técnica para valorar información. En cambio, una operación interinstitucional frente a una emergencia territorial puede requerir una configuración más adhocrática, con equipos temporales, coordinación lateral y ajuste mutuo entre Policía, autoridades locales y organismos de socorro. Otro caso: En una Policía Metropolitana, el ápice estratégico define el plan de seguridad ciudadana; la línea media (comandantes de zona) traduce el plan en cuadrantes y turnos; el núcleo de operaciones son los patrulleros y el personal de respuesta; la tecnoestructura diseña protocolos de atención de emergencias; y el staff (talento humano, jurídica, comunicaciones) presta apoyo. Así se entiende dónde recae cada responsabilidad cuando un procedimiento falla.",
+     "criticas_limites": "Las configuraciones pueden simplificar organizaciones híbridas que combinan varios mecanismos simultáneamente. Además, el modelo describe patrones estructurales, pero ofrece menos orientación normativa sobre legitimidad democrática, derechos humanos o rendición de cuentas. El modelo es descriptivo y poco prescriptivo, y su aplicación exige juicio para identificar las partes en organizaciones pequeñas o muy informales. Algunos autores señalan que tiende a encajar las organizaciones en tipologías cerradas y que no siempre refleja redes de colaboración externas.",
+     "relacion_otras": "Complementa a Weber al mostrar que la jerarquía es solo uno de los mecanismos de coordinación. Se articula con Burns y Stalker porque vincula diseño estructural con condiciones ambientales y tecnológicas.",
+     "referencia_apa": "Mintzberg, H. (1980). Structure in 5’s: A synthesis of the research on organization design. Management Science, 26(3), 322–341.",
+     "enlace": "https://pubsonline.informs.org/doi/abs/10.1287/mnsc.26.3.322",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Conflicto de año: Haiku citaba el libro The structuring of organizations (1979, Prentice-Hall) y Codex el artículo de síntesis de 1980 en Management Science; se conserva el artículo por tener DOI y enlace a la editorial, y se deja constancia del libro. El enlace de Haiku (OpenLearn) era divulgativo."
+    }
+   ]
+  },
+  {
+   "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+   "descartadas": "Likert (sistemas de administración): describe estilos de dirección más que la coordinación de equipos y la búsqueda no aportó enlace verificable.",
+   "teorias": [
+    {
+     "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+     "teoria": "Enfoque de relaciones humanas (estudios de Hawthorne)",
+     "autores": "Elton Mayo (con F. J. Roethlisberger y W. J. Dickson en los estudios de Hawthorne)",
+     "anio_obra": "1933",
+     "contexto": "Mayo reaccionó contra la administración científica, que tendía a tratar al trabajador como una pieza productiva regulada por incentivos y tiempos. Las investigaciones de Hawthorne mostraron que la atención social, los grupos informales y las percepciones de pertenencia podían influir en la conducta laboral. El problema histórico era explicar por qué las variables económicas y físicas no bastaban para predecir productividad. Su enfoque colocó las relaciones sociales y la comunicación interpersonal en el centro del análisis administrativo.",
+     "conceptos_clave": [
+      {
+       "termino": "Grupo informal",
+       "explicacion": "Red espontánea de relaciones que establece normas, apoyos y expectativas paralelas a la estructura formal."
+      },
+      {
+       "termino": "Moral y pertenencia",
+       "explicacion": "Sentido de reconocimiento y vinculación que influye en la disposición a colaborar y permanecer."
+      },
+      {
+       "termino": "Comunicación social",
+       "explicacion": "Intercambio interpersonal que permite interpretar órdenes, expresar problemas y construir confianza."
+      },
+      {
+       "termino": "Actitudes laborales",
+       "explicacion": "Percepciones y sentimientos frente al trabajo, la supervisión, el grupo y la organización."
+      },
+      {
+       "termino": "Integración social",
+       "explicacion": "Incorporación de las personas a relaciones cooperativas que sostienen la actividad colectiva."
+      },
+      {
+       "termino": "Efecto Hawthorne",
+       "explicacion": "Mejora del rendimiento por el hecho de sentirse observado y atendido, más que por el cambio físico que se introducía."
+      },
+      {
+       "termino": "Normas del grupo",
+       "explicacion": "Acuerdos tácitos sobre el ritmo de trabajo que pesan más que el incentivo económico."
+      },
+      {
+       "termino": "Comunicación informal",
+       "explicacion": "Flujo de información que circula fuera de la línea jerárquica oficial."
+      }
+     ],
+     "desarrollo": "Los experimentos iniciales de iluminación no mostraron una relación clara entre luz y productividad, pues los grupos de control también mejoraban. Mayo y su equipo concluyeron que el factor decisivo era la atención social y la sensación de ser escuchados.\n\nLas fases posteriores, con entrevistas y observación del grupo de trabajo, revelaron que los grupos informales fijan normas de producción y que los incentivos económicos individuales no explican el comportamiento. La comunicación informal se volvió clave para entender la organización real.\n\nEl enfoque de relaciones humanas sostiene que las personas no responden únicamente a salarios, reglas o condiciones físicas. La conducta laboral está mediada por grupos, normas informales, reconocimiento, liderazgo y calidad de las relaciones. La organización debe comprender el trabajo como una experiencia social y no solo como una secuencia técnica.\n\nLa comunicación permite detectar tensiones, necesidades y obstáculos que no aparecen en los procedimientos formales. El supervisor debe escuchar, integrar y construir confianza, sin confundir participación con ausencia de disciplina. En el servicio público, el enfoque ayuda a explicar cómo el clima de una unidad, la cohesión y el trato del mando afectan la coordinación y la calidad de atención.",
+     "aplicacion_policia": "En una estación con alta carga de trabajo, el comandante puede identificar que los errores en informes y la baja disposición para cubrir turnos no obedecen solo a falta de capacitación, sino a conflictos entre grupos, percepción de trato desigual o ausencia de reconocimiento. Reuniones breves de escucha, acuerdos de trabajo y reconocimiento público de buenas prácticas pueden mejorar la cooperación sin eliminar los controles formales. Otro caso: En un equipo de policías de un cuadrante, el comandante puede notar que los patrulleros mantienen un ritmo de trabajo acordado entre ellos y que la información relevante circula por el grupo de WhatsApp antes que por el informe oficial. Aplicar Mayo significa atender esas redes, escuchar al equipo y canalizar la comunicación informal hacia los canales institucionales.",
+     "criticas_limites": "La interpretación clásica de Hawthorne ha sido cuestionada por problemas metodológicos y por exagerar el efecto de la atención social. El enfoque también puede convertirse en una estrategia de manipulación si utiliza la cordialidad para ocultar sobrecarga, bajos incentivos o decisiones jerárquicas no negociables. El enfoque también ha sido criticado por sobrevalorar lo emocional frente a las condiciones materiales y la estructura.",
+     "relacion_otras": "Complementa a Barnard al profundizar en los grupos informales y las actitudes. Tuckman aporta una explicación temporal de cómo esos grupos evolucionan, mientras que Weber recuerda los límites legales y formales de la autoridad.",
+     "referencia_apa": "Mayo, E. (1933). The human problems of an industrial civilization. Macmillan.",
+     "enlace": "https://www.si.edu/object/human-problems-industrial-civilization-elton-mayo%3Asiris_sil_435179",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Se toma de Haiku la descripción de los experimentos (1924-1932) y conceptos como el efecto Hawthorne. Se quitó la cita «Hart (1992)» de Haiku porque no se pudo respaldar con las fichas. Enlace de Codex (registro bibliográfico de la obra en Smithsonian Libraries) preferido sobre la página divulgativa de la Universidad de Granada."
+    },
+    {
+     "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+     "teoria": "Modelo de desarrollo de grupos pequeños",
+     "autores": "Bruce W. Tuckman",
+     "anio_obra": "1965",
+     "contexto": "Tuckman respondió a la dispersión de investigaciones sobre grupos terapéuticos, grupos de entrenamiento y equipos de laboratorio. El problema era comprender cómo los grupos cambian con el tiempo y cómo la dimensión interpersonal afecta el cumplimiento de tareas. Su revisión integró investigaciones previas y propuso una secuencia de desarrollo. El modelo fue especialmente útil para analizar equipos que deben construir reglas, roles y cohesión.",
+     "conceptos_clave": [
+      {
+       "termino": "Forming",
+       "explicacion": "Etapa de orientación, dependencia inicial y búsqueda de información sobre la tarea y el liderazgo."
+      },
+      {
+       "termino": "Storming",
+       "explicacion": "Fase de conflicto, polarización, resistencia y disputa por roles, influencia o procedimientos."
+      },
+      {
+       "termino": "Norming",
+       "explicacion": "Momento en que se consolidan normas, cohesión, roles y expectativas compartidas."
+      },
+      {
+       "termino": "Performing",
+       "explicacion": "Etapa en la que el grupo utiliza su estructura para ejecutar eficazmente la tarea."
+      },
+      {
+       "termino": "Desarrollo temporal",
+       "explicacion": "La coordinación y el desempeño se transforman conforme el grupo adquiere experiencia e identidad."
+      },
+      {
+       "termino": "Disolución (adjourning)",
+       "explicacion": "Cierre del grupo cuando termina la tarea; añadida por Tuckman y Jensen en 1977."
+      },
+      {
+       "termino": "Dimensión tarea-relación",
+       "explicacion": "Las etapas combinan actividad interpersonal y actividad orientada a la tarea."
+      }
+     ],
+     "desarrollo": "El modelo propone que los equipos atraviesan cuatro etapas: formación, conflicto, normalización y desempeño. En la primera, las personas exploran la tarea y dependen del liderazgo; en la segunda aparecen desacuerdos sobre objetivos, autoridad y métodos. La tercera estabiliza normas y roles, y la cuarta concentra la energía en el cumplimiento de la misión.\n\nEl modelo no prescribe que todos los grupos avancen de forma lineal o irreversible. Cambios de integrantes, crisis, nuevas misiones o modificaciones del liderazgo pueden hacer que el equipo retroceda o repita etapas. Su utilidad administrativa consiste en diagnosticar problemas de coordinación y elegir intervenciones adecuadas para cada momento.",
+     "aplicacion_policia": "Un equipo recién creado para atender violencia intrafamiliar puede comenzar con incertidumbre sobre roles y competencias, pasar por conflictos entre investigadores y personal de prevención, y luego establecer protocolos de remisión, reuniones de caso y canales de comunicación. El comandante debe reconocer que el conflicto inicial no necesariamente es fracaso: puede ser una fase que requiere reglas claras, escucha y conducción. Otro caso: Cuando se conforma un equipo de investigación criminal con personal de dos estaciones, las primeras semanas suelen ser de formación y dudas sobre quién lidera; luego aparecen choques por procedimientos; si el comandante facilita acuerdos sobre roles y protocolos, el equipo llega a desempeño y resuelve casos con coordinación. Así se planea el acompañamiento y no se espera un rendimiento inmediato.",
+     "criticas_limites": "El modelo se basó principalmente en una revisión de estudios heterogéneos y no demuestra que todos los grupos sigan las etapas en ese orden. También puede inducir diagnósticos simplistas si se ignoran poder, cultura, género, tecnología, urgencia operativa y contexto institucional. El modelo es lineal y ha sido criticado por ser demasiado secuencial; otros autores proponen modelos cíclicos. Desde 1965 han sido pocos los estudios empíricos que comprueben las etapas tal como se describen.",
+     "relacion_otras": "Se articula con Mayo porque explica cómo surgen normas y cohesión en grupos informales. Complementa a Barnard al mostrar las condiciones temporales bajo las cuales la comunicación puede transformarse en cooperación estable.",
+     "referencia_apa": "Tuckman, B. W. (1965). Developmental sequence in small groups. Psychological Bulletin, 63(6), 384–399. https://doi.org/10.1037/h0022100",
+     "enlace": "https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Dynamics/Tuckman_1965_Developmental_sequence_in_small_groups.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Se añade de Haiku la quinta etapa (adjourning, Tuckman y Jensen, 1977). DOI tomado de la ficha de Codex en U1_T4. Enlace de Codex al texto del artículo (MIT) preferido sobre infed.org."
+    },
+    {
+     "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+     "teoria": "Teoría de la organización cooperativa y funciones del ejecutivo",
+     "autores": "Chester I. Barnard",
+     "anio_obra": "1938",
+     "contexto": "Barnard escribió cuando las organizaciones industriales y públicas dependían cada vez más de la cooperación de personas con intereses, capacidades y motivaciones diferentes. El problema era explicar por qué las organizaciones formales sobreviven o fracasan aunque tengan autoridad legal. Su teoría desplazó la mirada desde la estructura formal hacia la comunicación, el consentimiento y la cooperación. También buscó explicar la función real de los directivos en sistemas complejos.",
+     "conceptos_clave": [
+      {
+       "termino": "Cooperación",
+       "explicacion": "Esfuerzo coordinado de varias personas para alcanzar un propósito común que excede las capacidades individuales."
+      },
+      {
+       "termino": "Sistema de comunicación",
+       "explicacion": "Red mediante la cual circulan órdenes, información, retroalimentación y significados organizacionales."
+      },
+      {
+       "termino": "Aceptación de la autoridad",
+       "explicacion": "Una orden es efectiva cuando la persona la comprende, la considera compatible con el propósito y puede cumplirla."
+      },
+      {
+       "termino": "Propósito común",
+       "explicacion": "Finalidad institucional que orienta la cooperación y da sentido a los esfuerzos individuales."
+      },
+      {
+       "termino": "Equilibrio organizacional",
+       "explicacion": "Relación dinámica entre contribuciones de los miembros e incentivos o satisfacciones que reciben."
+      }
+     ],
+     "desarrollo": "Barnard define la organización formal como un sistema de actividades o fuerzas conscientemente coordinadas. La cooperación no se obtiene solo mediante órdenes: requiere comunicación comprensible, propósito común y disposición de las personas a contribuir. Por eso el ejecutivo debe mantener los canales de comunicación, formular propósitos y asegurar la continuidad de la cooperación.\n\nLa autoridad depende de la aceptación del subordinado y de la posibilidad real de cumplir la instrucción. La organización se mantiene cuando existe equilibrio entre lo que las personas aportan y lo que reciben, incluyendo reconocimiento, sentido de pertenencia y oportunidades. El modelo permite comprender por qué una orden formal puede fracasar si está mal comunicada, es ilegítima o contradice las condiciones operativas.",
+     "aplicacion_policia": "Durante una operación de seguridad en un evento masivo, el comandante debe establecer canales claros, confirmar que las instrucciones fueron comprendidas y explicar el propósito operacional. Si una orden no considera comunicaciones disponibles, fatiga, riesgos o capacidades reales del personal, puede no ser aceptada o ejecutarse de forma defectuosa. La retroalimentación de patrullas y supervisores permite ajustar la operación en tiempo real.",
+     "criticas_limites": "Barnard puede subestimar conflictos de poder y desigualdades que hacen que la aceptación de órdenes no sea completamente voluntaria. Su énfasis en la cooperación puede dejar en segundo plano la resistencia, la coerción institucional y los problemas éticos de órdenes formalmente válidas pero sustantivamente injustas.",
+     "relacion_otras": "Se relaciona con Mayo al destacar las relaciones sociales y con Tuckman al explicar la dinámica de los grupos. También anticipa el enfoque sistémico al concebir la organización como un conjunto interdependiente de actividades y comunicaciones.",
+     "referencia_apa": "Barnard, C. I. (1938). The functions of the executive. Harvard University Press.",
+     "enlace": "https://academic.oup.com/edited-volume/37216/chapter-abstract/327588098",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Solo Codex. Se conserva porque explica la comunicación y la aceptación de la autoridad como base de la cooperación, núcleo del subtema."
+    },
+    {
+     "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+     "teoria": "Modelo matemático de la comunicación (emisor, canal, ruido, receptor)",
+     "autores": "Claude E. Shannon y Warren Weaver",
+     "anio_obra": "1949",
+     "contexto": "Tras la Segunda Guerra Mundial, la ingeniería de telecomunicaciones necesitaba medir la cantidad de información que podía transmitirse por un canal con ruido. Shannon formalizó el problema en 1948 y Weaver lo amplió para ser entendido fuera de la ingeniería, incluidos los procesos humanos y organizacionales.",
+     "conceptos_clave": [
+      {
+       "termino": "Fuente de información",
+       "explicacion": "Origen que selecciona el mensaje a transmitir."
+      },
+      {
+       "termino": "Transmisor y receptor",
+       "explicacion": "Elementos que codifican el mensaje en señal y la decodifican de nuevo."
+      },
+      {
+       "termino": "Canal",
+       "explicacion": "Medio por el que viaja la señal desde el emisor hasta el receptor."
+      },
+      {
+       "termino": "Ruido",
+       "explicacion": "Distorsiones no deseadas que alteran la señal y disminuyen la fidelidad."
+      },
+      {
+       "termino": "Niveles de la comunicación",
+       "explicacion": "Problema técnico (exactitud de la transmisión), semántico (significado) y de efectividad (efecto en la conducta)."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "Concepto ampliado en el modelo para verificar que el mensaje llegó."
+      }
+     ],
+     "desarrollo": "El modelo describe la comunicación como un proceso lineal: una fuente elige un mensaje, un transmisor lo convierte en señal, un canal la transporta y un receptor la reconstruye para el destino. El ruido altera la señal en el canal.\n\nWeaver distingue tres niveles de problemas: técnico (cuán exacta es la transmisión), semántico (cuánto significado se preserva) y de efectividad (qué efecto produce en la conducta). El modelo se centra en el primero, pero los otros niveles se aplican a la organización.\n\nEn funcionamiento, para que una orden llegue bien hay que reducir el ruido, elegir el canal adecuado y verificar la comprensión por retroalimentación.",
+     "aplicacion_policia": "Una orden de cambio de turno que pasa por WhatsApp, luego por radio y finalmente de palabra puede llegar distorsionada. Aplicar el modelo significa definir un canal oficial, reducir ruido (mensajes confusos o duplicados) y pedir confirmación al receptor, especialmente en operativos donde un error puede costar vidas.",
+     "criticas_limites": "El modelo es lineal y unidireccional, por lo que no describe bien la comunicación interpersonal ni el diálogo. Se centra en la fidelidad técnica y deja de lado el significado y el contexto, que son esenciales en las organizaciones humanas.",
+     "relacion_otras": "Aporta el lenguaje de canal, ruido y retroalimentación que usan los enfoques sistémicos de Katz y Kahn y de Bertalanffy, y complementa la idea de Mayo sobre la comunicación informal.",
+     "referencia_apa": "Shannon, C. E., y Weaver, W. (1949). The mathematical theory of communication. University of Illinois Press.",
+     "enlace": "https://Www.wikipedia.org/wiki/Shannon_and_Weaver%27s_model",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku. Se conserva porque es la única teoría que trata la comunicación (canal, ruido, retroalimentación) del subtema. El único enlace es Wikipedia, por eso verificada_en_web=false; conviene buscar la edición de University of Illinois Press."
+    }
+   ]
+  },
+  {
+   "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+   "descartadas": "Ninguna: todas las teorías encontradas aterrizan en el enfoque sistémico o en la adaptación al entorno.",
+   "teorias": [
+    {
+     "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+     "teoria": "Teoría general de sistemas y sistemas abiertos",
+     "autores": "Ludwig von Bertalanffy",
+     "anio_obra": "1968",
+     "contexto": "Bertalanffy reaccionó contra la fragmentación de las ciencias en especialidades aisladas y contra explicaciones que reducían los fenómenos complejos a partes independientes. El problema histórico era comprender organismos y organizaciones como totalidades dinámicas en interacción con su ambiente. La teoría buscó principios comunes para sistemas biológicos, sociales y tecnológicos. Su aplicación administrativa permitió analizar entradas, procesos, salidas, retroalimentación y adaptación.",
+     "conceptos_clave": [
+      {
+       "termino": "Sistema abierto",
+       "explicacion": "Conjunto que intercambia materia, energía, información y recursos con su entorno."
+      },
+      {
+       "termino": "Interdependencia",
+       "explicacion": "Las partes modifican el funcionamiento del conjunto y dependen de otras partes para operar."
+      },
+      {
+       "termino": "Equifinalidad",
+       "explicacion": "Un sistema puede alcanzar resultados semejantes mediante trayectorias o condiciones iniciales diferentes."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "La información sobre resultados permite corregir, estabilizar o transformar el funcionamiento."
+      },
+      {
+       "termino": "Entropía negativa",
+       "explicacion": "La capacidad de incorporar recursos e información para mantener orden, viabilidad y organización."
+      },
+      {
+       "termino": "Holismo",
+       "explicacion": "Perspectiva que estudia el sistema como totalidad y no como suma de partes."
+      },
+      {
+       "termino": "Frontera del sistema",
+       "explicacion": "Límite que separa el sistema de su entorno."
+      }
+     ],
+     "desarrollo": "La teoría general de sistemas concibe una organización como un todo compuesto por elementos interdependientes y abierto al ambiente. La administración debe observar entradas de recursos, transformación mediante procesos, resultados y retroalimentación. Un cambio en una unidad puede producir efectos no previstos en otras, por lo que la gestión no puede reducirse a optimizar cada área por separado.\n\nEl enfoque destaca la adaptación, la regulación y la capacidad de mantener identidad en ambientes cambiantes. En una institución pública, el territorio no es un simple escenario externo: aporta información, demandas, restricciones, riesgos y recursos de cooperación. La gestión debe construir circuitos de aprendizaje y ajustar procedimientos sin perder la misión ni las obligaciones legales.\n\nLos componentes son elementos, relaciones, frontera, entrada, proceso y salida, y retroalimentación. El enfoque destaca los sistemas abiertos, que intercambian energía e información con el medio.",
+     "aplicacion_policia": "Una estación de Policía que enfrenta aumento de hurtos debe analizar simultáneamente denuncias ciudadanas, movilidad, iluminación, cámaras, disponibilidad de patrullas, coordinación con alcaldía, comportamiento delictivo y confianza comunitaria. Las acciones se prueban, se observan sus resultados y se ajustan mediante información del territorio. Una reducción aparente del delito en un sector puede deberse a desplazamiento hacia otro, por lo que el sistema debe evaluarse territorialmente. Otro caso: Una Policía departamental puede verse como un sistema: recibe insumos (denuncias, recursos, normas), procesa (patrullaje, investigación) y entrega resultados (seguridad, casos resueltos) con retroalimentación de la comunidad. Un plan de seguridad que ignore el entorno municipal, con sus conflictos y economía local, produce resultados parciales; por eso el análisis debe ser del conjunto.",
+     "criticas_limites": "Su lenguaje puede ser demasiado abstracto y difícil de traducir en decisiones operativas concretas. Si se usa de manera acrítica, puede presentar conflictos políticos y desigualdades como simples problemas técnicos de equilibrio o adaptación. También se le critica por tratar a las organizaciones como sistemas homogéneos, perdiendo de vista lo específicamente administrativo.",
+     "relacion_otras": "Proporciona el marco general para comprender a Katz y Kahn como sistemas sociales abiertos. También sustenta los enfoques contingenciales, que explican que la estructura y la gestión deben ajustarse al ambiente.",
+     "referencia_apa": "von Bertalanffy, L. (1968). General system theory: Foundations, development, applications. George Braziller.",
+     "enlace": "https://uranos.ch/research/references/VonBertalanffy1968/Von_Bertalanffy_Ludwig_General_System_Theory_1968.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Se quitó la cita «Villegas-Restrepo, 2026» de Haiku por no poder respaldarla; se conserva la idea crítica. Enlace de Codex al texto del libro (1968) preferido sobre el artículo de Dialnet de Haiku."
+    },
+    {
+     "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+     "teoria": "Modelo de sistemas abiertos aplicado a las organizaciones",
+     "autores": "Daniel Katz y Robert L. Kahn",
+     "anio_obra": "1966",
+     "contexto": "Katz y Kahn buscaron superar la separación entre psicología individual y sociología de las estructuras. El problema era explicar cómo las organizaciones integran personas, roles, autoridad, comunicación y ambiente en un mismo marco analítico. Tomaron conceptos de la teoría de sistemas y los aplicaron a organizaciones sociales. Su obra fue utilizada también en administración pública, educación, salud y trabajo social.",
+     "conceptos_clave": [
+      {
+       "termino": "Ciclo de entrada-transformación-salida",
+       "explicacion": "La organización recibe recursos e información, los transforma mediante actividades y produce servicios o resultados."
+      },
+      {
+       "termino": "Límites del sistema",
+       "explicacion": "Fronteras que distinguen la organización del entorno, aunque permiten intercambios continuos."
+      },
+      {
+       "termino": "Roles",
+       "explicacion": "Expectativas asociadas a posiciones que orientan la conducta y conectan partes de la organización."
+      },
+      {
+       "termino": "Subsistemas",
+       "explicacion": "Componentes especializados, como producción, mantenimiento, adaptación y dirección, que dependen entre sí."
+      },
+      {
+       "termino": "Efectividad organizacional",
+       "explicacion": "Capacidad de sobrevivir, adaptarse, mantener identidad y producir resultados valorados por el entorno."
+      },
+      {
+       "termino": "Negentropía",
+       "explicacion": "Energía que la organización debe importar para compensar el desgaste y sobrevivir."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "Información del entorno que permite autorregularse y corregir el rumbo."
+      },
+      {
+       "termino": "Homeostasis dinámica",
+       "explicacion": "Equilibrio sostenido por flujos continuos de entrada y salida."
+      }
+     ],
+     "desarrollo": "Katz y Kahn describen las organizaciones como sistemas sociales abiertos que importan energía, procesan recursos y exportan productos o servicios. Su funcionamiento depende de subsistemas interrelacionados: producción, mantenimiento, adaptación y dirección. La organización no se conserva por inercia, sino mediante renovación de recursos, información, normas y capacidades.\n\nEl enfoque permite distinguir entre estructura formal, conducta de roles y procesos de liderazgo, comunicación y cambio. La adaptación territorial exige leer el entorno, traducir demandas en decisiones y evaluar los efectos sobre la legitimidad y la capacidad operativa. La organización es efectiva cuando mantiene su identidad institucional sin desconectarse de las necesidades del ambiente.",
+     "aplicacion_policia": "En un municipio rural, la Policía debe adaptar su gestión a dispersión geográfica, vías deficientes, conflictos comunitarios, economías ilegales y baja conectividad. La estación funciona como subsistema conectado con alcaldía, juntas de acción comunal, Fiscalía, salud y líderes locales. Los reportes de patrullas y la información comunitaria retroalimentan la planeación de turnos, rutas, prevención y uso de recursos logísticos. Otro caso: Un comando de Policía en un municipio con alta criminalidad juvenil recibe insumos (denuncias, presupuesto, información comunitaria), los transforma en intervenciones y devuelve seguridad y confianza. El subsistema de adaptación revisa los datos mensuales y ajusta el plan de patrullaje cuando cambian las dinámicas del territorio.",
+     "criticas_limites": "El modelo puede tratar la organización como si buscara principalmente supervivencia y equilibrio, subestimando conflicto, intereses y relaciones de poder. Además, la noción de adaptación puede ser ambigua cuando el entorno exige decisiones políticas o cambios institucionales profundos. El modelo es muy general y ha sido criticado por ser difícil de aplicar a casos concretos. Tiende a suponer que la organización busca siempre el equilibrio, lo que deja poco espacio al conflicto de intereses dentro de la institución.",
+     "relacion_otras": "Desarrolla la teoría general de sistemas en términos organizacionales y conecta con Barnard mediante la cooperación y la comunicación. Se complementa con Lawrence y Lorsch al explicar cómo los subsistemas deben diferenciarse e integrarse según el entorno.",
+     "referencia_apa": "Katz, D., & Kahn, R. L. (1966). The social psychology of organizations. John Wiley & Sons.",
+     "enlace": "https://irs.princeton.edu/social-psychology-organizations",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Se añaden de Haiku negentropía, retroalimentación y homeostasis dinámica. Enlace de Codex (página de la obra en Princeton) preferido sobre el artículo de la RAE-FGV."
+    },
+    {
+     "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+     "teoria": "Teoría de diferenciación e integración organizacional",
+     "autores": "Paul R. Lawrence y Jay W. Lorsch",
+     "anio_obra": "1967",
+     "contexto": "Lawrence y Lorsch estudiaron organizaciones que enfrentaban subambientes distintos, como mercados, tecnologías y demandas de clientes. El problema era comprender cómo una organización puede especializar sus unidades sin fragmentarse. Su investigación cuestionó la idea de que la integración se logra simplemente imponiendo uniformidad. La teoría mostró que el diseño efectivo depende de equilibrar diferenciación interna e integración transversal.",
+     "conceptos_clave": [
+      {
+       "termino": "Diferenciación",
+       "explicacion": "Grado en que las unidades desarrollan estructuras, objetivos, tiempos y orientaciones adaptados a sus subambientes."
+      },
+      {
+       "termino": "Integración",
+       "explicacion": "Calidad de la colaboración y coordinación entre unidades diferenciadas."
+      },
+      {
+       "termino": "Subambiente",
+       "explicacion": "Parte específica del entorno que plantea exigencias particulares a una unidad organizacional."
+      },
+      {
+       "termino": "Conflicto interdepartamental",
+       "explicacion": "Tensión derivada de diferencias legítimas entre objetivos, lenguajes, tiempos y criterios de las unidades."
+      },
+      {
+       "termino": "Mecanismos integradores",
+       "explicacion": "Roles de enlace, comités, equipos, protocolos y sistemas de información que conectan unidades."
+      },
+      {
+       "termino": "Ajuste al entorno",
+       "explicacion": "Grado en que la estructura responde a las exigencias del entorno y de la tarea."
+      },
+      {
+       "termino": "Entorno incierto",
+       "explicacion": "Condición en la que la información es escasa y cambiante, lo que exige mayor diferenciación."
+      },
+      {
+       "termino": "Desempeño organizacional",
+       "explicacion": "Resultado económico relativo, asociado al ajuste entre diferenciación, integración y entorno."
+      }
+     ],
+     "desarrollo": "La teoría sostiene que las organizaciones complejas deben diferenciar sus unidades para responder a entornos diversos. Una unidad de investigación, una unidad de prevención y una unidad logística no necesitan operar con idénticas prioridades, tiempos o conocimientos. Sin embargo, la diferenciación crea riesgos de aislamiento y conflicto, por lo que debe acompañarse de mecanismos de integración.\n\nLa efectividad depende de alcanzar una combinación adecuada entre especialización y coordinación. La integración puede lograrse mediante enlaces, comités, equipos interfuncionales, objetivos compartidos y sistemas de información. En el territorio, este enfoque ayuda a evitar que cada dependencia optimice su actividad mientras se deteriora la respuesta institucional conjunta.\n\nEn funcionamiento, en entornos inciertos se requiere mayor diferenciación y mecanismos de integración más sofisticados; en entornos estables basta con estructuras más formales.",
+     "aplicacion_policia": "En una ciudad con violencia juvenil, prevención, vigilancia, inteligencia, infancia y adolescencia, Policía Judicial y autoridades locales enfrentan subambientes y tiempos distintos. La especialización es necesaria, pero debe integrarse mediante reuniones de caso, protocolos de remisión, mapas compartidos, responsables de enlace e indicadores comunes. Así se evita que la información quede aislada o que varias unidades dupliquen esfuerzos. Otro caso: En un departamento de Policía que enfrenta criminalidad cambiante en zonas urbanas y rurales, las unidades de inteligencia y de patrullaje tienen objetivos y tiempos distintos. Lawrence y Lorsch sugieren crear comités de coordinación y roles de enlace entre ellas, en lugar de imponer una sola estructura para todo el territorio.",
+     "criticas_limites": "El estudio original se realizó en organizaciones industriales y relacionó diferenciación e integración con desempeño económico, por lo que la transferencia al servicio policial exige adaptación. La teoría también puede subestimar factores políticos, legales y culturales que impiden integrar unidades aunque existan mecanismos formales. El estudio original es de seis empresas de un mismo sector, por lo que su generalización es limitada. El enfoque ha sido criticado por ser descriptivo y por tratar el ajuste como un fin en sí mismo, sin explicar los procesos de cambio.",
+     "relacion_otras": "Profundiza el enfoque de sistemas abiertos de Katz y Kahn al explicar cómo las partes internas responden a ambientes distintos. Se articula con Burns y Stalker porque ambos rechazan una estructura única y vinculan la organización con la variabilidad del entorno.",
+     "referencia_apa": "Lawrence, P. R., & Lorsch, J. W. (1967). Organization and environment: Managing differentiation and integration. Harvard University, Graduate School of Business Administration, Division of Research.",
+     "enlace": "https://books.google.com/books?id=CN8494fl4gkC",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Conflicto de referencia: Codex citaba el artículo de 1967 en Administrative Science Quarterly, 12(1), 1–47, con un enlace a govinfo cuyo contenido no se pudo confirmar; Haiku y la ficha de Codex en U1_T4 citan el libro Organization and environment (1967). Se prefiere el libro, obra principal, con el registro de Google Books hallado por Codex."
+    },
+    {
+     "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+     "teoria": "Teoría contingencial de sistemas mecanicistas y orgánicos",
+     "autores": "Tom Burns y G. M. Stalker",
+     "anio_obra": "1961",
+     "contexto": "Burns y Stalker estudiaron organizaciones sometidas a distintos ritmos de cambio tecnológico y de mercado. El problema era explicar por qué estructuras burocráticas funcionaban en ambientes estables, pero fracasaban frente a innovación e incertidumbre. Su investigación cuestionó la idea de una única forma correcta de organizar. Propusieron relacionar la estructura administrativa con la naturaleza y velocidad de los cambios del entorno.",
+     "conceptos_clave": [
+      {
+       "termino": "Sistema mecanicista",
+       "explicacion": "Estructura jerárquica, formalizada, especializada y basada en autoridad vertical y procedimientos definidos."
+      },
+      {
+       "termino": "Sistema orgánico",
+       "explicacion": "Estructura flexible, con comunicación lateral, roles adaptables y autoridad distribuida según conocimiento."
+      },
+      {
+       "termino": "Incertidumbre ambiental",
+       "explicacion": "Grado en que el entorno cambia, presenta información incompleta o exige respuestas no rutinarias."
+      },
+      {
+       "termino": "Ajuste estructura-entorno",
+       "explicacion": "La eficacia depende de que el diseño organizacional corresponda a las condiciones que debe enfrentar."
+      },
+      {
+       "termino": "Innovación",
+       "explicacion": "Proceso que requiere aprendizaje, comunicación transversal y capacidad para modificar rutinas."
+      }
+     ],
+     "desarrollo": "Burns y Stalker distinguen sistemas mecanicistas y orgánicos. El primero es apropiado para entornos relativamente estables, donde las tareas pueden definirse y estandarizarse; el segundo responde mejor a ambientes cambiantes, donde la información y el conocimiento se distribuyen y los roles deben ajustarse. La teoría no afirma que lo orgánico sea siempre superior, sino que la adecuación depende de la situación.\n\nEn una organización pública, la aplicación debe ser selectiva: procedimientos legales, uso de la fuerza y cadena de custodia requieren alta formalización, mientras que prevención comunitaria, gestión de crisis y trabajo interinstitucional pueden necesitar flexibilidad y coordinación lateral. La adaptación no significa abandonar la jerarquía, sino combinar reglas estables con espacios de decisión adecuados al contexto.",
+     "aplicacion_policia": "En una operación rutinaria de control de tránsito, un esquema mecanicista con protocolos, turnos y responsabilidades definidas puede ser eficaz. Ante una emergencia por inundación, desplazamiento masivo o conflicto social, la Policía necesita equipos interinstitucionales, intercambio rápido de información, delegación operativa y adaptación de rutas y prioridades. El mando conserva responsabilidad legal, pero permite respuestas orgánicas dentro de límites claros.",
+     "criticas_limites": "La evidencia original se concentró en organizaciones industriales y puede trasladarse con cautela al sector público y policial. La dicotomía mecanicista-orgánica simplifica estructuras híbridas y no resuelve por sí sola tensiones entre flexibilidad, legalidad, derechos humanos y control democrático.",
+     "relacion_otras": "Se relaciona con Mintzberg al vincular mecanismos de coordinación con ambiente y tecnología. Complementa a Katz y Kahn al convertir la adaptación del sistema abierto en una hipótesis concreta sobre diseño organizacional.",
+     "referencia_apa": "Burns, T., & Stalker, G. M. (1961). The management of innovation. Tavistock Publications.",
+     "enlace": "https://academic.oup.com/book/4968",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Solo Codex. Se conserva porque concreta la adaptación al entorno (mecanicista frente a orgánico), útil para contrastar procedimientos rígidos y respuesta territorial."
+    }
+   ]
+  }
+ ]
+}

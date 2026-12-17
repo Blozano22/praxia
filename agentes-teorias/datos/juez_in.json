@@ -1,0 +1,927 @@
+[
+ {
+  "u": 1,
+  "t": 1,
+  "tema": "Administración y gestión del servicio público",
+  "subtemas": [
+   {
+    "subtema": "Concepto, finalidad y características de la administración pública",
+    "candidatas": [
+     {
+      "teoria": "Enfoque clásico de la dicotomía política-administración",
+      "autores": "Woodrow Wilson",
+      "fuente": "ambas",
+      "idea": "Surgió en Estados Unidos durante la expansión del gobierno moderno y la preocupación por el clientelismo político. Wilson respondía a la necesidad de profesionalizar el servicio civil y superar el sistema de patronazgo. ",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo burocrático racional-legal",
+      "autores": "Max Weber",
+      "fuente": "ambas",
+      "idea": "Weber analizó la transición desde formas patrimoniales y personalistas de dominación hacia organizaciones estatales modernas. El problema histórico era cómo administrar territorios, poblaciones y recursos cada vez más co",
+      "pts": 4
+     },
+     {
+      "teoria": "Nueva gestión pública",
+      "autores": "Christopher Hood",
+      "fuente": "codex",
+      "idea": "La nueva gestión pública surgió en las décadas de 1980 y 1990 frente a críticas sobre burocracias costosas, lentas y poco orientadas a resultados. Las reformas buscaban introducir prácticas de gestión empresarial, medici",
+      "pts": 1.82
+     },
+     {
+      "teoria": "Política y administración (Goodnow)",
+      "autores": "Frank J. Goodnow",
+      "fuente": "haiku",
+      "idea": "Tras la reforma de Wilson, Goodnow buscó dar un marco jurídico y político a la dicotomía entre la voluntad del Estado y su ejecución, en un contexto de gobiernos municipales dominados por partidos y de crecimiento de la ",
+      "pts": 1.56
+     },
+     {
+      "teoria": "Teoría política del Estado administrativo",
+      "autores": "Dwight Waldo",
+      "fuente": "codex",
+      "idea": "Waldo escribió después de la expansión del Estado administrativo estadounidense durante el New Deal y la Segunda Guerra Mundial. En ese periodo se discutía si la administración podía ser una ciencia neutral basada únicam",
+      "pts": 0.78
+     },
+     {
+      "teoria": "Teoría de la decisión administrativa (Simon)",
+      "autores": "Herbert A. Simon",
+      "fuente": "haiku",
+      "idea": "Hacia 1947 la teoría de la administración se basaba en principios generales de organización que Simon consideró dicotomías poco verificables. Su tesis fue que la administración debía estudiarse como un proceso de toma de",
+      "pts": 0.58
+     }
+    ]
+   },
+   {
+    "subtema": "Relación entre función administrativa, servicio público y valor para la ciudadanía",
+    "candidatas": [
+     {
+      "teoria": "Teoría de la coproducción de servicios públicos",
+      "autores": "Elinor Ostrom",
+      "fuente": "ambas",
+      "idea": "Ostrom desarrolló la coproducción a partir del estudio de servicios urbanos y experiencias de desarrollo donde los resultados dependían tanto de instituciones formales como de la acción de las comunidades. El problema hi",
+      "pts": 4
+     },
+     {
+      "teoria": "Nuevo servicio público",
+      "autores": "Robert B. Denhardt y Janet V. Denhardt",
+      "fuente": "ambas",
+      "idea": "El nuevo servicio público apareció como respuesta crítica a la nueva gestión pública y a la idea de que el gobierno debía comportarse como una empresa. Sus autores consideraron insuficiente tratar a las personas como cli",
+      "pts": 4
+     },
+     {
+      "teoria": "Burocracia de nivel de calle",
+      "autores": "Michael Lipsky",
+      "fuente": "ambas",
+      "idea": "Lipsky estudió a funcionarios que interactúan directamente con la población y ejecutan políticas en condiciones de alta demanda. El problema era explicar por qué las políticas formales producen resultados distintos cuand",
+      "pts": 4
+     },
+     {
+      "teoria": "Creación de valor público",
+      "autores": "Mark H. Moore",
+      "fuente": "ambas",
+      "idea": "Moore desarrolló su propuesta frente a la dificultad de aplicar criterios empresariales de valor y rentabilidad a las organizaciones públicas. El problema era definir qué significa gestionar bien cuando no existe un prec",
+      "pts": 3.98
+     }
+    ]
+   },
+   {
+    "subtema": "Aplicación de la administración en la prestación del servicio de Policía",
+    "candidatas": [
+     {
+      "teoria": "Organizaciones de alta confiabilidad y organización consciente",
+      "autores": "Karl E. Weick y Kathleen M. Sutcliffe",
+      "fuente": "codex",
+      "idea": "La teoría surgió del estudio de organizaciones que operan con tecnologías peligrosas y consecuencias potencialmente catastróficas, como aviación, plantas nucleares y equipos de emergencia. El problema era explicar cómo a",
+      "pts": 1.88
+     },
+     {
+      "teoria": "Policía orientada a problemas",
+      "autores": "Herman Goldstein",
+      "fuente": "codex",
+      "idea": "Goldstein formuló su propuesta frente al modelo policial reactivo centrado en responder incidentes aislados y mejorar principalmente la administración interna. El problema era que una organización podía aumentar patrulla",
+      "pts": 1.85
+     },
+     {
+      "teoria": "Policía basada en evidencia",
+      "autores": "Lawrence W. Sherman",
+      "fuente": "codex",
+      "idea": "Sherman formuló este enfoque ante la persistencia de prácticas policiales apoyadas en tradición, intuición o autoridad profesional sin evaluación suficiente. El problema era que las instituciones podían mantener tácticas",
+      "pts": 1.84
+     },
+     {
+      "teoria": "Reinventar el gobierno (Nueva Gestión Pública)",
+      "autores": "David Osborne y Ted Gaebler",
+      "fuente": "haiku",
+      "idea": "En Estados Unidos, durante los años ochenta, los gobiernos locales se consideraban burocráticos, costosos y lentos. Osborne y Gaebler propusieron un gobierno emprendedor orientado a resultados, con competencia y particip",
+      "pts": 1.53
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 1,
+  "t": 2,
+  "tema": "Proceso administrativo aplicado al servicio",
+  "subtemas": [
+   {
+    "subtema": "Planeación y definición de objetivos, actividades y resultados",
+    "candidatas": [
+     {
+      "teoria": "Administración por objetivos (APO)",
+      "autores": "Peter F. Drucker (con desarrollos posteriores de George S. Odiorne)",
+      "fuente": "ambas",
+      "idea": "Tras la expansión de las grandes organizaciones de posguerra, muchas empresas carecían de criterios claros para medir el desempeño de sus gerentes y de sus áreas. Drucker propuso que la dirección se evaluara por resultad",
+      "pts": 4
+     },
+     {
+      "teoria": "Proceso administrativo clásico",
+      "autores": "Henri Fayol",
+      "fuente": "ambas",
+      "idea": "Fayol formuló su enfoque a partir de la administración de grandes empresas industriales europeas. El crecimiento organizacional exigía coordinar funciones técnicas, comerciales, financieras, de seguridad y contables. El ",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo lógico de programas",
+      "autores": "W. K. Kellogg Foundation",
+      "fuente": "codex",
+      "idea": "Se desarrolló para mejorar la planeación y evaluación de programas sociales complejos. Muchas iniciativas tenían actividades, pero no explicaban cómo esas actividades producirían resultados. El modelo respondió a la nece",
+      "pts": 1.8
+     },
+     {
+      "teoria": "Teoría de la fijación de metas",
+      "autores": "Edwin A. Locke y Gary P. Latham",
+      "fuente": "haiku",
+      "idea": "Durante décadas la práctica gerencial adoptó la administración por objetivos sin una base empírica sólida sobre qué tipo de metas mejoran el desempeño. Locke y Latham sintetizaron unos treinta y cinco años de investigaci",
+      "pts": 1.73
+     },
+     {
+      "teoria": "Administración científica",
+      "autores": "Frederick Winslow Taylor",
+      "fuente": "haiku",
+      "idea": "A comienzos del siglo XX las fábricas de Estados Unidos operaban con criterios empíricos y con gran autonomía de los obreros, lo que generaba baja productividad y ausencia de estándares. Taylor buscó que el trabajo se pl",
+      "pts": 1.72
+     }
+    ]
+   },
+   {
+    "subtema": "Organización de funciones, responsabilidades y recursos",
+    "candidatas": [
+     {
+      "teoria": "Burocracia (modelo de dominación legal-racional)",
+      "autores": "Max Weber",
+      "fuente": "ambas",
+      "idea": "A inicios del siglo XX, las administraciones públicas y privadas se organizaban con base en lazos personales, privilegios y favores, lo que hacía impredecible el funcionamiento del Estado y de las empresas. Weber describ",
+      "pts": 4
+     },
+     {
+      "teoria": "Configuraciones organizacionales y mecanismos de coordinación",
+      "autores": "Henry Mintzberg",
+      "fuente": "ambas",
+      "idea": "Mintzberg respondió a la insuficiencia de explicar todas las organizaciones mediante una sola estructura jerárquica. Las organizaciones diferían por tamaño, tecnología, ambiente y distribución del poder. Su investigación",
+      "pts": 4
+     }
+    ]
+   },
+   {
+    "subtema": "Dirección, coordinación, control y retroalimentación",
+    "candidatas": [
+     {
+      "teoria": "Teoría contingencial de diferenciación e integración",
+      "autores": "Paul R. Lawrence y Jay W. Lorsch",
+      "fuente": "ambas",
+      "idea": "La teoría surgió al estudiar organizaciones que operaban en ambientes tecnológicos y de mercado distintos. Los autores observaron que no existía una estructura universalmente eficaz. Las unidades desarrollaban orientacio",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de sistema viable y cibernética organizacional",
+      "autores": "Stafford Beer",
+      "fuente": "codex",
+      "idea": "Beer desarrolló su enfoque frente al problema de gobernar organizaciones complejas con grandes volúmenes de información y cambios ambientales. La cibernética trasladó principios de regulación y comunicación a los sistema",
+      "pts": 1.8
+     },
+     {
+      "teoria": "Aprendizaje organizacional de bucle simple y doble",
+      "autores": "Chris Argyris y Donald A. Schön",
+      "fuente": "codex",
+      "idea": "El enfoque surgió para explicar por qué las organizaciones repetían errores aun cuando detectaban problemas. Las rutinas defensivas impedían cuestionar políticas, supuestos y normas de acción. Argyris y Schön distinguier",
+      "pts": 0.75
+     },
+     {
+      "teoria": "Teoría del liderazgo situacional",
+      "autores": "Paul Hersey y Kenneth H. Blanchard",
+      "fuente": "haiku",
+      "idea": "Los modelos de liderazgo de mediados del siglo XX suponían que existía un único estilo eficaz. Hersey y Blanchard propusieron que el estilo directivo debe ajustarse al nivel de madurez y competencia de los seguidores, de",
+      "pts": 0.7
+     },
+     {
+      "teoria": "Ciclo de mejora continua PDCA (Shewhart-Deming)",
+      "autores": "Walter A. Shewhart y W. Edwards Deming",
+      "fuente": "haiku",
+      "idea": "En la industria de posguerra, el control de calidad se limitaba a inspeccionar el producto terminado y no corregía las causas de los defectos. Shewhart propuso un ciclo de aprendizaje y mejora que retroalimenta el proces",
+      "pts": 0.66
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 1,
+  "t": 3,
+  "tema": "Organización institucional y enfoques administrativos",
+  "subtemas": [
+   {
+    "subtema": "Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+    "candidatas": [
+     {
+      "teoria": "Burocracia (dominación legal-racional)",
+      "autores": "Max Weber",
+      "fuente": "ambas",
+      "idea": "A comienzos del siglo XX, los Estados y las grandes organizaciones se gobernaban por lealtades personales, privilegios y decisiones arbitrarias de jefes. Weber buscó explicar por qué la administración moderna se apoyaba ",
+      "pts": 4
+     },
+     {
+      "teoria": "Configuración de la organización en cinco partes",
+      "autores": "Henry Mintzberg",
+      "fuente": "haiku",
+      "idea": "Hacia los años setenta, las teorías de la estructura organizacional proponían modelos ideales y poco comparables. Mintzberg buscó sintetizar la investigación existente para describir cómo se componen realmente las organi",
+      "pts": 1.79
+     }
+    ]
+   },
+   {
+    "subtema": "Personas, equipos de trabajo, comunicación y coordinación",
+    "candidatas": [
+     {
+      "teoria": "Experimentos de Hawthorne y relaciones humanas",
+      "autores": "Elton Mayo y equipo de Harvard (Roethlisberger y Dickson)",
+      "fuente": "ambas",
+      "idea": "Tras la crisis de 1929, la administración científica de Taylor se cuestionaba por deshumanizar el trabajo. Entre 1924 y 1932, en la planta Western Electric de Hawthorne, se hicieron experimentos que buscaban medir cómo a",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de desarrollo de grupos pequeños",
+      "autores": "Bruce W. Tuckman",
+      "fuente": "ambas",
+      "idea": "Tuckman respondió a la dispersión de investigaciones sobre grupos terapéuticos, grupos de entrenamiento y equipos de laboratorio. El problema era comprender cómo los grupos cambian con el tiempo y cómo la dimensión inter",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de la organización cooperativa y funciones del ejecutivo",
+      "autores": "Chester I. Barnard",
+      "fuente": "codex",
+      "idea": "Barnard escribió cuando las organizaciones industriales y públicas dependían cada vez más de la cooperación de personas con intereses, capacidades y motivaciones diferentes. El problema era explicar por qué las organizac",
+      "pts": 1.77
+     },
+     {
+      "teoria": "Modelo matemático de la comunicación (emisor, canal, ruido, receptor)",
+      "autores": "Claude E. Shannon y Warren Weaver",
+      "fuente": "haiku",
+      "idea": "Tras la Segunda Guerra Mundial, la ingeniería de telecomunicaciones necesitaba medir la cantidad de información que podía transmitirse por un canal con ruido. Shannon formalizó el problema en 1948 y Weaver lo amplió para",
+      "pts": 0.7
+     },
+     {
+      "teoria": "Sistemas de administración (autoritario, consultivo, participativo de grupo)",
+      "autores": "Rensis Likert",
+      "fuente": "haiku",
+      "idea": "A mediados del siglo XX, las organizaciones estadounidenses se manejaban por mando autoritario y mostraban baja motivación y alta rotación. Likert, a partir de encuestas y estudios de productividad en la Universidad de M",
+      "pts": 0.69
+     }
+    ]
+   },
+   {
+    "subtema": "Enfoque sistémico y adaptación de la gestión al contexto territorial",
+    "candidatas": [
+     {
+      "teoria": "Teoría general de sistemas y sistemas abiertos",
+      "autores": "Ludwig von Bertalanffy",
+      "fuente": "ambas",
+      "idea": "Bertalanffy reaccionó contra la fragmentación de las ciencias en especialidades aisladas y contra explicaciones que reducían los fenómenos complejos a partes independientes. El problema histórico era comprender organismo",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de sistemas abiertos aplicado a las organizaciones",
+      "autores": "Daniel Katz y Robert L. Kahn",
+      "fuente": "ambas",
+      "idea": "Katz y Kahn buscaron superar la separación entre psicología individual y sociología de las estructuras. El problema era explicar cómo las organizaciones integran personas, roles, autoridad, comunicación y ambiente en un ",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de diferenciación e integración organizacional",
+      "autores": "Paul R. Lawrence y Jay W. Lorsch",
+      "fuente": "ambas",
+      "idea": "Lawrence y Lorsch estudiaron organizaciones que enfrentaban subambientes distintos, como mercados, tecnologías y demandas de clientes. El problema era comprender cómo una organización puede especializar sus unidades sin ",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría contingencial de sistemas mecanicistas y orgánicos",
+      "autores": "Tom Burns y G. M. Stalker",
+      "fuente": "codex",
+      "idea": "Burns y Stalker estudiaron organizaciones sometidas a distintos ritmos de cambio tecnológico y de mercado. El problema era explicar por qué estructuras burocráticas funcionaban en ambientes estables, pero fracasaban fren",
+      "pts": 1.78
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 1,
+  "t": 4,
+  "tema": "Recursos para la prestación del servicio de Policía",
+  "subtemas": [
+   {
+    "subtema": "Recursos humanos: roles, responsabilidades y coordinación",
+    "candidatas": [
+     {
+      "teoria": "Teoría administrativa clásica",
+      "autores": "Henri Fayol",
+      "fuente": "codex",
+      "idea": "Fayol formuló su teoría en el contexto de la industrialización europea y del crecimiento de organizaciones complejas. El problema histórico era coordinar grandes cantidades de trabajadores, funciones y unidades productiv",
+      "pts": 1.81
+     },
+     {
+      "teoria": "Teoría de los dos factores (higiene y motivación)",
+      "autores": "Frederick Herzberg, Bernard Mausner y Barbara Bloch Snyderman",
+      "fuente": "haiku",
+      "idea": "En la posguerra, la administración científica y los incentivos económicos dominaban la gestión del personal, pero no explicaban por qué los trabajadores se sentían satisfechos o insatisfechos. Herzberg quiso saber qué ha",
+      "pts": 1.74
+     },
+     {
+      "teoria": "Modelo de las características del puesto (job characteristics model)",
+      "autores": "J. Richard Hackman y Greg R. Oldham",
+      "fuente": "haiku",
+      "idea": "A mediados de los años setenta, muchas organizaciones dividían el trabajo en tareas repetitivas y sin sentido, lo que generaba desmotivación, ausentismo y rotación. Hackman y Oldham buscaron una base empírica para decidi",
+      "pts": 0.87
+     },
+     {
+      "teoria": "Teoría de los roles gerenciales",
+      "autores": "Henry Mintzberg",
+      "fuente": "codex",
+      "idea": "Mintzberg cuestionó la imagen del directivo como planificador que trabaja de manera pausada, analítica y exclusivamente formal. Su investigación observó directamente la actividad cotidiana de administradores. El problema",
+      "pts": 0.82
+     }
+    ]
+   },
+   {
+    "subtema": "Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+    "candidatas": [
+     {
+      "teoria": "Visión basada en recursos",
+      "autores": "Jay B. Barney",
+      "fuente": "ambas",
+      "idea": "Barney formuló la visión basada en recursos en el debate sobre las fuentes de desempeño diferencial de las organizaciones. El problema era explicar por qué entidades que operaban en entornos similares obtenían resultados",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de aceptación de la tecnología",
+      "autores": "Fred D. Davis",
+      "fuente": "ambas",
+      "idea": "Davis desarrolló el modelo ante la escasez de instrumentos válidos para explicar por qué las personas aceptaban o rechazaban sistemas informáticos. En los años ochenta, las organizaciones invertían en computadores y apli",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de sistemas sociotécnicos",
+      "autores": "Eric L. Trist y Ken W. Bamforth",
+      "fuente": "ambas",
+      "idea": "La teoría surgió de estudios sobre minas de carbón británicas después de la Segunda Guerra Mundial. El problema era que una nueva tecnología de extracción aumentaba la mecanización, pero desorganizaba equipos autónomos y",
+      "pts": 4.0
+     },
+     {
+      "teoria": "Teoría de las restricciones (theory of constraints, TOC)",
+      "autores": "Eliyahu M. Goldratt y Jeff Cox",
+      "fuente": "haiku",
+      "idea": "En los años ochenta, las fábricas se gestionaban con medidas de eficiencia local, lo que generaba inventarios excesivos y entregas tardías. Goldratt propuso centrar la gestión en el recurso que limita el resultado global",
+      "pts": 0.74
+     }
+    ]
+   },
+   {
+    "subtema": "Recursos económicos: asignación básica, uso responsable y control",
+    "candidatas": [
+     {
+      "teoria": "Teoría de la agencia",
+      "autores": "Michael C. Jensen y William H. Meckling",
+      "fuente": "ambas",
+      "idea": "Jensen y Meckling estudiaron organizaciones en las que la propiedad, la decisión y el control se separan. El problema era explicar los costos que aparecen cuando una persona o unidad recibe autoridad para actuar en nombr",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de la burocracia maximizadora de presupuesto",
+      "autores": "William A. Niskanen",
+      "fuente": "codex",
+      "idea": "Niskanen formuló su teoría para analizar la relación entre burocracias públicas, legisladores y ciudadanos. El problema era que las agencias producen servicios difíciles de valorar directamente y poseen más información s",
+      "pts": 1.82
+     },
+     {
+      "teoria": "Teoría política del proceso presupuestario",
+      "autores": "Aaron Wildavsky",
+      "fuente": "codex",
+      "idea": "Wildavsky analizó el presupuesto como un proceso político y organizacional, no como una operación puramente técnica de cálculo. El problema histórico era explicar cómo se negocian prioridades, incrementos y reducciones e",
+      "pts": 1.8
+     },
+     {
+      "teoria": "Incrementalismo y decisiones sucesivas limitadas",
+      "autores": "Charles E. Lindblom",
+      "fuente": "codex",
+      "idea": "Lindblom criticó el modelo racional-comprehensivo que suponía que los administradores podían identificar todos los objetivos, alternativas y consecuencias antes de decidir. El problema histórico era tomar decisiones públ",
+      "pts": 1.78
+     },
+     {
+      "teoria": "Incrementalismo presupuestal",
+      "autores": "Aaron Wildavsky",
+      "fuente": "haiku",
+      "idea": "Durante los años cincuenta y sesenta, el presupuesto público se pensaba como un ejercicio racional de asignación a partir de objetivos y costos. Wildavsky observó que, en la práctica, los presupuestos cambian poco de un ",
+      "pts": 0.76
+     },
+     {
+      "teoria": "Presupuesto base cero (zero-base budgeting)",
+      "autores": "Peter A. Pyhrr",
+      "fuente": "haiku",
+      "idea": "En los años sesenta y setenta, los presupuestos de muchas organizaciones se construían sobre el gasto del año anterior, lo que dejaba intactos programas que ya no eran necesarios. Pyhrr, en Texas Instruments, propuso par",
+      "pts": 0.76
+     },
+     {
+      "teoria": "Marco de planeación y control (planeación estratégica, control gerencial y control operativo)",
+      "autores": "Robert N. Anthony",
+      "fuente": "haiku",
+      "idea": "En los años sesenta, las organizaciones usaban herramientas similares para decisiones de largo plazo y para el control diario de la ejecución. Anthony propuso ordenar la diversidad de procesos de planeación y control en ",
+      "pts": 0.75
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 2,
+  "t": 1,
+  "tema": "Diagnóstico estratégico y gestión del cambio",
+  "subtemas": [
+   {
+    "subtema": "Herramientas para el análisis del entorno institucional",
+    "candidatas": [
+     {
+      "teoria": "Escaneo del entorno empresarial (análisis de factores externos económicos, tecnológicos, políticos y sociales)",
+      "autores": "Francis J. Aguilar",
+      "fuente": "ambas",
+      "idea": "Hacia los años sesenta, las empresas de Estados Unidos recibían gran cantidad de información del exterior sin criterio para seleccionarla. Los directivos no sabían qué observar del entorno ni cómo organizar esa informaci",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de las cinco fuerzas competitivas",
+      "autores": "Michael E. Porter",
+      "fuente": "haiku",
+      "idea": "Los modelos de estrategia de finales de los años setenta analizaban sobre todo a los competidores directos. Porter buscó explicar por qué algunos sectores son más rentables que otros y qué fuerzas, más allá de la rivalid",
+      "pts": 2
+     },
+     {
+      "teoria": "Escuela del diseño y marco de ajuste entre capacidades y entorno",
+      "autores": "Edmund P. Learned, C. Roland Christensen, Kenneth R. Andrews y William D. Guth; Kenneth R. Andrews",
+      "fuente": "codex",
+      "idea": "Durante los años sesenta, la administración estratégica buscaba superar la separación entre planeación corporativa y análisis organizacional. Las empresas necesitaban relacionar sus capacidades internas con las condicion",
+      "pts": 1.85
+     }
+    ]
+   },
+   {
+    "subtema": "Análisis del entorno en la administración estratégica",
+    "candidatas": [
+     {
+      "teoria": "Teoría de la dependencia de recursos",
+      "autores": "Jeffrey Pfeffer y Gerald R. Salancik",
+      "fuente": "codex",
+      "idea": "Las organizaciones eran analizadas con frecuencia como unidades autónomas, aunque dependían de recursos controlados por otras organizaciones y grupos. Pfeffer y Salancik respondieron al problema de explicar cómo las rest",
+      "pts": 1.81
+     },
+     {
+      "teoria": "Crítica a la planeación estratégica formal (la ascensión y caída de la planeación estratégica)",
+      "autores": "Henry Mintzberg",
+      "fuente": "haiku",
+      "idea": "Durante los años setenta y ochenta muchas grandes empresas instalaron departamentos de planeación estratégica con proyecciones detalladas, que no siempre mejoraron los resultados. Mintzberg analizó la distancia entre lo ",
+      "pts": 1.69
+     },
+     {
+      "teoria": "Análisis de brecha (gap analysis) en la estrategia de crecimiento",
+      "autores": "H. Igor Ansoff",
+      "fuente": "haiku",
+      "idea": "Las empresas de posguerra crecían en mercados cambiantes sin un método para decidir hacia dónde dirigir sus recursos. Ansoff buscó un enfoque analítico para la política de negocios que relacionara el punto en que se encu",
+      "pts": 1.69
+     }
+    ]
+   },
+   {
+    "subtema": "Análisis interno y gestión del cambio en la administración estratégica",
+    "candidatas": [
+     {
+      "teoria": "Modelo de ocho etapas para liderar el cambio",
+      "autores": "John P. Kotter",
+      "fuente": "ambas",
+      "idea": "Durante los años noventa, muchas organizaciones intentaron transformarse mediante reestructuración, calidad total, reingeniería y cambios culturales, pero numerosas iniciativas perdieron impulso. Kotter analizó patrones ",
+      "pts": 4
+     },
+     {
+      "teoria": "Visión basada en recursos",
+      "autores": "Jay B. Barney",
+      "fuente": "ambas",
+      "idea": "La administración estratégica había explicado parte de la ventaja organizacional por la posición externa y la estructura del sector. Barney respondió al problema de por qué organizaciones ubicadas en entornos semejantes ",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de cambio episódico y cambio continuo",
+      "autores": "Karl E. Weick y Robert E. Quinn",
+      "fuente": "codex",
+      "idea": "Los enfoques tradicionales solían representar el cambio como un episodio excepcional con inicio y fin definidos. La investigación organizacional mostró que algunas instituciones cambian mediante transformaciones planific",
+      "pts": 1.8
+     },
+     {
+      "teoria": "Teoría de las capacidades dinámicas",
+      "autores": "David J. Teece, Gary Pisano y Amy Shuen",
+      "fuente": "codex",
+      "idea": "La visión basada en recursos explicaba la importancia de capacidades valiosas, pero enfrentaba dificultades para explicar cómo las organizaciones sobreviven cuando las tecnologías, mercados y reglas cambian rápidamente. ",
+      "pts": 1.79
+     },
+     {
+      "teoria": "Modelo causal de desempeño y cambio organizacional (Burke-Litwin)",
+      "autores": "W. Warner Burke y George H. Litwin",
+      "fuente": "haiku",
+      "idea": "Los modelos de cambio de su época describían fases, pero no explicaban qué factores de la organización producen el desempeño y cómo se relacionan con el cambio. Burke y Litwin buscaron un modelo causal que combinara la t",
+      "pts": 1.64
+     },
+     {
+      "teoria": "Modelo de campo de fuerzas y cambio en tres etapas (descongelar, mover, recongelar)",
+      "autores": "Kurt Lewin",
+      "fuente": "haiku",
+      "idea": "Tras la Segunda Guerra Mundial, la psicología social buscaba entender cómo cambian los grupos y las normas colectivas. Lewin estudió el cambio de hábitos y normas en grupos y propuso un modelo para que un cambio se mante",
+      "pts": 0.69
+     },
+     {
+      "teoria": "Cadena de valor",
+      "autores": "Michael E. Porter",
+      "fuente": "haiku",
+      "idea": "Las empresas necesitaban una forma de ver su interior para saber dónde se crea el valor y dónde se pierde. Porter propuso desagregar la organización en actividades para identificar cuáles generan ventaja competitiva y cu",
+      "pts": 0.6
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 2,
+  "t": 2,
+  "tema": "Actores clave y su impacto en la administración estratégica",
+  "subtemas": [
+   {
+    "subtema": "Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+    "candidatas": [
+     {
+      "teoria": "Teoría de los grupos de interés",
+      "autores": "R. Edward Freeman",
+      "fuente": "ambas",
+      "idea": "La teoría surgió frente a los límites del enfoque que entendía la administración estratégica principalmente como maximización del valor para los accionistas. En las décadas de 1970 y 1980, las organizaciones enfrentaban ",
+      "pts": 4
+     },
+     {
+      "teoria": "Modelo de escaneo ambiental basado en grupos de interés",
+      "autores": "Aubrey L. Mendelow",
+      "fuente": "ambas",
+      "idea": "El modelo surgió cuando el análisis del entorno se concentraba en variables generales, como economía, tecnología o competencia, sin distinguir suficientemente a los actores que podían ejercer presión directa. Las organiz",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de identificación y saliencia de los grupos de interés",
+      "autores": "Ronald K. Mitchell, Bradley R. Agle y Donna J. Wood",
+      "fuente": "ambas",
+      "idea": "La obra respondió a la falta de acuerdo sobre quién debía ser considerado grupo de interés y por qué algunos actores reciben mayor atención administrativa que otros. La literatura previa ofrecía definiciones amplias, per",
+      "pts": 3.96
+     }
+    ]
+   },
+   {
+    "subtema": "Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+    "candidatas": [
+     {
+      "teoria": "Escalera de participación ciudadana",
+      "autores": "Sherry R. Arnstein",
+      "fuente": "codex",
+      "idea": "El modelo surgió en medio de conflictos urbanos y programas públicos estadounidenses que proclamaban participación ciudadana, pero con frecuencia mantenían las decisiones en manos de autoridades y expertos. Arnstein obse",
+      "pts": 1.78
+     },
+     {
+      "teoria": "Estrategias de influencia de los grupos de interés",
+      "autores": "Jeff Frooman",
+      "fuente": "codex",
+      "idea": "La teoría surgió porque la literatura sobre grupos de interés identificaba relaciones e intereses, pero explicaba menos cómo los actores intentan modificar decisiones organizacionales. Las organizaciones dependen de recu",
+      "pts": 1.77
+     },
+     {
+      "teoria": "Teoría de redes de influencia de los grupos de interés",
+      "autores": "Timothy J. Rowley",
+      "fuente": "codex",
+      "idea": "La investigación previa tendía a estudiar relaciones bilaterales entre una organización y un actor individual. Ese enfoque era insuficiente cuando varios grupos ejercían demandas simultáneas y estaban conectados entre sí",
+      "pts": 1.76
+     },
+     {
+      "teoria": "Mapeo visual de influencia de los grupos de interés",
+      "autores": "Lynda Bourne y Derek H. T. Walker",
+      "fuente": "codex",
+      "idea": "El enfoque respondió a la necesidad de los directores de proyectos de manejar múltiples actores con expectativas conflictivas y poder informal. Las técnicas tradicionales de identificación no siempre mostraban las relaci",
+      "pts": 1.73
+     },
+     {
+      "teoria": "Teoría de stakeholders: enfoques descriptivo, instrumental y normativo",
+      "autores": "Thomas Donaldson y Lee E. Preston",
+      "fuente": "haiku",
+      "idea": "La teoría de stakeholders se usaba con tres propósitos distintos sin diferenciarlos (describir, predecir resultados y justificar moralmente), lo que generaba confusión en la gestión. Donaldson y Preston separaron esas di",
+      "pts": 0.6
+     },
+     {
+      "teoria": "Modelo de cooperación y amenaza de stakeholders",
+      "autores": "Grant T. Savage, Timothy W. Nix, Carlton J. Whitehead y John D. Blair",
+      "fuente": "haiku",
+      "idea": "Los ejecutivos necesitaban evaluar no solo cuánto importa un grupo, sino si va a colaborar o a obstaculizar la estrategia, para decidir cómo responder.",
+      "pts": 0.58
+     }
+    ]
+   },
+   {
+    "subtema": "Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+    "candidatas": [
+     {
+      "teoria": "Diseño organizacional como procesamiento de información",
+      "autores": "Jay R. Galbraith",
+      "fuente": "codex",
+      "idea": "El modelo respondió al problema de diseñar organizaciones capaces de actuar bajo incertidumbre y tareas complejas. Galbraith observó que las decisiones requieren más información cuando las actividades no pueden planearse",
+      "pts": 1.78
+     },
+     {
+      "teoria": "Gobernanza colaborativa",
+      "autores": "Chris Ansell y Alison Gash",
+      "fuente": "codex",
+      "idea": "La gobernanza colaborativa surgió como respuesta a los límites de modelos exclusivamente jerárquicos o adversariales para resolver problemas públicos complejos. Muchos asuntos requerían cooperación entre agencias, empres",
+      "pts": 1.75
+     },
+     {
+      "teoria": "Teoría de la excelencia en relaciones públicas y comunicación gerencial",
+      "autores": "James E. Grunig (ed.), con David M. Dozier y colaboradores",
+      "fuente": "haiku",
+      "idea": "Muchas organizaciones comunicaban de forma unidireccional (propaganda o publicidad) y no escuchaban a sus públicos, lo que generaba conflictos. El proyecto de excelencia buscó identificar qué prácticas de comunicación co",
+      "pts": 1.59
+     },
+     {
+      "teoria": "Teoría de la interdependencia y mecanismos de coordinación",
+      "autores": "James D. Thompson",
+      "fuente": "haiku",
+      "idea": "Las organizaciones complejas necesitaban explicar cómo coordinar unidades interdependientes sin que la estructura se volviera inmanejable durante la ejecución de sus programas.",
+      "pts": 0.55
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 2,
+  "t": 3,
+  "tema": "Diseño y desarrollo de estrategias organizacionales",
+  "subtemas": [
+   {
+    "subtema": "Formulación estratégica de la administración",
+    "candidatas": [
+     {
+      "teoria": "Estrategia competitiva y análisis estructural de la industria",
+      "autores": "Michael E. Porter",
+      "fuente": "ambas",
+      "idea": "La teoría apareció durante el desarrollo de la economía industrial y la preocupación por explicar las diferencias de desempeño entre organizaciones sometidas a distintos entornos competitivos. Respondía a la insuficienci",
+      "pts": 4
+     },
+     {
+      "teoria": "Visión basada en recursos",
+      "autores": "Jay B. Barney",
+      "fuente": "ambas",
+      "idea": "La visión basada en recursos surgió como respuesta a las explicaciones estratégicas centradas exclusivamente en el entorno competitivo. Buscaba explicar por qué organizaciones que operan en condiciones externas similares",
+      "pts": 4
+     },
+     {
+      "teoria": "Análisis estratégico de grupos de interés en organizaciones públicas",
+      "autores": "John M. Bryson",
+      "fuente": "codex",
+      "idea": "Este enfoque se desarrolló ante la dificultad de las organizaciones públicas para definir estrategias en entornos donde no existe un propietario único ni un criterio simple de éxito. Respondía a la necesidad de identific",
+      "pts": 2
+     },
+     {
+      "teoria": "Escuela del diseño de la estrategia",
+      "autores": "Kenneth R. Andrews",
+      "fuente": "codex",
+      "idea": "Surgió en el contexto de la consolidación de la administración estratégica como disciplina académica y práctica directiva. Respondía a la necesidad de superar la planificación meramente presupuestal y articular capacidad",
+      "pts": 0.82
+     }
+    ]
+   },
+   {
+    "subtema": "Implementación de estrategias en el sector público",
+    "candidatas": [
+     {
+      "teoria": "Modelo de ambigüedad y conflicto en la implementación",
+      "autores": "Richard E. Matland",
+      "fuente": "ambas",
+      "idea": "Matland desarrolló el modelo porque la literatura de implementación estaba dividida entre enfoques descendentes y ascendentes. El problema era que ninguno explicaba adecuadamente políticas con objetivos ambiguos y confli",
+      "pts": 4
+     },
+     {
+      "teoria": "Enfoque de implementación como proceso político-administrativo",
+      "autores": "Jeffrey L. Pressman y Aaron B. Wildavsky",
+      "fuente": "ambas",
+      "idea": "La teoría surgió del estudio de un programa de desarrollo económico federal en Oakland, Estados Unidos. Respondía a la distancia entre decisiones políticas ambiciosas y resultados modestos al llegar a los territorios. Lo",
+      "pts": 3.99
+     }
+    ]
+   },
+   {
+    "subtema": "Evaluación de resultados estratégicos",
+    "candidatas": [
+     {
+      "teoria": "Cuadro de mando integral",
+      "autores": "Robert S. Kaplan y David P. Norton",
+      "fuente": "ambas",
+      "idea": "El cuadro de mando integral surgió frente a la dependencia excesiva de indicadores financieros y de resultados finales. Kaplan y Norton observaron que esas medidas podían ignorar satisfacción de usuarios, procesos intern",
+      "pts": 4
+     },
+     {
+      "teoria": "Gestión del desempeño público",
+      "autores": "Geert Bouckaert y John Halligan",
+      "fuente": "codex",
+      "idea": "Este enfoque surgió por la expansión internacional de reformas orientadas al desempeño en las administraciones públicas. Respondía a la preocupación de que medir resultados no siempre producía mejor gestión ni mayor valo",
+      "pts": 1.79
+     },
+     {
+      "teoria": "Sistemas de control como palancas de renovación estratégica",
+      "autores": "Robert Simons",
+      "fuente": "codex",
+      "idea": "Simons desarrolló este enfoque a partir de un estudio longitudinal de diez directivos recién designados. Respondía a la visión tradicional de los controles como mecanismos exclusivamente burocráticos de vigilancia y corr",
+      "pts": 1.76
+     },
+     {
+      "teoria": "La medición del desempeño como medio: los ocho propósitos gerenciales",
+      "autores": "Robert D. Behn",
+      "fuente": "haiku",
+      "idea": "Con las reformas que exigían resultados en el sector público de Estados Unidos en los años noventa, se multiplicaron los indicadores sin claridad sobre para qué servían. Behn planteó que la medición del desempeño es un m",
+      "pts": 1.63
+     },
+     {
+      "teoria": "Gestión del desempeño y diálogo interactivo sobre la información",
+      "autores": "Donald P. Moynihan",
+      "fuente": "haiku",
+      "idea": "En Estados Unidos, leyes como la GPRA de 1993 y el programa PART de la administración Bush obligaron a las agencias a medir resultados, pero los sistemas tuvieron efectos desiguales. Moynihan estudió por qué unos gobiern",
+      "pts": 1.6
+     },
+     {
+      "teoria": "Evaluación basada en teoría",
+      "autores": "Carol H. Weiss",
+      "fuente": "codex",
+      "idea": "La evaluación basada en teoría surgió ante las limitaciones de evaluar programas únicamente por sus resultados observables. Respondía a la dificultad de saber por qué una intervención funcionó, falló o produjo efectos di",
+      "pts": 0.8
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "u": 2,
+  "t": 4,
+  "tema": "Seguridad y administración en contextos institucionales",
+  "subtemas": [
+   {
+    "subtema": "Concepciones de seguridad en el ámbito de la administración",
+    "candidatas": [
+     {
+      "teoria": "Teoría de la securitización",
+      "autores": "Barry Buzan, Ole Wæver y Jaap de Wilde",
+      "fuente": "ambas",
+      "idea": "La teoría surgió como respuesta a las concepciones tradicionales que reducían la seguridad a la defensa militar del Estado. Después de la Guerra Fría, aumentaron las discusiones sobre seguridad económica, societal, polít",
+      "pts": 4
+     },
+     {
+      "teoria": "Teoría de las actividades rutinarias",
+      "autores": "Lawrence E. Cohen y Marcus Felson",
+      "fuente": "codex",
+      "idea": "La teoría surgió para explicar por qué las tasas delictivas aumentaban incluso cuando no cambiaban sustancialmente las características individuales de los delincuentes. Cohen y Felson observaron transformaciones sociales",
+      "pts": 1.82
+     },
+     {
+      "teoria": "Prevención situacional del delito",
+      "autores": "Ronald V. G. Clarke",
+      "fuente": "codex",
+      "idea": "La prevención situacional apareció frente a los límites de las políticas basadas únicamente en castigo, rehabilitación o explicación de las causas profundas del delito. Su problema histórico era cómo reducir delitos conc",
+      "pts": 1.81
+     },
+     {
+      "teoria": "Enfoque de seguridad humana",
+      "autores": "Programa de las Naciones Unidas para el Desarrollo",
+      "fuente": "codex",
+      "idea": "El enfoque fue formulado en el contexto posterior a la Guerra Fría, cuando las amenazas a las personas no podían explicarse únicamente por conflictos entre Estados. El problema histórico era que la seguridad nacional pod",
+      "pts": 1.78
+     },
+     {
+      "teoria": "Seguridad humana",
+      "autores": "Programa de las Naciones Unidas para el Desarrollo (PNUD)",
+      "fuente": "haiku",
+      "idea": "A inicios de los noventa, el fin de la bipolaridad y los problemas de pobreza, desigualdad y violencia cotidiana mostraron que la seguridad del Estado no garantizaba la seguridad de las personas. El informe busca un conc",
+      "pts": 0.51
+     },
+     {
+      "teoria": "Seguridad como emancipación",
+      "autores": "Ken Booth",
+      "fuente": "haiku",
+      "idea": "Los estudios estratégicos tradicionales definían la seguridad en términos de poder militar y equilibrio entre Estados. Booth propone un concepto que vincula seguridad con la libertad de las personas frente a las limitaci",
+      "pts": 0.47
+     }
+    ]
+   },
+   {
+    "subtema": "Gestión de riesgos en la administración policial",
+    "candidatas": [
+     {
+      "teoria": "Sociedad del riesgo",
+      "autores": "Ulrich Beck",
+      "fuente": "ambas",
+      "idea": "Beck formuló esta teoría al observar que la modernización industrial producía riesgos globales, tecnológicos y difícilmente controlables. El problema histórico era que las instituciones creadas para generar progreso tamb",
+      "pts": 3.99
+     },
+     {
+      "teoria": "Teoría de los accidentes normales",
+      "autores": "Charles Perrow",
+      "fuente": "codex",
+      "idea": "Perrow desarrolló la teoría a partir del análisis de accidentes en sistemas tecnológicos de alto riesgo, especialmente después del accidente de Three Mile Island. El problema histórico era explicar por qué fallas pequeña",
+      "pts": 1.79
+     },
+     {
+      "teoria": "Modelo del queso suizo de causalidad de accidentes",
+      "autores": "James Reason",
+      "fuente": "codex",
+      "idea": "El modelo fue desarrollado para integrar investigaciones sobre error humano, accidentes y confiabilidad. El problema histórico era que las investigaciones tendían a culpar al operador que cometía el último error y no ana",
+      "pts": 1.74
+     },
+     {
+      "teoria": "Marco de gestión de riesgos empresariales COSO ERM (integración con estrategia y desempeño)",
+      "autores": "Committee of Sponsoring Organizations of the Treadway Commission (COSO)",
+      "fuente": "haiku",
+      "idea": "Tras escándalos financieros y la creciente complejidad de las organizaciones, los directivos necesitaban integrar la gestión de riesgos en la planeación estratégica, no tratarla como un control contable aparte. El marco ",
+      "pts": 1.58
+     },
+     {
+      "teoria": "Norma ISO 31000: gestión del riesgo",
+      "autores": "International Organization for Standardization (ISO)",
+      "fuente": "haiku",
+      "idea": "Distintas organizaciones aplicaban metodologías de riesgo incompatibles entre sí. La norma ofrece un lenguaje y un proceso comunes, aplicables a cualquier tipo de organización, pública o privada.",
+      "pts": 0.44
+     }
+    ]
+   },
+   {
+    "subtema": "Políticas de seguridad y su impacto organizacional",
+    "candidatas": [
+     {
+      "teoria": "Teoría de la burocracia de nivel de calle",
+      "autores": "Michael Lipsky",
+      "fuente": "ambas",
+      "idea": "Lipsky estudió agencias públicas cuyos funcionarios interactúan directamente con la ciudadanía y deben decidir bajo presión, escasez y ambigüedad. El problema histórico era explicar por qué las políticas oficiales no se ",
+      "pts": 4
+     },
+     {
+      "teoria": "Sustitución estratégica de políticas en la reforma policial",
+      "autores": "Yanilda María González",
+      "fuente": "codex",
+      "idea": "El enfoque responde al problema de las reformas policiales que mejoran capacidades operativas, pero no corrigen violencia, corrupción o falta de control democrático. González estudió procesos de reforma en Colombia y Bra",
+      "pts": 1.81
+     },
+     {
+      "teoria": "Teoría del isomorfismo institucional",
+      "autores": "Paul J. DiMaggio y Walter W. Powell",
+      "fuente": "codex",
+      "idea": "La teoría respondió a la pregunta de por qué organizaciones diferentes terminan adoptando estructuras y prácticas similares. DiMaggio y Powell cuestionaron la explicación de que la competencia y la eficiencia fueran sufi",
+      "pts": 1.78
+     },
+     {
+      "teoria": "Teoría del equilibrio puntuado en políticas públicas",
+      "autores": "Frank R. Baumgartner y Bryan D. Jones",
+      "fuente": "codex",
+      "idea": "La teoría surgió contra los modelos que suponían que las políticas públicas cambiaban gradualmente y de manera estable. Baumgartner y Jones observaron largos períodos de continuidad interrumpidos por cambios rápidos y si",
+      "pts": 1.76
+     },
+     {
+      "teoria": "Perspectiva organizacional de la implementación de políticas",
+      "autores": "Robert S. Montjoy y Laurence J. O'Toole Jr.",
+      "fuente": "haiku",
+      "idea": "Los estudios de implementación se centraban en el diseño de la política. Montjoy y O'Toole plantean que los programas son ejecutados por organizaciones, y que su comportamiento depende de sus características internas.",
+      "pts": 1.47
+     },
+     {
+      "teoria": "Modelo probabilístico de implementación (addenda al Pressman-Wildavsky)",
+      "autores": "Elinor R. Bowen",
+      "fuente": "haiku",
+      "idea": "La paradoja de Pressman y Wildavsky sugería que la implementación exitosa era improbable. Bowen busca mostrar qué tácticas aumentan las posibilidades reales de éxito dentro del mismo marco probabilístico.",
+      "pts": 1.46
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,512 @@
+{
+ "u": 1,
+ "t": 2,
+ "subtemas": [
+  {
+   "subtema": "Planeación y definición de objetivos, actividades y resultados",
+   "descartadas": "1 ficha(s) fusionadas descartadas por puntaje bajo: Administración científica",
+   "teorias": [
+    {
+     "subtema": "Planeación y definición de objetivos, actividades y resultados",
+     "teoria": "Administración por objetivos (APO)",
+     "autores": "Peter F. Drucker (con desarrollos posteriores de George S. Odiorne)",
+     "anio_obra": "1954",
+     "contexto": "Tras la expansión de las grandes organizaciones de posguerra, muchas empresas carecían de criterios claros para medir el desempeño de sus gerentes y de sus áreas. Drucker propuso que la dirección se evaluara por resultados concretos y no por la actividad o la obediencia. La APO buscaba alinear los objetivos individuales con los de la organización.",
+     "conceptos_clave": [
+      {
+       "termino": "Objetivos medibles",
+       "explicacion": "Metas específicas y cuantificables que cada nivel de la organización se compromete a alcanzar en un periodo determinado."
+      },
+      {
+       "termino": "Participación en la fijación de metas",
+       "explicacion": "Los subordinados participan en definir sus objetivos junto con su superior, lo que favorece el compromiso con los resultados."
+      },
+      {
+       "termino": "Autocontrol",
+       "explicacion": "Cada responsable evalúa su propio avance frente a las metas acordadas, con retroalimentación periódica."
+      },
+      {
+       "termino": "Ciclo de revisión",
+       "explicacion": "Reuniones periódicas entre superior y subordinado para comparar resultados esperados y obtenidos y ajustar el plan."
+      },
+      {
+       "termino": "Alineación vertical y horizontal",
+       "explicacion": "Los objetivos de cada área se derivan de los objetivos generales de la organización y deben ser coherentes entre áreas."
+      },
+      {
+       "termino": "Objetivos organizacionales",
+       "explicacion": "Resultados explícitos que orientan la acción administrativa."
+      },
+      {
+       "termino": "Despliegue de objetivos",
+       "explicacion": "Traducción de objetivos institucionales en metas para unidades y responsables."
+      },
+      {
+       "termino": "Responsabilidad por resultados",
+       "explicacion": "La autoridad se vincula con compromisos y resultados definidos."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "Revisión periódica para corregir desviaciones y actualizar objetivos."
+      }
+     ],
+     "desarrollo": "La APO parte de la premisa de que la organización debe definir primero qué resultados busca y después cómo los logrará. Drucker sostuvo que cada gerente debe conocer con precisión su contribución a los resultados globales, lo que implica traducir la estrategia en objetivos concretos por área y por persona.\n\nLos componentes básicos son la definición conjunta de metas, el plazo para alcanzarlas, los indicadores de logro y un mecanismo de revisión periódica. El proceso se cierra con la evaluación del desempeño con base en lo logrado y no en lo intentado. Odiorne desarrolló después el modelo con énfasis en la planeación y el seguimiento.\n\nEn su funcionamiento, la APO combina la planeación de arriba hacia abajo con la participación de quienes ejecutan. El resultado esperado es que el plan no quede solo en un documento sino que se traduzca en actividades responsables y en recursos asignados.",
+     "aplicacion_policia": "En una estación de Policía en Colombia, un comandante puede fijar como objetivo del trimestre reducir en un porcentaje los hurtos a residencias en su cuadrante. Con sus subordinados define actividades concretas (patrullajes en horarios críticos, visitas a conjuntos residenciales, coordinación con la comunidad), los responsables de cada una, los recursos disponibles y el indicador de logro. Cada mes se revisan los resultados y se ajustan las acciones, de modo que el plan del cuadrante quede ligado a una meta verificable.",
+     "criticas_limites": "La APO puede generar metas cuantificables que se cumplen en apariencia y distorsionan el trabajo real, un problema conocido como efecto de medición. Además, en entornos con alta incertidumbre, fijar metas rígidas a largo plazo puede resultar poco realista. Algunos autores señalan que su implementación exige una cultura de confianza que muchas organizaciones no tienen. Puede reducir la administración a metas cuantificables y descuidar resultados cualitativos como confianza, legitimidad o respeto por los derechos humanos. Las metas impuestas o mal diseñadas pueden producir simulación, competencia interna o manipulación de indicadores. El modelo funciona mejor cuando existe diálogo, información confiable y capacidad real de decisión.",
+     "relacion_otras": "Se relaciona con la teoría de la fijación de metas de Locke y Latham, que aporta evidencia psicológica sobre el efecto de las metas específicas y difíciles en el desempeño. También sirve de antecedente al cuadro de mando integral de Kaplan y Norton. Se complementa con el modelo lógico, que muestra cómo los recursos y actividades producen resultados. También requiere retroalimentación y aprendizaje organizacional para revisar objetivos cuando cambia el contexto.",
+     "referencia_apa": "Drucker, P. F. (1954). The practice of management. Harper & Brothers.",
+     "enlace": "https://www.ojp.gov/pdffiles1/Digitization/32541NCJRS.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Planeación y definición de objetivos, actividades y resultados",
+     "teoria": "Proceso administrativo clásico",
+     "autores": "Henri Fayol",
+     "anio_obra": 1949,
+     "contexto": "Fayol formuló su enfoque a partir de la administración de grandes empresas industriales europeas. El crecimiento organizacional exigía coordinar funciones técnicas, comerciales, financieras, de seguridad y contables. El problema central era cómo dirigir la organización como un todo y no solo controlar operaciones. Su respuesta fue identificar funciones administrativas generales aplicables a distintos tipos de organizaciones.",
+     "conceptos_clave": [
+      {
+       "termino": "Previsión y planeación",
+       "explicacion": "Examinar el futuro y formular un plan de acción."
+      },
+      {
+       "termino": "Organización",
+       "explicacion": "Construir una estructura que movilice recursos humanos y materiales."
+      },
+      {
+       "termino": "Dirección",
+       "explicacion": "Orientar a las personas para ejecutar el trabajo necesario."
+      },
+      {
+       "termino": "Coordinación",
+       "explicacion": "Unificar esfuerzos y armonizar actividades."
+      },
+      {
+       "termino": "Control",
+       "explicacion": "Verificar que las acciones se ajusten al plan y corregir desviaciones."
+      },
+      {
+       "termino": "Funciones administrativas",
+       "explicacion": "Prever, organizar, dirigir (mandar), coordinar y controlar, presentadas como el núcleo del proceso administrativo."
+      },
+      {
+       "termino": "Unidad de mando",
+       "explicacion": "Cada empleado debe recibir órdenes de un solo superior."
+      },
+      {
+       "termino": "Unidad de dirección",
+       "explicacion": "Un mismo plan y un mismo responsable deben dirigir las actividades que persiguen un mismo objetivo."
+      },
+      {
+       "termino": "Cadena escalar",
+       "explicacion": "Línea de autoridad que va de la cúspide a la base y por la que deben pasar las comunicaciones formales."
+      },
+      {
+       "termino": "Desviación",
+       "explicacion": "Diferencia relevante entre estándares, metas o procedimientos y el desempeño real."
+      },
+      {
+       "termino": "Corrección",
+       "explicacion": "Decisión de ajustar acciones, recursos o planes después de controlar."
+      }
+     ],
+     "desarrollo": "Fayol distingue las operaciones técnicas, comerciales, financieras, de seguridad, contables y administrativas. La administración es la función que planea, organiza, dirige, coordina y controla. La dirección consiste en conducir al personal para que cumpla el plan con la mayor eficacia posible.\n\nLos catorce principios, entre ellos la unidad de mando, la unidad de dirección, la disciplina y la equidad, orientan la acción directiva. Fayol aclaró que no eran reglas rígidas, sino criterios que deben adaptarse a las circunstancias.\n\nLa coordinación consiste en armonizar actos y esfuerzos, y el control en verificar que las acciones se ajusten a las reglas y órdenes. Estas dos funciones cierran el ciclo que retroalimenta la planeación.",
+     "aplicacion_policia": "Una unidad policial que planea una operación contra el hurto debe prever el problema y formular el plan, organizar patrullas y apoyos, dirigir al personal mediante órdenes claras, coordinar con Fiscalía y autoridades locales, y controlar la ejecución mediante reportes, resultados operativos y revisión posterior. El esquema permite relacionar objetivos, actividades, responsabilidades, recursos y control en un estudio de caso.",
+     "criticas_limites": "El enfoque puede sugerir que la administración sigue una secuencia ordenada y universal, cuando en la práctica las decisiones son simultáneas, políticas y condicionadas por incertidumbre. Tiende a privilegiar la autoridad formal y ofrece poca explicación sobre conflictos, cultura o participación. Su valor actual es principalmente estructurante y no debe usarse como receta rígida. Los principios de Fayol se han considerado demasiado generales y difíciles de verificar empíricamente. Autores como Mintzberg señalan que su descripción de la labor directiva es idealizada y no corresponde al trabajo real de los gerentes, que es fragmentado y reactivo. El enfoque puede dar una imagen demasiado lineal del ciclo administrativo. Explica poco cómo influyen el poder, la cultura, los conflictos y la información incompleta. Además, el control formal puede ser insuficiente para evaluar legitimidad, confianza ciudadana o efectos no intencionales.",
+     "relacion_otras": "Es la base conceptual del proceso administrativo del syllabus. Se complementa con modelos contemporáneos que incorporan adaptación territorial, aprendizaje y complejidad. Es la base de la escuela clásica sobre la que se apoyan Weber y Taylor. Su separación de funciones se contrasta con el estudio empírico de Mintzberg sobre el trabajo gerencial. Sirve como marco general para aplicar el aprendizaje de doble ciclo y el control cibernético. También se complementa con el enfoque contingencial cuando las condiciones territoriales exigen adaptar la coordinación.",
+     "referencia_apa": "Fayol, H. (1949). General and industrial management (C. Storrs, Trans.). Pitman. (Trabajo original publicado en 1916).",
+     "enlace": "https://repository.up.ac.za/bitstream/handle/2263/23860/02chapter2.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 3 ficha(s)."
+    },
+    {
+     "subtema": "Planeación y definición de objetivos, actividades y resultados",
+     "teoria": "Modelo lógico de programas",
+     "autores": "W. K. Kellogg Foundation",
+     "anio_obra": 2004,
+     "contexto": "Se desarrolló para mejorar la planeación y evaluación de programas sociales complejos. Muchas iniciativas tenían actividades, pero no explicaban cómo esas actividades producirían resultados. El modelo respondió a la necesidad de conectar recursos, acciones, productos, efectos e impactos. También buscó facilitar la comunicación entre financiadores, ejecutores y comunidades.",
+     "conceptos_clave": [
+      {
+       "termino": "Recursos o insumos",
+       "explicacion": "Personas, presupuesto, infraestructura, tecnología y apoyos disponibles."
+      },
+      {
+       "termino": "Actividades",
+       "explicacion": "Acciones realizadas con los recursos para ejecutar la intervención."
+      },
+      {
+       "termino": "Productos",
+       "explicacion": "Bienes o servicios generados directamente por las actividades."
+      },
+      {
+       "termino": "Resultados",
+       "explicacion": "Cambios esperados en conocimientos, conductas, condiciones o desempeño."
+      },
+      {
+       "termino": "Impacto",
+       "explicacion": "Cambio amplio y de largo plazo al que contribuye el programa."
+      },
+      {
+       "termino": "Supuestos",
+       "explicacion": "Condiciones externas necesarias para que la cadena causal funcione."
+      }
+     ],
+     "desarrollo": "El modelo lógico representa una teoría causal: si se cuenta con determinados recursos y se ejecutan actividades específicas, se producirán productos que contribuirán a resultados e impactos. La lógica obliga a diferenciar lo que la organización hace de lo que espera cambiar en la realidad.\n\nSu utilidad administrativa está en definir indicadores para cada nivel y hacer visibles los supuestos y riesgos. No basta con registrar patrullajes o reuniones; también se debe examinar si esas acciones mejoran la prevención, la respuesta, la convivencia o la confianza. La construcción del modelo debe ser participativa y revisarse con evidencia.",
+     "aplicacion_policia": "Para un programa de prevención de violencia escolar, los insumos serían policías capacitados, tiempo, transporte y material pedagógico; las actividades incluirían talleres, mediación y articulación con colegios; los productos serían sesiones realizadas y casos atendidos; los resultados incluirían mayor conocimiento de rutas de atención y menor reincidencia de conflictos. El comandante puede usar el modelo para asignar responsabilidades y evaluar si las actividades realmente producen cambios en el territorio.",
+     "criticas_limites": "La representación lineal puede simplificar fenómenos sociales donde existen múltiples causas, retroalimentaciones y efectos no previstos. Existe riesgo de confundir productos fáciles de contar con resultados socialmente valiosos. El modelo depende de indicadores válidos y de supuestos explícitos; sin ellos puede convertirse en una matriz burocrática.",
+     "relacion_otras": "Complementa la administración por objetivos al conectar metas con actividades y resultados. Se articula con el enfoque de sistemas y con la evaluación basada en evidencia.",
+     "referencia_apa": "W. K. Kellogg Foundation. (2004). Logic model development guide. W. K. Kellogg Foundation.",
+     "enlace": "https://www.naccho.org/uploads/downloadable-resources/Programs/Public-Health-Infrastructure/KelloggLogicModelGuide.pdf",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Planeación y definición de objetivos, actividades y resultados",
+     "teoria": "Teoría de la fijación de metas",
+     "autores": "Edwin A. Locke y Gary P. Latham",
+     "anio_obra": "2002",
+     "contexto": "Durante décadas la práctica gerencial adoptó la administración por objetivos sin una base empírica sólida sobre qué tipo de metas mejoran el desempeño. Locke y Latham sintetizaron unos treinta y cinco años de investigación para explicar cómo y por qué las metas influyen en la motivación y en los resultados.",
+     "conceptos_clave": [
+      {
+       "termino": "Especificidad de la meta",
+       "explicacion": "Las metas concretas y medibles producen mejor desempeño que las metas generales como hacer lo mejor posible."
+      },
+      {
+       "termino": "Dificultad de la meta",
+       "explicacion": "Las metas retadoras, siempre que sean alcanzables, elevan el esfuerzo más que las metas fáciles."
+      },
+      {
+       "termino": "Compromiso con la meta",
+       "explicacion": "El efecto de la meta depende de que la persona la acepte y se comprometa con ella."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "Informar al sujeto sobre su avance frente a la meta potencia el efecto de la meta sobre el desempeño."
+      },
+      {
+       "termino": "Autoeficacia",
+       "explicacion": "La confianza en la propia capacidad modera el efecto de las metas difíciles sobre el resultado."
+      }
+     ],
+     "desarrollo": "La teoría parte de que la meta es el principal regulador consciente de la acción. Una meta específica y difícil dirige la atención, moviliza el esfuerzo, aumenta la persistencia y estimula la búsqueda de estrategias para alcanzarla.\n\nEl modelo identifica condiciones moderadoras: el compromiso de la persona con la meta, la retroalimentación sobre el avance, la autoeficacia y la disponibilidad de recursos y conocimientos. Sin compromiso o sin recursos, la meta difícil puede producir frustración en lugar de mejor desempeño.\n\nPara la planeación, la teoría ofrece criterios prácticos: formular metas precisas, fijar plazos, retar a quien ejecuta sin volver la meta inalcanzable y dar seguimiento frecuente.",
+     "aplicacion_policia": "Un coordinador de un grupo de policía judicial puede plantear como meta que cada investigador resuelva en el mes un número determinado de casos con todas sus etapas documentadas, en lugar de la instrucción general de mejorar la productividad. Al entregar a cada investigador un tablero con su avance semanal y revisar las dificultades con él, se aplican los principios de especificidad, dificultad alcanzable y retroalimentación.",
+     "criticas_limites": "Los críticos señalan que la mayoría de los estudios se hicieron en contextos de laboratorio o en tareas individuales y no siempre se transfieren a trabajos complejos en equipo. También se ha cuestionado que las metas difíciles aumenten la conducta poco ética cuando se asocian a incentivos fuertes.",
+     "relacion_otras": "Complementa la administración por objetivos de Drucker con evidencia empírica sobre por qué funciona. Se vincula con la teoría de la autoeficacia de Bandura, que explica una de sus variables moderadoras.",
+     "referencia_apa": "Locke, E. A., y Latham, G. P. (2002). Building a practically useful theory of goal setting and task motivation: A 35-year odyssey. American Psychologist, 57(9), 705-717.",
+     "enlace": "https://goal-lab.psych.umn.edu/orgpsych/2020/readings/5.%20Motivation/Locke%20&%20Latham%20(2002).pdf",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Organización de funciones, responsabilidades y recursos",
+   "descartadas": "",
+   "teorias": [
+    {
+     "subtema": "Organización de funciones, responsabilidades y recursos",
+     "teoria": "Burocracia (modelo de dominación legal-racional)",
+     "autores": "Max Weber",
+     "anio_obra": "1922",
+     "contexto": "A inicios del siglo XX, las administraciones públicas y privadas se organizaban con base en lazos personales, privilegios y favores, lo que hacía impredecible el funcionamiento del Estado y de las empresas. Weber describió la burocracia como el tipo ideal de organización racional que permite asignar funciones con reglas claras e impersonales.",
+     "conceptos_clave": [
+      {
+       "termino": "División del trabajo y competencias",
+       "explicacion": "Las funciones están distribuidas de forma fija y las responsabilidades de cada cargo se definen por reglas."
+      },
+      {
+       "termino": "Jerarquía de autoridad",
+       "explicacion": "Los cargos se organizan en niveles con líneas de mando y supervisión claramente establecidas."
+      },
+      {
+       "termino": "Reglas y normas escritas",
+       "explicacion": "La actuación administrativa se rige por normas y procedimientos documentados."
+      },
+      {
+       "termino": "Selección por competencia",
+       "explicacion": "Los funcionarios son elegidos y promovidos según su formación y calificación técnica."
+      },
+      {
+       "termino": "Separación entre persona y cargo",
+       "explicacion": "Los recursos de la organización pertenecen al cargo y no al funcionario que lo ocupa."
+      },
+      {
+       "termino": "Autoridad legal-racional",
+       "explicacion": "Obediencia a normas y cargos legítimamente establecidos, no a la persona."
+      },
+      {
+       "termino": "Jerarquía",
+       "explicacion": "Orden escalonado de cargos con supervisión y posibilidad de apelación."
+      },
+      {
+       "termino": "Competencia técnica",
+       "explicacion": "Funciones definidas y asignadas según preparación y capacidades."
+      },
+      {
+       "termino": "Impersonalidad",
+       "explicacion": "Decisiones basadas en reglas y expedientes, no en favoritismos."
+      },
+      {
+       "termino": "Formalización",
+       "explicacion": "Registro escrito de procedimientos, decisiones y responsabilidades."
+      },
+      {
+       "termino": "Carrera administrativa",
+       "explicacion": "Continuidad profesional del funcionario dentro de una estructura institucional."
+      }
+     ],
+     "desarrollo": "Weber presentó la burocracia como un tipo ideal, es decir, una construcción conceptual que destaca rasgos lógicamente consistentes. Entre ellos están la distribución fija de funciones, la jerarquía, los expedientes escritos, la formación especializada y la separación entre el patrimonio de la organización y el del funcionario.\n\nLa legitimidad del sistema descansa en la legalidad de las normas y no en la tradición o en el carisma. Weber sostuvo que esta forma de organización es superior técnicamente por su precisión, continuidad, rapidez y predictibilidad.\n\nPara organizar funciones, responsabilidades y recursos, el modelo ofrece un marco de cargos definidos, reglas de asignación y controles documentados que hacen posible la rendición de cuentas.",
+     "aplicacion_policia": "En una institución policial colombiana, la estructura de un distrito puede organizarse con cargos definidos (comandante, coordinadores de servicio, responsables de vigilancia, investigación y atención comunitaria), reglamento de funciones por cargo, cadena de mando explícita y registro escrito de la asignación de recursos como vehículos, armas y radios. Esto permite saber quién responde por cada actividad y auditar el uso de los recursos.",
+     "criticas_limites": "Merton y otros autores señalaron que la rigidez de las reglas puede desplazar los objetivos de la organización hacia el cumplimiento formal de los procedimientos. Además, la burocracia no contempla bien la innovación ni la adaptación rápida al entorno. Las traducciones al inglés de la obra de Weber han sido cuestionadas por su exactitud. Weber advirtió que la burocracia puede generar rigidez, ritualismo y desplazamiento de los fines por el cumplimiento de reglas. Las jerarquías y procedimientos pueden proteger la legalidad, pero también retrasar respuestas o desincentivar la innovación. El modelo debe complementarse con discrecionalidad profesional controlada y rendición de cuentas.",
+     "relacion_otras": "Se relaciona con la administración científica de Taylor, con los principios de Fayol sobre jerarquía y unidad de mando, y con la teoría de contingencia de Lawrence y Lorsch, que matiza el modelo burocrático frente a entornos cambiantes. Se articula con Fayol en la importancia de la estructura y la autoridad. Contrasta con Mintzberg y Lawrence y Lorsch, quienes muestran que la forma organizacional debe ajustarse a la tecnología, el ambiente y la complejidad.",
+     "referencia_apa": "Weber, M. (1978). Economy and society: An outline of interpretive sociology (G. Roth & C. Wittich, Eds.). University of California Press. (Trabajo original publicado en 1922).",
+     "enlace": "https://sourcelibrary.org/book/wirtschaft-und-gesellschaft-weber/chapter/69-chapter-vi-bureaucracy",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Organización de funciones, responsabilidades y recursos",
+     "teoria": "Configuraciones organizacionales y mecanismos de coordinación",
+     "autores": "Henry Mintzberg",
+     "anio_obra": 1980,
+     "contexto": "Mintzberg respondió a la insuficiencia de explicar todas las organizaciones mediante una sola estructura jerárquica. Las organizaciones diferían por tamaño, tecnología, ambiente y distribución del poder. Su investigación sintetizó componentes estructurales y mecanismos de coordinación. El resultado fue una tipología útil para diagnosticar diseños organizacionales reales.",
+     "conceptos_clave": [
+      {
+       "termino": "Núcleo operativo",
+       "explicacion": "Personas que ejecutan directamente el servicio o trabajo principal."
+      },
+      {
+       "termino": "Ápice estratégico",
+       "explicacion": "Nivel que define orientación general, misión y decisiones globales."
+      },
+      {
+       "termino": "Línea media",
+       "explicacion": "Mandos que conectan la dirección con la operación."
+      },
+      {
+       "termino": "Tecnoestructura",
+       "explicacion": "Analistas que diseñan estándares, procedimientos y sistemas de control."
+      },
+      {
+       "termino": "Ajuste mutuo",
+       "explicacion": "Coordinación mediante comunicación directa entre quienes realizan el trabajo."
+      },
+      {
+       "termino": "Estandarización",
+       "explicacion": "Coordinación mediante procesos, resultados o competencias previamente definidos."
+      },
+      {
+       "termino": "Supervisión directa",
+       "explicacion": "Coordinación mediante órdenes y control de un superior sobre sus subordinados."
+      },
+      {
+       "termino": "Partes de la organización",
+       "explicacion": "Núcleo operativo, línea media, ápice estratégico, tecnoestructura y staff de apoyo."
+      },
+      {
+       "termino": "Configuración",
+       "explicacion": "Combinación coherente de partes, mecanismos y factores de contingencia que caracteriza a un tipo de organización."
+      }
+     ],
+     "desarrollo": "Mintzberg propone que toda organización debe coordinar su trabajo y que lo hace mediante mecanismos básicos. La elección de un mecanismo dominante define la configuración: una organización pequeña suele depender del ajuste mutuo y la supervisión directa, mientras que una grande tiende a la estandarización.\n\nLa estructura se compone de cinco partes: el núcleo operativo que produce el servicio, la línea media, el ápice estratégico, la tecnoestructura que diseña normas y el staff de apoyo. El peso relativo de cada parte cambia según el tipo de organización.\n\nPara organizar funciones y recursos, el modelo permite diagnosticar qué parte concentra el poder, dónde se producen cuellos de botella y qué mecanismo conviene reforzar.",
+     "aplicacion_policia": "En un departamento de Policía, el núcleo operativo está formado por los patrulleros y el personal de servicio, la línea media por los comandantes de estación y el ápice estratégico por la dirección departamental. Un análisis con este modelo puede mostrar que la tecnoestructura (normas de vigilancia y procedimientos) está muy recargada mientras el núcleo operativo carece de canales de ajuste mutuo, lo que sugiere fortalecer la comunicación directa entre patrullas y estaciones.",
+     "criticas_limites": "Las configuraciones pueden simplificar organizaciones híbridas y no siempre explican conflictos políticos o relaciones informales. El diagnóstico puede volverse estático si no se revisa frente a cambios tecnológicos, sociales y territoriales. La tipología orienta el diseño, pero no determina automáticamente cuál estructura será más efectiva. El modelo ha sido criticado por la simplificación de las cinco configuraciones y porque en la práctica las organizaciones combinan varias de ellas. Algunos autores consideran que la descripción de la tecnoestructura y del poder político es más descriptiva que explicativa.",
+     "relacion_otras": "Complementa a Weber al mostrar que la burocracia es solo una configuración posible. Se conecta con Lawrence y Lorsch porque la coordinación debe responder a la diversidad del ambiente. Complementa el modelo de contingencia de Lawrence y Lorsch y la burocracia de Weber, al explicar cómo se coordinan las partes de una estructura. Se relaciona con la teoría de la decisión de Simon en lo referente a la toma de decisiones en la línea media.",
+     "referencia_apa": "Mintzberg, H. (1980). Structure in 5's: A synthesis of the research on organization design. Management Science, 26(3), 322–341.",
+     "enlace": "https://pubsonline.informs.org/doi/abs/10.1287/mnsc.26.3.322",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Dirección, coordinación, control y retroalimentación",
+   "descartadas": "1 ficha(s) fusionadas descartadas por puntaje bajo: Ciclo de mejora continua PDCA (Shewhart-Deming)",
+   "teorias": [
+    {
+     "subtema": "Dirección, coordinación, control y retroalimentación",
+     "teoria": "Teoría contingencial de diferenciación e integración",
+     "autores": "Paul R. Lawrence y Jay W. Lorsch",
+     "anio_obra": 1967,
+     "contexto": "La teoría surgió al estudiar organizaciones que operaban en ambientes tecnológicos y de mercado distintos. Los autores observaron que no existía una estructura universalmente eficaz. Las unidades desarrollaban orientaciones diferentes según sus subambientes, lo que generaba problemas de coordinación. La respuesta fue explicar la eficacia mediante el ajuste entre diferenciación interna, integración y ambiente.",
+     "conceptos_clave": [
+      {
+       "termino": "Diferenciación",
+       "explicacion": "Desarrollo de orientaciones, conocimientos, tiempos y metas particulares en unidades especializadas."
+      },
+      {
+       "termino": "Integración",
+       "explicacion": "Mecanismos que coordinan unidades diferenciadas alrededor de objetivos comunes."
+      },
+      {
+       "termino": "Ambiente",
+       "explicacion": "Condiciones externas que generan demandas distintas para la organización."
+      },
+      {
+       "termino": "Ajuste estructural",
+       "explicacion": "Correspondencia entre la estructura interna y las exigencias del entorno."
+      },
+      {
+       "termino": "Conflicto interdepartamental",
+       "explicacion": "Tensión derivada de perspectivas y prioridades distintas entre unidades."
+      },
+      {
+       "termino": "Integrador",
+       "explicacion": "Rol o mecanismo especializado en resolver conflictos y articular unidades."
+      },
+      {
+       "termino": "Incertidumbre del entorno",
+       "explicacion": "Grado de cambio y de información disponible en el entorno que enfrenta cada subsistema."
+      },
+      {
+       "termino": "Ajuste al entorno",
+       "explicacion": "Una organización rinde mejor cuando su estructura se adecua a las exigencias de su entorno."
+      },
+      {
+       "termino": "Tensión entre diferenciación e integración",
+       "explicacion": "A mayor diferenciación, más difícil es integrar, por lo que se requieren mecanismos de coordinación adicionales."
+      }
+     ],
+     "desarrollo": "Los autores partieron de la observación de seis organizaciones de una misma industria con distinto desempeño. Encontraron que las empresas más exitosas tenían subsistemas más diferenciados según las exigencias de su parte del entorno y mecanismos de integración adecuados para coordinarlos.\n\nLa organización de funciones y recursos, según este enfoque, debe decidirse en función de la incertidumbre que cada área enfrenta. Un área de inteligencia puede requerir una estructura flexible, mientras que un área de registro debe ser más formal.\n\nLa integración puede lograrse con comités, reuniones, roles de enlace o sistemas de información, según el grado de diferenciación de cada unidad.",
+     "aplicacion_policia": "En una ciudad con zonas rurales, fronterizas y turísticas, cada unidad policial puede diferenciar sus métodos y prioridades según riesgos territoriales. Para evitar fragmentación, el comando crea un equipo integrador con vigilancia, investigación, inteligencia, autoridades locales y logística, comparte información y define indicadores comunes. La coordinación se revisa cuando cambian la movilidad, las dinámicas criminales o las demandas comunitarias.",
+     "criticas_limites": "El enfoque contingencial puede ser difícil de aplicar porque no siempre identifica con precisión qué estructura corresponde a cada ambiente. La diferenciación puede reforzar silos profesionales y conflictos por recursos. Además, el ajuste estructural no garantiza legitimidad ni buenos resultados si las decisiones carecen de participación, ética o control democrático. El enfoque ha sido criticado por su carácter descriptivo y por la dificultad de medir empíricamente el ajuste entre estructura y entorno. Su muestra fue pequeña y limitada a una sola industria, lo que restringe la generalización de sus conclusiones.",
+     "relacion_otras": "Se relaciona con Mintzberg porque ambos vinculan estructura y coordinación con el ambiente. Complementa el modelo viable de Beer al explicar cómo diferenciar unidades sin perder integración institucional. Matiza el modelo burocrático de Weber al mostrar que la rigidez no siempre es eficaz. Se conecta con el estudio de Mintzberg sobre configuraciones y mecanismos de coordinación.",
+     "referencia_apa": "Lawrence, P. R., y Lorsch, J. W. (1967). Organization and environment: Managing differentiation and integration. Harvard University, Graduate School of Business Administration, Division of Research.",
+     "enlace": "https://search.worldcat.org/title/Organization-and-environment-:-managing-differentiation-and-integration/oclc/229592",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Dirección, coordinación, control y retroalimentación",
+     "teoria": "Modelo de sistema viable y cibernética organizacional",
+     "autores": "Stafford Beer",
+     "anio_obra": 1972,
+     "contexto": "Beer desarrolló su enfoque frente al problema de gobernar organizaciones complejas con grandes volúmenes de información y cambios ambientales. La cibernética trasladó principios de regulación y comunicación a los sistemas sociales. El modelo buscó explicar cómo una organización puede mantener identidad y desempeño sin centralizar todas las decisiones. También influyó en experiencias de gestión pública y planificación en contextos complejos.",
+     "conceptos_clave": [
+      {
+       "termino": "Sistema viable",
+       "explicacion": "Organización capaz de mantener su existencia y adaptarse en un ambiente cambiante."
+      },
+      {
+       "termino": "Autonomía",
+       "explicacion": "Capacidad de las unidades operativas para decidir dentro de límites y políticas comunes."
+      },
+      {
+       "termino": "Metasistema",
+       "explicacion": "Funciones de coordinación, control, inteligencia y política que orientan el sistema."
+      },
+      {
+       "termino": "Retroalimentación",
+       "explicacion": "Información sobre el desempeño y el ambiente que permite regular la acción."
+      },
+      {
+       "termino": "Recursividad",
+       "explicacion": "Cada unidad viable contiene estructuras de coordinación semejantes a las del sistema mayor."
+      },
+      {
+       "termino": "Variedad requerida",
+       "explicacion": "La capacidad de respuesta del sistema debe ser suficiente para enfrentar la variedad del ambiente."
+      }
+     ],
+     "desarrollo": "El modelo sostiene que una organización viable necesita equilibrar autonomía operativa y coordinación institucional. Las unidades cercanas al problema deben tener capacidad de acción, mientras que los niveles superiores establecen identidad, políticas, límites, recursos y mecanismos de integración.\n\nLa dirección efectiva depende de canales de información que conecten operación, coordinación, control e inteligencia ambiental. El control no consiste en concentrar todas las decisiones, sino en regular el sistema mediante información oportuna, estándares claros y capacidad de adaptación proporcional a la complejidad del entorno.",
+     "aplicacion_policia": "En un departamento con municipios rurales, cada estación debe adaptar patrullaje, prevención y coordinación comunitaria a su territorio, pero reportar información común al comando departamental. El nivel superior puede integrar datos de criminalidad, movilidad, recursos y riesgos, redistribuir apoyos y establecer políticas; las unidades locales conservan autonomía para responder a condiciones específicas. Las reuniones de análisis y los sistemas de información permiten retroalimentar las decisiones.",
+     "criticas_limites": "El lenguaje cibernético puede resultar abstracto y difícil de traducir en responsabilidades concretas. El modelo puede subestimar conflictos de poder, intereses políticos y dimensiones éticas que no se resuelven con información o regulación. La autonomía también puede producir fragmentación si no existen identidad, estándares y rendición de cuentas comunes.",
+     "relacion_otras": "Se complementa con Mintzberg al explicar la coordinación entre niveles y unidades. Se articula con Argyris y Schön porque la información puede producir correcciones operativas o cambios profundos en las reglas del sistema.",
+     "referencia_apa": "Beer, S. (1972). Brain of the firm: The managerial cybernetics of organization. Allen Lane.",
+     "enlace": "https://www.open.edu/openlearn/mod/oucontent/view.php?id=4809&section=15.7",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Dirección, coordinación, control y retroalimentación",
+     "teoria": "Aprendizaje organizacional de bucle simple y doble",
+     "autores": "Chris Argyris y Donald A. Schön",
+     "anio_obra": 1978,
+     "contexto": "El enfoque surgió para explicar por qué las organizaciones repetían errores aun cuando detectaban problemas. Las rutinas defensivas impedían cuestionar políticas, supuestos y normas de acción. Argyris y Schön distinguieron entre corregir una acción y revisar las reglas que la producen. Su propuesta trasladó el aprendizaje desde la experiencia individual hacia los sistemas organizacionales.",
+     "conceptos_clave": [
+      {
+       "termino": "Bucle simple",
+       "explicacion": "Corrección de errores sin modificar las normas, metas o supuestos vigentes."
+      },
+      {
+       "termino": "Bucle doble",
+       "explicacion": "Revisión de las políticas, valores y supuestos que generan la acción."
+      },
+      {
+       "termino": "Teoría declarada",
+       "explicacion": "Lo que la organización afirma que guía su comportamiento."
+      },
+      {
+       "termino": "Teoría en uso",
+       "explicacion": "Reglas reales que explican cómo se toman decisiones y se actúa."
+      },
+      {
+       "termino": "Rutinas defensivas",
+       "explicacion": "Patrones que protegen a las personas o grupos de cuestionamientos y reducen el aprendizaje."
+      },
+      {
+       "termino": "Indagación organizacional",
+       "explicacion": "Examen colectivo de datos, decisiones y supuestos para mejorar la acción."
+      }
+     ],
+     "desarrollo": "El aprendizaje de bucle simple ocurre cuando una unidad compara el desempeño con un estándar y corrige la desviación. El aprendizaje de bucle doble va más allá: pregunta si el estándar, la política, el objetivo o la forma de interpretar el problema siguen siendo adecuados.\n\nLa dirección debe crear condiciones para que la información desfavorable circule y pueda discutirse sin ocultamiento. La retroalimentación se convierte así en una práctica reflexiva: se analizan decisiones, supuestos, consecuencias y alternativas, y se incorporan cambios en procedimientos, capacitación o políticas.",
+     "aplicacion_policia": "Si una estación corrige repetidamente retrasos en la atención de llamadas aumentando turnos, aplica bucle simple. Si analiza además si la clasificación de llamadas, la distribución territorial, el sistema de despacho o los criterios de prioridad están causando los retrasos, aplica bucle doble. El comandante puede convocar a operadores, patrulleros y comunidad para revisar datos, supuestos y rediseñar el servicio.",
+     "criticas_limites": "El aprendizaje de doble ciclo es difícil en organizaciones jerárquicas donde cuestionar órdenes o políticas puede percibirse como deslealtad. También requiere tiempo, confianza y capacidades de análisis que no siempre están disponibles. No toda norma debe revisarse continuamente; algunas existen para proteger legalidad, seguridad y derechos.",
+     "relacion_otras": "Complementa el control clásico al convertir la retroalimentación en revisión de supuestos y no solo en corrección operativa. Se relaciona con el modelo lógico porque permite revisar la teoría causal de un programa.",
+     "referencia_apa": "Argyris, C., & Schön, D. A. (1978). Organizational learning: A theory of action perspective. Addison-Wesley.",
+     "enlace": "https://studylib.es/doc/9549184/argyris-and-schon-1978",
+     "verificada_en_web": false,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Dirección, coordinación, control y retroalimentación",
+     "teoria": "Teoría del liderazgo situacional",
+     "autores": "Paul Hersey y Kenneth H. Blanchard",
+     "anio_obra": "1969",
+     "contexto": "Los modelos de liderazgo de mediados del siglo XX suponían que existía un único estilo eficaz. Hersey y Blanchard propusieron que el estilo directivo debe ajustarse al nivel de madurez y competencia de los seguidores, de modo que la dirección responda a la situación concreta de cada equipo.",
+     "conceptos_clave": [
+      {
+       "termino": "Conducta directiva",
+       "explicacion": "Grado en que el líder da instrucciones, define roles y supervisa las tareas."
+      },
+      {
+       "termino": "Conducta de apoyo",
+       "explicacion": "Grado en que el líder escucha, motiva y facilita la relación con el seguidor."
+      },
+      {
+       "termino": "Cuatro estilos",
+       "explicacion": "Dirigir, entrenar, apoyar y delegar, según la combinación de las dos conductas."
+      },
+      {
+       "termino": "Nivel de madurez del seguidor",
+       "explicacion": "Combinación de competencia y disposición para asumir la tarea, que determina el estilo adecuado."
+      },
+      {
+       "termino": "Flexibilidad del líder",
+       "explicacion": "Capacidad de cambiar de estilo a medida que el seguidor gana autonomía."
+      }
+     ],
+     "desarrollo": "El modelo supone que no hay un estilo universalmente eficaz. Un seguidor con baja competencia requiere dirección precisa, mientras que uno con alta competencia y compromiso puede ser delegado.\n\nLos estilos se combinan a partir de dos dimensiones: la conducta directiva y la conducta de apoyo. Dirigir es alta directiva y baja de apoyo; entrenar combina ambas altas; apoyar es baja directiva y alta de apoyo; delegar es baja en ambas.\n\nPara la dirección y la coordinación, el modelo indica que el líder diagnostique el nivel de madurez de cada persona en cada tarea y ajuste su intervención, lo que mantiene la coordinación sin sofocar la iniciativa.",
+     "aplicacion_policia": "Un comandante de estación puede tener un patrullero recién egresado que requiere instrucción directa en procedimientos de control de tránsito, y un investigador experimentado que necesita solo seguimiento de resultados. Con el primero aplica un estilo directivo y de entrenamiento; con el segundo delega casos y revisa avances. El ajuste de estilo permite que la dirección sea coherente con la competencia real de cada policía.",
+     "criticas_limites": "La teoría ha sido criticada por la escasa evidencia empírica que respalde sus afirmaciones sobre los estilos y por la falta de claridad en la medición del nivel de madurez. Varias revisiones concluyen que sus predicciones no siempre se confirman en estudios controlados.",
+     "relacion_otras": "Complementa la teoría de Fayol sobre la dirección con una mirada centrada en la relación líder-seguidor. Se vincula con la teoría de la fijación de metas de Locke y Latham en cuanto al seguimiento del desempeño.",
+     "referencia_apa": "Hersey, P., y Blanchard, K. H. (1969). Life cycle theory of leadership. Training and Development Journal, 23(5), 26-34.",
+     "enlace": "https://sk.sagepub.com/ency/edvol/embed/encyclopedia-of-management-theory/chpt/situational-theory-leadership",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  }
+ ]
+}

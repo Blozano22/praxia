@@ -1,0 +1,524 @@
+{
+ "u": 1,
+ "t": 4,
+ "subtemas": [
+  {
+   "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+   "descartadas": "Weber y Tuckman ya se desarrollan en U1_T3 y aquí repiten lo dicho; Herzberg y Hackman-Oldham tratan la motivación y el diseño del puesto más que los roles y la coordinación, y solo tenían enlaces divulgativos.",
+   "teorias": [
+    {
+     "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+     "teoria": "Teoría de roles y del sistema abierto en las organizaciones",
+     "autores": "Daniel Katz y Robert L. Kahn",
+     "anio_obra": "1966",
+     "contexto": "Hacia los años sesenta, el estudio de las organizaciones seguía centrado en la estructura formal y en modelos mecánicos. Katz y Kahn propusieron verlas como sistemas abiertos que intercambian energía e información con su entorno, y en los que el comportamiento de las personas se organiza alrededor de roles interdependientes. Buscaban explicar cómo se coordinan personas distintas sin que el sistema se desarticule.",
+     "conceptos_clave": [
+      {
+       "termino": "Sistema abierto",
+       "explicacion": "Organización que recibe insumos del entorno, los transforma y devuelve productos o servicios, en un intercambio continuo."
+      },
+      {
+       "termino": "Rol",
+       "explicacion": "Conjunto de conductas esperadas asociadas a una posición, definidas por las expectativas de otros miembros."
+      },
+      {
+       "termino": "Episodio de rol",
+       "explicacion": "Ciclo en el que una persona recibe expectativas, responde con una conducta y recibe nuevas reacciones de quienes la rodean."
+      },
+      {
+       "termino": "Ambigüedad de rol",
+       "explicacion": "Situación en que no está claro qué se espera de la persona, lo que reduce su desempeño."
+      },
+      {
+       "termino": "Conflicto de rol",
+       "explicacion": "Situación en que las expectativas de distintos emisores son incompatibles entre sí."
+      }
+     ],
+     "desarrollo": "Katz y Kahn sostienen que la organización es un sistema de conductas interdependientes más que una suma de personas. Cada posición se define por expectativas que llegan de distintos emisores de rol (superiores, colegas, subordinados, clientes), y la persona responde con una conducta que a su vez genera nuevas expectativas. Este circuito es el episodio de rol.\n\nLos autores identifican como problemas típicos la ambigüedad de rol, el conflicto de rol y la sobrecarga. Estos problemas se reflejan en tensión, ausentismo o baja eficacia, y el sistema los corrige mediante comunicación y ajuste de responsabilidades.\n\nDesde la perspectiva de sistemas abiertos, la estabilidad de la organización depende de su capacidad de importar energía, transformarla y usar la información de su desempeño. Por eso la coordinación entre roles es condición de funcionamiento y no solo un asunto administrativo.",
+     "aplicacion_policia": "En una estación de Policía, un comandante de vigilancia puede recibir órdenes del comandante de estación, pedidos de la comunidad y exigencias del plan de seguridad de la ciudad. Si el patrullero no tiene claro si debe atender primero una llamada ciudadana o cumplir la ruta asignada, se presenta ambigüedad o conflicto de rol. Identificar a cada emisor y definir por escrito las expectativas de cada rol es la aplicación directa de la teoría a la coordinación del personal.",
+     "criticas_limites": "La teoría describe bien las interacciones dentro del rol, pero ofrece pocas herramientas para medir y predecir el desempeño, lo que dificulta su verificación empírica. El énfasis en el equilibrio del sistema puede subestimar el conflicto de poder y los intereses divergentes entre niveles jerárquicos. Su aplicación a organizaciones de tipo policial requiere adaptación al marco de mando y disciplina.",
+     "relacion_otras": "Se relaciona con la teoría de sistemas y con el modelo de coordinación de Mintzberg, que explica cómo se integran los roles en estructuras formales.",
+     "referencia_apa": "Katz, D., & Kahn, R. L. (1966). The social psychology of organizations. Wiley.",
+     "enlace": "https://irs.princeton.edu/social-psychology-organizations",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku como teoría de roles (Codex trató la misma obra en U1_T3). El enlace de Haiku era una enciclopedia (SAGE); se reemplaza por la página de la obra en Princeton hallada por Codex en U1_T3."
+    },
+    {
+     "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+     "teoria": "Teoría administrativa clásica",
+     "autores": "Henri Fayol",
+     "anio_obra": "1916; traducción inglesa de 1949",
+     "contexto": "Fayol formuló su teoría en el contexto de la industrialización europea y del crecimiento de organizaciones complejas. El problema histórico era coordinar grandes cantidades de trabajadores, funciones y unidades productivas bajo una autoridad relativamente estable. La administración se entendía como una actividad universal, distinta de la operación técnica. Su propuesta buscó ordenar responsabilidades, autoridad, coordinación y control.",
+     "conceptos_clave": [
+      {
+       "termino": "Autoridad y responsabilidad",
+       "explicacion": "Quien tiene autoridad para emitir órdenes debe responder por las consecuencias de sus decisiones."
+      },
+      {
+       "termino": "Unidad de mando",
+       "explicacion": "Cada empleado debe recibir instrucciones principales de un superior claramente identificado."
+      },
+      {
+       "termino": "División del trabajo",
+       "explicacion": "La especialización mejora el desempeño cuando las tareas, competencias y responsabilidades están delimitadas."
+      },
+      {
+       "termino": "Coordinación",
+       "explicacion": "Las actividades diferenciadas deben integrarse para orientar los esfuerzos hacia objetivos comunes."
+      },
+      {
+       "termino": "Control",
+       "explicacion": "La organización debe verificar que las actividades se ejecuten conforme a planes, órdenes y normas."
+      }
+     ],
+     "desarrollo": "La teoría sostiene que administrar implica prever, organizar, dirigir, coordinar y controlar. La estructura funciona cuando existe correspondencia entre autoridad, responsabilidad y competencias; si se exige responsabilidad sin recursos o autoridad, aparece una falla administrativa. La coordinación integra unidades especializadas y evita duplicidad, omisiones y conflictos de mando.\n\nEn organizaciones públicas jerárquicas, el modelo ayuda a distinguir niveles de dirección, supervisión y ejecución. También permite analizar la cadena de mando, la delegación y la disciplina operativa. Sin embargo, Fayol no concibe la coordinación como simple obediencia: requiere planes comunes, comunicación y articulación entre funciones.",
+     "aplicacion_policia": "En una estación de Policía, el comandante asigna al personal por cuadrantes, vigilancia, recepción de denuncias y apoyo investigativo. Cada patrullero debe conocer su responsabilidad, el superior que coordina su turno y los procedimientos para reportar novedades. Si ocurre una riña masiva, la unidad de vigilancia solicita apoyo mediante la cadena de mando, mientras el comandante integra información, redistribuye efectivos y verifica que se preserve la seguridad, la legalidad y los derechos de la comunidad.",
+     "criticas_limites": "El modelo puede favorecer excesiva centralización, rigidez y dependencia de la jerarquía. Sus principios fueron derivados principalmente de organizaciones industriales y no explican suficientemente la informalidad, la autonomía profesional, la diversidad territorial ni la incertidumbre del servicio policial. La unidad de mando puede entrar en tensión con la coordinación interinstitucional y el trabajo basado en información compartida.",
+     "relacion_otras": "Se complementa con Weber para explicar la autoridad formal y con Mintzberg para analizar los roles reales de los mandos. También puede contrastarse con los enfoques de contingencia, que cuestionan la existencia de principios universales.",
+     "referencia_apa": "Fayol, H. (1949). General and industrial management (C. Storrs, Trans.). Pitman. (Trabajo original publicado en 1916).",
+     "enlace": "https://cuklib.cuk.ac.ke/cgi-bin/koha/opac-MARCdetail.pl?biblionumber=12716",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Solo Codex. Se conserva por los principios de autoridad y responsabilidad, unidad de mando y coordinación, que describen directamente el subtema."
+    },
+    {
+     "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+     "teoria": "Mecanismos básicos de coordinación y configuraciones estructurales",
+     "autores": "Henry Mintzberg",
+     "anio_obra": "1979 (libro); 1980 (síntesis)",
+     "contexto": "Mintzberg observó que, pese a la abundante investigación sobre diseño organizacional, faltaba un marco que explicara cómo se coordina el trabajo en distintos tipos de organización. Buscó sintetizar esos estudios en un conjunto reducido de mecanismos de coordinación que permitiera comparar estructuras. Esto respondía a la necesidad de diseñar organizaciones cuyas partes tienen tamaños y funciones muy diferentes.",
+     "conceptos_clave": [
+      {
+       "termino": "Ajuste mutuo",
+       "explicacion": "Coordinación por comunicación informal entre personas que trabajan juntas, sin una autoridad que dirija."
+      },
+      {
+       "termino": "Supervisión directa",
+       "explicacion": "Una persona asume la responsabilidad del trabajo de otras y da órdenes para coordinarlo."
+      },
+      {
+       "termino": "Estandarización",
+       "explicacion": "Coordinación mediante normas previas sobre procesos, habilidades o resultados."
+      },
+      {
+       "termino": "Partes de la organización",
+       "explicacion": "Núcleo de operaciones, línea media, ápice estratégico, tecnoestructura y staff de apoyo."
+      },
+      {
+       "termino": "Configuración",
+       "explicacion": "Combinación de mecanismos y partes que define el tipo de estructura, como la burocracia maquinal o la burocracia profesional."
+      }
+     ],
+     "desarrollo": "Mintzberg propone que toda organización coordina su trabajo mediante cinco mecanismos: ajuste mutuo, supervisión directa y tres formas de estandarización (procesos, habilidades y resultados). Según cuál predomine, la estructura se acerca a un tipo u otro de configuración.\n\nEl modelo distingue cinco partes de la organización, cada una con un peso distinto en la coordinación. La burocracia maquinal depende de estandarizar procesos impuestos desde la tecnoestructura; la burocracia profesional depende de estandarizar habilidades que el personal adquiere en su formación.\n\nEl marco permite diagnosticar por qué una organización coordina mal sus recursos: si sus mecanismos no corresponden con el tipo de trabajo, aparecen cuellos de botella y duplicidades.",
+     "aplicacion_policia": "En una unidad de Policía, la coordinación varía según la tarea. El patrullaje de un cuadrante depende sobre todo del ajuste mutuo y la comunicación por radio entre patrulleros; la atención de emergencias y la custodia de evidencias dependen de estandarizar procesos en protocolos; y la formación de los policías responde a la estandarización de habilidades. Con este marco se puede determinar si el problema está en la falta de procedimientos o en la falta de comunicación entre turnos.",
+     "criticas_limites": "El esquema es una tipología que simplifica organizaciones reales, en las que conviven varios mecanismos a la vez. Algunos autores señalan que las configuraciones son demasiado generales para predecir el desempeño. El modelo se construyó sobre todo a partir de organizaciones de gran tamaño, por lo que su transferencia a instituciones públicas requiere ajustes.",
+     "relacion_otras": "Complementa la teoría de roles de Katz y Kahn al explicar cómo se integran los roles en una estructura formal, y dialoga con la teoría de la contingencia.",
+     "referencia_apa": "Mintzberg, H. (1980). Structure in 5's: A synthesis of the research on organization design. Management Science, 26(3), 322–341.",
+     "enlace": "https://econpapers.repec.org/RePEc:inm:ormnsc:v:26:y:1980:i:3:p:322-341",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku en este tema (Codex citó el mismo artículo en U1_T3 con enfoque en configuraciones). Aquí se centra en los mecanismos de coordinación del personal."
+    },
+    {
+     "subtema": "1. Recursos humanos: roles, responsabilidades y coordinación",
+     "teoria": "Teoría de los roles gerenciales",
+     "autores": "Henry Mintzberg",
+     "anio_obra": "1973",
+     "contexto": "Mintzberg cuestionó la imagen del directivo como planificador que trabaja de manera pausada, analítica y exclusivamente formal. Su investigación observó directamente la actividad cotidiana de administradores. El problema era comprender qué hacen realmente los responsables de coordinar personas y recursos en organizaciones complejas. Encontró trabajo fragmentado, intenso, basado en comunicación, negociación y decisiones rápidas.",
+     "conceptos_clave": [
+      {
+       "termino": "Roles interpersonales",
+       "explicacion": "Incluyen representación, liderazgo y enlace con personas y unidades."
+      },
+      {
+       "termino": "Roles informativos",
+       "explicacion": "Comprenden monitoreo, distribución y comunicación de información relevante."
+      },
+      {
+       "termino": "Roles decisorios",
+       "explicacion": "Incluyen emprendedor, gestor de conflictos, asignador de recursos y negociador."
+      },
+      {
+       "termino": "Enlace",
+       "explicacion": "Conecta la unidad con actores internos y externos."
+      },
+      {
+       "termino": "Asignación de recursos",
+       "explicacion": "Convierte prioridades institucionales en decisiones sobre personas, tiempo, equipos y presupuesto."
+      }
+     ],
+     "desarrollo": "El modelo organiza la actividad administrativa en diez roles agrupados en dimensiones interpersonales, informativas y decisorias. La coordinación no ocurre únicamente mediante planes escritos: también depende de conversaciones, circulación de información, negociación y resolución de interrupciones. El mando debe representar a la institución, liderar al personal, mantener redes de enlace y decidir bajo presión.\n\nLa propuesta es útil para estudiar la administración policial porque permite observar el trabajo real del comandante de estación, jefe de vigilancia o coordinador de turno. Un jefe puede pasar en pocas horas de asignar patrullas a interpretar información de seguridad, mediar conflictos entre funcionarios, negociar apoyos y comunicar decisiones a la comunidad. La efectividad depende de integrar información, relaciones y acción.",
+     "aplicacion_policia": "Durante un evento público de alta concurrencia, el comandante de distrito monitorea reportes de inteligencia y comunicaciones, informa cambios al personal, enlaza con alcaldía, gestión del riesgo y organismos de socorro, redistribuye patrullas y resuelve incidentes imprevistos. Su desempeño no se limita a aplicar un plan: debe interpretar información incompleta, negociar apoyos y mantener alineados a varios equipos con responsabilidades diferentes.",
+     "criticas_limites": "El modelo describe con precisión la actividad gerencial, pero ofrece menos orientación normativa sobre qué decisiones son éticamente correctas. Se desarrolló inicialmente con observaciones de directivos y puede subestimar estructuras colectivas, procedimientos formales y diferencias entre administración privada y servicio público. La fragmentación del trabajo no debe confundirse con improvisación eficiente.",
+     "relacion_otras": "Complementa a Fayol mostrando cómo se ejecutan en la práctica funciones como coordinar y controlar. Se relaciona con Tuckman porque los roles de enlace y liderazgo influyen en la maduración de los equipos.",
+     "referencia_apa": "Mintzberg, H. (1973). The nature of managerial work. Harper & Row.",
+     "enlace": "https://books.google.com/books/about/The_nature_of_managerial_work.html?id=3o8uAAAAMAAJ",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Solo Codex. Se conserva porque describe los roles reales del mando (enlace, asignador de recursos, gestor de conflictos). Enlace a Google Books (registro de la obra)."
+    }
+   ]
+  },
+  {
+   "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+   "descartadas": "Lawrence y Lorsch (contingencia estructural): es una teoría general de estructura ya desarrollada en U1_T3 y no trata en concreto la disponibilidad ni el uso de recursos.",
+   "teorias": [
+    {
+     "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+     "teoria": "Sistemas sociotécnicos (optimización conjunta)",
+     "autores": "Eric L. Trist y Ken W. Bamforth (Tavistock Institute)",
+     "anio_obra": "1951",
+     "contexto": "Tras la mecanización de las minas de carbón británicas, un nuevo método de explotación del frente largo (longwall) produjo menor productividad y más ausentismo. Trist y Bamforth, investigadores del Tavistock Institute, estudiaron en qué medida el diseño técnico había roto la organización social de los grupos de mineros. El problema era cómo introducir tecnología sin desarticular las relaciones de trabajo.",
+     "conceptos_clave": [
+      {
+       "termino": "Sistema técnico",
+       "explicacion": "Maquinaria, procesos y tareas necesarios para producir."
+      },
+      {
+       "termino": "Sistema social",
+       "explicacion": "Roles, relaciones, grupos y motivaciones de las personas que trabajan."
+      },
+      {
+       "termino": "Optimización conjunta",
+       "explicacion": "Diseñar ambos sistemas al mismo tiempo para lograr eficiencia y bienestar."
+      },
+      {
+       "termino": "Grupos autónomos de trabajo",
+       "explicacion": "Equipos con responsabilidad compartida sobre una tarea completa."
+      },
+      {
+       "termino": "Método longwall compuesto",
+       "explicacion": "Forma de organizar el trabajo que devolvió a los grupos pequeños la responsabilidad por un ciclo completo en la mina estudiada."
+      },
+      {
+       "termino": "Autonomía responsable",
+       "explicacion": "Los equipos deben disponer de margen para regular su trabajo dentro de objetivos y límites institucionales."
+      },
+      {
+       "termino": "Interdependencia",
+       "explicacion": "Cambios en tecnología, tareas o estructura afectan el conjunto del sistema."
+      }
+     ],
+     "desarrollo": "Los autores observaron que el método longwall convencional dividía a los mineros en tareas separadas y en turnos distintos, lo que rompía los grupos pequeños que se organizaban de forma autónoma. Esto generaba culpas cruzadas entre turnos, tensión y ausentismo. El método compuesto, que devolvió a los grupos la responsabilidad por un ciclo completo, se asoció con mejor cooperación.\n\nDe ahí surge el principio de optimización conjunta: no se puede diseñar el sistema técnico sin considerar sus consecuencias sociales, ni al revés. El diseño debe buscar que ambos subsistemas se refuercen.\n\nEl enfoque se extendió a la organización del trabajo en fábricas, hospitales y servicios, y es base de los equipos autogestionados.\n\nLa teoría sostiene que comprar equipos o implantar una plataforma no garantiza mejoras. La tecnología modifica tareas, flujos de información, autoridad, habilidades y relaciones entre unidades. Por eso, la disponibilidad debe analizarse junto con capacitación, mantenimiento, interoperabilidad, protocolos y capacidad real de uso.\n\nEl enfoque recomienda diseñar recursos con participación de quienes ejecutan el servicio. Una herramienta es efectiva cuando se ajusta a las condiciones del territorio y cuando el sistema social puede incorporarla sin crear sobrecarga, duplicidad o pérdida de coordinación. En ambientes de emergencia, la optimización conjunta exige que personas, comunicaciones, vehículos y procedimientos funcionen como una arquitectura integrada.",
+     "aplicacion_policia": "Cuando una unidad de Policía introduce un nuevo sistema, como un software de gestión de denuncias o un centro de monitoreo por cámaras, el enfoque sociotécnico exige revisar también cómo se organizan los turnos, quién responde por cada caso y cómo se hacen los relevos. Si el sistema obliga a que cada turno trabaje aislado, pueden reaparecer las culpas entre turnos que describieron Trist y Bamforth, con pérdida de eficacia en el servicio. Otro caso: Antes de desplegar cámaras corporales y una aplicación móvil de reporte en una estación rural, la Policía debe evaluar conectividad, autonomía de baterías, protección de datos, capacitación, mantenimiento, protocolos de evidencia y tiempos de respuesta. Si el sistema se instala sin considerar zonas sin señal o la carga documental del patrullero, la tecnología puede reducir la capacidad operativa. Un piloto con los usuarios permite ajustar el diseño al territorio.",
+     "criticas_limites": "Los resultados provienen de un estudio de caso en minas británicas de los años cincuenta, con un contexto sindical y tecnológico muy distinto al actual. Algunos críticos señalan que el enfoque se centra más en el grupo que en las relaciones de poder, y que la noción de sistema social resulta demasiado general para el diseño concreto. La teoría puede ser difícil de operacionalizar porque no siempre define cómo ponderar objetivos sociales y técnicos en conflicto. Sus estudios iniciales se concentraron en contextos industriales y no en organizaciones públicas de seguridad. La participación y la autonomía tienen límites cuando existen riesgos inmediatos, reserva de información o exigencias legales estrictas.",
+     "relacion_otras": "Dialoga con el modelo de Hackman y Oldham sobre el diseño del trabajo y con la teoría de aceptación tecnológica, que trata la adopción de la tecnología por las personas.",
+     "referencia_apa": "Trist, E. L., & Bamforth, K. W. (1951). Some social and psychological consequences of the longwall method of coal-getting. Human Relations, 4(1), 3–38.",
+     "enlace": "https://journals.sagepub.com/doi/10.1177/001872675100400101",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Haiku (base) + Codex. Se conserva el enlace de Haiku al artículo original con DOI (Human Relations) sobre el de Codex (IEEE TechNav, secundario). De Codex se suman la aplicación a la adopción de tecnología y los conceptos de autonomía responsable e interdependencia."
+    },
+    {
+     "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+     "teoria": "Modelo de aceptación de la tecnología",
+     "autores": "Fred D. Davis",
+     "anio_obra": "1989",
+     "contexto": "Davis desarrolló el modelo ante la escasez de instrumentos válidos para explicar por qué las personas aceptaban o rechazaban sistemas informáticos. En los años ochenta, las organizaciones invertían en computadores y aplicaciones sin poder predecir su uso efectivo. El problema administrativo era distinguir entre disponibilidad técnica y utilización real. El modelo vinculó creencias de los usuarios con intención y comportamiento de uso.",
+     "conceptos_clave": [
+      {
+       "termino": "Utilidad percibida",
+       "explicacion": "Grado en que una persona cree que la tecnología mejora su desempeño."
+      },
+      {
+       "termino": "Facilidad de uso percibida",
+       "explicacion": "Grado en que la persona espera utilizar el sistema con poco esfuerzo."
+      },
+      {
+       "termino": "Actitud",
+       "explicacion": "Evaluación favorable o desfavorable que media entre las creencias y la disposición a usar."
+      },
+      {
+       "termino": "Intención de uso",
+       "explicacion": "Probabilidad subjetiva de que el usuario utilice el sistema."
+      },
+      {
+       "termino": "Uso efectivo",
+       "explicacion": "Comportamiento observable de utilización, no solo disponibilidad o capacitación recibida."
+      },
+      {
+       "termino": "Variables externas",
+       "explicacion": "Características del sistema, formación y contexto que influyen en las percepciones de los usuarios."
+      },
+      {
+       "termino": "Escalas validadas",
+       "explicacion": "Instrumentos de medición de utilidad y facilidad de uso desarrollados por el autor."
+      }
+     ],
+     "desarrollo": "El modelo propone que la utilidad y la facilidad de uso influyen en la actitud y en la intención de utilizar una tecnología. La facilidad también puede aumentar la utilidad percibida, porque un sistema sencillo permite dedicar más atención a la tarea. Por tanto, la gestión tecnológica debe evaluar experiencia del usuario, carga operativa, confiabilidad y valor concreto para el servicio.\n\nPara administrar recursos policiales, el modelo ayuda a explicar por qué una plataforma institucional puede estar instalada y, aun así, ser subutilizada. La capacitación debe mostrar cómo el recurso mejora la respuesta, reduce duplicidades o protege al funcionario. La evaluación debe combinar percepción, frecuencia de uso, calidad del registro y resultados operativos.\n\nDavis desarrolló y validó escalas para medir ambas percepciones. En sus estudios, la utilidad percibida se asoció más fuertemente con el uso que la facilidad de uso, y los análisis sugirieron que la facilidad de uso puede influir en la utilidad.",
+     "aplicacion_policia": "Si se implementa una aplicación para consultar antecedentes y registrar procedimientos, los patrulleros la usarán más probablemente cuando funcione en dispositivos disponibles, requiera pocos pasos, tenga conectividad razonable y reduzca el tiempo de diligenciamiento. La Policía puede medir utilidad percibida, facilidad, intención y uso real por estación, relacionándolos con tiempos de respuesta, calidad del registro y reducción de errores. Otro caso: Una Policía que adquiere una aplicación móvil para registrar cuadrantes o consultar antecedentes puede medir con encuestas al personal si la considera útil (permite cumplir el registro más rápido) y fácil de usar (no exige conexiones complejas ni mucha capacitación). Si los patrulleros perciben que el registro en papel es más rápido, la intención de uso será baja y la inversión tecnológica se desperdiciará.",
+     "criticas_limites": "El modelo tiende a explicar el uso como decisión individual y puede subestimar órdenes institucionales, cultura, presión de pares, privacidad, seguridad y disponibilidad presupuestal. La utilidad percibida no equivale necesariamente a utilidad pública o legalidad. También puede ignorar factores posteriores a la adopción, como mantenimiento, interoperabilidad y cambios en el contexto operativo. El modelo deja fuera factores sociales, normas organizacionales y el uso obligatorio, que en la Policía pueden imponer el uso de un sistema. Sus escalas se validaron sobre todo en contextos empresariales y universitarios, y gran parte de la investigación posterior ha añadido variables para mejorar su poder predictivo.",
+     "relacion_otras": "Complementa la teoría sociotécnica al concentrarse en la experiencia del usuario. Se articula con la visión basada en recursos, porque una tecnología solo genera capacidad institucional cuando se incorpora efectivamente a rutinas y competencias.",
+     "referencia_apa": "Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. MIS Quarterly, 13(3), 319–340. https://doi.org/10.2307/249008",
+     "enlace": "https://doi.org/10.2307/249008",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Ambas citan el artículo de MIS Quarterly con el mismo DOI; se usa el enlace del DOI en lugar del enlace de redirección de Codex y de la página de connections-qj.org de Haiku, que no es la revista original."
+    },
+    {
+     "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+     "teoria": "Visión basada en recursos (criterios VRIN)",
+     "autores": "Jay B. Barney",
+     "anio_obra": "1991",
+     "contexto": "Barney formuló la visión basada en recursos en el debate sobre las fuentes de desempeño diferencial de las organizaciones. El problema era explicar por qué entidades que operaban en entornos similares obtenían resultados distintos. La propuesta desplazó parte de la atención desde la posición externa hacia los recursos y capacidades controlados internamente. Aunque surgió en estrategia empresarial, sus categorías son aplicables al análisis de capacidades institucionales públicas.",
+     "conceptos_clave": [
+      {
+       "termino": "Valor",
+       "explicacion": "Un recurso es valioso cuando permite aprovechar oportunidades o reducir amenazas."
+      },
+      {
+       "termino": "Rareza",
+       "explicacion": "El recurso es poco común entre organizaciones competidoras o comparables."
+      },
+      {
+       "termino": "Imitabilidad costosa",
+       "explicacion": "Es difícil reproducirlo por historia, complejidad social o ambigüedad causal."
+      },
+      {
+       "termino": "No sustituibilidad",
+       "explicacion": "No existen recursos equivalentes que permitan obtener el mismo resultado."
+      },
+      {
+       "termino": "Capacidad",
+       "explicacion": "Es la habilidad institucional para combinar y utilizar recursos de manera efectiva."
+      },
+      {
+       "termino": "Heterogeneidad de recursos",
+       "explicacion": "Las organizaciones poseen combinaciones distintas de recursos y capacidades."
+      },
+      {
+       "termino": "Inmovilidad de recursos",
+       "explicacion": "Los recursos no se transfieren fácilmente de una organización a otra."
+      },
+      {
+       "termino": "Ventaja competitiva sostenida",
+       "explicacion": "Estrategia de creación de valor que no aplican al mismo tiempo los competidores actuales o potenciales."
+      }
+     ],
+     "desarrollo": "Barney parte de dos supuestos: los recursos estratégicos se distribuyen de forma heterogénea entre las empresas y esas diferencias son estables en el tiempo. Un recurso puede sostener una ventaja si aporta valor, es raro, es difícil de imitar y no tiene sustitutos equivalentes.\n\nLa teoría diferencia poseer activos de tener capacidades. Un parque automotor, una red de comunicaciones o un sistema de información solo generan capacidad cuando existen mantenimiento, conocimiento, procedimientos, liderazgo y coordinación para emplearlos. La ventaja institucional no proviene de acumular recursos, sino de combinarlos de forma valiosa, difícil de sustituir y coherente con la misión.\n\nEn el servicio policial, la perspectiva permite inventariar recursos tangibles e intangibles: talento humano, información territorial, confianza comunitaria, doctrina, infraestructura, tecnología y rutinas de coordinación. También ayuda a decidir qué capacidades deben desarrollarse internamente y cuáles pueden obtenerse mediante cooperación interinstitucional, siempre considerando legalidad, seguridad y sostenibilidad.",
+     "aplicacion_policia": "Una unidad puede disponer de drones, pero su capacidad de vigilancia dependerá de operadores certificados, protocolos de privacidad, mantenimiento, análisis de imágenes, coordinación con centros de mando y disponibilidad de baterías. La administración debe evaluar el conjunto como capacidad institucional y no como simple compra de equipos. En un municipio con topografía compleja, la combinación de conocimiento local, pilotos entrenados y comunicaciones confiables puede ser más decisiva que adquirir tecnología costosa sin soporte. Otro caso: En una unidad de Policía, la capacidad de análisis de inteligencia criminal, el conocimiento que los patrulleros tienen de su territorio y los sistemas de información de cuadrante pueden ser recursos valiosos y difíciles de imitar, porque dependen de experiencia acumulada y de la relación con la comunidad. Analizarlos con los criterios VRIN ayuda a decidir qué capacidades conservar, formar y proteger frente a la rotación de personal.",
+     "criticas_limites": "La visión basada en recursos fue concebida para explicar ventaja competitiva y no directamente valor público, derechos o legitimidad. Sus criterios pueden ser difíciles de medir y pueden inducir a retener recursos internamente aunque existan soluciones cooperativas más eficientes. También corre el riesgo de minimizar restricciones presupuestales, regulatorias y políticas del entorno. El criterio de valor depende del contexto y puede volverse circular, pues se considera valioso lo que da ventaja. La teoría se diseñó para empresas que compiten en el mercado, por lo que su aplicación a instituciones públicas, donde la ventaja no se mide en utilidades, requiere reinterpretar los criterios.",
+     "relacion_otras": "Se complementa con la contingencia porque el valor de un recurso depende del contexto de uso. Se articula con la teoría sociotécnica al entender las capacidades como combinaciones de personas, tecnologías, procedimientos y estructura.",
+     "referencia_apa": "Barney, J. (1991). Firm resources and sustained competitive advantage. Journal of Management, 17(1), 99–120.",
+     "enlace": "https://www.ftms.edu.my/images/Document/MOD001074%20-%20Strategic%20Management%20Analysis/WK6_RR_MOD001074_Barney_1991.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Enlace de Codex al texto del artículo de 1991 preferido sobre Wikipedia (Haiku). Se omitió la afirmación de Haiku de que la reformulación VRIO es de 2010 porque la fecha no está respaldada."
+    },
+    {
+     "subtema": "2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+     "teoria": "Teoría de las restricciones (theory of constraints, TOC)",
+     "autores": "Eliyahu M. Goldratt y Jeff Cox",
+     "anio_obra": "1984",
+     "contexto": "En los años ochenta, las fábricas se gestionaban con medidas de eficiencia local, lo que generaba inventarios excesivos y entregas tardías. Goldratt propuso centrar la gestión en el recurso que limita el resultado global de la organización, presentado en la novela The Goal. Buscaba responder cómo mejorar el flujo total sin invertir en todos los recursos a la vez.",
+     "conceptos_clave": [
+      {
+       "termino": "Restricción",
+       "explicacion": "Elemento (capacidad, material, demanda, política) que limita el logro de la meta de la organización."
+      },
+      {
+       "termino": "Cuello de botella",
+       "explicacion": "Recurso cuya capacidad es menor que la demanda y que determina el ritmo de todo el sistema."
+      },
+      {
+       "termino": "Cinco pasos de enfoque",
+       "explicacion": "Identificar la restricción, explotarla, subordinar el resto del sistema a ella, elevar su capacidad y volver a empezar."
+      },
+      {
+       "termino": "Throughput, inventario y gasto operativo",
+       "explicacion": "Medidas de flujo con las que se evalúan las decisiones sobre el sistema."
+      },
+      {
+       "termino": "Amortiguador (buffer)",
+       "explicacion": "Tiempo o inventario protegido delante de la restricción para que no quede ociosa."
+      }
+     ],
+     "desarrollo": "La teoría parte de que, en cualquier momento, el desempeño de un sistema está limitado por una sola restricción. Mejorar recursos que no son cuello de botella no mejora el resultado global y sí aumenta inventarios y costos.\n\nEl método consiste en cinco pasos iterativos: identificar la restricción, decidir cómo explotarla al máximo, subordinar el resto del sistema a su ritmo, elevar su capacidad si sigue limitando y volver al primer paso. Para decidir se usan medidas de flujo como throughput, inventario y gasto operativo.\n\nUna aplicación clave es el amortiguador: se protege la restricción con una reserva de tiempo o de inventario para evitar que se detenga por variaciones en las demás etapas.",
+     "aplicacion_policia": "En el proceso de atención de denuncias de una unidad de Policía, el cuello de botella puede ser el investigador disponible o la vía de peritaje, no el número de patrulleros. Aplicar la teoría implica identificar ese recurso limitante, asegurar que las etapas previas le envíen casos a tiempo y destinar la inversión (por ejemplo, un perito adicional) a esa etapa, en lugar de repartir recursos por igual entre todas las dependencias.",
+     "criticas_limites": "La teoría se enfoca en una restricción a la vez, lo que puede no reflejar sistemas con varias restricciones interdependientes. Su presentación en forma de novela dificulta la validación académica. Algunos autores señalan que su éxito depende de medir bien el throughput, algo difícil en servicios públicos donde el resultado no es monetario.",
+     "relacion_otras": "Complementa la teoría de recursos de Barney al identificar qué recurso limita el resultado, y se relaciona con los enfoques lean de flujo de procesos.",
+     "referencia_apa": "Goldratt, E. M., & Cox, J. (1984). The goal: A process of ongoing improvement. North River Press.",
+     "enlace": "https://en.wikipedia.org/wiki/The_Goal_(novel)",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku. Se conserva porque trata la utilización de recursos limitados (cuellos de botella), centro del subtema. El único enlace es Wikipedia, por eso verificada_en_web=false."
+    }
+   ]
+  },
+  {
+   "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+   "descartadas": "Lindblom queda como antecedente de Wildavsky (misma lógica incremental); Niskanen y la nueva gestión pública de Hood son marcos más amplios de la burocracia y la reforma del Estado que de la asignación y el control básicos del recurso.",
+   "teorias": [
+    {
+     "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+     "teoria": "Teoría política del proceso presupuestario (incrementalismo presupuestal)",
+     "autores": "Aaron Wildavsky",
+     "anio_obra": "1964",
+     "contexto": "Wildavsky analizó el presupuesto como un proceso político y organizacional, no como una operación puramente técnica de cálculo. El problema histórico era explicar cómo se negocian prioridades, incrementos y reducciones entre gobiernos, legislaturas, agencias y grupos profesionales. Su trabajo mostró que la base presupuestaria previa condiciona fuertemente las decisiones nuevas. La asignación de recursos refleja conflicto, negociación, rutinas y expectativas institucionales.",
+     "conceptos_clave": [
+      {
+       "termino": "Base presupuestaria",
+       "explicacion": "El presupuesto anterior funciona como punto de partida para la asignación siguiente."
+      },
+      {
+       "termino": "Incremento",
+       "explicacion": "La negociación suele centrarse en el cambio marginal sobre la base existente."
+      },
+      {
+       "termino": "Negociación",
+       "explicacion": "Las asignaciones resultan de interacción política entre actores con intereses y responsabilidades distintas."
+      },
+      {
+       "termino": "Rutina presupuestaria",
+       "explicacion": "Procedimientos repetidos reducen incertidumbre y costos de decisión."
+      },
+      {
+       "termino": "Responsabilidad fiscal",
+       "explicacion": "La disciplina exige vincular compromisos, recursos disponibles y capacidad de ejecución."
+      },
+      {
+       "termino": "Racionalidad limitada",
+       "explicacion": "Tiempo y capacidad de análisis insuficientes para revisar integralmente cada partida."
+      },
+      {
+       "termino": "Gastos obligatorios",
+       "explicacion": "Compromisos legales o contractuales que limitan el margen de decisión anual."
+      }
+     ],
+     "desarrollo": "La teoría explica que el presupuesto es simultáneamente un instrumento de planificación, una arena de negociación y un mecanismo de control. Las unidades defienden sus recursos porque estos sostienen personal, operaciones y capacidad de respuesta; las autoridades centrales buscan priorizar, limitar gastos y exigir justificación. El resultado no surge solo de una fórmula objetiva, sino de reglas, información, poder institucional y compromisos previos.\n\nAplicada a la Policía, permite examinar por qué algunas necesidades se vuelven visibles en el ciclo presupuestal y otras permanecen ocultas. El control responsable requiere documentos de necesidad, criterios de priorización, seguimiento a la ejecución, análisis de saldos y evaluación de resultados. También exige distinguir entre ejecutar el presupuesto y producir capacidad efectiva de servicio.\n\nEl proceso concentra la atención en lo marginal, porque revisar cada partida no es posible. Los compromisos legales y los programas en curso restringen aún más el margen de decisión, de modo que una parte grande del gasto se repite cada año.",
+     "aplicacion_policia": "Para asignar recursos a estaciones, la institución puede combinar la base histórica con indicadores de población, extensión territorial, llamadas de emergencia, criminalidad, tiempos de respuesta, estado del parque automotor y compromisos operativos. Una estación no debería recibir recursos únicamente porque los recibió el año anterior; debe justificar variaciones y demostrar cómo el gasto mejora la prestación del servicio y la seguridad ciudadana. Otro caso: Cuando una Policía departamental prepara su presupuesto anual, buena parte del gasto en personal, combustible y mantenimiento se repite de un año al siguiente. La discusión real se centra en el aumento para un nuevo equipo de videovigilancia o en el recorte de un programa de capacitación. Reconocer esta lógica permite justificar los incrementos con evidencia del servicio, en lugar de intentar una revisión total cada año.",
+     "criticas_limites": "El enfoque puede describir mejor la persistencia presupuestal que las decisiones de transformación o reasignación radical. Si la negociación domina, la evidencia técnica y las necesidades de comunidades con menor poder pueden quedar relegadas. También puede normalizar incrementos automáticos sin evaluar eficiencia, equidad o impacto. John Wanat (1974) sostuvo que los patrones incrementales reportados por Wildavsky pueden explicarse por la alta proporción de gastos obligatorios. Estudios posteriores encontraron que muchas decisiones presupuestales no son incrementales, sobre todo en momentos de crisis o reforma. La teoría describe la política presupuestal, pero no ofrece un criterio normativo sobre cómo asignar bien los recursos.",
+     "relacion_otras": "Es una aplicación presupuestaria del incrementalismo de Lindblom. Se complementa con la teoría de la agencia y la nueva gestión pública, que agregan mecanismos de vigilancia, indicadores y rendición de cuentas.",
+     "referencia_apa": "Wildavsky, A. (1964). The politics of the budgetary process. Little, Brown.",
+     "enlace": "https://openyls.law.yale.edu/bitstream/handle/20.500.13051/14987/42_74YaleLJ588_1964_1965_.pdf?sequence=2",
+     "verificada_en_web": false,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. El enlace de Codex (Yale Law Journal, 1964-1965) parece una reseña de la obra y el de Haiku es una enciclopedia; ninguno es la obra primaria, por eso verificada_en_web=false. Se conserva de Haiku la crítica de Wanat (1974)."
+    },
+    {
+     "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+     "teoria": "Teoría de la agencia",
+     "autores": "Michael C. Jensen y William H. Meckling",
+     "anio_obra": "1976",
+     "contexto": "Jensen y Meckling estudiaron organizaciones en las que la propiedad, la decisión y el control se separan. El problema era explicar los costos que aparecen cuando una persona o unidad recibe autoridad para actuar en nombre de otra, pero posee información, intereses o incentivos diferentes. Aunque su formulación original se centró en empresas, el marco es útil para analizar delegación y control en organizaciones públicas. En el sector estatal, el principal puede ser la ciudadanía y sus representantes, mientras los agentes administran recursos y toman decisiones operativas.",
+     "conceptos_clave": [
+      {
+       "termino": "Principal",
+       "explicacion": "Actor que delega autoridad y espera que se cumplan objetivos acordados."
+      },
+      {
+       "termino": "Agente",
+       "explicacion": "Actor que recibe autoridad para decidir o ejecutar en nombre del principal."
+      },
+      {
+       "termino": "Asimetría de información",
+       "explicacion": "El agente puede conocer mejor sus acciones, costos y decisiones que quien lo supervisa."
+      },
+      {
+       "termino": "Costos de agencia",
+       "explicacion": "Incluyen vigilancia, garantías, controles y pérdidas residuales por desalineación."
+      },
+      {
+       "termino": "Monitoreo",
+       "explicacion": "Mecanismos de reporte, auditoría, trazabilidad e incentivos que reducen desviaciones."
+      },
+      {
+       "termino": "Conflicto de intereses",
+       "explicacion": "El agente puede priorizar su beneficio sobre el del principal."
+      },
+      {
+       "termino": "Estructura de propiedad y deuda",
+       "explicacion": "Formas de financiamiento que alinean incentivos entre las partes."
+      }
+     ],
+     "desarrollo": "La teoría sostiene que delegar es necesario porque una organización compleja no puede concentrar todas las decisiones en un centro. Sin embargo, la delegación crea riesgos: ocultamiento de información, uso de recursos para fines particulares, esfuerzo insuficiente o decisiones que cumplen formalmente pero se apartan del objetivo. El control debe diseñarse considerando costos, información disponible y consecuencias de la conducta.\n\nEn el servicio policial, la agencia aparece cuando autoridades políticas, mandos superiores o responsables presupuestales delegan decisiones a comandantes, supervisores y funcionarios encargados de contratación, almacén o mantenimiento. Los controles efectivos combinan reglas, segregación de funciones, registros, supervisión, auditoría, rendición de cuentas y canales de denuncia. El objetivo no es paralizar la decisión, sino hacerla verificable y alineada con la misión pública.\n\nLos costos incluyen el monitoreo por parte del principal, las garantías que el agente acepta ofrecer y la pérdida residual que queda aunque se usen esos mecanismos. El modelo analiza cómo la deuda y la propiedad compartida cambian esos incentivos.",
+     "aplicacion_policia": "En la administración de combustible, quien solicita, autoriza, entrega y registra el consumo no debería ser la misma persona. La unidad puede usar vales o registros digitales vinculados a vehículo, misión, kilometraje y responsable, con conciliaciones periódicas y revisión de anomalías. Si el comandante recibe información consolidada y el órgano de control puede rastrear cada operación, disminuyen los costos de agencia y el riesgo de uso indebido. Otro caso: En la administración de recursos económicos de una Policía, el Estado (principal) asigna fondos a la institución, y sus mandos (agentes) deciden compras y contratos. Existe el riesgo de que esas decisiones favorezcan intereses particulares. La teoría justifica controles como auditorías, rendición de cuentas por centro de costo, procesos de compra con varios aprobadores y publicación de la ejecución presupuestal.",
+     "criticas_limites": "El enfoque puede reducir relaciones públicas y profesionales a intercambios de incentivos y sospecha. Su orientación original hacia propietarios y valor empresarial no incorpora plenamente derechos, legitimidad, equidad ni deberes constitucionales. Un exceso de monitoreo puede aumentar costos, generar desconfianza y desplazar la responsabilidad profesional por cumplimiento documental. El supuesto de que todos los actores buscan su interés propio es restrictivo y deja de lado la motivación de servicio público, que es relevante en organizaciones policiales. Medir los costos de agencia en entidades públicas es difícil, porque no hay precio de mercado para el control. Algunos críticos señalan que el modelo privilegia el control frente a la confianza.",
+     "relacion_otras": "Complementa a Niskanen al explicar por qué la información asimétrica permite expansión o uso ineficiente de recursos. Se relaciona con Weber porque los procedimientos, registros y jerarquías son mecanismos institucionales de monitoreo.",
+     "referencia_apa": "Jensen, M. C., & Meckling, W. H. (1976). Theory of the firm: Managerial behavior, agency costs and ownership structure. Journal of Financial Economics, 3(4), 305–360. https://doi.org/10.1016/0304-405X(76)90026-X",
+     "enlace": "https://www.sciencedirect.com/science/article/pii/0304405X7690026X",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión Codex (base) + Haiku. Enlace de Codex al artículo original con DOI (se limpió la cadena de consulta del enlace) preferido sobre SSRN."
+    },
+    {
+     "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+     "teoria": "Marco de planeación y control (planeación estratégica, control gerencial y control operativo)",
+     "autores": "Robert N. Anthony",
+     "anio_obra": "1965",
+     "contexto": "En los años sesenta, las organizaciones usaban herramientas similares para decisiones de largo plazo y para el control diario de la ejecución. Anthony propuso ordenar la diversidad de procesos de planeación y control en categorías distintas, para que cada decisión se ubicara en su nivel. Buscaba que la administración de recursos financieros tuviera un marco común de análisis.",
+     "conceptos_clave": [
+      {
+       "termino": "Planeación estratégica",
+       "explicacion": "Decisiones sobre objetivos, recursos y estructura de largo plazo."
+      },
+      {
+       "termino": "Control gerencial",
+       "explicacion": "Proceso por el que los directivos aseguran que los recursos se usen eficazmente para cumplir la estrategia."
+      },
+      {
+       "termino": "Control operativo",
+       "explicacion": "Verificación de que tareas específicas se ejecuten con eficiencia y eficacia."
+      },
+      {
+       "termino": "Premisas dadas",
+       "explicacion": "En el control gerencial, los objetivos, la organización y los recursos se toman como dados."
+      },
+      {
+       "termino": "Presupuesto como herramienta",
+       "explicacion": "Instrumento que vincula metas con recursos y permite comparar el desempeño con lo previsto."
+      }
+     ],
+     "desarrollo": "Anthony distingue tres niveles: la planeación estratégica, que define objetivos y recursos a largo plazo; el control gerencial, que asegura que los directivos usen los recursos de manera eficaz para cumplir la estrategia; y el control operativo, que verifica la ejecución de tareas específicas. Cada nivel tiene información, horizonte temporal y herramientas distintas.\n\nEn el control gerencial, los objetivos, la organización y los recursos se toman como dados. La tarea es comparar el desempeño con el presupuesto y corregir las desviaciones, lo que vincula la planeación con la ejecución.\n\nLa clasificación se convirtió en referencia para la contabilidad de gestión y para el diseño de presupuestos y reportes en organizaciones públicas y privadas.",
+     "aplicacion_policia": "En una Policía departamental, la planeación estratégica define la meta de reducción de un delito a cinco años y los recursos asociados. El control gerencial revisa cada trimestre si el gasto en patrullaje y equipos se ejecuta conforme al presupuesto y a los indicadores de seguridad. El control operativo verifica que cada turno cumpla su plan de vigilancia y registre el uso del recurso económico asignado.",
+     "criticas_limites": "El marco se centra en la información financiera y en el control jerárquico, y puede subestimar el aprendizaje y la estrategia emergente. La distinción entre niveles es más clara en teoría que en organizaciones donde las decisiones se cruzan. Su aplicación en entidades públicas, con metas no monetarias, requiere indicadores adicionales.",
+     "relacion_otras": "Conecta con el incrementalismo de Wildavsky, que describe cómo se decide el presupuesto, y con la teoría de la agencia, que explica por qué el control es necesario.",
+     "referencia_apa": "Anthony, R. N. (1965). Planning and control systems: A framework for analysis. Harvard University, Graduate School of Business Administration.",
+     "enlace": "https://en.wikipedia.org/wiki/Robert_N._Anthony",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku. Se conserva porque es la teoría que trata el control del uso de los recursos por niveles. El único enlace es Wikipedia (biografía del autor), por eso verificada_en_web=false."
+    },
+    {
+     "subtema": "3. Recursos económicos: asignación básica, uso responsable y control",
+     "teoria": "Presupuesto base cero (zero-base budgeting)",
+     "autores": "Peter A. Pyhrr",
+     "anio_obra": "1970",
+     "contexto": "En los años sesenta y setenta, los presupuestos de muchas organizaciones se construían sobre el gasto del año anterior, lo que dejaba intactos programas que ya no eran necesarios. Pyhrr, en Texas Instruments, propuso partir de cero en cada periodo y justificar cada actividad. Buscaba responder cómo asignar recursos según su utilidad actual y no por inercia.",
+     "conceptos_clave": [
+      {
+       "termino": "Paquetes de decisión",
+       "explicacion": "Unidades de trabajo o programas que se evalúan por separado."
+      },
+      {
+       "termino": "Clasificación por prioridad",
+       "explicacion": "Ordenamiento de los paquetes según su aporte a los objetivos de la organización."
+      },
+      {
+       "termino": "Punto de corte",
+       "explicacion": "Línea que separa lo financiado de lo que queda fuera según los recursos disponibles."
+      },
+      {
+       "termino": "Base cero",
+       "explicacion": "Cada periodo se justifica desde cero, sin asumir que el gasto previo es válido."
+      },
+      {
+       "termino": "Evaluación costo-beneficio de programas",
+       "explicacion": "Análisis de la relación entre recursos asignados y resultados obtenidos."
+      }
+     ],
+     "desarrollo": "El método divide las actividades de la organización en paquetes de decisión, los evalúa por separado y los clasifica por prioridad. Luego se traza un punto de corte según los recursos disponibles, y solo se financian los paquetes que quedan por encima de la línea.\n\nLa diferencia con el presupuesto incremental es que el gasto anterior no se toma como base. Cada responsable debe justificar la continuidad de su programa con objetivos, alternativas y costos, lo que facilita eliminar actividades obsoletas.\n\nEl método se difundió en el sector público desde finales de los años setenta y se adoptó en algunos estados de Estados Unidos como herramienta de reforma presupuestal. Su implementación exige tiempo y análisis considerables.",
+     "aplicacion_policia": "Una Policía que cada año decide su presupuesto puede aplicar base cero a programas como patrullaje preventivo, investigación criminal, capacitación y mantenimiento de vehículos. Cada programa presenta objetivos, indicadores y costo, y se clasifica según su aporte a la reducción de los delitos priorizados en el plan de seguridad. El punto de corte determina qué programas se financian con el presupuesto disponible.",
+     "criticas_limites": "El método exige mucho tiempo y personal para evaluar cada paquete, lo que puede hacerlo costoso en organizaciones grandes. En la práctica, la clasificación de prioridades suele reproducir la política de siempre, y la evaluación de programas de seguridad o sociales no siempre produce indicadores comparables. Su uso en el sector público ha sido intermitente, con varios retornos.",
+     "relacion_otras": "Se contrasta con el incrementalismo de Wildavsky y se complementa con el control gerencial de Anthony, que lo ubica en el ciclo de planeación y control.",
+     "referencia_apa": "Pyhrr, P. A. (1970). Zero-base budgeting. Harvard Business Review, 48(6).",
+     "enlace": "https://en.wikipedia.org/wiki/Peter_Pyhrr",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Solo Haiku. Se conserva porque trata la asignación del presupuesto desde la justificación de cada actividad. Se quitaron las páginas de la referencia por no estar respaldadas. El único enlace es Wikipedia, por eso verificada_en_web=false."
+    }
+   ]
+  }
+ ]
+}

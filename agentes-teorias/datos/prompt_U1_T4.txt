@@ -1,0 +1,10 @@
+Busca en la web teorías, modelos o enfoques ACADÉMICOS de la administración que sustenten, con profundidad, cada SUBTEMA de este tema del syllabus «Fundamentos de Administración» (Tecnología en Gestión del Servicio de Policía, Colombia; estudiantes que son policías en servicio).
+
+Unidad 1. Indicadores de logro: Identifica la finalidad de la administración pública y su aplicación en el servicio de Policía; relaciona las funciones del proceso administrativo con objetivos, actividades, responsabilidades, recursos y control; interpreta estructura, procedimientos, trabajo en equipo y adaptación institucional al territorio; identifica recursos humanos, económicos, físicos, logísticos y tecnológicos. Metodología: estudios de caso.
+TEMA 4: Recursos para la prestación del servicio de Policía
+SUBTEMAS:
+1. Recursos humanos: roles, responsabilidades y coordinación
+2. Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización
+3. Recursos económicos: asignación básica, uso responsable y control
+
+Devuelve SOLO un arreglo JSON (sin texto extra, sin bloque de código). Un objeto por teoría: {"subtema":"...","teoria":"...","autores":"...","anio_obra":"...","contexto":"3-4 frases: problema histórico que respondía","conceptos_clave":[{"termino":"","explicacion":""}] (4-6),"desarrollo":"2-3 párrafos separados por \n\n: premisas, componentes, funcionamiento","aplicacion_policia":"un párrafo con caso concreto en el servicio de Policía de Colombia","criticas_limites":"2-3 frases con críticas reales","relacion_otras":"1-2 frases","referencia_apa":"APA 7 de la obra primaria o fuente académica","enlace":"URL real que viste","verificada_en_web":true|false}. Reglas: 3 a 5 teorías por subtema que lo describan o expliquen directamente (no teorías generales del campo); busca en la web y cita solo obras que viste; si no pudiste confirmar una, verificada_en_web=false y enlace vacío; no inventes DOI, páginas ni citas; prefiere la obra primaria a Wikipedia.

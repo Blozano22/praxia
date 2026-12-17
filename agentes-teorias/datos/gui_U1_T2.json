@@ -1,0 +1,82 @@
+[
+  {
+    "subtema": "Planeación y definición de objetivos, actividades y resultados",
+    "teoria": "Administración por objetivos (APO)",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Esta etapa convierte los objetivos y las metas en un plan de acción viable, que organiza las actividades mediante un cronograma con responsables, recursos y plazos definidos.",
+    "nota": "Cubre metas, plazos, indicadores y seguimiento, pero no la participación en fijar metas, el autocontrol ni la evaluación de gerentes por resultados."
+  },
+  {
+    "subtema": "Planeación y definición de objetivos, actividades y resultados",
+    "teoria": "Teoría de la fijación de metas",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Meta: concreta el objetivo en un valor verificable que debe alcanzarse en un tiempo determinado.",
+    "nota": "Aplica la especificidad de la meta y el seguimiento con retroalimentación semanal, pero no la idea de metas difíciles ni el compromiso como condición del efecto."
+  },
+  {
+    "subtema": "Planeación y definición de objetivos, actividades y resultados",
+    "teoria": "Modelo lógico de programas",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Por ejemplo, realizar jornadas preventivas corresponde a una actividad; disminuir el incumplimiento observado de una señal de tránsito corresponde al resultado esperado.",
+    "nota": "Distingue actividad, producto y resultado, pero no presenta la cadena causal completa de insumos a impacto ni los supuestos."
+  },
+  {
+    "subtema": "Organización de funciones, responsabilidades y recursos",
+    "teoria": "Burocracia racional-legal (tipo ideal)",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "la autoridad representa la facultad formal para orientar decisiones dentro de las competencias establecidas",
+    "nota": "Usa la idea de autoridad formal ligada al cargo y a normas, con registros escritos, pero no describe el modelo burocrático, la jerarquía ni la selección por mérito."
+  },
+  {
+    "subtema": "Organización de funciones, responsabilidades y recursos",
+    "teoria": "Configuraciones organizacionales y mecanismos de coordinación",
+    "nivel": "baja",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "La coordinación permite articular las funciones y responsabilidades de los integrantes del servicio policial para desarrollar actividades conjuntas.",
+    "nota": "Tangencial: menciona la coordinación en general, sin las partes de la organización ni los mecanismos de ajuste mutuo, estandarización o supervisión directa."
+  },
+  {
+    "subtema": "Organización de funciones, responsabilidades y recursos",
+    "teoria": "Teoría contingencial de diferenciación e integración",
+    "nivel": "baja",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "La coordinación en la administración del servicio policial implica integrar recursos humanos, materiales y tecnológicos, asegurando que cada equipo tenga claro su función y responsabilidad.",
+    "nota": "Solo trata la integración de equipos; no desarrolla la diferenciación entre unidades ni el ajuste de la estructura al entorno."
+  },
+  {
+    "subtema": "Dirección, coordinación, control y retroalimentación",
+    "teoria": "Proceso administrativo y principios de la administración",
+    "nivel": "alta",
+    "nombra_autor_o_teoria": true,
+    "evidencia": "El proceso administrativo es un conjunto de funciones que permite organizar la gestión institucional para alcanzar objetivos.",
+    "nota": "Desarrolla la misma idea de funciones administrativas (planear, organizar, dirigir, coordinar, controlar) y la nombra como proceso administrativo; no cita a Fayol ni sus principios."
+  },
+  {
+    "subtema": "Dirección, coordinación, control y retroalimentación",
+    "teoria": "Teoría del liderazgo situacional",
+    "nivel": "baja",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Un líder efectivo motiva al equipo, escucha sus inquietudes y aclara las actuaciones previstas.",
+    "nota": "Tangencial: habla de liderazgo en general, sin el ajuste del estilo al nivel de madurez de cada seguidor."
+  },
+  {
+    "subtema": "Dirección, coordinación, control y retroalimentación",
+    "teoria": "Ciclo de mejora continua PDCA (Shewhart-Deming)",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "La retroalimentación complementa estas funciones mediante el análisis de resultados y la identificación de mejoras.",
+    "nota": "Describe verificar resultados y ajustar la acción para mejorar, pero no presenta el ciclo planear-hacer-verificar-actuar ni el análisis estadístico."
+  },
+  {
+    "subtema": "Dirección, coordinación, control y retroalimentación",
+    "teoria": "Aprendizaje organizacional de bucle simple y doble",
+    "nivel": "baja",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Las decisiones permiten revisar la información inicial o reformular los objetivos cuando se identifican inconsistencias.",
+    "nota": "Tangencial: la revisión de objetivos aparece dentro de la planeación; no se cuestionan supuestos ni normas de la organización como aprendizaje de doble ciclo."
+  }
+]

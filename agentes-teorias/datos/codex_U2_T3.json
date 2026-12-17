@@ -1,0 +1,438 @@
+[
+ {
+  "subtema": "Formulación estratégica de la administración",
+  "teoria": "Escuela del diseño de la estrategia",
+  "autores": "Kenneth R. Andrews",
+  "anio_obra": "1971",
+  "contexto": "Surgió en el contexto de la consolidación de la administración estratégica como disciplina académica y práctica directiva. Respondía a la necesidad de superar la planificación meramente presupuestal y articular capacidades internas con oportunidades externas. Andrews buscó explicar cómo la alta dirección podía convertir propósitos generales en decisiones coherentes sobre el futuro de la organización. Su enfoque fue especialmente influyente en la enseñanza de la formulación estratégica.",
+  "conceptos_clave": [
+   {
+    "termino": "Estrategia corporativa",
+    "explicacion": "Patrón de decisiones que determina los objetivos, políticas, actividades y ámbitos de acción de una organización."
+   },
+   {
+    "termino": "Ajuste estratégico",
+    "explicacion": "Correspondencia entre las capacidades internas de la organización y las oportunidades o amenazas del entorno."
+   },
+   {
+    "termino": "Fortalezas y debilidades",
+    "explicacion": "Condiciones internas que favorecen o limitan el cumplimiento de la misión institucional."
+   },
+   {
+    "termino": "Oportunidades y amenazas",
+    "explicacion": "Factores externos que pueden facilitar o dificultar la consecución de los objetivos."
+   },
+   {
+    "termino": "Responsabilidad directiva",
+    "explicacion": "Papel de la dirección en la definición de propósitos, prioridades y cursos de acción."
+   }
+  ],
+  "desarrollo": "La escuela del diseño sostiene que la formulación estratégica consiste en buscar un ajuste deliberado entre la situación externa y las capacidades internas. La dirección analiza el entorno, identifica oportunidades y amenazas, examina fortalezas y debilidades, define la misión y selecciona alternativas estratégicas compatibles con los valores institucionales.\n\nEl proceso es principalmente consciente, racional y deliberado. La estrategia se formula antes de ejecutarse y debe ser clara, simple y comprensible para orientar la estructura, los recursos y las decisiones posteriores. El modelo resulta útil para diagnósticos organizacionales porque integra análisis ambiental, capacidades internas, propósito institucional y elección de cursos de acción.",
+  "aplicacion_policia": "Una unidad policial que enfrenta aumento de hurtos en zonas comerciales puede analizar como oportunidades la cooperación con comerciantes y la disponibilidad de sistemas de videovigilancia, y como amenazas la movilidad de los delincuentes y la baja denuncia. Entre sus fortalezas puede reconocer la experiencia del personal y la capacidad de reacción, mientras que entre sus debilidades identifica déficit de análisis criminal. Con ese diagnóstico, la dirección formula una estrategia de patrullaje focalizado, recepción digital de denuncias y coordinación con autoridades locales.",
+  "criticas_limites": "El enfoque supone que la alta dirección posee información suficiente y puede formular una estrategia coherente antes de la acción. Tiende a subestimar la emergencia de estrategias desde los niveles operativos, la incertidumbre y los conflictos políticos entre actores. Su separación entre formulación y ejecución puede ser problemática en organizaciones públicas complejas.",
+  "relacion_otras": "Se relaciona directamente con el análisis interno y externo, el modelo de recursos y capacidades y los enfoques de grupos de interés. Puede complementarse con teorías de implementación que explican por qué una estrategia bien formulada puede fracasar en la práctica.",
+  "referencia_apa": "Andrews, K. R. (1971). The concept of corporate strategy. Dow Jones-Irwin.",
+  "enlace": "https://books.google.com/books/about/The_Concept_of_Corporate_Strategy.html?id=n0eyAAAAIAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Formulación estratégica de la administración",
+  "teoria": "Estrategia competitiva y análisis estructural de la industria",
+  "autores": "Michael E. Porter",
+  "anio_obra": "1980",
+  "contexto": "La teoría apareció durante el desarrollo de la economía industrial y la preocupación por explicar las diferencias de desempeño entre organizaciones sometidas a distintos entornos competitivos. Respondía a la insuficiencia de los análisis internos que ignoraban la estructura del sector y la conducta de otros actores. Porter trasladó herramientas de la economía industrial al campo de la estrategia. Aunque fue concebida para empresas, sus categorías pueden adaptarse con cautela al análisis de entornos institucionales y de prestación de servicios.",
+  "conceptos_clave": [
+   {
+    "termino": "Estructura del sector",
+    "explicacion": "Configuración de actores, reglas y presiones externas que condicionan las decisiones estratégicas."
+   },
+   {
+    "termino": "Fuerzas competitivas",
+    "explicacion": "Presiones que influyen en la capacidad de una organización para alcanzar y sostener una posición favorable."
+   },
+   {
+    "termino": "Posicionamiento",
+    "explicacion": "Elección de una ubicación estratégica desde la cual la organización enfrenta su entorno."
+   },
+   {
+    "termino": "Barreras de entrada",
+    "explicacion": "Obstáculos que dificultan el ingreso de nuevos actores a un campo de actividad."
+   },
+   {
+    "termino": "Estrategias genéricas",
+    "explicacion": "Alternativas amplias de liderazgo en costos, diferenciación o enfoque."
+   }
+  ],
+  "desarrollo": "Porter plantea que la formulación estratégica debe comenzar con el análisis de la estructura del entorno. La organización examina la rivalidad, el poder de proveedores y usuarios, la amenaza de nuevos participantes y la existencia de servicios sustitutos. El propósito es comprender qué presiones afectan la creación de valor y qué posiciones estratégicas son sostenibles.\n\nEn el sector público no debe interpretarse literalmente como competencia comercial. Puede utilizarse para mapear instituciones que ofrecen servicios complementarios, actores que disputan recursos o legitimidad, organizaciones criminales que alteran el entorno y comunidades que influyen sobre la demanda. La estrategia se formula eligiendo una posición institucional clara y capacidades coherentes con ella.",
+  "aplicacion_policia": "Para diseñar una estrategia contra el hurto de motocicletas, una estación puede analizar como actores relevantes a bandas criminales, talleres, aseguradoras, alcaldía, Fiscalía, comunidad y unidades de tránsito. La amenaza de sustitución puede expresarse en el desplazamiento del delito hacia otras modalidades, mientras que la presión institucional puede provenir de restricciones presupuestales y exigencias de resultados. El diagnóstico permitiría enfocar la estrategia en inteligencia sobre redes de receptación, controles coordinados y prevención con usuarios y comerciantes.",
+  "criticas_limites": "El modelo fue diseñado para mercados empresariales y puede reducir fenómenos públicos a relaciones de competencia. Tiende a privilegiar factores estructurales relativamente estables y presta menos atención a cooperación, legitimidad, derechos y relaciones comunitarias. Aplicarlo a la Policía exige adaptar sus categorías y evitar tratar a la ciudadanía como un simple componente de demanda.",
+  "relacion_otras": "Complementa el enfoque de Andrews al profundizar el diagnóstico externo. Debe combinarse con análisis de capacidades internas, teoría de grupos de interés y enfoques de valor público para interpretar adecuadamente el servicio policial.",
+  "referencia_apa": "Porter, M. E. (1980). Competitive strategy: Techniques for analyzing industries and competitors. Free Press.",
+  "enlace": "https://books.google.co.in/books?id=uV21AAAAIAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Formulación estratégica de la administración",
+  "teoria": "Visión basada en recursos",
+  "autores": "Jay B. Barney",
+  "anio_obra": "1991",
+  "contexto": "La visión basada en recursos surgió como respuesta a las explicaciones estratégicas centradas exclusivamente en el entorno competitivo. Buscaba explicar por qué organizaciones que operan en condiciones externas similares obtienen resultados diferentes. Barney integró ideas de economía y teoría organizacional para identificar recursos capaces de producir ventajas sostenibles. La propuesta desplazó parte de la atención desde la posición externa hacia las capacidades difíciles de imitar.",
+  "conceptos_clave": [
+   {
+    "termino": "Recursos organizacionales",
+    "explicacion": "Activos, conocimientos, procesos, capacidades y atributos bajo control de la organización."
+   },
+   {
+    "termino": "Valor",
+    "explicacion": "Capacidad de un recurso para aprovechar oportunidades o neutralizar amenazas."
+   },
+   {
+    "termino": "Rareza",
+    "explicacion": "Grado en que un recurso está controlado por pocos competidores o instituciones."
+   },
+   {
+    "termino": "Imitabilidad imperfecta",
+    "explicacion": "Dificultad de otras organizaciones para reproducir un recurso por historia, causalidad o complejidad social."
+   },
+   {
+    "termino": "Sustituibilidad",
+    "explicacion": "Ausencia de recursos equivalentes que puedan cumplir la misma función estratégica."
+   }
+  ],
+  "desarrollo": "La teoría sostiene que una estrategia puede basarse en recursos internos que sean valiosos, escasos, difíciles de imitar y no fácilmente sustituibles. Estos recursos pueden ser tangibles, como tecnología y presupuesto, o intangibles, como confianza pública, experiencia operativa, cultura, conocimiento territorial y coordinación interinstitucional.\n\nLa formulación estratégica exige identificar qué posee realmente la organización, qué capacidades puede desarrollar y cómo convertirlas en resultados. En una entidad pública, la ventaja no se entiende como rentabilidad privada, sino como capacidad institucional para producir seguridad, legitimidad, prevención y respuesta con eficacia y sostenibilidad.",
+  "aplicacion_policia": "Una unidad policial puede descubrir que su principal recurso estratégico no es únicamente el número de uniformados, sino el conocimiento acumulado sobre dinámicas territoriales, redes comunitarias confiables, analistas de información y capacidad de coordinación con Fiscalía y alcaldía. La estrategia contra violencia intrafamiliar puede apoyarse en esas capacidades mediante equipos especializados, rutas de atención y análisis de reincidencia. El diagnóstico también puede revelar recursos críticos ausentes, como formación en enfoque diferencial o sistemas interoperables de información.",
+  "criticas_limites": "La teoría puede volverse tautológica si se considera estratégico todo recurso asociado con buenos resultados. Sus criterios son difíciles de medir y no siempre explican cómo se construyen las capacidades. También puede subestimar cambios del entorno, restricciones legales y problemas de distribución de recursos en organizaciones públicas.",
+  "relacion_otras": "Se complementa con la escuela del diseño y con el análisis externo de Porter. Para el sector público debe vincularse con capacidades dinámicas, valor público y rendición de cuentas.",
+  "referencia_apa": "Barney, J. B. (1991). Firm resources and sustained competitive advantage. Journal of Management, 17(1), 99–120. https://doi.org/10.1177/014920639101700108",
+  "enlace": "https://www.ftms.edu.my/images/Document/MOD001074%20-%20Strategic%20Management%20Analysis/WK6_RR_MOD001074_Barney_1991.pdf",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Formulación estratégica de la administración",
+  "teoria": "Análisis estratégico de grupos de interés en organizaciones públicas",
+  "autores": "John M. Bryson",
+  "anio_obra": "2004",
+  "contexto": "Este enfoque se desarrolló ante la dificultad de las organizaciones públicas para definir estrategias en entornos donde no existe un propietario único ni un criterio simple de éxito. Respondía a la necesidad de identificar actores con capacidad de apoyo, oposición, influencia o afectación. Bryson adaptó el análisis de grupos de interés a la gestión pública y sin ánimo de lucro. El problema central era formular estrategias legítimas y viables que cumplieran mandatos y crearan valor público.",
+  "conceptos_clave": [
+   {
+    "termino": "Grupo de interés",
+    "explicacion": "Persona, grupo u organización que puede afectar o ser afectada por una decisión estratégica."
+   },
+   {
+    "termino": "Poder e interés",
+    "explicacion": "Dimensiones para priorizar actores según su capacidad de influir y su grado de preocupación por el asunto."
+   },
+   {
+    "termino": "Coalición de apoyo",
+    "explicacion": "Conjunto de actores que coordina recursos y legitimidad para impulsar una intervención."
+   },
+   {
+    "termino": "Mandato institucional",
+    "explicacion": "Obligaciones legales, políticas y administrativas que delimitan la acción estratégica."
+   },
+   {
+    "termino": "Valor público",
+    "explicacion": "Beneficio colectivo producido mediante acciones legítimas, efectivas y socialmente valoradas."
+   }
+  ],
+  "desarrollo": "Bryson propone identificar actores, intereses, recursos, relaciones de poder, posiciones y posibles alianzas. Las herramientas incluyen mapas de grupos de interés, matrices de poder e interés, diagramas de influencia, análisis ético y matrices de apoyo u oposición. Estas técnicas permiten formular mejor el problema y encontrar intervenciones políticamente viables.\n\nLa estrategia pública no se limita a escoger una acción técnicamente correcta; también debe construir legitimidad, coordinación y apoyo. El análisis puede realizarse antes de formular la estrategia y repetirse durante su implementación y evaluación, porque los actores, sus intereses y sus capacidades cambian.",
+  "aplicacion_policia": "Ante un plan para reducir riñas en zonas de rumba, la Policía puede mapear residentes, comerciantes, alcaldía, hospitales, gestores de convivencia, empresas de vigilancia, jóvenes, organizaciones de derechos humanos y medios locales. La matriz puede mostrar que comerciantes tienen alto interés y recursos logísticos, mientras que residentes poseen alta afectación y capacidad de presión comunitaria. La estrategia podría incluir acuerdos de horarios, mediación, patrullaje focalizado, campañas de convivencia y mecanismos de seguimiento compartidos.",
+  "criticas_limites": "El análisis de actores puede convertirse en una técnica instrumental que priorice a quienes tienen más poder y silencie a grupos vulnerables. Las matrices simplifican relaciones dinámicas y pueden presentar como intereses homogéneos a comunidades internamente diversas. Además, construir coaliciones no elimina conflictos normativos ni garantiza que el valor público esté definido de manera democrática.",
+  "relacion_otras": "Se conecta con la formulación estratégica de Andrews y con los enfoques de implementación colaborativa. También prepara la evaluación al identificar quién debe participar, qué resultados considera valiosos y qué riesgos de legitimidad pueden surgir.",
+  "referencia_apa": "Bryson, J. M. (2004). What to do when stakeholders matter: Stakeholder identification and analysis techniques. Public Management Review, 6(1), 21–53. https://doi.org/10.1080/14719030410001675722",
+  "enlace": "https://www.tandfonline.com/doi/full/10.1080/14719030410001675722",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Implementación de estrategias en el sector público",
+  "teoria": "Enfoque de implementación como proceso político-administrativo",
+  "autores": "Jeffrey L. Pressman y Aaron B. Wildavsky",
+  "anio_obra": "1973",
+  "contexto": "La teoría surgió del estudio de un programa de desarrollo económico federal en Oakland, Estados Unidos. Respondía a la distancia entre decisiones políticas ambiciosas y resultados modestos al llegar a los territorios. Los autores mostraron que la implementación no es una etapa automática posterior a la formulación. El problema histórico era explicar por qué programas aprobados y financiados se debilitaban a través de múltiples decisiones interorganizacionales.",
+  "conceptos_clave": [
+   {
+    "termino": "Implementación",
+    "explicacion": "Proceso mediante el cual una decisión política se transforma en acciones, acuerdos y resultados."
+   },
+   {
+    "termino": "Cadena de decisiones",
+    "explicacion": "Secuencia de decisiones y autorizaciones necesarias para ejecutar una política o programa."
+   },
+   {
+    "termino": "Puntos de decisión",
+    "explicacion": "Momentos en los que otros actores pueden modificar, retrasar o bloquear la estrategia."
+   },
+   {
+    "termino": "Complejidad de la acción conjunta",
+    "explicacion": "Dificultad que surge cuando la ejecución depende de múltiples organizaciones y acuerdos."
+   },
+   {
+    "termino": "Déficit de implementación",
+    "explicacion": "Brecha entre los objetivos aprobados y lo que efectivamente se realiza o logra."
+   }
+  ],
+  "desarrollo": "Pressman y Wildavsky explican que cada paso adicional, autorización, coordinación o dependencia introduce posibilidades de demora y desviación. Una estrategia puede fracasar aunque sus objetivos sean razonables si requiere demasiados acuerdos, tiene responsabilidades ambiguas o no dispone de mecanismos para resolver desacuerdos.\n\nEl enfoque recomienda descomponer la estrategia en acciones verificables, responsables, recursos, decisiones necesarias y relaciones de dependencia. También exige anticipar obstáculos políticos y administrativos, establecer canales de coordinación y reducir la complejidad innecesaria de la cadena de ejecución.",
+  "aplicacion_policia": "Un programa policial para intervenir puntos críticos puede depender de la Policía, alcaldía, Fiscalía, tránsito, comerciantes y operadores de cámaras. Si no se establecen responsables, protocolos de intercambio de información, horarios y decisiones ante hallazgos, el programa puede diluirse pese a contar con respaldo institucional. Aplicar el enfoque implica construir una matriz de dependencias, acuerdos operativos y controles sobre cada punto de decisión.",
+  "criticas_limites": "El enfoque puede presentar la implementación como una cadena excesivamente lineal y centrarse más en el control desde arriba que en la adaptación local. No explica completamente cómo los funcionarios de primera línea reinterpretan las políticas. Su énfasis en fallas de coordinación puede subestimar aprendizaje, innovación y negociación productiva.",
+  "relacion_otras": "Se relaciona con el modelo de ambigüedad y conflicto de Matland y contrasta con la teoría de burocracia de nivel operativo de Lipsky. También es compatible con la gestión de riesgos y controles de proyectos.",
+  "referencia_apa": "Pressman, J. L., & Wildavsky, A. B. (1973). Implementation: How great expectations in Washington are dashed in Oakland. University of California Press.",
+  "enlace": "https://books.google.com/books/about/Implementation_how_Great_Expectations_in.html?id=OvrwAAAAIAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Implementación de estrategias en el sector público",
+  "teoria": "Burocracia de nivel operativo",
+  "autores": "Michael Lipsky",
+  "anio_obra": "1980",
+  "contexto": "La teoría respondió a la observación de que muchas políticas públicas se concretan en interacciones cotidianas entre funcionarios y ciudadanos. Lipsky estudió trabajadores públicos con altas cargas de trabajo, recursos insuficientes y objetivos ambiguos. Sostuvo que estos funcionarios no son simples ejecutores, porque toman decisiones que afectan el contenido real de las políticas. El enfoque resulta especialmente relevante para policías, docentes, jueces y trabajadores sociales.",
+  "conceptos_clave": [
+   {
+    "termino": "Burocracia de nivel operativo",
+    "explicacion": "Funcionarios que interactúan directamente con ciudadanos y ejercen discrecionalidad en la prestación del servicio."
+   },
+   {
+    "termino": "Discrecionalidad",
+    "explicacion": "Margen de decisión que permite adaptar reglas generales a situaciones concretas."
+   },
+   {
+    "termino": "Rutinas de afrontamiento",
+    "explicacion": "Prácticas desarrolladas para manejar cargas de trabajo, incertidumbre y escasez de recursos."
+   },
+   {
+    "termino": "Clientes o usuarios",
+    "explicacion": "Personas que reciben, solicitan o son afectadas directamente por el servicio público."
+   },
+   {
+    "termino": "Política como práctica",
+    "explicacion": "Idea de que la política pública adquiere su significado efectivo en las decisiones cotidianas de los funcionarios."
+   }
+  ],
+  "desarrollo": "Lipsky sostiene que la implementación depende de la interacción entre reglas formales, recursos disponibles, presiones institucionales y juicios profesionales. Cuando las demandas superan la capacidad de respuesta, los funcionarios desarrollan rutinas, priorizan casos, simplifican categorías y administran el acceso al servicio.\n\nLa estrategia debe considerar cómo será interpretada y aplicada por quienes trabajan en el territorio. Por ello, la implementación requiere formación, protocolos claros pero flexibles, supervisión, recursos, espacios de deliberación y mecanismos de protección frente a decisiones arbitrarias. El control no puede eliminar completamente la discrecionalidad, pero sí orientarla y hacerla responsable.",
+  "aplicacion_policia": "En una intervención por violencia intrafamiliar, el policía de vigilancia debe valorar riesgo, proteger a la víctima, activar rutas institucionales y decidir cómo documentar y priorizar el caso. Una estrategia nacional puede producir resultados distintos si no considera carga laboral, capacitación, disponibilidad de transporte, coordinación con comisarías y criterios de supervisión. Aplicar Lipsky implica diseñar protocolos operativos, entrenamiento situacional y revisión de decisiones sin desconocer la complejidad del territorio.",
+  "criticas_limites": "La teoría puede sobredimensionar la autonomía del funcionario y prestar menos atención a la dirección estratégica, la estructura legal y los controles jerárquicos. Explicar la variación mediante discrecionalidad no siempre permite predecir resultados. Además, las rutinas de afrontamiento pueden reproducir sesgos, desigualdades o prácticas contrarias a los derechos.",
+  "relacion_otras": "Complementa a Pressman y Wildavsky al explicar qué ocurre en el último tramo de la implementación. Se vincula con control interno, ética pública, gestión del conocimiento y evaluación cualitativa del servicio.",
+  "referencia_apa": "Lipsky, M. (1980). Street-level bureaucracy: Dilemmas of the individual in public services. Russell Sage Foundation.",
+  "enlace": "https://www.russellsage.org/publications/book/street-level-bureaucracy",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Implementación de estrategias en el sector público",
+  "teoria": "Modelo de ambigüedad y conflicto en la implementación",
+  "autores": "Richard E. Matland",
+  "anio_obra": "1995",
+  "contexto": "Matland desarrolló el modelo porque la literatura de implementación estaba dividida entre enfoques descendentes y ascendentes. El problema era que ninguno explicaba adecuadamente políticas con objetivos ambiguos y conflictos intensos entre actores. Su propuesta sintetizó ambas tradiciones mediante dos variables centrales: ambigüedad y conflicto. El resultado es una tipología que permite anticipar cómo se desarrollará la implementación.",
+  "conceptos_clave": [
+   {
+    "termino": "Ambigüedad",
+    "explicacion": "Falta de claridad en objetivos, medios, responsabilidades o interpretación de una política."
+   },
+   {
+    "termino": "Conflicto",
+    "explicacion": "Desacuerdo entre actores sobre objetivos, recursos, procedimientos o distribución de beneficios y costos."
+   },
+   {
+    "termino": "Implementación administrativa",
+    "explicacion": "Predomina cuando hay baja ambigüedad y bajo conflicto; se espera coordinación relativamente rutinaria."
+   },
+   {
+    "termino": "Implementación política",
+    "explicacion": "Surge con baja ambigüedad y alto conflicto; los recursos y el poder explican gran parte del resultado."
+   },
+   {
+    "termino": "Implementación experimental",
+    "explicacion": "Aparece con alta ambigüedad y bajo conflicto; el aprendizaje local y la adaptación son determinantes."
+   },
+   {
+    "termino": "Implementación simbólica",
+    "explicacion": "Combina alta ambigüedad y alto conflicto, por lo que la disputa y la interpretación local dominan el proceso."
+   }
+  ],
+  "desarrollo": "El modelo clasifica una política según el nivel de claridad y controversia. Cuando objetivos y procedimientos son claros y el conflicto es bajo, la implementación puede gestionarse administrativamente. Cuando hay conflicto, el poder, los recursos y las coaliciones adquieren importancia; cuando existe ambigüedad, aumenta el peso de los actores locales, la interpretación y el aprendizaje.\n\nLa utilidad del modelo consiste en ajustar la estrategia de implementación al tipo de problema. Una política ambigua no debe gestionarse como si fuera un procedimiento rutinario, y una política altamente conflictiva requiere negociación, análisis de actores y legitimidad. La matriz también ayuda a identificar riesgos de bloqueo, desviación o aplicación desigual.",
+  "aplicacion_policia": "Una estrategia de policía comunitaria puede tener baja claridad sobre qué significa exactamente participación ciudadana y enfrentar conflicto entre comerciantes, jóvenes, residentes y autoridades. Según Matland, la implementación sería principalmente simbólica, por lo que no bastaría con emitir una orden institucional. Serían necesarios acuerdos territoriales, pilotos, aprendizaje local, indicadores de confianza y espacios para tramitar desacuerdos.",
+  "criticas_limites": "La matriz puede simplificar continuos complejos al ubicarlos en cuatro categorías. Ambigüedad y conflicto son difíciles de medir de forma objetiva y pueden cambiar durante la implementación. El modelo orienta el diagnóstico, pero ofrece menos detalle sobre liderazgo, capacidades administrativas y mecanismos concretos de coordinación.",
+  "relacion_otras": "Integra elementos de los enfoques descendente y ascendente. Se articula con Lipsky, porque reconoce la importancia de los actores locales, y con Pressman y Wildavsky, porque permite identificar dependencias y puntos de bloqueo.",
+  "referencia_apa": "Matland, R. E. (1995). Synthesizing the implementation literature: The ambiguity-conflict model of policy implementation. Journal of Public Administration Research and Theory, 5(2), 145–174. https://doi.org/10.1093/oxfordjournals.jpart.a037242",
+  "enlace": "https://academic.oup.com/jpart/article-abstract/5/2/145/880350",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Implementación de estrategias en el sector público",
+  "teoria": "Gestión estratégica de grupos de interés para crear valor público",
+  "autores": "John M. Bryson",
+  "anio_obra": "2004",
+  "contexto": "El enfoque surgió por la necesidad de implementar estrategias públicas en escenarios de interdependencia institucional. Respondía a situaciones donde ninguna entidad controla por sí sola los recursos, la legitimidad ni la información necesarios. Bryson examinó técnicas para organizar la participación, construir coaliciones y desarrollar intervenciones estratégicas. Su preocupación central era vincular análisis de actores con implementación, monitoreo y evaluación.",
+  "conceptos_clave": [
+   {
+    "termino": "Participación estratégica",
+    "explicacion": "Incorporación deliberada de actores relevantes para formular, legitimar y ejecutar una intervención."
+   },
+   {
+    "termino": "Mapa de influencia",
+    "explicacion": "Representación de relaciones, recursos, apoyos y oposiciones entre actores."
+   },
+   {
+    "termino": "Coalición de implementación",
+    "explicacion": "Alianza de actores que aporta capacidades y respaldo para hacer viable una estrategia."
+   },
+   {
+    "termino": "Intervención estratégica",
+    "explicacion": "Decisión o conjunto de acciones destinado a modificar una situación problemática."
+   },
+   {
+    "termino": "Monitoreo colaborativo",
+    "explicacion": "Seguimiento de avances y efectos con participación de los actores afectados o responsables."
+   }
+  ],
+  "desarrollo": "Bryson propone que la implementación empiece con una comprensión compartida del problema y de los intereses en juego. El análisis de actores permite identificar quién puede apoyar, bloquear, aportar información, movilizar recursos o sufrir impactos. A partir de ello se diseñan coaliciones, argumentos de legitimidad, responsabilidades y mecanismos de seguimiento.\n\nLa estrategia se ejecuta mediante acuerdos y relaciones, no únicamente mediante órdenes. La participación puede mejorar la calidad de la información y la aceptación, pero debe organizarse con propósito, reglas y responsabilidades claras. La implementación requiere revisar periódicamente las relaciones entre actores y ajustar las intervenciones.",
+  "aplicacion_policia": "Para ejecutar un programa de prevención de violencia escolar, la Policía puede formar una coalición con rectores, orientadores, familias, estudiantes, secretaría de educación, salud y autoridades locales. Cada actor puede asumir una responsabilidad: alertas tempranas, atención psicosocial, actividades preventivas, análisis de casos y protección. El monitoreo conjunto puede revisar asistencia, incidentes, percepción de seguridad y remisiones efectivas, evitando reducir el éxito al número de capturas.",
+  "criticas_limites": "La participación no garantiza igualdad, pues los actores con mayor capacidad organizativa pueden dominar la agenda. El enfoque puede generar costos de coordinación y decisiones lentas. Además, la búsqueda de consenso puede ocultar conflictos legítimos o diluir responsabilidades institucionales.",
+  "relacion_otras": "Complementa el modelo de Matland al ofrecer herramientas para operar en contextos conflictivos y ambiguos. También amplía a Lipsky al incorporar redes institucionales y comunitarias alrededor del funcionario de primera línea.",
+  "referencia_apa": "Bryson, J. M. (2004). What to do when stakeholders matter: Stakeholder identification and analysis techniques. Public Management Review, 6(1), 21–53. https://doi.org/10.1080/14719030410001675722",
+  "enlace": "https://www.tandfonline.com/doi/full/10.1080/14719030410001675722",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Evaluación de resultados estratégicos",
+  "teoria": "Cuadro de mando integral",
+  "autores": "Robert S. Kaplan y David P. Norton",
+  "anio_obra": "1992",
+  "contexto": "El cuadro de mando integral surgió frente a la dependencia excesiva de indicadores financieros y de resultados finales. Kaplan y Norton observaron que esas medidas podían ignorar satisfacción de usuarios, procesos internos, innovación y aprendizaje. Su propuesta respondió a la necesidad de evaluar el desempeño de manera más completa y vinculada con la estrategia. El modelo comenzó en empresas, pero sus perspectivas pueden adaptarse a organizaciones públicas.",
+  "conceptos_clave": [
+   {
+    "termino": "Perspectiva financiera",
+    "explicacion": "Uso de medidas sobre recursos, sostenibilidad, eficiencia y manejo presupuestal."
+   },
+   {
+    "termino": "Perspectiva del usuario",
+    "explicacion": "Evaluación del valor percibido, satisfacción, confianza y calidad del servicio."
+   },
+   {
+    "termino": "Procesos internos",
+    "explicacion": "Medición de actividades críticas que permiten producir los resultados estratégicos."
+   },
+   {
+    "termino": "Aprendizaje y crecimiento",
+    "explicacion": "Evaluación de capacidades, conocimiento, innovación, tecnología y desarrollo del personal."
+   },
+   {
+    "termino": "Relaciones causa-efecto",
+    "explicacion": "Conexiones hipotéticas entre capacidades, procesos, productos y resultados."
+   }
+  ],
+  "desarrollo": "El cuadro de mando integral traduce la estrategia en objetivos, indicadores, metas e iniciativas organizados en varias perspectivas. No se limita a contar resultados; busca evaluar los factores que los producen. Por ejemplo, capacitación y tecnología pueden mejorar procesos, los procesos pueden mejorar el servicio y el servicio puede aumentar confianza y legitimidad.\n\nPara evaluar una estrategia, la organización debe combinar indicadores de resultado con indicadores impulsores. En el sector público, la perspectiva financiera puede orientarse a eficiencia y sostenibilidad, mientras que usuarios, procesos y aprendizaje deben reflejar misión, derechos, calidad y capacidades institucionales. El tablero debe revisarse para aprender y ajustar la estrategia, no solo para sancionar.",
+  "aplicacion_policia": "Para evaluar una estrategia de atención al ciudadano, la Policía puede medir tiempo de respuesta y uso eficiente de recursos; satisfacción, confianza y trato recibido; cumplimiento de protocolos y calidad del registro; y capacitación del personal, interoperabilidad y aprendizaje de casos. Un resultado favorable solo sería creíble si mejora simultáneamente la experiencia ciudadana y la calidad del proceso, sin incentivar respuestas rápidas pero deficientes.",
+  "criticas_limites": "El modelo puede producir exceso de indicadores y convertir relaciones causales hipotéticas en supuestas certezas. Las métricas pueden incentivar conductas de cumplimiento superficial o desplazamiento de objetivos difíciles de medir, como confianza y legitimidad. Su origen empresarial exige adaptar cuidadosamente las perspectivas y no trasladar la lógica financiera al servicio público.",
+  "relacion_otras": "Se relaciona con la visión basada en recursos porque evalúa capacidades internas y con la teoría de evaluación basada en teoría porque explicita relaciones causales. También puede integrarse con controles estratégicos y gestión de riesgos.",
+  "referencia_apa": "Kaplan, R. S., & Norton, D. P. (1992). The balanced scorecard—Measures that drive performance. Harvard Business Review, 70(1), 71–79.",
+  "enlace": "https://hbr.org/1992/01/the-balanced-scorecard-measures-that-drive-performance-2",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Evaluación de resultados estratégicos",
+  "teoria": "Sistemas de control como palancas de renovación estratégica",
+  "autores": "Robert Simons",
+  "anio_obra": "1994",
+  "contexto": "Simons desarrolló este enfoque a partir de un estudio longitudinal de diez directivos recién designados. Respondía a la visión tradicional de los controles como mecanismos exclusivamente burocráticos de vigilancia y corrección. El estudio mostró que los sistemas de control también podían comunicar prioridades, estimular debate y apoyar el cambio. La teoría explica cómo evaluar y controlar sin bloquear la innovación estratégica.",
+  "conceptos_clave": [
+   {
+    "termino": "Sistemas de creencias",
+    "explicacion": "Mecanismos que comunican valores, misión y propósitos institucionales."
+   },
+   {
+    "termino": "Sistemas de límites",
+    "explicacion": "Reglas y restricciones que definen conductas y riesgos no aceptables."
+   },
+   {
+    "termino": "Control diagnóstico",
+    "explicacion": "Uso de indicadores para comparar resultados con metas y corregir desviaciones."
+   },
+   {
+    "termino": "Control interactivo",
+    "explicacion": "Uso frecuente y participativo de la información para discutir incertidumbres y ajustar la estrategia."
+   },
+   {
+    "termino": "Renovación estratégica",
+    "explicacion": "Proceso mediante el cual los controles ayudan a superar inercias y orientar cambios."
+   }
+  ],
+  "desarrollo": "Simons sostiene que la evaluación estratégica requiere combinar distintos usos de los sistemas de control. El control diagnóstico permite vigilar variables críticas, metas y desviaciones; el control interactivo concentra la atención directiva en incertidumbres estratégicas y promueve discusión con los niveles operativos.\n\nLos controles también deben expresar valores y límites. En una organización pública, esto significa comunicar principios de legalidad, derechos humanos y servicio, establecer conductas prohibidas y usar indicadores para detectar desviaciones. La evaluación se convierte así en una práctica de aprendizaje y conversación estratégica, no solo en una auditoría posterior.",
+  "aplicacion_policia": "En una estrategia contra el uso excesivo de la fuerza, el control diagnóstico puede revisar quejas, investigaciones, lesiones, capacitación y cumplimiento de protocolos. El control interactivo puede reunir periódicamente a comandantes, patrulleros, asesores jurídicos y representantes de derechos humanos para analizar casos complejos y riesgos emergentes. Los sistemas de creencias y límites deben reforzar el servicio, la legalidad, la proporcionalidad y la protección de la vida.",
+  "criticas_limites": "El enfoque puede concentrar demasiado poder interpretativo en la alta dirección y convertir los controles interactivos en vigilancia disfrazada de participación. Si los indicadores son defectuosos, el sistema puede reforzar decisiones equivocadas. Además, requiere capacidades directivas y cultura de diálogo que no siempre existen en organizaciones jerárquicas.",
+  "relacion_otras": "Complementa el cuadro de mando integral al explicar cómo deben usarse los indicadores en la gestión cotidiana. Se vincula con Lipsky porque reconoce que la información y el control deben dialogar con la realidad operativa.",
+  "referencia_apa": "Simons, R. (1994). How new top managers use control systems as levers of strategic renewal. Strategic Management Journal, 15(3), 169–189. https://doi.org/10.1002/smj.4250150301",
+  "enlace": "https://sms.onlinelibrary.wiley.com/doi/10.1002/smj.4250150301",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Evaluación de resultados estratégicos",
+  "teoria": "Evaluación basada en teoría",
+  "autores": "Carol H. Weiss",
+  "anio_obra": "1995",
+  "contexto": "La evaluación basada en teoría surgió ante las limitaciones de evaluar programas únicamente por sus resultados observables. Respondía a la dificultad de saber por qué una intervención funcionó, falló o produjo efectos distintos en contextos diferentes. Weiss propuso reconstruir los supuestos y mecanismos que conectan las acciones con los resultados. El enfoque fue desarrollado especialmente para iniciativas comunitarias complejas y de múltiples actores.",
+  "conceptos_clave": [
+   {
+    "termino": "Teoría del programa",
+    "explicacion": "Conjunto de supuestos sobre cómo las actividades producirán cambios en una población o sistema."
+   },
+   {
+    "termino": "Mecanismo",
+    "explicacion": "Proceso mediante el cual una intervención produce cambios en comportamientos, capacidades o condiciones."
+   },
+   {
+    "termino": "Cadena de resultados",
+    "explicacion": "Secuencia lógica entre insumos, actividades, productos, resultados e impactos."
+   },
+   {
+    "termino": "Supuestos",
+    "explicacion": "Condiciones que deben cumplirse para que los vínculos causales esperados funcionen."
+   },
+   {
+    "termino": "Contexto",
+    "explicacion": "Condiciones sociales, institucionales y territoriales que modifican la intervención y sus efectos."
+   }
+  ],
+  "desarrollo": "El evaluador comienza preguntando qué cambio espera producir la estrategia, mediante qué actividades y bajo qué condiciones. Después reconstruye una teoría del programa con resultados intermedios, mecanismos y supuestos. La evidencia se recoge para comprobar no solo si hubo resultados, sino también qué partes de la cadena funcionaron o se interrumpieron.\n\nEl enfoque es útil cuando la estrategia es compleja, gradual y dependiente del contexto. Permite distinguir entre fallas de diseño, problemas de implementación y condiciones externas. También favorece el aprendizaje organizacional porque convierte los indicadores en evidencia para revisar la lógica de intervención.",
+  "aplicacion_policia": "En un programa de prevención de violencia juvenil, la Policía puede formular la hipótesis de que actividades deportivas, mentoría y coordinación escolar aumentarán vínculos prosociales, reducirán conflictos y disminuirán reincidencia. La evaluación debe observar asistencia, calidad de la relación con jóvenes, cambios en habilidades, incidentes y condiciones barriales, además de supuestos como continuidad escolar y apoyo familiar. Si bajan los incidentes solo en los barrios con acompañamiento comunitario, la estrategia deberá ajustarse al contexto y no atribuir el resultado únicamente al patrullaje.",
+  "criticas_limites": "Las teorías del programa pueden ser incompletas, construidas retrospectivamente o influidas por los intereses de quienes administran la intervención. Los mecanismos sociales son difíciles de medir y puede ser complejo separar efectos de contexto. El enfoque no elimina la necesidad de diseños comparativos o métodos cuantitativos cuando se requieren inferencias causales fuertes.",
+  "relacion_otras": "Complementa el cuadro de mando integral al explicar las relaciones causales detrás de los indicadores. También ayuda a distinguir problemas de formulación e implementación identificados por Pressman, Wildavsky, Lipsky y Matland.",
+  "referencia_apa": "Weiss, C. H. (1995). Nothing as practical as good theory: Exploring theory-based evaluation for comprehensive community initiatives for children and families. En J. P. Connell et al. (Eds.), New approaches to evaluating community initiatives: Concepts, methods, and contexts. Aspen Institute.",
+  "enlace": "https://books.google.com/books/about/New_Approaches_to_Evaluating_Community_I.html?id=qLrZAAAAMAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "Evaluación de resultados estratégicos",
+  "teoria": "Gestión del desempeño público",
+  "autores": "Geert Bouckaert y John Halligan",
+  "anio_obra": "2008",
+  "contexto": "Este enfoque surgió por la expansión internacional de reformas orientadas al desempeño en las administraciones públicas. Respondía a la preocupación de que medir resultados no siempre producía mejor gestión ni mayor valor público. Bouckaert y Halligan compararon modelos de gestión del desempeño en distintos sistemas administrativos. Su trabajo buscó explicar cómo las mediciones se integran —o no— con la planificación, la gestión y la rendición de cuentas.",
+  "conceptos_clave": [
+   {
+    "termino": "Gestión del desempeño",
+    "explicacion": "Sistema que conecta objetivos, información, decisiones, recursos y rendición de cuentas."
+   },
+   {
+    "termino": "Medición del desempeño",
+    "explicacion": "Producción y uso de datos sobre insumos, procesos, productos, resultados e impactos."
+   },
+   {
+    "termino": "Alineación",
+    "explicacion": "Correspondencia entre objetivos estratégicos, indicadores, presupuestos, actividades y responsabilidades."
+   },
+   {
+    "termino": "Capacidad de gestión",
+    "explicacion": "Habilidades, sistemas y condiciones institucionales necesarias para usar información de desempeño."
+   },
+   {
+    "termino": "Rendición de cuentas",
+    "explicacion": "Explicación pública y verificable sobre decisiones, recursos, resultados y responsabilidades."
+   }
+  ],
+  "desarrollo": "La gestión del desempeño público no equivale a elaborar indicadores aislados. Requiere integrar planificación, medición, seguimiento, evaluación, toma de decisiones y aprendizaje. La calidad del sistema depende de que la información sea relevante, oportuna, confiable y utilizada por responsables con capacidad de actuar.\n\nEl enfoque advierte que los modelos de desempeño se comportan de manera distinta según el contexto administrativo. Una institución puede medir mucho y aprender poco si los indicadores no están alineados con la misión, si los datos no se usan para decidir o si existen incentivos para manipular resultados. La evaluación estratégica debe combinar eficiencia, efectividad, calidad, equidad, confianza y cumplimiento legal.",
+  "aplicacion_policia": "Para evaluar un plan de seguridad ciudadana, la Policía puede integrar indicadores de despliegue, tiempos de respuesta, investigación, prevención, victimización, percepción de seguridad, confianza, coordinación y cumplimiento de derechos. La información debe alimentar comités de revisión donde se decidan reasignaciones, ajustes operativos y controles de riesgo. No bastaría con reportar capturas o patrullajes si esos productos no se relacionan con reducción sostenible del daño y legitimidad institucional.",
+  "criticas_limites": "Los sistemas de desempeño pueden fomentar gerencialismo, sobrecarga de reportes y atención excesiva a lo cuantificable. Las comparaciones internacionales pueden ignorar diferencias institucionales, jurídicas y sociales. Además, la rendición de cuentas basada solo en indicadores puede castigar a unidades que atienden problemas más complejos o territorios con mayores riesgos.",
+  "relacion_otras": "Amplía el cuadro de mando integral al contexto específico de las administraciones públicas. Se articula con evaluación basada en teoría y con los sistemas de control de Simons para conectar medición, aprendizaje y decisiones.",
+  "referencia_apa": "Bouckaert, G., & Halligan, J. (2008). Managing performance: International comparisons. Routledge.",
+  "enlace": "https://www.routledge.com/Managing-Performance-International-Comparisons/Bouckaert-Halligan/p/book/9780203935958",
+  "verificada_en_web": true
+ }
+]

@@ -1,0 +1,10 @@
+Busca en la web teorías, modelos o enfoques ACADÉMICOS de la administración que sustenten, con profundidad, cada SUBTEMA de este tema del syllabus «Fundamentos de Administración» (Tecnología en Gestión del Servicio de Policía, Colombia; estudiantes que son policías en servicio).
+
+Unidad 2. Indicadores de logro: Usa herramientas básicas de diagnóstico (entorno, capacidades internas, necesidades de cambio); identifica actores y grupos de interés; diseña estrategias básicas para ejecutar planes, proyectos y programas; identifica riesgos, controles e impactos organizacionales. Metodología: aprendizaje basado en problemas.
+TEMA 4: Seguridad y administración en contextos institucionales
+SUBTEMAS:
+1. Concepciones de seguridad en el ámbito de la administración
+2. Gestión de riesgos en la administración policial
+3. Políticas de seguridad y su impacto organizacional
+
+Devuelve SOLO un arreglo JSON (sin texto extra, sin bloque de código). Un objeto por teoría: {"subtema":"...","teoria":"...","autores":"...","anio_obra":"...","contexto":"3-4 frases: problema histórico que respondía","conceptos_clave":[{"termino":"","explicacion":""}] (4-6),"desarrollo":"2-3 párrafos separados por \n\n: premisas, componentes, funcionamiento","aplicacion_policia":"un párrafo con caso concreto en el servicio de Policía de Colombia","criticas_limites":"2-3 frases con críticas reales","relacion_otras":"1-2 frases","referencia_apa":"APA 7 de la obra primaria o fuente académica","enlace":"URL real que viste","verificada_en_web":true|false}. Reglas: 3 a 5 teorías por subtema que lo describan o expliquen directamente (no teorías generales del campo); busca en la web y cita solo obras que viste; si no pudiste confirmar una, verificada_en_web=false y enlace vacío; no inventes DOI, páginas ni citas; prefiere la obra primaria a Wikipedia.

@@ -1,0 +1,402 @@
+[
+ {
+  "subtema": "1. Herramientas para el análisis del entorno institucional",
+  "teoria": "Escaneo del entorno",
+  "autores": "Francis J. Aguilar",
+  "anio_obra": 1967,
+  "contexto": "La administración enfrentaba entornos empresariales más complejos, con cambios tecnológicos, económicos y políticos difíciles de anticipar. Las organizaciones necesitaban transformar información dispersa en señales útiles para decidir. Aguilar propuso estudiar sistemáticamente el entorno en lugar de depender únicamente de la intuición directiva. Su enfoque respondió al problema de identificar tempranamente oportunidades, amenazas y tendencias relevantes.",
+  "conceptos_clave": [
+   {
+    "termino": "Escaneo ambiental",
+    "explicacion": "Proceso sistemático de observar y recopilar información sobre acontecimientos y tendencias externas que pueden afectar a la organización."
+   },
+   {
+    "termino": "Información estratégica",
+    "explicacion": "Datos externos seleccionados por su utilidad para la toma de decisiones de largo plazo."
+   },
+   {
+    "termino": "Señales débiles",
+    "explicacion": "Indicadores tempranos, incompletos o ambiguos que pueden anticipar transformaciones futuras."
+   },
+   {
+    "termino": "Tendencias",
+    "explicacion": "Patrones relativamente persistentes de cambio en factores políticos, económicos, sociales, tecnológicos o institucionales."
+   },
+   {
+    "termino": "Proceso de vigilancia",
+    "explicacion": "Rutina organizacional para buscar, interpretar, comunicar y usar información del entorno."
+   }
+  ],
+  "desarrollo": "El enfoque parte de que ninguna organización decide en un vacío. El entorno produce información abundante y desigual, por lo que la administración debe definir qué observar, dónde buscarlo, quién debe interpretarlo y cómo convertirlo en decisiones. El escaneo incluye fuentes formales, contactos institucionales, informes, estadísticas, observación directa y comunicación entre unidades.\n\nSu funcionamiento puede organizarse en cuatro momentos: búsqueda de información, selección de señales relevantes, interpretación de sus posibles efectos y comunicación a los responsables de decisión. La herramienta no consiste simplemente en reunir datos, sino en relacionarlos con objetivos, riesgos y capacidades institucionales. En una organización pública, el escaneo debe incluir normas, políticas públicas, demandas ciudadanas, cambios demográficos, criminalidad, tecnologías y relaciones interinstitucionales.",
+  "aplicacion_policia": "Una estación de Policía puede establecer un sistema mensual de escaneo que integre estadísticas de denuncias, llamadas al 123, reportes comunitarios, cambios en rutas de transporte, eventos masivos, alertas de la Alcaldía y análisis de redes sociales. Si se observa un aumento gradual de hurtos alrededor de una nueva terminal, la unidad puede reconocer la señal temprana, contrastarla con patrullajes y cámaras disponibles, y proponer ajustes preventivos antes de que el problema se consolide.",
+  "criticas_limites": "El escaneo puede producir sobrecarga informativa y sesgos, porque los directivos tienden a buscar datos que confirmen sus expectativas. También puede confundir correlaciones coyunturales con tendencias estructurales. Su utilidad depende de la calidad de las fuentes, la capacidad analítica y la disposición institucional para actuar sobre señales incómodas.",
+  "relacion_otras": "Complementa el análisis SWOT y el análisis de actores al suministrar información sobre oportunidades, amenazas y cambios relevantes. Se relaciona con la teoría de sistemas abiertos porque concibe a la organización como dependiente de intercambios continuos con el entorno.",
+  "referencia_apa": "Aguilar, F. J. (1967). Scanning the business environment. Macmillan.",
+  "enlace": "https://books.google.com/books?id=o-M9AAAAIAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "1. Herramientas para el análisis del entorno institucional",
+  "teoria": "Escuela del diseño y marco de ajuste entre capacidades y entorno",
+  "autores": "Edmund P. Learned, C. Roland Christensen, Kenneth R. Andrews y William D. Guth; Kenneth R. Andrews",
+  "anio_obra": 1965,
+  "contexto": "Durante los años sesenta, la administración estratégica buscaba superar la separación entre planeación corporativa y análisis organizacional. Las empresas necesitaban relacionar sus capacidades internas con las condiciones externas antes de formular estrategias. El enfoque de Harvard respondió a ese problema mediante un proceso de evaluación externa e interna, elección estratégica e implementación. Más tarde se popularizó como la lógica SWOT, aunque la obra original no presentó necesariamente la sigla en su forma actual.",
+  "conceptos_clave": [
+   {
+    "termino": "Oportunidades",
+    "explicacion": "Condiciones externas que pueden favorecer el cumplimiento de propósitos institucionales."
+   },
+   {
+    "termino": "Riesgos o amenazas",
+    "explicacion": "Condiciones externas que pueden dificultar objetivos, desempeño o legitimidad."
+   },
+   {
+    "termino": "Fortalezas",
+    "explicacion": "Capacidades, recursos o competencias internas que favorecen la acción."
+   },
+   {
+    "termino": "Debilidades",
+    "explicacion": "Limitaciones internas que reducen la capacidad de responder eficazmente."
+   },
+   {
+    "termino": "Ajuste estratégico",
+    "explicacion": "Correspondencia entre condiciones externas, competencias internas, valores directivos y alternativas de acción."
+   }
+  ],
+  "desarrollo": "El modelo sostiene que la estrategia surge de comparar la situación externa con la situación interna. Primero se identifican oportunidades y riesgos del entorno; después se examinan fortalezas y debilidades; finalmente se valoran alternativas según los propósitos, responsabilidades y valores de la organización. Su lógica es diagnóstica y prescriptiva: ayuda a pasar de la descripción de la realidad a la selección de cursos de acción.\n\nLa herramienta es especialmente útil en talleres de aprendizaje basado en problemas porque permite organizar evidencia heterogénea en una matriz de discusión. Sin embargo, el análisis no debe reducirse a listas genéricas. Cada factor debe sustentarse con evidencia, indicar su horizonte temporal y explicar su impacto sobre objetivos concretos, riesgos, actores y capacidades institucionales.",
+  "aplicacion_policia": "Ante un problema de violencia alrededor de establecimientos nocturnos, un comando de Policía podría identificar como oportunidades la coordinación con Alcaldía, gestores de convivencia y comerciantes; como riesgos, la presencia de armas y baja denuncia; como fortalezas, la capacidad de reacción y la información georreferenciada; y como debilidades, la limitada disponibilidad de personal en ciertos turnos. El diagnóstico permitiría seleccionar una combinación de prevención, patrullaje focalizado, control administrativo y trabajo comunitario.",
+  "criticas_limites": "El marco puede simplificar relaciones complejas y presentar factores externos e internos como categorías independientes cuando en realidad interactúan. También puede generar diagnósticos estáticos, subjetivos o excesivamente dependientes de la percepción de quienes elaboran la matriz. La evidencia contemporánea sobre la historia de SWOT muestra que la atribución de una matriz formal a una única obra es discutible.",
+  "relacion_otras": "Se articula con el escaneo ambiental de Aguilar, que provee información para identificar oportunidades y riesgos. También se complementa con la visión basada en recursos, que profundiza el examen de capacidades internas.",
+  "referencia_apa": "Learned, E. P., Christensen, C. R., Andrews, K. R., & Guth, W. D. (1965). Business policy: Text and cases. Irwin.",
+  "enlace": "https://research.utwente.nl/files/307255422/1_s2.0_S0024630123000110_main.pdf",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "1. Herramientas para el análisis del entorno institucional",
+  "teoria": "Teoría de identificación y saliencia de los grupos de interés",
+  "autores": "Ronald K. Mitchell, Bradley R. Agle y Donna J. Wood",
+  "anio_obra": 1997,
+  "contexto": "La teoría de los grupos de interés había ampliado el análisis estratégico más allá de propietarios y directivos, pero persistía una dificultad práctica: las organizaciones enfrentan muchos actores con demandas simultáneas. Mitchell, Agle y Wood respondieron al problema de decidir a quién prestar atención y con qué prioridad. Su propuesta convirtió la identificación de actores en una cuestión de atributos y relaciones, no solo de enumeración. Esto resulta especialmente pertinente en organizaciones públicas sometidas a múltiples exigencias de legitimidad y rendición de cuentas.",
+  "conceptos_clave": [
+   {
+    "termino": "Poder",
+    "explicacion": "Capacidad de un actor para influir en decisiones o conseguir que la organización haga algo que de otro modo no haría."
+   },
+   {
+    "termino": "Legitimidad",
+    "explicacion": "Percepción de que la relación o demanda de un actor es apropiada dentro de normas, valores y expectativas sociales."
+   },
+   {
+    "termino": "Urgencia",
+    "explicacion": "Grado en que una demanda requiere atención inmediata por su sensibilidad temporal o criticidad."
+   },
+   {
+    "termino": "Saliencia",
+    "explicacion": "Prioridad que los directivos conceden a un actor o a su demanda."
+   },
+   {
+    "termino": "Tipología de actores",
+    "explicacion": "Clasificación de grupos según posean uno, dos o tres atributos: poder, legitimidad y urgencia."
+   }
+  ],
+  "desarrollo": "La teoría propone que un actor se vuelve más saliente cuando combina poder, legitimidad y urgencia. Un actor con un solo atributo puede recibir atención limitada; uno que reúne dos adquiere mayor prioridad; y uno que reúne los tres requiere atención decisiva. La clasificación es dinámica: los actores pueden ganar o perder atributos según cambien los acontecimientos, las alianzas, las normas o la percepción institucional.\n\nEl modelo funciona como una herramienta de diagnóstico del entorno institucional. Permite construir mapas de actores, identificar demandas críticas, anticipar conflictos y diseñar mecanismos de participación, comunicación o coordinación. En el sector público, la legitimidad no puede subordinarse completamente al poder, porque comunidades con poco poder formal pueden tener derechos constitucionales y demandas legítimas.",
+  "aplicacion_policia": "En la gestión de un operativo para un evento masivo, el comando puede mapear a la Alcaldía, organizadores, residentes, comerciantes, transporte público, organismos de socorro, medios, autoridades judiciales y asistentes. La Alcaldía puede tener poder y legitimidad; los organismos de socorro, alta legitimidad y urgencia; y una comunidad afectada, una demanda urgente y legítima aunque tenga poco poder formal. El mapa orientaría reuniones, canales de información, protocolos de coordinación y medidas para proteger derechos.",
+  "criticas_limites": "La saliencia depende de percepciones directivas y puede reproducir sesgos de poder, dejando invisibles a comunidades vulnerables. Los tres atributos tampoco capturan completamente la calidad de los argumentos, la justicia distributiva ni los derechos fundamentales. La teoría fue formulada principalmente para relaciones organizacionales generales y requiere adaptación cuidadosa al contexto democrático y policial.",
+  "relacion_otras": "Complementa el escaneo ambiental al indicar qué actores deben ser observados y priorizados. Se relaciona con la teoría institucional porque las demandas de los grupos de interés también transmiten normas, expectativas y presiones de legitimidad.",
+  "referencia_apa": "Mitchell, R. K., Agle, B. R., & Wood, D. J. (1997). Toward a theory of stakeholder identification and salience: Defining the principle of who and what really counts. Academy of Management Review, 22(4), 853–886. https://doi.org/10.5465/amr.1997.9711022105",
+  "enlace": "https://journals.aom.org/doi/abs/10.5465/amr.1997.9711022105",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "2. Análisis del entorno en la administración estratégica",
+  "teoria": "Teoría de sistemas abiertos",
+  "autores": "Daniel Katz y Robert L. Kahn",
+  "anio_obra": 1966,
+  "contexto": "Las teorías clásicas habían tendido a estudiar las organizaciones como estructuras internas relativamente cerradas. El crecimiento de las organizaciones complejas mostró que su supervivencia dependía de recursos, información, legitimidad y cooperación externos. Katz y Kahn incorporaron la teoría general de sistemas y la psicología social para explicar cómo las organizaciones reciben insumos, los transforman y producen resultados. Su propuesta permitió analizar la administración como un proceso de intercambio con el ambiente.",
+  "conceptos_clave": [
+   {
+    "termino": "Insumos",
+    "explicacion": "Recursos, demandas, información, personas y apoyos que ingresan a la organización."
+   },
+   {
+    "termino": "Transformación",
+    "explicacion": "Procesos mediante los cuales la organización convierte insumos en servicios, decisiones o resultados."
+   },
+   {
+    "termino": "Productos",
+    "explicacion": "Bienes, servicios, decisiones, efectos y consecuencias que la organización entrega al entorno."
+   },
+   {
+    "termino": "Retroalimentación",
+    "explicacion": "Información sobre resultados que permite corregir, mantener o rediseñar procesos."
+   },
+   {
+    "termino": "Entropía negativa",
+    "explicacion": "Capacidad de obtener energía, recursos e información del ambiente para evitar el deterioro organizacional."
+   },
+   {
+    "termino": "Equifinalidad",
+    "explicacion": "Posibilidad de alcanzar resultados similares mediante trayectorias o configuraciones diferentes."
+   }
+  ],
+  "desarrollo": "Una organización abierta depende de intercambios permanentes con el ambiente. Recibe personal, presupuesto, información, demandas y legitimidad; transforma esos insumos mediante estructuras, normas, tecnologías y relaciones humanas; y produce servicios o decisiones que generan nuevas reacciones ambientales. Por ello, el diagnóstico estratégico debe observar tanto los procesos internos como los efectos de la organización sobre la sociedad.\n\nEl enfoque también destaca la interdependencia entre subsistemas. Un cambio en tecnología, normas, expectativas ciudadanas o disponibilidad presupuestal puede alterar comunicación, autoridad, coordinación y desempeño. La retroalimentación permite aprender, pero solo si la organización dispone de canales para recibir información y modificar sus prácticas.",
+  "aplicacion_policia": "Una unidad policial puede analizar la atención de llamadas al 123 como sistema abierto: recibe solicitudes ciudadanas, información geográfica, disponibilidad de patrullas y directrices operativas; transforma esos insumos mediante despacho y respuesta; y produce atención, prevención, captura o remisión a otra autoridad. Las quejas, tiempos de respuesta, reincidencia de incidentes y percepción comunitaria funcionan como retroalimentación para ajustar turnos, protocolos y coordinación.",
+  "criticas_limites": "La teoría puede ser demasiado amplia y metafórica para indicar exactamente qué variable causa un resultado. También puede subestimar conflictos de poder, intereses divergentes y restricciones políticas dentro de los intercambios organizacionales. Su aplicación requiere operacionalizar los conceptos mediante indicadores concretos.",
+  "relacion_otras": "Es una base conceptual para el análisis de contingencia y para la visión de dependencia de recursos. También explica por qué el escaneo ambiental y la retroalimentación son necesarios en la administración estratégica.",
+  "referencia_apa": "Katz, D., & Kahn, R. L. (1966). The social psychology of organizations. Wiley.",
+  "enlace": "https://books.google.com/books/about/The_Social_Psychology_of_Organizations.html?id=WWxqAAAAMAAJ",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "2. Análisis del entorno en la administración estratégica",
+  "teoria": "Teoría de la contingencia: diferenciación e integración",
+  "autores": "Paul R. Lawrence y Jay W. Lorsch",
+  "anio_obra": 1967,
+  "contexto": "Las organizaciones industriales enfrentaban ambientes con distintos grados de incertidumbre y complejidad. Las estructuras uniformes no explicaban por qué algunas unidades funcionaban mejor en ambientes dinámicos y otras en ambientes estables. Lawrence y Lorsch estudiaron cómo las subunidades se diferencian para responder a sus segmentos ambientales y cómo luego deben integrarse. Su propuesta respondió al problema de diseñar estructuras compatibles con el entorno.",
+  "conceptos_clave": [
+   {
+    "termino": "Diferenciación",
+    "explicacion": "Grado en que las subunidades desarrollan estructuras, objetivos, tiempos y orientaciones distintas para responder a sus ambientes específicos."
+   },
+   {
+    "termino": "Integración",
+    "explicacion": "Calidad de la coordinación y colaboración entre subunidades diferenciadas."
+   },
+   {
+    "termino": "Incertidumbre ambiental",
+    "explicacion": "Dificultad para prever cambios y comprender las condiciones relevantes del entorno."
+   },
+   {
+    "termino": "Ajuste estructura-entorno",
+    "explicacion": "Correspondencia entre la forma organizacional y las exigencias del ambiente."
+   },
+   {
+    "termino": "Mecanismos integradores",
+    "explicacion": "Roles, equipos, procedimientos y sistemas de coordinación que conectan unidades especializadas."
+   }
+  ],
+  "desarrollo": "La teoría sostiene que un entorno diverso y cambiante exige diferenciación: distintas unidades deben desarrollar conocimientos y prácticas adecuadas a sus problemas particulares. Pero la diferenciación genera riesgo de fragmentación, por lo que se necesitan mecanismos de integración. La efectividad depende del equilibrio entre especialización y coordinación, no de maximizar una sola de las dos.\n\nEn el diagnóstico estratégico, el modelo permite preguntar qué partes de la organización enfrentan ambientes diferentes, si poseen capacidades adecuadas y si existen mecanismos para coordinar sus respuestas. En instituciones públicas, la coordinación horizontal y vertical es crucial porque los problemas sociales no coinciden con los límites formales de las dependencias.",
+  "aplicacion_policia": "En una Policía Metropolitana, vigilancia urbana, investigación criminal, infancia y adolescencia, tránsito y policía comunitaria enfrentan problemas, actores y tiempos distintos. La diferenciación permite que cada componente desarrolle capacidades específicas; la integración exige centros de coordinación, intercambio de información, protocolos de remisión y objetivos compartidos. Si cada especialidad actúa de manera aislada, una intervención contra redes de hurto puede fracasar aunque cada unidad cumpla su tarea parcial.",
+  "criticas_limites": "El modelo nació de estudios empresariales y puede trasladarse de manera incompleta a organizaciones públicas con autoridad legal, objetivos múltiples y responsabilidades democráticas. La relación entre diferenciación, integración y desempeño no siempre es lineal. Además, más coordinación puede aumentar costos, burocracia o conflictos de jurisdicción.",
+  "relacion_otras": "Profundiza la teoría de sistemas abiertos al explicar cómo el ambiente influye en el diseño interno. Se complementa con la visión basada en recursos, que permite evaluar si las unidades diferenciadas poseen capacidades valiosas.",
+  "referencia_apa": "Lawrence, P. R., & Lorsch, J. W. (1967). Organization and environment: Managing differentiation and integration. Division of Research, Graduate School of Business Administration, Harvard University.",
+  "enlace": "https://www.ncbi.nlm.nih.gov/nlmcatalog/101751609",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "2. Análisis del entorno en la administración estratégica",
+  "teoria": "Teoría de la dependencia de recursos",
+  "autores": "Jeffrey Pfeffer y Gerald R. Salancik",
+  "anio_obra": 1978,
+  "contexto": "Las organizaciones eran analizadas con frecuencia como unidades autónomas, aunque dependían de recursos controlados por otras organizaciones y grupos. Pfeffer y Salancik respondieron al problema de explicar cómo las restricciones externas influyen en decisiones, estructuras y comportamientos. Plantearon que la supervivencia depende de gestionar interdependencias, no solo de optimizar procesos internos. La teoría trasladó la atención hacia poder, recursos y relaciones interorganizacionales.",
+  "conceptos_clave": [
+   {
+    "termino": "Dependencia",
+    "explicacion": "Situación en la que una organización necesita recursos controlados por actores externos."
+   },
+   {
+    "termino": "Interdependencia",
+    "explicacion": "Relación en la que dos o más organizaciones dependen mutuamente de recursos, información o decisiones."
+   },
+   {
+    "termino": "Control externo",
+    "explicacion": "Influencia que ejercen actores externos sobre conductas organizacionales mediante el control de recursos o condiciones."
+   },
+   {
+    "termino": "Cooptación",
+    "explicacion": "Incorporación de representantes o vínculos externos para reducir incertidumbre y asegurar apoyo."
+   },
+   {
+    "termino": "Gestión de dependencias",
+    "explicacion": "Estrategias como alianzas, negociación, diversificación, coordinación o absorción para reducir vulnerabilidad."
+   }
+  ],
+  "desarrollo": "La dependencia aumenta cuando un recurso es importante, escaso y controlado por pocos actores. Una organización puede responder adaptándose a las demandas externas, negociando, formando alianzas, diversificando fuentes o intentando modificar el entorno. La autonomía no es absoluta: las decisiones internas reflejan relaciones de poder y restricciones sociales.\n\nPara el análisis estratégico, la teoría invita a construir mapas de recursos críticos y de actores que los controlan. En una institución policial, esos recursos pueden incluir presupuesto, información, tecnología, capacidades judiciales, cooperación territorial, legitimidad ciudadana y apoyo político-administrativo. El diagnóstico debe identificar qué dependencias son aceptables, cuáles generan riesgos y qué mecanismos pueden disminuirlas.",
+  "aplicacion_policia": "Para enfrentar una red de extorsión, una unidad de Policía puede depender de información ciudadana, Fiscalía, operadores de telecomunicaciones, autoridades territoriales y capacidades tecnológicas. El análisis de dependencia permite establecer convenios, protocolos de intercambio, canales seguros de denuncia y equipos interinstitucionales. Así se evita diseñar un plan suponiendo que la Policía controla por sí sola todos los recursos necesarios.",
+  "criticas_limites": "El enfoque puede presentar a la organización como excesivamente reactiva frente a su entorno y subestimar valores, profesionalismo y acción basada en derechos. También puede normalizar estrategias de cooptación que, en el sector público, deben someterse a controles de transparencia y legalidad. No toda dependencia es negativa: algunas interdependencias son necesarias para la cooperación y la producción de valor público.",
+  "relacion_otras": "Se relaciona con la teoría de sistemas abiertos porque analiza intercambios organizacionales, pero añade explícitamente poder y control. Complementa la teoría de grupos de interés al explicar por qué ciertos actores adquieren influencia sobre decisiones estratégicas.",
+  "referencia_apa": "Pfeffer, J., & Salancik, G. R. (1978). The external control of organizations: A resource dependence perspective. Harper & Row.",
+  "enlace": "https://www.gsb.stanford.edu/faculty-research/books/external-control-organizations-resource-dependence-perspective",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "2. Análisis del entorno en la administración estratégica",
+  "teoria": "Teoría del isomorfismo institucional",
+  "autores": "Paul J. DiMaggio y Walter W. Powell",
+  "anio_obra": 1983,
+  "contexto": "Las organizaciones de un mismo campo institucional tendían a parecerse incluso cuando no competían directamente ni demostraban que una estructura fuera más eficiente. DiMaggio y Powell respondieron al problema de explicar la homogeneización organizacional. Propusieron que el Estado, las profesiones, la imitación y las normas producen presiones que hacen similares a las organizaciones. La teoría desplazó parte del análisis desde la eficiencia técnica hacia la legitimidad institucional.",
+  "conceptos_clave": [
+   {
+    "termino": "Campo organizacional",
+    "explicacion": "Conjunto de organizaciones que comparten un espacio institucional, regulatorio, profesional o de intercambio."
+   },
+   {
+    "termino": "Isomorfismo coercitivo",
+    "explicacion": "Homogeneización causada por leyes, reguladores, financiadores o dependencias de autoridad."
+   },
+   {
+    "termino": "Isomorfismo mimético",
+    "explicacion": "Imitación de organizaciones consideradas exitosas cuando existe incertidumbre."
+   },
+   {
+    "termino": "Isomorfismo normativo",
+    "explicacion": "Homogeneización derivada de la profesionalización, formación común y normas ocupacionales."
+   },
+   {
+    "termino": "Legitimidad",
+    "explicacion": "Aceptación social e institucional que permite a una organización ser considerada apropiada o válida."
+   }
+  ],
+  "desarrollo": "La teoría distingue tres mecanismos principales. Las presiones coercitivas provienen de normas y autoridades; las miméticas aparecen cuando la incertidumbre impulsa a copiar modelos visibles; y las normativas surgen de profesiones, universidades y comunidades técnicas. Estos procesos pueden producir estructuras formalmente similares aunque su desempeño real sea diferente.\n\nEn el análisis estratégico, el enfoque ayuda a preguntar por qué se adopta una política, indicador, tecnología o estructura: ¿porque mejora el servicio?, ¿porque lo exige una norma?, ¿porque lo usan otras instituciones?, ¿porque lo considera legítimo la profesión? Esta distinción permite identificar cambios simbólicos, riesgos de adopción superficial y brechas entre diseño formal y práctica cotidiana.",
+  "aplicacion_policia": "Si varias unidades policiales adoptan un nuevo tablero de indicadores porque una autoridad superior lo exige, existe presión coercitiva; si una estación copia el modelo de otra considerada exitosa, presión mimética; y si todas aplican protocolos derivados de la formación policial, presión normativa. El diagnóstico debe verificar si los indicadores realmente mejoran la prevención y atención ciudadana o si solo producen conformidad documental.",
+  "criticas_limites": "El enfoque explica bien la similitud, pero puede subestimar innovación, agencia directiva y diferencias locales. También puede resultar difícil separar los tres mecanismos en situaciones reales, donde suelen operar simultáneamente. La legitimidad institucional no garantiza efectividad operativa ni resultados socialmente deseables.",
+  "relacion_otras": "Complementa la dependencia de recursos al mostrar cómo el Estado y las profesiones ejercen presiones sobre las organizaciones. Se relaciona con la gestión del cambio porque advierte que adoptar formalmente una reforma no implica necesariamente transformar prácticas.",
+  "referencia_apa": "DiMaggio, P. J., & Powell, W. W. (1983). The iron cage revisited: Institutional isomorphism and collective rationality in organizational fields. American Sociological Review, 48(2), 147–160. https://doi.org/10.2307/2095101",
+  "enlace": "https://woodypowell.com/wp-content/uploads/2018/03/DiMaggioPowellThe-Iron-Cage-Revisited1983.pdf",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "3. Análisis interno y gestión del cambio en la administración estratégica",
+  "teoria": "Visión basada en recursos",
+  "autores": "Jay B. Barney",
+  "anio_obra": 1991,
+  "contexto": "La administración estratégica había explicado parte de la ventaja organizacional por la posición externa y la estructura del sector. Barney respondió al problema de por qué organizaciones ubicadas en entornos semejantes obtenían resultados distintos. Su propuesta centró el análisis en recursos y capacidades internos que pueden ser valiosos, escasos, difíciles de imitar y no sustituibles. El enfoque ofreció una base para diagnosticar fortalezas internas y sostenibilidad estratégica.",
+  "conceptos_clave": [
+   {
+    "termino": "Recursos valiosos",
+    "explicacion": "Activos o capacidades que permiten aprovechar oportunidades o reducir amenazas."
+   },
+   {
+    "termino": "Rareza",
+    "explicacion": "Condición de un recurso que no está ampliamente disponible entre organizaciones competidoras o comparables."
+   },
+   {
+    "termino": "Imitabilidad imperfecta",
+    "explicacion": "Dificultad de otras organizaciones para reproducir un recurso debido a historia, ambigüedad causal o complejidad social."
+   },
+   {
+    "termino": "No sustituibilidad",
+    "explicacion": "Ausencia de recursos alternativos equivalentes para producir el mismo efecto estratégico."
+   },
+   {
+    "termino": "Ventaja sostenida",
+    "explicacion": "Desempeño superior que persiste porque los recursos que lo sustentan no son fácilmente adquiribles o copiados."
+   }
+  ],
+  "desarrollo": "La visión basada en recursos plantea que las organizaciones poseen combinaciones heterogéneas de recursos y que algunos son estratégicamente más importantes que otros. El diagnóstico interno debe examinar recursos físicos, humanos, tecnológicos, financieros, informacionales, organizacionales y relacionales. No basta con tener recursos: deben estar coordinados y aplicados a objetivos relevantes.\n\nEn una administración pública, la noción de ventaja debe traducirse en capacidad institucional y valor público, no en superioridad comercial. El análisis puede preguntar qué capacidades permiten prestar un servicio confiable, legal, oportuno y legítimo; cuáles son frágiles; cuáles dependen de personas específicas; y qué conocimientos deben transferirse para evitar pérdida de capacidad.",
+  "aplicacion_policia": "Una unidad policial puede evaluar como recursos estratégicos la experiencia en análisis criminal, confianza comunitaria, bases de datos, capacidad de coordinación con Fiscalía, formación en mediación y conocimiento territorial. Si el conocimiento sobre una zona está concentrado en pocos funcionarios, existe una vulnerabilidad interna. La estrategia puede incluir documentación de procedimientos, tutorías, rotación planificada y fortalecimiento de analítica para convertir capacidades individuales en capacidades institucionales.",
+  "criticas_limites": "La teoría fue formulada para explicar ventaja competitiva empresarial y requiere adaptación al sector público. Sus criterios pueden ser difíciles de medir y pueden producir explicaciones tautológicas: un recurso parece valioso porque la organización tiene buen desempeño. Además, concentrarse en recursos internos puede hacer olvidar cambios del entorno, relaciones de poder y obligaciones legales.",
+  "relacion_otras": "Se complementa con el marco SWOT al profundizar qué convierte una fortaleza interna en capacidad estratégica. Se relaciona con capacidades dinámicas porque estas explican cómo renovar recursos cuando cambia el entorno.",
+  "referencia_apa": "Barney, J. B. (1991). Firm resources and sustained competitive advantage. Journal of Management, 17(1), 99–120. https://doi.org/10.1177/014920639101700108",
+  "enlace": "https://journals.sagepub.com/doi/10.1177/014920639101700108",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "3. Análisis interno y gestión del cambio en la administración estratégica",
+  "teoria": "Teoría de las capacidades dinámicas",
+  "autores": "David J. Teece, Gary Pisano y Amy Shuen",
+  "anio_obra": 1997,
+  "contexto": "La visión basada en recursos explicaba la importancia de capacidades valiosas, pero enfrentaba dificultades para explicar cómo las organizaciones sobreviven cuando las tecnologías, mercados y reglas cambian rápidamente. Teece, Pisano y Shuen respondieron al problema de la renovación estratégica. Propusieron estudiar la capacidad de integrar, construir y reconfigurar competencias internas y externas. El enfoque conecta diagnóstico interno con adaptación y cambio continuo.",
+  "conceptos_clave": [
+   {
+    "termino": "Capacidades dinámicas",
+    "explicacion": "Habilidades organizacionales para integrar, construir y reconfigurar competencias ante cambios del entorno."
+   },
+   {
+    "termino": "Integración",
+    "explicacion": "Combinación de conocimientos, recursos y competencias dispersas para producir nuevas respuestas."
+   },
+   {
+    "termino": "Construcción de competencias",
+    "explicacion": "Desarrollo deliberado de conocimientos, procesos y habilidades que antes no estaban disponibles."
+   },
+   {
+    "termino": "Reconfiguración",
+    "explicacion": "Rediseño o recombinación de recursos y procesos existentes para responder a nuevas condiciones."
+   },
+   {
+    "termino": "Dependencia de trayectoria",
+    "explicacion": "Influencia de decisiones y aprendizajes pasados sobre las capacidades actuales y las opciones futuras."
+   }
+  ],
+  "desarrollo": "El enfoque diferencia entre recursos estáticos y capacidades para cambiar esos recursos. Una organización puede tener personal, tecnología y procedimientos, pero carecer de mecanismos para aprender, integrar conocimiento y rediseñar rutinas. Las capacidades dinámicas incluyen detectar cambios relevantes, movilizar respuestas y transformar activos, procesos y estructuras.\n\nEl diagnóstico interno debe examinar no solo qué posee la institución, sino cómo aprende y cambia. Conviene analizar velocidad de decisión, transferencia de conocimiento, experimentación, coordinación interdependencial, uso de datos y capacidad para abandonar rutinas ineficaces. En organizaciones policiales, la renovación debe mantenerse dentro de la legalidad, la doctrina institucional, los derechos humanos y la rendición de cuentas.",
+  "aplicacion_policia": "Frente a nuevas modalidades de ciberdelito, una unidad policial puede detectar el cambio mediante análisis de denuncias, movilizar una respuesta formando investigadores y creando alianzas con Fiscalía y proveedores tecnológicos, y reconfigurar sus protocolos de recepción de evidencia digital. La capacidad dinámica no consiste solo en comprar software, sino en combinar formación, procedimientos, coordinación y aprendizaje operativo.",
+  "criticas_limites": "El concepto puede ser amplio y difícil de distinguir de capacidades organizacionales generales. La literatura también ha cuestionado que algunas formulaciones sean poco precisas sobre cómo se miden y cómo producen desempeño. En el sector público, la rapidez de reconfiguración está limitada por normas, presupuesto, carrera administrativa y controles jurídicos.",
+  "relacion_otras": "Extiende la visión basada en recursos desde la posesión de capacidades hacia su renovación. Se articula con los modelos de cambio organizacional porque explica qué capacidades internas hacen posible sostener una transformación.",
+  "referencia_apa": "Teece, D. J., Pisano, G., & Shuen, A. (1997). Dynamic capabilities and strategic management. Strategic Management Journal, 18(7), 509–533. https://doi.org/10.1002/(SICI)1097-0266(199708)18:7<509::AID-SMJ882>3.0.CO;2-Z",
+  "enlace": "https://onlinelibrary.wiley.com/doi/10.1002/%28SICI%291097-0266%28199708%2918%3A7%3C509%3A%3AAID-SMJ882%3E3.0.CO%3B2-Z",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "3. Análisis interno y gestión del cambio en la administración estratégica",
+  "teoria": "Modelo de cambio episódico y cambio continuo",
+  "autores": "Karl E. Weick y Robert E. Quinn",
+  "anio_obra": 1999,
+  "contexto": "Los enfoques tradicionales solían representar el cambio como un episodio excepcional con inicio y fin definidos. La investigación organizacional mostró que algunas instituciones cambian mediante transformaciones planificadas, mientras otras se modifican continuamente a través de ajustes pequeños. Weick y Quinn respondieron al problema de distinguir ritmos y formas diferentes de cambio. Su modelo permite evitar aplicar una receta única a todos los procesos de transformación.",
+  "conceptos_clave": [
+   {
+    "termino": "Cambio episódico",
+    "explicacion": "Cambio poco frecuente, discontinuo e intencional que suele responder a una crisis, ruptura o intervención planificada."
+   },
+   {
+    "termino": "Cambio continuo",
+    "explicacion": "Cambio permanente, acumulativo y emergente producido por ajustes cotidianos y aprendizaje."
+   },
+   {
+    "termino": "Inercia",
+    "explicacion": "Fuerzas que mantienen rutinas, estructuras, interpretaciones y prácticas existentes."
+   },
+   {
+    "termino": "Descongelar-transicionar-recongelar",
+    "explicacion": "Secuencia asociada al cambio episódico, en la que se cuestiona el estado actual, se implementa una transición y se estabilizan nuevas prácticas."
+   },
+   {
+    "termino": "Congelar-rebalancear-descongelar",
+    "explicacion": "Secuencia conceptual asociada al cambio continuo, donde los ajustes modifican temporalmente el equilibrio y abren nuevos cambios."
+   }
+  ],
+  "desarrollo": "Weick y Quinn distinguen el cambio episódico, que altera deliberadamente un equilibrio, del cambio continuo, que emerge de modificaciones constantes en las prácticas. El primero suele requerir diagnóstico, liderazgo, intervención y consolidación; el segundo depende de aprendizaje local, reflexión sobre la práctica y capacidad de reequilibrar continuamente.\n\nPara el análisis interno, la pregunta central es qué ritmo de cambio necesita el problema. Una reforma de estructura o doctrina puede requerir un proyecto episódico; la mejora de atención al ciudadano puede depender de ciclos continuos de observación, retroalimentación y ajuste. Confundir ambos ritmos puede provocar fatiga por reformas permanentes o rigidez ante problemas que exigen adaptación constante.",
+  "aplicacion_policia": "Si una Policía Metropolitana debe reorganizar su modelo de vigilancia, puede tratarlo como cambio episódico: diagnosticar, diseñar, capacitar, pilotear, evaluar e institucionalizar. En cambio, la mejora cotidiana del trato al ciudadano puede gestionarse como cambio continuo mediante reuniones breves de aprendizaje, revisión de quejas, observación de procedimientos y ajustes de comunicación. El mando debe distinguir cuándo se necesita una reforma formal y cuándo conviene promover mejoras incrementales.",
+  "criticas_limites": "La distinción entre cambio episódico y continuo puede ser difícil porque ambos ocurren simultáneamente. El modelo ofrece una tipología útil, pero no prescribe con suficiente detalle cómo resolver conflictos, resistencia o distribución de poder. Además, el cambio continuo puede convertirse en inestabilidad si no existen prioridades, límites y mecanismos de evaluación.",
+  "relacion_otras": "Se relaciona con las capacidades dinámicas al considerar la adaptación como capacidad organizacional. También permite matizar modelos lineales de cambio como el de Kotter, especialmente en contextos donde la transformación es gradual.",
+  "referencia_apa": "Weick, K. E., & Quinn, R. E. (1999). Organizational change and development. Annual Review of Psychology, 50, 361–386. https://doi.org/10.1146/annurev.psych.50.1.361",
+  "enlace": "https://www.annualreviews.org/content/journals/10.1146/annurev.psych.50.1.361",
+  "verificada_en_web": true
+ },
+ {
+  "subtema": "3. Análisis interno y gestión del cambio en la administración estratégica",
+  "teoria": "Modelo de ocho etapas para liderar el cambio",
+  "autores": "John P. Kotter",
+  "anio_obra": 1995,
+  "contexto": "Durante los años noventa, muchas organizaciones intentaron transformarse mediante reestructuración, calidad total, reingeniería y cambios culturales, pero numerosas iniciativas perdieron impulso. Kotter analizó patrones de fracaso y éxito en procesos de transformación empresarial. Propuso ocho etapas relacionadas con urgencia, coalición, visión, comunicación, eliminación de obstáculos, victorias tempranas, consolidación e institucionalización. El modelo respondió al problema práctico de convertir una intención estratégica en cambio organizacional sostenido.",
+  "conceptos_clave": [
+   {
+    "termino": "Sentido de urgencia",
+    "explicacion": "Reconocimiento compartido de que mantener el estado actual implica riesgos o desaprovecha oportunidades."
+   },
+   {
+    "termino": "Coalición guía",
+    "explicacion": "Grupo con suficiente autoridad, credibilidad y capacidad para conducir la transformación."
+   },
+   {
+    "termino": "Visión de cambio",
+    "explicacion": "Descripción clara del futuro deseado y de la dirección que orienta decisiones y comportamientos."
+   },
+   {
+    "termino": "Victorias de corto plazo",
+    "explicacion": "Resultados tempranos, visibles y verificables que fortalecen credibilidad y apoyo."
+   },
+   {
+    "termino": "Institucionalización",
+    "explicacion": "Integración de las nuevas prácticas en normas, cultura, procesos, formación y sistemas de desempeño."
+   }
+  ],
+  "desarrollo": "Kotter plantea una secuencia de ocho etapas: establecer urgencia; formar una coalición guía; desarrollar visión y estrategia; comunicar la visión; empoderar la acción y remover obstáculos; producir victorias de corto plazo; consolidar avances y generar más cambio; e institucionalizar nuevos enfoques. El modelo subraya que saltarse etapas puede producir la apariencia de velocidad sin consolidar la transformación.\n\nAplicado al diagnóstico interno, el modelo exige identificar barreras estructurales, culturales, políticas y de recursos. También requiere traducir la estrategia a comportamientos concretos y sistemas de apoyo. Las victorias tempranas deben ser significativas, no simples actividades cumplidas, y deben medirse mediante indicadores de servicio, calidad, legalidad, seguridad y confianza.",
+  "aplicacion_policia": "Para mejorar la atención de violencia intrafamiliar en una estación, el mando puede mostrar datos de reincidencia y tiempos de respuesta para crear urgencia; formar una coalición con vigilancia, infancia y adolescencia, Fiscalía, salud y organizaciones comunitarias; definir una visión de atención integral; capacitar al personal; eliminar obstáculos de remisión; probar un protocolo en un cuadrante; medir resultados tempranos; y convertir el protocolo eficaz en procedimiento institucional.",
+  "criticas_limites": "El modelo se apoya principalmente en experiencia gerencial y casos empresariales, no en una teoría causal ampliamente demostrada; algunos autores han cuestionado que sus explicaciones de fracaso carezcan de suficiente respaldo empírico. Su secuencia puede ser demasiado lineal para organizaciones públicas complejas, donde las etapas se superponen y los cambios políticos alteran prioridades. También puede sobredimensionar el liderazgo directivo y subestimar participación, conflicto y aprendizaje emergente.",
+  "relacion_otras": "Se complementa con Weick y Quinn al ofrecer una guía para cambios episódicos, mientras que el enfoque de capacidades dinámicas explica cómo sostener la renovación. También requiere diagnóstico interno basado en recursos, barreras, actores y capacidades.",
+  "referencia_apa": "Kotter, J. P. (1995). Leading change: Why transformation efforts fail. Harvard Business Review, 73(2), 59–67.",
+  "enlace": "https://hbr.org/1995/03/leading-change-why-transformation-efforts-fail-2",
+  "verificada_en_web": true
+ }
+]

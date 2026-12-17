@@ -1,0 +1,129 @@
+[
+ {"u":1,"t":1,"subtemas":[
+  {"subtema":"Concepto, finalidad y características de la administración pública",
+   "elegidas":["Enfoque clásico de la dicotomía política-administración","Modelo burocrático racional-legal","Nueva gestión pública","Teoría política del Estado administrativo"],
+   "descartadas":[
+    {"teoria":"Política y administración (Goodnow)","motivo":"Repite la dicotomía de Wilson con menor puntaje; se conserva Wilson."},
+    {"teoria":"Teoría de la decisión administrativa (Simon)","motivo":"Trata la decisión como proceso interno; no describe el concepto ni la finalidad de la administración pública."}
+   ]},
+  {"subtema":"Relación entre función administrativa, servicio público y valor para la ciudadanía",
+   "elegidas":["Teoría de la coproducción de servicios públicos","Nuevo servicio público","Creación de valor público","Burocracia de nivel de calle"],
+   "descartadas":[]},
+  {"subtema":"Aplicación de la administración en la prestación del servicio de Policía",
+   "elegidas":["Policía orientada a problemas","Policía basada en evidencia","Organizaciones de alta confiabilidad y organización consciente"],
+   "descartadas":[
+    {"teoria":"Reinventar el gobierno (Nueva Gestión Pública)","motivo":"Reforma general de gobierno ya cubierta por la nueva gestión pública del subtema 1; no describe la policía."}
+   ]}
+ ]},
+ {"u":1,"t":2,"subtemas":[
+  {"subtema":"Planeación y definición de objetivos, actividades y resultados",
+   "elegidas":["Administración por objetivos (APO)","Proceso administrativo clásico","Modelo lógico de programas","Teoría de la fijación de metas"],
+   "descartadas":[
+    {"teoria":"Administración científica","motivo":"Se centra en estandarizar tareas y la productividad del trabajo, más cercano a la organización del trabajo."}
+   ]},
+  {"subtema":"Organización de funciones, responsabilidades y recursos",
+   "elegidas":["Burocracia (modelo de dominación legal-racional)","Configuraciones organizacionales y mecanismos de coordinación"],
+   "descartadas":[]},
+  {"subtema":"Dirección, coordinación, control y retroalimentación",
+   "elegidas":["Teoría contingencial de diferenciación e integración","Modelo de sistema viable y cibernética organizacional","Ciclo de mejora continua PDCA (Shewhart-Deming)","Teoría del liderazgo situacional"],
+   "descartadas":[
+    {"teoria":"Aprendizaje organizacional de bucle simple y doble","motivo":"Trata del aprendizaje y del cuestionamiento de supuestos, más cercano a la gestión del cambio; menor puntaje que las elegidas."}
+   ]}
+ ]},
+ {"u":1,"t":3,"subtemas":[
+  {"subtema":"Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+   "elegidas":["Burocracia (dominación legal-racional)","Configuración de la organización en cinco partes"],
+   "descartadas":[]},
+  {"subtema":"Personas, equipos de trabajo, comunicación y coordinación",
+   "elegidas":["Experimentos de Hawthorne y relaciones humanas","Modelo de desarrollo de grupos pequeños","Teoría de la organización cooperativa y funciones del ejecutivo","Modelo matemático de la comunicación (emisor, canal, ruido, receptor)"],
+   "descartadas":[
+    {"teoria":"Sistemas de administración (autoritario, consultivo, participativo de grupo)","motivo":"Describe estilos de mando y motivación, más cercano a la dirección y liderazgo del subtema de dirección y control (tema 2)."}
+   ]},
+  {"subtema":"Enfoque sistémico y adaptación de la gestión al contexto territorial",
+   "elegidas":["Teoría general de sistemas y sistemas abiertos","Modelo de sistemas abiertos aplicado a las organizaciones","Teoría contingencial de sistemas mecanicistas y orgánicos"],
+   "descartadas":[
+    {"teoria":"Teoría de diferenciación e integración organizacional","motivo":"Trata la diferenciación e integración interna, ya cubierta en el subtema de dirección y coordinación del tema 2."}
+   ]}
+ ]},
+ {"u":1,"t":4,"subtemas":[
+  {"subtema":"Recursos humanos: roles, responsabilidades y coordinación",
+   "elegidas":["Teoría administrativa clásica","Modelo de las características del puesto (job characteristics model)","Teoría de los roles gerenciales"],
+   "descartadas":[
+    {"teoria":"Teoría de los dos factores (higiene y motivación)","motivo":"Explica satisfacción y motivación, no roles, responsabilidades ni coordinación."}
+   ]},
+  {"subtema":"Recursos físicos, logísticos y tecnológicos: disponibilidad y utilización",
+   "elegidas":["Modelo de aceptación de la tecnología","Teoría de sistemas sociotécnicos","Teoría de las restricciones (theory of constraints, TOC)"],
+   "descartadas":[
+    {"teoria":"Visión basada en recursos","motivo":"Explica la fuente de ventaja estratégica; pertenece más a la estrategia del tema 2."}
+   ]},
+  {"subtema":"Recursos económicos: asignación básica, uso responsable y control",
+   "elegidas":["Teoría de la agencia","Teoría de la burocracia maximizadora de presupuesto","Teoría política del proceso presupuestario","Incrementalismo y decisiones sucesivas limitadas"],
+   "descartadas":[
+    {"teoria":"Incrementalismo presupuestal","motivo":"Misma idea de incrementalismo que Lindblom, con menor puntaje."},
+    {"teoria":"Presupuesto base cero (zero-base budgeting)","motivo":"Técnica de formulación presupuestal, menos directa que las teorías de uso y control elegidas."},
+    {"teoria":"Marco de planeación y control (planeación estratégica, control gerencial y control operativo)","motivo":"Marco general de planeación y control, cubierto en el subtema de dirección y control del tema 2."}
+   ]}
+ ]},
+ {"u":2,"t":1,"subtemas":[
+  {"subtema":"Herramientas para el análisis del entorno institucional",
+   "elegidas":["Escaneo del entorno empresarial (análisis de factores externos económicos, tecnológicos, políticos y sociales)","Modelo de las cinco fuerzas competitivas","Escuela del diseño y marco de ajuste entre capacidades y entorno"],
+   "descartadas":[]},
+  {"subtema":"Análisis del entorno en la administración estratégica",
+   "elegidas":["Teoría de la dependencia de recursos","Crítica a la planeación estratégica formal (la ascensión y caída de la planeación estratégica)","Análisis de brecha (gap analysis) en la estrategia de crecimiento"],
+   "descartadas":[]},
+  {"subtema":"Análisis interno y gestión del cambio en la administración estratégica",
+   "elegidas":["Modelo de ocho etapas para liderar el cambio","Visión basada en recursos","Modelo de cambio episódico y cambio continuo","Modelo causal de desempeño y cambio organizacional (Burke-Litwin)"],
+   "descartadas":[
+    {"teoria":"Teoría de las capacidades dinámicas","motivo":"Extensión de la visión basada en recursos ya elegida; se conserva la de Barney."},
+    {"teoria":"Modelo de campo de fuerzas y cambio en tres etapas (descongelar, mover, recongelar)","motivo":"Modelo de cambio con la misma función que el de Kotter, con menor puntaje."},
+    {"teoria":"Cadena de valor","motivo":"Herramienta de análisis interno pertinente, pero el cupo de cuatro se reserva para teorías de cambio y de recursos que el subtema nombra."}
+   ]}
+ ]},
+ {"u":2,"t":2,"subtemas":[
+  {"subtema":"Identificación de actores y grupos de interés mediante herramientas básicas de diagnóstico estratégico",
+   "elegidas":["Teoría de los grupos de interés","Modelo de escaneo ambiental basado en grupos de interés","Teoría de identificación y saliencia de los grupos de interés"],
+   "descartadas":[]},
+  {"subtema":"Reconocimiento de responsabilidades, expectativas e influencia de los grupos de interés en la ejecución de planes y estrategias institucionales",
+   "elegidas":["Estrategias de influencia de los grupos de interés","Modelo de cooperación y amenaza de stakeholders","Teoría de stakeholders: enfoques descriptivo, instrumental y normativo","Teoría de redes de influencia de los grupos de interés"],
+   "descartadas":[
+    {"teoria":"Escalera de participación ciudadana","motivo":"Trata la participación ciudadana en las decisiones, más cercana a la gobernanza colaborativa del subtema 3."},
+    {"teoria":"Mapeo visual de influencia de los grupos de interés","motivo":"Técnica muy cercana a la teoría de redes de influencia elegida; se conserva la de mayor puntaje."}
+   ]},
+  {"subtema":"Aplicación de mecanismos de comunicación y coordinación con los grupos de interés para apoyar la implementación y el seguimiento de estrategias",
+   "elegidas":["Diseño organizacional como procesamiento de información","Gobernanza colaborativa","Teoría de la excelencia en relaciones públicas y comunicación gerencial","Teoría de la interdependencia y mecanismos de coordinación"],
+   "descartadas":[]}
+ ]},
+ {"u":2,"t":3,"subtemas":[
+  {"subtema":"Formulación estratégica de la administración",
+   "elegidas":["Estrategia competitiva y análisis estructural de la industria","Visión basada en recursos","Análisis estratégico de grupos de interés en organizaciones públicas","Escuela del diseño de la estrategia"],
+   "descartadas":[]},
+  {"subtema":"Implementación de estrategias en el sector público",
+   "elegidas":["Modelo de ambigüedad y conflicto en la implementación","Enfoque de implementación como proceso político-administrativo"],
+   "descartadas":[]},
+  {"subtema":"Evaluación de resultados estratégicos",
+   "elegidas":["Cuadro de mando integral","Gestión del desempeño público","La medición del desempeño como medio: los ocho propósitos gerenciales","Evaluación basada en teoría"],
+   "descartadas":[
+    {"teoria":"Sistemas de control como palancas de renovación estratégica","motivo":"Usa los controles como palanca de renovación; más cercano al control y la dirección del tema 1 que a evaluar resultados."},
+    {"teoria":"Gestión del desempeño y diálogo interactivo sobre la información","motivo":"Misma idea de gestión del desempeño que Bouckaert, con menor puntaje."}
+   ]}
+ ]},
+ {"u":2,"t":4,"subtemas":[
+  {"subtema":"Concepciones de seguridad en el ámbito de la administración",
+   "elegidas":["Teoría de la securitización","Enfoque de seguridad humana","Seguridad como emancipación","Prevención situacional del delito"],
+   "descartadas":[
+    {"teoria":"Teoría de las actividades rutinarias","motivo":"Explica las tasas delictivas, no concepciones de seguridad en la administración."},
+    {"teoria":"Seguridad humana","motivo":"Mismo enfoque del PNUD ya elegido, con menor puntaje."}
+   ]},
+  {"subtema":"Gestión de riesgos en la administración policial",
+   "elegidas":["Sociedad del riesgo","Teoría de los accidentes normales","Modelo del queso suizo de causalidad de accidentes","Marco de gestión de riesgos empresariales COSO ERM (integración con estrategia y desempeño)"],
+   "descartadas":[
+    {"teoria":"Norma ISO 31000: gestión del riesgo","motivo":"Mismo propósito que COSO ERM, con menor puntaje."}
+   ]},
+  {"subtema":"Políticas de seguridad y su impacto organizacional",
+   "elegidas":["Teoría de la burocracia de nivel de calle","Sustitución estratégica de políticas en la reforma policial","Teoría del isomorfismo institucional","Perspectiva organizacional de la implementación de políticas"],
+   "descartadas":[
+    {"teoria":"Teoría del equilibrio puntuado en políticas públicas","motivo":"Explica cambios de política en el tiempo, no el impacto de las políticas en la organización."},
+    {"teoria":"Modelo probabilístico de implementación (addenda al Pressman-Wildavsky)","motivo":"Trata la implementación en general; pertenece al subtema de implementación del tema 3."}
+   ]}
+ ]}
+]

@@ -1,0 +1,512 @@
+{
+ "u": 2,
+ "t": 4,
+ "subtemas": [
+  {
+   "subtema": "Concepciones de seguridad en el ámbito de la administración",
+   "descartadas": "Teoría de las actividades rutinarias (Explica las tasas delictivas, no concepciones de seguridad en la administración.); Seguridad humana (Mismo enfoque del PNUD ya elegido, con menor puntaje.)",
+   "teorias": [
+    {
+     "subtema": "Concepciones de seguridad en el ámbito de la administración",
+     "teoria": "Teoría de la securitización",
+     "autores": "Barry Buzan, Ole Wæver y Jaap de Wilde",
+     "anio_obra": "1998",
+     "contexto": "La teoría surgió como respuesta a las concepciones tradicionales que reducían la seguridad a la defensa militar del Estado. Después de la Guerra Fría, aumentaron las discusiones sobre seguridad económica, societal, política y ambiental. El problema histórico era explicar cómo ciertos asuntos llegan a ser definidos como amenazas existenciales y reciben medidas excepcionales.",
+     "conceptos_clave": [
+      {
+       "termino": "Acto discursivo",
+       "explicacion": "Declaración mediante la cual un actor presenta un asunto como amenaza de seguridad."
+      },
+      {
+       "termino": "Actor securitizador",
+       "explicacion": "Autoridad que formula y promueve la construcción de una amenaza."
+      },
+      {
+       "termino": "Objeto referente",
+       "explicacion": "Persona, institución, identidad o valor presentado como aquello que debe protegerse."
+      },
+      {
+       "termino": "Audiencia",
+       "explicacion": "Grupo cuya aceptación permite legitimar la respuesta de seguridad."
+      },
+      {
+       "termino": "Medidas excepcionales",
+       "explicacion": "Acciones que pueden apartarse de los procedimientos políticos ordinarios bajo justificación de amenaza."
+      },
+      {
+       "termino": "Securitización",
+       "explicacion": "Proceso discursivo por el cual un actor presenta un asunto como amenaza existencial que justifica medidas excepcionales."
+      },
+      {
+       "termino": "Amenaza existencial",
+       "explicacion": "Amenaza que pone en riesgo la supervivencia de un referente (Estado, grupo o sociedad) y que legitima salir de las reglas ordinarias."
+      },
+      {
+       "termino": "Sectores de seguridad",
+       "explicacion": "Militar, político, económico, societal y ambiental; cada sector tiene su propia lógica de amenaza."
+      },
+      {
+       "termino": "Desecuritización",
+       "explicacion": "Devolver el asunto a la política normal cuando la excepcionalidad ya no es necesaria."
+      }
+     ],
+     "desarrollo": "La securitización plantea que la seguridad no es solamente una condición objetiva, sino también una construcción política y organizacional. Un asunto se securitiza cuando un actor lo presenta como amenaza existencial y una audiencia acepta esa interpretación.\n\nEn administración, el enfoque permite analizar cómo se priorizan riesgos, cómo se asignan recursos y cómo determinadas narrativas producen controles especiales. Puede aplicarse a terrorismo, corrupción, ciberseguridad, protesta social, fronteras, infraestructura crítica o protección de datos.\n\nEl modelo exige examinar quién define la amenaza, qué evidencia utiliza, qué intereses están involucrados y qué medidas se autorizan. También invita a diferenciar entre una gestión ordinaria del riesgo y una respuesta excepcional que puede ampliar poderes, controles y restricciones.",
+     "aplicacion_policia": "Ante amenazas contra una estación o contra funcionarios, un comandante podría presentar el riesgo como un problema de seguridad institucional y justificar controles reforzados. El análisis de securitización exigiría verificar si la amenaza está respaldada por inteligencia, si la audiencia institucional y comunitaria la acepta y si las medidas —por ejemplo, restricciones de acceso o despliegue especial— son necesarias, temporales, legales y proporcionales.",
+     "criticas_limites": "La teoría puede privilegiar el discurso y subestimar amenazas materiales verificables. También ha sido criticada porque no siempre ofrece criterios operativos claros para decidir cuándo una securitización es legítima o abusiva. Se critica que la securitización puede servir para justificar medidas excepcionales con poca evidencia, y que es difícil medirla empíricamente. Además, el enfoque discursivo puede subestimar las condiciones materiales de la amenaza.",
+     "relacion_otras": "Complementa la seguridad humana al mostrar cómo se construyen prioridades, pero puede entrar en tensión con ella cuando la seguridad institucional desplaza la protección de las personas. También se vincula con el análisis de políticas y la legitimidad organizacional. Dialoga con la seguridad humana, que pone a la persona como referente, y con la gestión de riesgos, que mide amenazas en lugar de dramatizarlas.",
+     "referencia_apa": "Buzan, B., Wæver, O., & de Wilde, J. (1998). Security: A new framework for analysis. Lynne Rienner Publishers.",
+     "enlace": "https://www.rienner.com/title/security_a_new_framework_for_analysis",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Concepciones de seguridad en el ámbito de la administración",
+     "teoria": "Enfoque de seguridad humana",
+     "autores": "Programa de las Naciones Unidas para el Desarrollo",
+     "anio_obra": "1994",
+     "contexto": "El enfoque fue formulado en el contexto posterior a la Guerra Fría, cuando las amenazas a las personas no podían explicarse únicamente por conflictos entre Estados. El problema histórico era que la seguridad nacional podía coexistir con pobreza, hambre, enfermedad, desplazamiento y violencia cotidiana. El informe propuso desplazar la atención desde los territorios y las armas hacia las personas y sus condiciones de vida.",
+     "conceptos_clave": [
+      {
+       "termino": "Seguridad centrada en las personas",
+       "explicacion": "La unidad principal de protección es la vida, dignidad y bienestar de las personas."
+      },
+      {
+       "termino": "Libertad frente al miedo",
+       "explicacion": "Protección contra violencia, conflicto, persecución y amenazas físicas."
+      },
+      {
+       "termino": "Libertad frente a la necesidad",
+       "explicacion": "Protección frente a pobreza, hambre, enfermedad y exclusión."
+      },
+      {
+       "termino": "Interdependencia",
+       "explicacion": "Las dimensiones económica, alimentaria, sanitaria, ambiental, personal, comunitaria y política se afectan mutuamente."
+      },
+      {
+       "termino": "Prevención",
+       "explicacion": "La seguridad debe anticipar vulnerabilidades y no limitarse a reaccionar ante incidentes."
+      }
+     ],
+     "desarrollo": "La seguridad humana amplía la administración de seguridad desde la protección del Estado hacia la protección integral de personas y comunidades. Su premisa es que las amenazas contemporáneas son multidimensionales y que la violencia, la exclusión y la fragilidad institucional pueden reforzarse entre sí.\n\nEl enfoque obliga a integrar diagnóstico territorial, derechos humanos, participación comunitaria, prevención, atención diferencial y coordinación interinstitucional. La seguridad deja de medirse únicamente por decomisos, capturas o presencia armada y se relaciona con confianza, acceso a servicios, reducción de victimización y capacidad de respuesta.\n\nEn la gestión pública, funciona como marco para priorizar problemas y evaluar impactos organizacionales. Requiere indicadores desagregados por territorio, género, edad, pertenencia étnica, condición de víctima y nivel de vulnerabilidad.",
+     "aplicacion_policia": "En un municipio colombiano con desplazamiento, violencia intrafamiliar y amenazas a líderes comunitarios, la Policía podría formular un diagnóstico que combine seguridad personal, comunitaria y política. La respuesta incluiría rutas de protección, prevención comunitaria, coordinación con alcaldía, Fiscalía, comisarías y entidades sociales, además de indicadores sobre tiempos de atención, reincidencia, confianza y percepción de seguridad.",
+     "criticas_limites": "Su amplitud puede dificultar la priorización y hacer que casi cualquier problema sea considerado de seguridad. También puede generar expectativas que exceden las competencias policiales y requieren políticas sociales, económicas y de salud.",
+     "relacion_otras": "Se articula con gobernanza de la seguridad, policía comunitaria y gestión pública orientada a resultados. Puede equilibrar enfoques más coercitivos o centrados exclusivamente en amenazas institucionales.",
+     "referencia_apa": "United Nations Development Programme. (1994). Human development report 1994: New dimensions of human security. Oxford University Press.",
+     "enlace": "https://hdr.undp.org/content/human-development-report-1994",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Concepciones de seguridad en el ámbito de la administración",
+     "teoria": "Seguridad como emancipación",
+     "autores": "Ken Booth",
+     "anio_obra": "1991",
+     "contexto": "Los estudios estratégicos tradicionales definían la seguridad en términos de poder militar y equilibrio entre Estados. Booth propone un concepto que vincula seguridad con la libertad de las personas frente a las limitaciones que impone la propia política de seguridad.",
+     "conceptos_clave": [
+      {
+       "termino": "Emancipación",
+       "explicacion": "Liberación de las personas de las restricciones sociales, políticas y materiales que les impiden decidir sobre su vida."
+      },
+      {
+       "termino": "Seguridad como medio",
+       "explicacion": "La seguridad es un medio para alcanzar la emancipación, no un fin en sí mismo."
+      },
+      {
+       "termino": "Referente individual",
+       "explicacion": "Las personas, y no solo el Estado, son el objeto de la seguridad."
+      },
+      {
+       "termino": "Ética de la seguridad",
+       "explicacion": "Las medidas de seguridad deben evaluarse por sus efectos sobre la libertad."
+      }
+     ],
+     "desarrollo": "Premisa: la seguridad debe juzgarse por si libera o restringe a las personas.\n\nComponentes: el enfoque integra la dimensión militar con la política, social y económica, y coloca al individuo como referente.\n\nFuncionamiento: las políticas de seguridad se evalúan según su contribución a la emancipación de los destinatarios, lo que obliga a la administración a revisar medidas restrictivas.",
+     "aplicacion_policia": "En la Policía de Colombia, el enfoque invita a revisar si controles, requisas o restricciones de movilidad en un territorio amplían o reducen la libertad de sus habitantes, y a incorporar esa evaluación al diseño de los procedimientos.",
+     "criticas_limites": "Se critica que la emancipación es un ideal normativo difícil de medir y que puede chocar con la necesidad de medidas coercitivas. Su alcance operativo para la gestión es limitado.",
+     "relacion_otras": "Complementa la seguridad humana y la securitización al poner el foco en los efectos de la medida sobre las personas.",
+     "referencia_apa": "Booth, K. (1991). Security and emancipation. Review of International Studies, 17(4), 313–326.",
+     "enlace": "",
+     "verificada_en_web": false,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Concepciones de seguridad en el ámbito de la administración",
+     "teoria": "Prevención situacional del delito",
+     "autores": "Ronald V. G. Clarke",
+     "anio_obra": "1980",
+     "contexto": "La prevención situacional apareció frente a los límites de las políticas basadas únicamente en castigo, rehabilitación o explicación de las causas profundas del delito. Su problema histórico era cómo reducir delitos concretos en lugares y situaciones específicas. Clarke trasladó la atención hacia la manipulación sistemática del ambiente inmediato donde ocurren los hechos.",
+     "conceptos_clave": [
+      {
+       "termino": "Reducción de oportunidades",
+       "explicacion": "Disminución de las condiciones que hacen posible una conducta ilícita."
+      },
+      {
+       "termino": "Aumento del esfuerzo",
+       "explicacion": "Medidas que hacen más difícil ejecutar la conducta."
+      },
+      {
+       "termino": "Aumento del riesgo",
+       "explicacion": "Controles que incrementan la probabilidad de detección o sanción."
+      },
+      {
+       "termino": "Reducción de recompensas",
+       "explicacion": "Acciones que disminuyen el beneficio esperado del infractor."
+      },
+      {
+       "termino": "Diseño ambiental",
+       "explicacion": "Configuración física, tecnológica y procedimental del entorno para prevenir incidentes."
+      }
+     ],
+     "desarrollo": "La prevención situacional sostiene que los delitos pueden reducirse mediante intervenciones dirigidas a formas específicas de conducta y a contextos concretos. Sus premisas son que las oportunidades no están distribuidas uniformemente, que los infractores responden a incentivos situacionales y que pequeñas modificaciones pueden producir efectos preventivos significativos.\n\nLa administración puede aplicar cinco familias de medidas: aumentar el esfuerzo, aumentar el riesgo, reducir las recompensas, reducir provocaciones y eliminar excusas. El modelo convierte la seguridad en un problema de diseño organizacional, pues exige examinar procedimientos, infraestructura, autorizaciones, supervisión y respuesta.\n\nSu funcionamiento es cíclico: identificar el problema, analizar cómo ocurre, seleccionar controles, implementarlos y evaluar si el daño disminuye. Es especialmente útil para planes, proyectos y programas de seguridad institucional con indicadores verificables.",
+     "aplicacion_policia": "Para prevenir la pérdida de radios, armas o elementos logísticos en una estación, la administración podría analizar cada etapa de recepción, almacenamiento, préstamo y devolución. Luego aplicaría controles como inventario digital, casilleros individualizados, doble firma, cámaras en zonas críticas, alertas por vencimiento y auditorías aleatorias. La evaluación mediría diferencias de inventario, incidentes, tiempos de entrega y cumplimiento de controles.",
+     "criticas_limites": "Puede desplazar el delito hacia otros lugares, horarios o víctimas. También puede favorecer soluciones tecnocráticas y de vigilancia que afecten la privacidad o la confianza ciudadana si no se someten a criterios de proporcionalidad y derechos humanos.",
+     "relacion_otras": "Se relaciona directamente con la teoría de actividades rutinarias, la elección racional y el control interno. Puede operacionalizarse mediante matrices de riesgo y análisis de vulnerabilidades.",
+     "referencia_apa": "Clarke, R. V. G. (1980). “Situational” crime prevention: Theory and practice. The British Journal of Criminology, 20(2), 136–147. https://doi.org/10.1093/oxfordjournals.bjc.a047153",
+     "enlace": "https://academic.oup.com/bjc/article-abstract/20/2/136/356435",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Gestión de riesgos en la administración policial",
+   "descartadas": "Norma ISO 31000: gestión del riesgo (Mismo propósito que COSO ERM, con menor puntaje.)",
+   "teorias": [
+    {
+     "subtema": "Gestión de riesgos en la administración policial",
+     "teoria": "Sociedad del riesgo",
+     "autores": "Ulrich Beck",
+     "anio_obra": "1992",
+     "contexto": "Beck formuló esta teoría al observar que la modernización industrial producía riesgos globales, tecnológicos y difícilmente controlables. El problema histórico era que las instituciones creadas para generar progreso también producían daños ambientales, sanitarios, económicos y políticos. La teoría cuestionó la idea de que el desarrollo técnico reduce automáticamente la inseguridad.",
+     "conceptos_clave": [
+      {
+       "termino": "Riesgos producidos",
+       "explicacion": "Amenazas generadas por decisiones, tecnologías y procesos de modernización."
+      },
+      {
+       "termino": "Distribución desigual",
+       "explicacion": "Los riesgos afectan de forma diferenciada a grupos, territorios y poblaciones."
+      },
+      {
+       "termino": "Reflexividad",
+       "explicacion": "Las instituciones deben revisar críticamente los efectos no previstos de sus propias decisiones."
+      },
+      {
+       "termino": "Incertidumbre científica",
+       "explicacion": "La información disponible puede ser incompleta, controvertida o insuficiente para anticipar consecuencias."
+      },
+      {
+       "termino": "Politización del riesgo",
+       "explicacion": "La definición y distribución del riesgo se convierten en asuntos de poder y decisión pública."
+      },
+      {
+       "termino": "Sociedad del riesgo",
+       "explicacion": "Etapa en que los riesgos producidos por la modernización dominan la vida social y política."
+      },
+      {
+       "termino": "Riesgo manufacturado",
+       "explicacion": "Riesgos generados por la propia actividad humana y tecnológica."
+      },
+      {
+       "termino": "Distribución del riesgo",
+       "explicacion": "Los riesgos no se reparten igual entre grupos sociales."
+      }
+     ],
+     "desarrollo": "La sociedad del riesgo sostiene que las organizaciones modernas no solo administran peligros externos; también producen riesgos mediante tecnologías, rutinas, decisiones y formas de organización. La gestión no puede limitarse a calcular probabilidades, porque existen incertidumbre, efectos acumulativos y consecuencias difíciles de compensar.\n\nEn la administración policial, el enfoque permite examinar riesgos derivados de vigilancia tecnológica, bases de datos, uso de la fuerza, operaciones especiales, inteligencia, armas, vehículos, manejo de información y decisiones automatizadas. También exige identificar quién soporta los costos de una política de seguridad y quién obtiene sus beneficios.\n\nSu funcionamiento es reflexivo: diagnosticar, anticipar efectos, consultar actores, revisar decisiones y aprender de incidentes. El riesgo se gestiona mediante prevención, transparencia, participación, rendición de cuentas y adaptación institucional.",
+     "aplicacion_policia": "Antes de implementar reconocimiento facial o analítica predictiva, una unidad policial debería valorar no solo la eficacia operativa, sino también errores, sesgos, protección de datos, impactos sobre grupos vulnerables y mecanismos de supervisión. El plan debería incluir pruebas controladas, auditorías, trazabilidad de decisiones, revisión jurídica, canales de reclamación y criterios para suspender el sistema si genera daños desproporcionados.",
+     "criticas_limites": "La teoría es amplia y puede resultar difícil de traducir en indicadores concretos de probabilidad e impacto. Además, su énfasis en la incertidumbre puede dificultar decisiones urgentes cuando la institución debe actuar con información incompleta. Se critica el carácter abstracto y poco operativo del concepto, y su tendencia a la generalización sobre la sociedad en su conjunto.",
+     "relacion_otras": "Complementa la teoría de accidentes normales y los enfoques de alta confiabilidad al mostrar que la modernización puede generar nuevas amenazas. También se relaciona con seguridad humana y gobernanza del riesgo. Fundamenta la lógica de COSO ERM e ISO 31000 desde la sociología.",
+     "referencia_apa": "Beck, U. (1992). Risk society: Towards a new modernity. SAGE Publications.",
+     "enlace": "https://us2.sagepub.com/en-us/nam/book/risk-society",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Gestión de riesgos en la administración policial",
+     "teoria": "Teoría de los accidentes normales",
+     "autores": "Charles Perrow",
+     "anio_obra": "1984",
+     "contexto": "Perrow desarrolló la teoría a partir del análisis de accidentes en sistemas tecnológicos de alto riesgo, especialmente después del accidente de Three Mile Island. El problema histórico era explicar por qué fallas pequeñas podían combinarse y producir catástrofes en organizaciones técnicamente avanzadas. La teoría cuestionó la idea de que todos los accidentes se deben a errores aislados de operadores.",
+     "conceptos_clave": [
+      {
+       "termino": "Complejidad interactiva",
+       "explicacion": "Los componentes interactúan de maneras no lineales, inesperadas o difíciles de comprender."
+      },
+      {
+       "termino": "Acoplamiento estrecho",
+       "explicacion": "Los procesos dependen fuertemente unos de otros y dejan poco margen para absorber fallas."
+      },
+      {
+       "termino": "Falla sistémica",
+       "explicacion": "El accidente surge de la combinación de condiciones organizacionales, técnicas y humanas."
+      },
+      {
+       "termino": "Accidente normal",
+       "explicacion": "Evento inevitable o altamente probable en sistemas complejos y estrechamente acoplados."
+      },
+      {
+       "termino": "Rediseño organizacional",
+       "explicacion": "Modificación de estructuras y procesos para reducir complejidad o acoplamiento."
+      }
+     ],
+     "desarrollo": "La teoría explica que en sistemas complejos los componentes pueden interactuar de forma inesperada y que, cuando están estrechamente acoplados, una perturbación puede propagarse rápidamente. Por ello, algunos accidentes no son anomalías excepcionales, sino resultados previsibles de la estructura del sistema.\n\nAplicada a la administración policial, orienta el análisis de operaciones con múltiples unidades, comunicaciones simultáneas, uso de armas, persecuciones, control de multitudes, traslado de detenidos y sistemas de información interconectados. El foco se desplaza de culpar al último funcionario hacia estudiar diseño, coordinación, cargas de trabajo y barreras.\n\nEl modelo recomienda reducir complejidad innecesaria, desacoplar procesos cuando sea posible, establecer redundancias y crear capacidad de interrupción segura. También invita a investigar incidentes como señales de vulnerabilidades organizacionales.",
+     "aplicacion_policia": "En un operativo de control de una manifestación, la Policía podría mapear las interacciones entre mando, comunicaciones, unidades de intervención, ambulancias, medios de transporte y autoridades civiles. Si una orden ambigua puede desencadenar respuestas simultáneas y difíciles de revertir, deben establecerse canales redundantes, reglas de escalamiento, pausas operativas y autoridad clara para detener la acción ante señales de riesgo.",
+     "criticas_limites": "Su tesis de inevitabilidad puede generar fatalismo y reducir la motivación para prevenir accidentes. Además, fue formulada principalmente para sistemas tecnológicos industriales y requiere adaptación cuidadosa a organizaciones policiales y a riesgos sociales.",
+     "relacion_otras": "Contrasta con la teoría de organizaciones de alta confiabilidad, que sostiene que la prevención es posible mediante cultura, redundancia y atención constante. Se complementa con modelos de barreras y análisis de incidentes.",
+     "referencia_apa": "Perrow, C. (1984). Normal accidents: Living with high-risk technologies. Basic Books.",
+     "enlace": "https://casbs.stanford.edu/normal-accidents-living-high-risk-technologies",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Gestión de riesgos en la administración policial",
+     "teoria": "Modelo del queso suizo de causalidad de accidentes",
+     "autores": "James Reason",
+     "anio_obra": "1990",
+     "contexto": "El modelo fue desarrollado para integrar investigaciones sobre error humano, accidentes y confiabilidad. El problema histórico era que las investigaciones tendían a culpar al operador que cometía el último error y no analizaban las condiciones latentes creadas por la organización. Reason propuso entender los accidentes como alineaciones de fallas en múltiples capas de defensa.",
+     "conceptos_clave": [
+      {
+       "termino": "Falla activa",
+       "explicacion": "Error o conducta insegura que ocurre cerca del evento adverso."
+      },
+      {
+       "termino": "Condición latente",
+       "explicacion": "Deficiencia organizacional preexistente, como diseño, capacitación o supervisión insuficiente."
+      },
+      {
+       "termino": "Barreras defensivas",
+       "explicacion": "Controles destinados a impedir, detectar o contener una falla."
+      },
+      {
+       "termino": "Alineación de fallas",
+       "explicacion": "Coincidencia de debilidades en varias barreras que permite que el daño atraviese el sistema."
+      },
+      {
+       "termino": "Error organizacional",
+       "explicacion": "Resultado de decisiones, recursos y condiciones de trabajo que favorecen fallas posteriores."
+      }
+     ],
+     "desarrollo": "El modelo representa las defensas organizacionales como capas con debilidades. Un accidente ocurre cuando los agujeros de esas capas se alinean: una decisión de diseño, una deficiencia de entrenamiento, una supervisión insuficiente y un error operativo pueden converger.\n\nPara la gestión policial, el modelo permite analizar uso de la fuerza, custodia, manejo de evidencias, seguridad de armas, conducción de vehículos, inteligencia y protección de datos. El diagnóstico debe distinguir entre la acción visible del funcionario y las condiciones institucionales que hicieron probable el error.\n\nLa prevención consiste en fortalecer varias barreras independientes: selección, formación, protocolos, supervisión, tecnología, comunicación, auditoría y aprendizaje posterior. Ninguna barrera debe considerarse suficiente por sí sola.",
+     "aplicacion_policia": "Si se extravía una evidencia, la investigación no debería limitarse a sancionar al funcionario que la recibió. Debe revisar embalaje, rotulación, registro, almacenamiento, cámaras, cadena de custodia, capacitación, cargas de trabajo y supervisión. El control resultante puede combinar código de barras, doble verificación, inventario periódico y revisión de excepciones.",
+     "criticas_limites": "El modelo puede simplificar excesivamente la causalidad al representarla como capas lineales. Además, si se aplica de manera superficial, puede convertirse en una lista de controles sin comprender las dinámicas políticas, culturales y profesionales de la organización.",
+     "relacion_otras": "Se complementa con organizaciones de alta confiabilidad y con la teoría de accidentes normales. También ofrece una base práctica para identificar riesgos, controles e impactos organizacionales.",
+     "referencia_apa": "Reason, J. (1990). Human error. Cambridge University Press.",
+     "enlace": "https://assets.cambridge.org/97805213/14190/frontmatter/9780521314190_frontmatter.pdf",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Gestión de riesgos en la administración policial",
+     "teoria": "Marco de gestión de riesgos empresariales COSO ERM (integración con estrategia y desempeño)",
+     "autores": "Committee of Sponsoring Organizations of the Treadway Commission (COSO)",
+     "anio_obra": "2017",
+     "contexto": "Tras escándalos financieros y la creciente complejidad de las organizaciones, los directivos necesitaban integrar la gestión de riesgos en la planeación estratégica, no tratarla como un control contable aparte. El marco de 2017 actualizó el de 2004 para vincular riesgo, estrategia y desempeño.",
+     "conceptos_clave": [
+      {
+       "termino": "Gobierno y cultura",
+       "explicacion": "Supervisión del riesgo por la dirección y valores que orientan las decisiones."
+      },
+      {
+       "termino": "Estrategia y definición de objetivos",
+       "explicacion": "Identificar el riesgo al formular la estrategia y sus objetivos."
+      },
+      {
+       "termino": "Desempeño",
+       "explicacion": "Identificar, evaluar y priorizar riesgos que afectan el logro de los objetivos."
+      },
+      {
+       "termino": "Revisión y mejora",
+       "explicacion": "Evaluar el funcionamiento del marco y ajustarlo en el tiempo."
+      },
+      {
+       "termino": "Información, comunicación y reporte",
+       "explicacion": "Flujo de información de riesgos a todos los niveles de la organización."
+      }
+     ],
+     "desarrollo": "Premisa: el riesgo debe considerarse desde la formulación de la estrategia, porque puede afectar o crear valor según cómo se gestione.\n\nComponentes: el marco se organiza en cinco componentes (gobierno y cultura, estrategia y objetivos, desempeño, revisión y mejora, e información y comunicación), sostenidos por principios.\n\nFuncionamiento: la organización identifica riesgos, los prioriza según el apetito de riesgo y los trata con controles, revisando el proceso en un ciclo continuo.",
+     "aplicacion_policia": "En una unidad de Policía de Colombia, el marco permite incorporar riesgos como la corrupción en trámites, la fuga de información operativa o la falta de cobertura en turnos dentro del plan estratégico de la unidad, con responsables y controles definidos para cada riesgo.",
+     "criticas_limites": "Se critica que el marco fue diseñado para empresas privadas y requiere adaptación al sector público, donde los objetivos son más difusos y el apetito de riesgo es difícil de fijar. La aplicación puede volverse un trámite documental.",
+     "relacion_otras": "Se complementa con la norma ISO 31000 y con la teoría de la sociedad del riesgo, que explica por qué el riesgo se vuelve una preocupación central de la gestión.",
+     "referencia_apa": "COSO. (2017). Enterprise risk management: Integrating with strategy and performance. Committee of Sponsoring Organizations of the Treadway Commission. https://www.coso.org/_files/ugd/3059fc_61ea5985b03c4293960642fdce408eaa.pdf",
+     "enlace": "https://www.coso.org/_files/ugd/3059fc_61ea5985b03c4293960642fdce408eaa.pdf",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  },
+  {
+   "subtema": "Políticas de seguridad y su impacto organizacional",
+   "descartadas": "Teoría del equilibrio puntuado en políticas públicas (Explica cambios de política en el tiempo, no el impacto de las políticas en la organización.); Modelo probabilístico de implementación (addenda al Pressman-Wildavsky) (Trata la implementación en general; pertenece al subtema de implementación del tema 3.)",
+   "teorias": [
+    {
+     "subtema": "Políticas de seguridad y su impacto organizacional",
+     "teoria": "Teoría de la burocracia de nivel de calle",
+     "autores": "Michael Lipsky",
+     "anio_obra": "1980",
+     "contexto": "Lipsky estudió agencias públicas cuyos funcionarios interactúan directamente con la ciudadanía y deben decidir bajo presión, escasez y ambigüedad. El problema histórico era explicar por qué las políticas oficiales no se aplicaban exactamente como fueron diseñadas. La teoría mostró que policías, docentes, jueces y trabajadores sociales participan de hecho en la formulación de políticas mediante decisiones cotidianas.",
+     "conceptos_clave": [
+      {
+       "termino": "Discrecionalidad",
+       "explicacion": "Margen de decisión que tiene el funcionario para interpretar y aplicar reglas."
+      },
+      {
+       "termino": "Recursos limitados",
+       "explicacion": "Insuficiencia de tiempo, información, personal o presupuesto frente a la demanda."
+      },
+      {
+       "termino": "Clientes o usuarios involuntarios",
+       "explicacion": "Personas que reciben servicios, controles o sanciones sin elegir libremente la interacción."
+      },
+      {
+       "termino": "Rutinas de simplificación",
+       "explicacion": "Prácticas que permiten gestionar grandes volúmenes de casos y reducir incertidumbre."
+      },
+      {
+       "termino": "Política en la práctica",
+       "explicacion": "Resultado real de decisiones cotidianas, no solo del texto normativo."
+      },
+      {
+       "termino": "Burócratas de calle",
+       "explicacion": "Funcionarios de primera línea que interactúan directamente con los ciudadanos y deciden en su trabajo."
+      },
+      {
+       "termino": "Rutinas y simplificaciones",
+       "explicacion": "Atajos cognitivos y procedimentales que reorientan la política en la práctica."
+      },
+      {
+       "termino": "Restricciones de recursos",
+       "explicacion": "Escasez, condiciones de trabajo difíciles y metas poco claras que limitan la acción."
+      }
+     ],
+     "desarrollo": "La teoría sostiene que la implementación de una política depende de las decisiones de quienes la ejecutan directamente. Debido a la presión de trabajo y a la ambigüedad de los objetivos, los funcionarios desarrollan rutinas, prioridades y categorías prácticas.\n\nEn administración policial, esto es central porque los agentes deciden cómo priorizar llamadas, intervenir en conflictos, aplicar medidas preventivas, orientar a víctimas y usar su autoridad. Una política de seguridad puede producir impactos distintos según capacitación, supervisión, recursos, cultura profesional y relación con la comunidad.\n\nPara diseñar y ejecutar planes, se deben incluir a los funcionarios de primera línea, estudiar sus cargas de trabajo y establecer criterios de decisión, controles y retroalimentación. Los indicadores deben medir tanto cumplimiento formal como resultados y efectos no deseados.",
+     "aplicacion_policia": "Una política de atención a violencia intrafamiliar puede ordenar respuestas uniformes, pero su resultado dependerá de cómo los patrulleros clasifican la urgencia, entrevistan a las víctimas, protegen a niños y coordinan con comisarías. La administración debe combinar protocolos claros, entrenamiento práctico, supervisión, disponibilidad de transporte y seguimiento de casos, sin eliminar la capacidad de juicio necesaria ante situaciones particulares.",
+     "criticas_limites": "El enfoque puede centrarse demasiado en la discrecionalidad individual y dejar en segundo plano estructuras políticas, jerárquicas y tecnológicas. Además, no toda adaptación de la política es legítima: la discrecionalidad puede producir discriminación, arbitrariedad o incumplimiento de derechos. Se critica que el enfoque tiende a ver al funcionario como actor casi autónomo y que algunos estudios señalan que más reglas pueden generar más discrecionalidad, no menos.",
+     "relacion_otras": "Complementa el isomorfismo institucional al explicar por qué la adopción formal no garantiza implementación real. También se relaciona con gobernanza, rendición de cuentas y control interno. Complementa a Montjoy y O'Toole al ubicar la implementación en la interacción cotidiana, y a Pressman y Wildavsky al mostrar los eslabones de la cadena.",
+     "referencia_apa": "Lipsky, M. (1980). Street-level bureaucracy: Dilemmas of the individual in public services. Russell Sage Foundation.",
+     "enlace": "https://www.russellsage.org/sites/default/files/Lipsky_Preface.pdf",
+     "verificada_en_web": true,
+     "fuente": "ambas",
+     "nota_curaduria": "Fusión por script de 2 ficha(s)."
+    },
+    {
+     "subtema": "Políticas de seguridad y su impacto organizacional",
+     "teoria": "Sustitución estratégica de políticas en la reforma policial",
+     "autores": "Yanilda María González",
+     "anio_obra": "2023",
+     "contexto": "El enfoque responde al problema de las reformas policiales que mejoran capacidades operativas, pero no corrigen violencia, corrupción o falta de control democrático. González estudió procesos de reforma en Colombia y Brasil. Su argumento central es que las policías pueden apoyar cambios que preservan su autonomía y bloquear reformas estructurales que amenazan su poder organizacional.",
+     "conceptos_clave": [
+      {
+       "termino": "Sustitución estratégica",
+       "explicacion": "Reemplazo de reformas de alto impacto institucional por medidas operativas más aceptables para la organización."
+      },
+      {
+       "termino": "Autonomía burocrática",
+       "explicacion": "Capacidad de una institución para controlar decisiones, recursos y prácticas con limitada supervisión externa."
+      },
+      {
+       "termino": "Actor con poder de veto",
+       "explicacion": "Organización capaz de bloquear o modificar reformas que afectan sus intereses."
+      },
+      {
+       "termino": "Reforma operativa",
+       "explicacion": "Cambio en procedimientos, tecnologías o capacidades que puede mejorar desempeño sin alterar estructuras de poder."
+      },
+      {
+       "termino": "Brecha de reforma",
+       "explicacion": "Distancia entre los problemas que motivaron la reforma y los cambios finalmente implementados."
+      }
+     ],
+     "desarrollo": "El enfoque distingue entre reformas que mejoran la capacidad de actuar y reformas que modifican la distribución de autoridad, supervisión y responsabilidad. Las primeras suelen ser más fáciles de aceptar porque fortalecen a la organización; las segundas pueden ser resistidas porque limitan autonomía o crean controles externos.\n\nLa teoría permite estudiar cómo se seleccionan indicadores, proyectos y programas de seguridad. Una institución puede mostrar modernización mediante cámaras, capacitación, patrullaje inteligente o policía comunitaria, mientras deja intactos problemas de rendición de cuentas, violencia o corrupción.\n\nPara evitar la sustitución estratégica, el diseño debe incluir actores externos, metas de resultados, indicadores de derechos, controles independientes, transparencia, participación ciudadana y evaluación de impactos. La ejecución debe verificar si la reforma atiende el problema original y no solo si se completaron actividades.",
+     "aplicacion_policia": "Si una reforma busca reducir abusos policiales, la institución podría proponer únicamente capacitación y nuevas cámaras corporales. El análisis exige preguntar si también existen investigación independiente de quejas, supervisión del uso de la fuerza, publicación de datos, protección a denunciantes y sanciones efectivas. La evaluación debe medir cambios en conductas, confianza, quejas y rendición de cuentas, no solo número de equipos instalados.",
+     "criticas_limites": "El enfoque se basa en evidencia comparada de reformas policiales y no explica por igual todos los contextos institucionales. También puede atribuir demasiada intencionalidad estratégica a organizaciones que actúan bajo restricciones presupuestales, legales o políticas genuinas.",
+     "relacion_otras": "Se complementa con el isomorfismo institucional, porque algunas reformas pueden adoptarse por legitimidad sin producir cambios sustantivos. También se vincula con la burocracia de nivel de calle y con la gestión del cambio organizacional.",
+     "referencia_apa": "González, Y. M. (2023). Reforming to avoid reform: Strategic policy substitution and the reform gap in policing. Perspectives on Politics, 21(1), 59–77. https://doi.org/10.1017/S1537592722000135",
+     "enlace": "https://www.cambridge.org/core/journals/perspectives-on-politics/article/abs/reforming-to-avoid-reform-strategic-policy-substitution-and-the-reform-gap-in-policing/3F4CEBB557CAB700AB2EA8CF0B2B6542",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Políticas de seguridad y su impacto organizacional",
+     "teoria": "Teoría del isomorfismo institucional",
+     "autores": "Paul J. DiMaggio y Walter W. Powell",
+     "anio_obra": "1983",
+     "contexto": "La teoría respondió a la pregunta de por qué organizaciones diferentes terminan adoptando estructuras y prácticas similares. DiMaggio y Powell cuestionaron la explicación de que la competencia y la eficiencia fueran suficientes para explicar la homogeneización organizacional. Su análisis mostró que el Estado, las profesiones, la dependencia de recursos y la incertidumbre también moldean las formas administrativas.",
+     "conceptos_clave": [
+      {
+       "termino": "Campo organizacional",
+       "explicacion": "Conjunto de organizaciones, reguladores, profesionales y actores que comparten un ámbito institucional."
+      },
+      {
+       "termino": "Isomorfismo coercitivo",
+       "explicacion": "Convergencia producida por leyes, órdenes, regulación o dependencia de autoridades."
+      },
+      {
+       "termino": "Isomorfismo mimético",
+       "explicacion": "Imitación de organizaciones consideradas exitosas frente a incertidumbre."
+      },
+      {
+       "termino": "Isomorfismo normativo",
+       "explicacion": "Homogeneización derivada de formación profesional, estándares y comunidades expertas."
+      },
+      {
+       "termino": "Legitimidad",
+       "explicacion": "Aceptación social e institucional que puede ser tan importante como la eficiencia técnica."
+      }
+     ],
+     "desarrollo": "La teoría sostiene que las organizaciones adoptan estructuras no solo porque sean eficientes, sino porque son legítimas, esperadas o impuestas por su entorno institucional. Las políticas de seguridad pueden producir cambios mediante normas obligatorias, modelos de referencia, certificaciones, doctrinas profesionales y presión de pares.\n\nEn una institución policial, una nueva política puede generar manuales, indicadores, oficinas, capacitaciones, sistemas de información y rituales de cumplimiento. El análisis debe diferenciar entre adopción formal y transformación real: una organización puede crear estructuras para mostrar conformidad sin modificar sustancialmente sus prácticas.\n\nEl impacto se examina identificando actores que presionan, recursos de los que depende la organización, modelos que se imitan y profesionales que difunden estándares. Esto permite diagnosticar brechas entre política escrita, implementación y resultados.",
+     "aplicacion_policia": "Si la Policía adopta un modelo de gestión de derechos humanos o de policía comunitaria, el análisis debe revisar si la política fue impulsada por ley, por organismos de control, por cooperación internacional o por imitación de otra fuerza. También debe verificar si produjo cambios en formación, evaluación del desempeño, supervisión, relación con comunidades y decisiones operativas, o si quedó como cumplimiento documental.",
+     "criticas_limites": "El enfoque puede explicar la similitud organizacional mejor que la innovación o la resistencia. También puede subestimar la agencia de funcionarios y comunidades que reinterpretan o transforman las políticas desde la práctica.",
+     "relacion_otras": "Se articula con la burocracia de nivel de calle para explicar cómo las políticas se transforman durante la ejecución. También ayuda a interpretar legitimidad, cambio organizacional y dependencia institucional.",
+     "referencia_apa": "DiMaggio, P. J., & Powell, W. W. (1983). The iron cage revisited: Institutional isomorphism and collective rationality in organizational fields. American Sociological Review, 48(2), 147–160. https://doi.org/10.2307/2095101",
+     "enlace": "https://woodypowell.com/wp-content/uploads/2018/03/DiMaggioPowellThe-Iron-Cage-Revisited1983.pdf",
+     "verificada_en_web": true,
+     "fuente": "codex",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    },
+    {
+     "subtema": "Políticas de seguridad y su impacto organizacional",
+     "teoria": "Perspectiva organizacional de la implementación de políticas",
+     "autores": "Robert S. Montjoy y Laurence J. O'Toole Jr.",
+     "anio_obra": "1979",
+     "contexto": "Los estudios de implementación se centraban en el diseño de la política. Montjoy y O'Toole plantean que los programas son ejecutados por organizaciones, y que su comportamiento depende de sus características internas.",
+     "conceptos_clave": [
+      {
+       "termino": "Implementación como problema organizacional",
+       "explicacion": "La ejecución de una política depende de las características de la organización que la ejecuta."
+      },
+      {
+       "termino": "Características del mandato",
+       "explicacion": "Claridad, exigencia y apoyo del mandato que reciben las organizaciones."
+      },
+      {
+       "termino": "Respuesta organizacional",
+       "explicacion": "Forma en que la agencia adapta procedimientos y prioridades ante un mandato externo."
+      },
+      {
+       "termino": "Interacción mandato-organización",
+       "explicacion": "El resultado depende de cómo interactúan las características del mandato y de la organización."
+      }
+     ],
+     "desarrollo": "Premisa: la implementación de una política es, en esencia, un problema de organización.\n\nComponentes: el artículo analiza el mandato externo y las características de la organización, y propone predecir la respuesta de la agencia a partir de su interacción.\n\nFuncionamiento: la administración que recibe una política debe evaluar su capacidad interna y adaptar procedimientos para cumplir el mandato.",
+     "aplicacion_policia": "Cuando el Ministerio de Defensa o la Policía Nacional expide un nuevo protocolo de seguridad, una unidad debe comprobar si tiene personal, procedimientos y formación para cumplirlo; sin esa evaluación el mandato puede quedar en el papel.",
+     "criticas_limites": "Se critica que el modelo se centra en la organización y deja poco espacio a la política y al contexto social. Su aplicación práctica ha sido escasa, según revisiones posteriores.",
+     "relacion_otras": "Complementa el modelo de Pressman y Wildavsky, al trasladar el problema de la ejecución a la organización.",
+     "referencia_apa": "Montjoy, R. S., y O'Toole, L. J., Jr. (1979). Toward a theory of policy implementation: An organizational perspective. Public Administration Review, 39(5), 465–476. https://doi.org/10.2307/3109921",
+     "enlace": "https://doi.org/10.2307/3109921",
+     "verificada_en_web": true,
+     "fuente": "haiku",
+     "nota_curaduria": "Fusión por script de 1 ficha(s)."
+    }
+   ]
+  }
+ ]
+}

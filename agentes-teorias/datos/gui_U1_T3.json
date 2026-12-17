@@ -1,0 +1,90 @@
+[
+  {
+    "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+    "teoria": "Modelo burocrático de la autoridad racional-legal",
+    "nivel": "alta",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Las funciones institucionales corresponden a las responsabilidades asignadas a las dependencias y al personal según sus competencias.",
+    "nota": "Cargos, competencias, jerarquía y procedimientos documentados según normas; no aparecen la legitimidad racional-legal, la impersonalidad ni la profesionalización."
+  },
+  {
+    "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+    "teoria": "Teoría administrativa clásica",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "funciones del proceso administrativo: planeación, organización, dirección, coordinación y control",
+    "nota": "Enumera las cinco funciones administrativas de Fayol sin desarrollarlas ni atribuirlas; no trae sus principios de organización."
+  },
+  {
+    "subtema": "1. Estructura, jerarquía, funciones y procedimientos en las organizaciones públicas",
+    "teoria": "Modelo de configuraciones organizacionales y mecanismos de coordinación",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Entre los principales mecanismos de coordinación se encuentran las reuniones de planeación, los protocolos institucionales, los sistemas de información y los registros de seguimiento.",
+    "nota": "Trata la estructura como división de funciones y mecanismos de coordinación, pero no desarrolla las partes de la organización ni las configuraciones."
+  },
+  {
+    "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+    "teoria": "Enfoque de relaciones humanas (estudios de Hawthorne)",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "El liderazgo contribuye a mantener la motivación, la confianza y la colaboración.",
+    "nota": "Recoge confianza, motivación y liderazgo en el equipo; no menciona grupos informales, normas del grupo ni el efecto Hawthorne."
+  },
+  {
+    "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+    "teoria": "Modelo de desarrollo de grupos pequeños",
+    "nivel": "baja",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Finalmente, la capacitación y la evaluación periódica permiten mejorar el desempeño colectivo.",
+    "nota": "Sugiere que el desempeño de los equipos mejora con el tiempo, pero no describe las etapas de formación, conflicto, normalización y desempeño."
+  },
+  {
+    "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+    "teoria": "Teoría de la organización cooperativa y funciones del ejecutivo",
+    "nivel": "alta",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "La comunicación también requiere escuchar las observaciones del personal y confirmar que las orientaciones hayan sido comprendidas.",
+    "nota": "Explica la cooperación como resultado de comunicación comprensible y objetivos compartidos; no trata la aceptación de la autoridad ni el equilibrio de incentivos."
+  },
+  {
+    "subtema": "2. Personas, equipos de trabajo, comunicación y coordinación",
+    "teoria": "Modelo matemático de la comunicación (emisor, canal, ruido, receptor)",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "debido a la saturación de los canales de radio, lo que retrasa el intercambio de información entre los equipos",
+    "nota": "Trata canales, interferencias, mensajes contradictorios y verificación de la comprensión, pero sin el modelo emisor-canal-ruido-receptor ni los niveles de Weaver."
+  },
+  {
+    "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+    "teoria": "Teoría general de sistemas y sistemas abiertos",
+    "nivel": "alta",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Estos componentes funcionan de manera interdependiente.",
+    "nota": "Presenta la organización como sistema abierto con componentes interdependientes, entorno y retroalimentación; usa 'enfoque sistémico' pero no nombra la teoría ni a Bertalanffy."
+  },
+  {
+    "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+    "teoria": "Modelo de sistemas abiertos aplicado a las organizaciones",
+    "nivel": "alta",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Las entradas incluyen información, personal y recursos; los procesos corresponden a las actividades administrativas y operativas; las salidas representan los servicios y resultados obtenidos.",
+    "nota": "Aplica el ciclo entrada-proceso-salida con retroalimentación y entorno a la institución; no aparecen subsistemas, roles ni negentropía."
+  },
+  {
+    "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+    "teoria": "Teoría de diferenciación e integración organizacional",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "La coordinación institucional permite integrar las actividades de diferentes unidades y dependencias de la Policía Nacional para alcanzar objetivos compartidos.",
+    "nota": "Trata solo la integración entre unidades; no desarrolla la diferenciación de subambientes ni la tensión entre ambas."
+  },
+  {
+    "subtema": "3. Enfoque sistémico y adaptación de la gestión al contexto territorial",
+    "teoria": "Teoría contingencial de sistemas mecanicistas y orgánicos",
+    "nivel": "media",
+    "nombra_autor_o_teoria": false,
+    "evidencia": "Adaptar la gestión implica ajustar la asignación de recursos, la organización de equipos y los procedimientos según el contexto urbano, rural o mixto.",
+    "nota": "Plantea que el diseño se ajusta al contexto y pide flexibilidad, pero no contrasta estructuras mecanicistas y orgánicas ni su relación con la incertidumbre."
+  }
+]
