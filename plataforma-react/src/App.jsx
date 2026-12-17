@@ -10,6 +10,7 @@ import Bibliografia from './components/Bibliografia.jsx'
 import MatrizAula from './components/MatrizAula.jsx'
 import PresentacionesMoodle from './components/PresentacionesMoodle.jsx'
 import SustentoEpistemologico from './components/SustentoEpistemologico.jsx'
+import PaginaVideos from './components/PaginaVideos.jsx'
 import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
@@ -54,6 +55,7 @@ export default function App() {
   const [vista, setVista] = useState('dashboard') // dashboard | nuevo | workspace | editor | curso-piloto (y las del menú)
   const [actualId, setActualId] = useState(null)
   const [supSel, setSupSel] = useState(null) // seguimiento: curso ajeno abierto { propietario, id }
+  const [videosSel, setVideosSel] = useState(null) // página «Generación de videos»: { id, propietario, soloLectura, volver: { vista, ... } }
   const [tab, setTab] = useState('syllabus')
   const [recId, setRecId] = useState(null)
   const [unidadSel, setUnidadSel] = useState(null)
@@ -88,6 +90,12 @@ export default function App() {
       setActualId(proy.id); setTab(['syllabus', 'docs', 'unidades', 'recursos', 'matrices'].includes(p[2]) ? p[2] : 'syllabus'); setUnidadSel(p[3] ? (Number(p[3]) || null) : null); setVista('workspace')
     } else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) {
       if (p[1] && p[2]) { setSupSel({ propietario: p[1], id: p[2] }); setTab(['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) ? p[3] : 'syllabus'); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista('seguimiento')
+    } else if (p[0] === 'videos' && p[1] && perm('proyectos.ver_propios')) {
+      const qs = new URLSearchParams(location.hash.split('?')[1] || '')
+      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: qs.get('p') ? 'seguimiento-curso' : 'workspace' })
+      if (qs.get('p')) setSupSel({ propietario: qs.get('p'), id: p[1] })
+      else if (proy) setActualId(proy.id)
+      setVista('videos')
     } else if (p[0] === 'editor' && proy && proy.recursos.some((r) => r.id === p[2])) {
       setActualId(proy.id); setRecId(p[2]); setVista('editor')
     } else if (['dashboard', 'nuevo'].includes(p[0]) && perm('proyectos.ver_propios')) setVista(p[0])
@@ -121,8 +129,20 @@ export default function App() {
     else if (vista === 'editor' && actualId && recId) h = '#/editor/' + actualId + '/' + recId
     else if (vista === 'seguimiento-curso' && supSel) h = '#/seguimiento/' + supSel.propietario + '/' + supSel.id + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
     else if (vista === 'seguimiento-curso') h = '#/seguimiento'
+    else if (vista === 'videos' && videosSel) h = '#/videos/' + videosSel.id + (videosSel.propietario || videosSel.soloLectura ? '?' + [videosSel.propietario ? 'p=' + encodeURIComponent(videosSel.propietario) : '', videosSel.soloLectura ? 'l=1' : ''].filter(Boolean).join('&') : '')
     if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(null, '', h)
-  }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel])
+  }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel])
+
+  // El botón «Generación de videos» del curso abre su página (ver VideosCurso.jsx); al volver se regresa al curso desde el que se abrió.
+  useEffect(() => {
+    const f = (e) => {
+      const d = e.detail || {}
+      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: d.propietario ? 'seguimiento-curso' : 'workspace' })
+      setVista('videos'); window.scrollTo(0, 0)
+    }
+    window.addEventListener('praxia:videos', f)
+    return () => window.removeEventListener('praxia:videos', f)
+  }, [])
 
   useEffect(() => { api('GET', '/auth/yo').then(setYo).catch(() => setYo(null)) }, [])
   // «Rediseñar con Claude» (desde Regenerar) pide abrir el taller con un borrador recién creado.
@@ -342,6 +362,7 @@ export default function App() {
       {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}
+      {vista === 'videos' && videosSel && puedeVer && <PaginaVideos key={videosSel.id + (videosSel.propietario || '')} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={() => ir(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace')} />}
       {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}

@@ -23,17 +23,36 @@ for (const f of fs.readdirSync(path.join(aqui, '..', 'sql')).filter((x) => /^\d{
 // Servicio de videos simulado: cada consulta avanza el estado del lote.
 const lotes = new Map()
 const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revision', 'procesando', 'subido']
+const FASE = ['', 'guion', 'dibujos', '', '', 'render', 'drive']
 const videos = http.createServer((req, res) => {
   const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
-  req.resume(); req.on('end', () => {
-    if (req.url === '/plantillas/revisar') return json(200, { archivo: 'Guion T1.docx', codigo: 'U1-T1-R3 · G-05-C', videos: [{ codigo: 'U1-T1-R3 · G-05-C' }, { codigo: 'U1-T1-R6 · G-07-A' }, { codigo: 'U1-T2-R2' }] })
-    if (req.url === '/lotes/archivos') { const id = 'lote-' + crypto.randomUUID().slice(0, 8); lotes.set(id, 0); return json(202, { id, plantillas: [{ trabajo: 'trab-' + id, estado: 'en_cola' }] }) }
+  const partes = []
+  req.on('data', (c) => partes.push(c))
+  req.on('end', () => {
+    const cuerpo = Buffer.concat(partes).toString('latin1')
+    if (req.url === '/salud') return json(200, { ok: true, voces: [{ id: 'v1', nombre: 'Marina', genero: 'F' }, { id: 'v2', nombre: 'Cedro', genero: 'M' }] })
+    if (req.url.startsWith('/drive/carpeta')) return json(200, { ok: true, carpeta: { id: 'x', nombre: 'Curso demo · Audiovisuales', unidad: null }, cuenta: 'c@x' })
+    if (req.url === '/plantillas/revisar') {
+      const v = (titulo, formato, codigo, min) => ({ archivo: 'Guion T1.docx', titulo, formato, nivel: 'especializacion', escenas: 12, palabras: 940, preguntas: 0, minutos_estimados: min, objetivo: [5, 6], dentro: min >= 5 && min <= 6, palabras_objetivo: [750, 900], codigo })
+      const base = v('Consecuencias sociales de la violencia', 'academico', 'U1-T1-R3 · G-05-C', 5.6)
+      return json(200, { ...base, videos: [base, v('Problema aplicado sobre factores estructurales', 'podcast', 'U1-T1-R6 · G-07-A', 7.2), v('Conceptos clave en 3 minutos', 'microlearning', 'U1-T2-R2', 2)] })
+    }
+    if (req.url === '/lotes/archivos') {
+      const id = 'lote-' + crypto.randomUUID().slice(0, 8); lotes.set(id, 0)
+      const manual = cuerpo.includes('manual')
+      return json(202, { id, plantillas: [{ trabajo: 'trab-' + id, estado: 'en_cola', titulo: manual ? 'Guion suelto de prueba' : undefined, origen: manual ? 'mi-guion.docx' : undefined }] })
+    }
+    if (req.url.startsWith('/revision/')) { const id = [...lotes.keys()].find((k) => lotes.get(k) >= 3 && lotes.get(k) <= 4); if (id) lotes.set(id, 5); return json(200, { ok: true }) }
     const m = /^\/lotes\/(lote-[\w-]+)(\/cancelar)?$/.exec(req.url)
     if (m && lotes.has(m[1])) {
       if (m[2]) { lotes.set(m[1], -1); return json(200, { ok: true }) }
-      const i = lotes.get(m[1]); if (i >= 0) lotes.set(m[1], Math.min(i + 1, PASOS.length - 1))
+      const i = lotes.get(m[1]); if (i >= 0 && i !== 3) lotes.set(m[1], Math.min(i + 1, PASOS.length - 1)); else if (i === 3) lotes.set(m[1], 4)
       const estado = i < 0 ? 'cancelado' : PASOS[i]
-      return json(200, { id: m[1], plantillas: [{ trabajo: 'trab-' + m[1], estado, progreso: estado === 'procesando' ? 35 + i * 10 : estado === 'subido' ? 100 : 0, mensaje: estado === 'procesando' ? 'Renderizando escenas' : '',
+      const ahora = new Date()
+      return json(200, { id: m[1], ahora: ahora.toISOString(), plantillas: [{ trabajo: 'trab-' + m[1], estado, progreso: estado === 'procesando' ? 35 + i * 10 : estado === 'subido' ? 100 : 0, paso: FASE[i] || 'render',
+        mensaje: estado === 'procesando' ? 'Renderizando escenas' : '', titulo: 'Consecuencias sociales de la violencia', nivel: 'especializacion', formato_video: 'academico', aprobado: false,
+        inicio: new Date(ahora - 95000).toISOString(), corre_desde: new Date(ahora - 95000).toISOString(), tiempo_s: estado === 'subido' ? 214 : undefined,
+        eventos: [{ t: 4, m: 'Claude escribe los textos' }, { t: 40, m: 'Voz lista' }], avisos: estado === 'subido' ? ['La escena 5 quedó sin foto de apoyo (sin crédito de imágenes).'] : [],
         revision: estado === 'en_revision' ? { token: 'tok' } : undefined,
         archivos_drive: estado === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/', video_url: 'https://example.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1' }] : [] }] })
     }

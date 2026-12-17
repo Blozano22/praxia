@@ -235,6 +235,11 @@ export const Q = Object.freeze({
            error = $9, revision_token = $10, archivos = coalesce($11::jsonb, archivos), consultado_en = now(), actualizado_en = now()
      WHERE id = $1 AND proyecto_id = $2`,
   videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
+  // Los últimos pedidos del curso (del más nuevo al más viejo): los de sus videos y los de guiones sueltos (recurso_id «manual-…»).
+  videosHistorial: `
+    SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
+           error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
+      FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY pedido_en DESC LIMIT 60`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   // Matriz del aula: complementa a bibInformeProyectos (fecha y nº de unidades del syllabus) para armar la lista de syllabus elegibles.
   matrizProyectosExtra: `SELECT propietario_id, id, actualizado,
