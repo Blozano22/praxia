@@ -484,6 +484,56 @@ test('etapa 2: un recurso «por revisar» se aprueba y n8n recibe la orden de pu
   f = await lista(); assert.equal(f.estado, 'POR_REVISAR'); assert.equal(f.publicando, false)
 })
 
+test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es entregable la separa (y vuelve a publicar si ya estaba publicado); si no, solo avisa', async () => {
+  const { reiniciarEntregables } = await import('../src/pipeline/entregables.js')
+  // Hoja simulada con la forma de ACTIVIDADES_AUTOAPRENDIZAJE (título arriba, encabezados en la segunda fila). ACT-G-05 no está en la lista de respaldo.
+  let csv = '"CATÁLOGO DE ACTIVIDADES",,,,\nID de la actividad,Ámbito,Nivel,Nombre de la actividad,Actividad / Entregable\n' +
+    ['ACT-G-01,General,"TEC / PRO",Emparejamiento,Actividad', 'ACT-G-03,General,TEC,Arrastre,Actividad', 'ACT-G-05,General,TEC,Mapa,Entregable', 'ACT-G-06,General,TEC,Quiz,Actividad', 'ACT-G-08,General,TEC,Tarea,Entregable'].join('\n')
+  const hoja = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' }); res.end(csv) })
+  await new Promise((r) => hoja.listen(0, '127.0.0.1', r))
+  process.env.MATRIZ_ENTREGABLES_URL = 'http://127.0.0.1:' + hoja.address().port + '/hoja.csv'
+  reiniciarEntregables()
+  try {
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
+    const ana = { cookie: (login.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1' }
+    const dividir = () => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/div1/dividir', { method: 'POST', headers: ana })
+    const lista = async () => (await (await fetch(base + '/api/proyectos/curso-a/pipeline', { headers: ana })).json()).recursos.find((x) => x.id === 'div1')
+    assert.equal((await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'd1', unidad: 1, id: 'div1', codigo: 'U1-T2-R1', estado: 'POR_REVISAR', plantilla: 'g-11-doc-v01', contenido: { titulo: 'Recurso', bloques: [] } }, 300))).estado, 200)
+    assert.equal((await dividir()).status, 409) // sin actividad no hay nada que dividir
+    await pool.query("UPDATE pipeline_recursos SET actividad = $2::jsonb WHERE propietario_id = $1 AND id = 'div1'", [ids.ana, JSON.stringify({ plantilla: 'act-g-05-tec-c-v1', contenido: { titulo: 'Mapa', bloques: [] } })])
+    // por revisar y entregable según la hoja: queda aparte, sin publicar nada
+    ordenesPublicar.length = 0
+    let r = await dividir(); let d = await r.json()
+    assert.equal(r.status, 200); assert.equal(d.dividido, true); assert.equal(d.publicado, false); assert.equal(d.categoria, 'ACT-G-05')
+    assert.equal(ordenesPublicar.length, 0)
+    assert.equal((await lista()).entregable, true)
+    // la hoja cambia: ya no es entregable → solo avisa y no cambia nada
+    csv = csv.replace('Mapa,Entregable', 'Mapa,Actividad')
+    r = await dividir(); d = await r.json()
+    assert.equal(r.status, 200); assert.equal(d.dividido, false); assert.match(d.mensaje, /ACT-G-05 no está marcada como entregable/)
+    assert.equal((await lista()).entregable, false); assert.equal(ordenesPublicar.length, 0)
+    // entregable otra vez y el recurso ya publicado: se vuelve a publicar dividido (el recurso sin la actividad y la actividad aparte)
+    csv = csv.replace('Mapa,Actividad', 'Mapa,Entregable')
+    await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', enlace_recurso = 'https://drive.google.com/file/d/div1/view', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
+    r = await dividir(); d = await r.json()
+    assert.equal(r.status, 202); assert.equal(d.publicado, true); assert.equal(d.entregable, true)
+    assert.equal(ordenesPublicar.length, 2)
+    assert.equal('actividad' in ordenesPublicar[0], false); assert.equal(ordenesPublicar[0].reemplazar, true)
+    assert.equal(ordenesPublicar[1].parte, 'entregable'); assert.equal(ordenesPublicar[1].plantilla, 'act-g-05-tec-c-v1')
+    // ya publicado aparte: no se repite la publicación
+    await pool.query("UPDATE pipeline_recursos SET enlace_entregable = 'https://drive.google.com/file/d/div1e/view', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
+    ordenesPublicar.length = 0
+    d = await (await dividir()).json()
+    assert.equal(d.yaEstaba, true); assert.equal(ordenesPublicar.length, 0)
+    // la hoja no responde: se usa la última lista leída y se avisa
+    process.env.MATRIZ_ENTREGABLES_URL = 'http://127.0.0.1:1/no-responde.csv'
+    d = await (await dividir()).json()
+    assert.equal(d.dividido, true); assert.match(d.mensaje, /No se pudo leer la matriz/)
+  } finally {
+    hoja.close(); delete process.env.MATRIZ_ENTREGABLES_URL; reiniciarEntregables()
+  }
+})
+
 test('la pantalla recibe qué recursos planificó la corrida (para mostrarlos «en cola» desde el principio)', async () => {
   const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
   const h = { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1' }

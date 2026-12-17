@@ -10,7 +10,7 @@ import { conTransaccion, conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
-import { esEntregable } from './entregables.js'
+import { cargarEntregables, esEntregable } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
@@ -360,6 +360,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
   // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
   const act = marcado.actividad
+  if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
   const entregable = !!(act && act.contenido && esEntregable(act.plantilla))
   const cuerpoRecurso = cuerpoServicioH5p(marcado)
   if (entregable) delete cuerpoRecurso.actividad

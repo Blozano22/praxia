@@ -14,7 +14,7 @@ import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
-import { esEntregable, nombreArchivo } from './pipeline/entregables.js'
+import { cargarEntregables, categoriaActividad, esEntregable, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
@@ -149,6 +149,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     try { cola = (await sinUsuario(Q.colaListar, p)).rows.map((x) => x.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
     const enCola = new Set(cola)
     const colaRep = colasRepublicar.get(req.pipe.propietarioId + ':' + req.paramsOk.id)
+    await cargarEntregables()
     let recursos = (await correcciones.conCorrecciones(req.pipe.propietarioId, req.paramsOk.id, r.rows)).map((x) => (x.codigo && enCola.has(x.codigo) ? { ...x, enColaRegenerar: true } : x))
       .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && esEntregable(x.actividadPlantilla)), ...(colaRep && colaRep.has(x.id) ? { enColaPublicar: true } : {}) }))
     // Tokens y costos solo los ve un administrador.
@@ -238,6 +239,38 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
     } catch (err) { next(err) }
   })
 
+// «Dividir actividad»: revisa en la matriz (leída en ese momento) si la actividad del recurso es entregable. Si no lo es, solo avisa y no cambia nada.
+// Si lo es y el recurso ya está publicado, lo vuelve a publicar dividido: el recurso con la bibliografía y la actividad aparte en HTML.
+// Si aún no está publicado, no lo aprueba: queda dividido para la descarga y para cuando se apruebe.
+rutas.post('/proyectos/:id/pipeline/recursos/:recurso/dividir', exigirSesion, pipelineCurso('proyectos.crear'), limiteEditarRecurso,
+  validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
+    try {
+      const clave = [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso]
+      const f = (await sinUsuario(Q.pipeLeerContenido, clave)).rows[0]
+      if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
+      const act = f.actividad
+      if (!act || !act.contenido || !act.plantilla) return res.status(409).json({ error: 'Este recurso no tiene una actividad generada para dividir.' })
+      const categoria = categoriaActividad(act.plantilla)
+      const matriz = await cargarEntregables({ forzar: true })
+      const nota = matriz.origen === 'hoja' ? '' : ' (No se pudo leer la matriz en este momento: se usó la última lista conocida.)'
+      if (!categoria || !esEntregable(act.plantilla, matriz.conjunto)) {
+        return res.json({ dividido: false, categoria, mensaje: 'La actividad ' + (categoria || act.plantilla) + ' no está marcada como entregable en la matriz. No se dividió.' + nota })
+      }
+      const publicado = f.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(f.enlaceRecurso || '')
+      if (!publicado) {
+        return res.json({ dividido: true, publicado: false, categoria, mensaje: 'La actividad ' + categoria + ' es entregable: queda aparte. Al aprobar y publicar, el recurso sale con la bibliografía y la actividad en un HTML aparte. Ya puedes descargar el entregable (.html).' + nota })
+      }
+      let enlaceEnt = null
+      try { enlaceEnt = (await sinUsuario(Q.pipeEntregableEnlace, clave)).rows[0]?.enlace || null } catch { /* sin la columna (migración 037 pendiente) */ }
+      if (enlaceEnt) return res.json({ dividido: true, publicado: true, yaEstaba: true, categoria, mensaje: 'La actividad ' + categoria + ' ya estaba publicada aparte. Si cambiaste algo, usa «Aprobar y volver a publicar».' + nota })
+      if (await correcciones.bloqueaAprobar(...clave)) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE, correccionPendiente: true })
+      const r = await lanzarPublicar({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, recursoId: req.paramsOk.recurso })
+      if (r.codigo !== 202) return res.status(r.codigo).json(r.cuerpo)
+      auditar(req.usuario.id, 'recurso.dividir_actividad', 'proyecto', req.paramsOk.id, req)
+      res.status(202).json({ ...r.cuerpo, dividido: true, publicado: true, categoria, mensaje: 'La actividad ' + categoria + ' es entregable: se está volviendo a publicar dividido (el recurso con la bibliografía y la actividad en un HTML aparte).' + nota })
+    } catch (err) { next(err) }
+  })
+
 // «Volver a publicar lo aprobado»: vuelve a pedir la publicación de cada recurso ya publicado (GENERADO con archivo en Drive), uno tras otro;
 // cada uno reemplaza su archivo y, si su actividad es entregable, sale también el H5P aparte. Lo que no está aprobado no se toca.
 const PAUSA_REPUBLICAR_MS = 4000 // entre una orden y la siguiente (el doble si lleva entregable, que son dos órdenes)
@@ -257,6 +290,7 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
         if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) omitidos.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE })
         else enviar.push(f)
       }
+      await cargarEntregables()
       const entregables = enviar.filter((x) => x.tieneActividad && esEntregable(x.actividadPlantilla)).length
       if (enviar.length) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
       // Se responde ya y las órdenes salen en segundo plano, de una en una y con pausa: decenas de publicaciones a la vez en n8n
@@ -291,6 +325,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       if (!f || !f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado.' })
       if (!f.plantilla) return res.status(409).json({ error: 'Este recurso no tiene plantilla registrada.' })
       // ?parte=entregable: solo la actividad, como H5P aparte. Si la actividad es entregable, el recurso se descarga sin ella (recurso + bibliografía).
+      if (f.actividad && f.actividad.contenido) await cargarEntregables()
       const entregable = !!(f.actividad && f.actividad.contenido && esEntregable(f.actividad.plantilla))
       const soloEntregable = req.query.parte === 'entregable'
       if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })

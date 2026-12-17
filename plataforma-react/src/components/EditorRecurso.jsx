@@ -969,6 +969,18 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     if (!dec) return false
     return dec === 'otro' ? true : guardar()
   }
+  // «Dividir actividad»: el servidor revisa en la matriz si la actividad es entregable; si lo es, la separa (y, si el recurso ya está publicado,
+  // lo vuelve a publicar dividido, con la actividad en un HTML aparte). Si no lo es, solo avisa.
+  const dividirActividad = async () => {
+    if (!(await antesDeLanzar('dividir la actividad'))) return
+    setOcupado('dividir'); setMsg(null)
+    try {
+      const r = await api('POST', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/dividir')
+      setMsg({ tipo: r && r.dividido ? 'ok' : 'warn', texto: (r && r.mensaje) || 'Listo.' })
+      if (r && r.dividido && onActualizar) onActualizar()
+    } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo dividir la actividad.' }) }
+    finally { setOcupado('') }
+  }
   const generarFalta = async () => {
     if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
     if (!(await antesDeLanzar('generar lo que falta'))) return
@@ -1155,6 +1167,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(plantillaVista), '_blank', 'noopener')
                 }, titulo: 'Abre en otra pestaña la variante con la que se generó ' + (parte === 'actividad' ? 'esta actividad' : parte === 'bibliografia' ? 'esta bibliografía' : 'este recurso') },
                 { k: 'h5p', texto: ocupado === 'h5p' ? (esPres ? 'Armando el HTML…' : 'Armando el H5P…') : esPres ? 'Descargar .html' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar(), deshab: !!ocupado },
+                puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && { k: 'div', texto: ocupado === 'dividir' ? 'Revisando la matriz…' : 'Dividir actividad', icono: 'M4 6h16M4 12h7M13 12h7M4 18h16', onClick: dividirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Revisa en la matriz si la actividad es entregable; si lo es, la separa en un HTML aparte (y vuelve a publicar si el recurso ya estaba publicado). Si no lo es, solo avisa.' },
                 actual.entregable && { k: 'ent', texto: 'Descargar entregable (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable'), deshab: !!ocupado, titulo: 'Descarga solo la actividad como un .html aparte' }
               ].filter(Boolean)} />
             </div>
