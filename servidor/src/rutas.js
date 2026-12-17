@@ -240,8 +240,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
   })
 
 // «Dividir actividad»: revisa en la matriz (leída en ese momento) si la actividad del recurso es entregable. Si no lo es, solo avisa y no cambia nada.
-// Si lo es y el recurso ya está publicado, lo vuelve a publicar dividido: el recurso con la bibliografía y la actividad aparte en HTML.
-// Si aún no está publicado, no lo aprueba: queda dividido para la descarga y para cuando se apruebe.
+// Si lo es, queda separada (lista, descarga y la próxima publicación salen con la actividad en un HTML aparte). Nunca publica: eso lo hace «Aprobar y publicar».
 rutas.post('/proyectos/:id/pipeline/recursos/:recurso/dividir', exigirSesion, pipelineCurso('proyectos.crear'), limiteEditarRecurso,
   validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
     try {
@@ -257,17 +256,9 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/dividir', exigirSesion, pi
         return res.json({ dividido: false, categoria, mensaje: 'La actividad ' + (categoria || act.plantilla) + ' no está marcada como entregable en la matriz. No se dividió.' + nota })
       }
       const publicado = f.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(f.enlaceRecurso || '')
-      if (!publicado) {
-        return res.json({ dividido: true, publicado: false, categoria, mensaje: 'La actividad ' + categoria + ' es entregable: queda aparte. Al aprobar y publicar, el recurso sale con la bibliografía y la actividad en un HTML aparte. Ya puedes descargar el entregable (.html).' + nota })
-      }
-      let enlaceEnt = null
-      try { enlaceEnt = (await sinUsuario(Q.pipeEntregableEnlace, clave)).rows[0]?.enlace || null } catch { /* sin la columna (migración 037 pendiente) */ }
-      if (enlaceEnt) return res.json({ dividido: true, publicado: true, yaEstaba: true, categoria, mensaje: 'La actividad ' + categoria + ' ya estaba publicada aparte. Si cambiaste algo, usa «Aprobar y volver a publicar».' + nota })
-      if (await correcciones.bloqueaAprobar(...clave)) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE, correccionPendiente: true })
-      const r = await lanzarPublicar({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, recursoId: req.paramsOk.recurso })
-      if (r.codigo !== 202) return res.status(r.codigo).json(r.cuerpo)
       auditar(req.usuario.id, 'recurso.dividir_actividad', 'proyecto', req.paramsOk.id, req)
-      res.status(202).json({ ...r.cuerpo, dividido: true, publicado: true, categoria, mensaje: 'La actividad ' + categoria + ' es entregable: se está volviendo a publicar dividido (el recurso con la bibliografía y la actividad en un HTML aparte).' + nota })
+      res.json({ dividido: true, publicado, categoria, mensaje: 'La actividad ' + categoria + ' es entregable: quedó separada en un HTML aparte. ' +
+        (publicado ? 'El archivo ya publicado no cambia hasta que uses «Aprobar y volver a publicar».' : 'Al aprobar y publicar, el recurso sale con la bibliografía y la actividad aparte.') + nota })
     } catch (err) { next(err) }
   })
 

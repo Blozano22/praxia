@@ -484,7 +484,7 @@ test('etapa 2: un recurso «por revisar» se aprueba y n8n recibe la orden de pu
   f = await lista(); assert.equal(f.estado, 'POR_REVISAR'); assert.equal(f.publicando, false)
 })
 
-test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es entregable la separa (y vuelve a publicar si ya estaba publicado); si no, solo avisa', async () => {
+test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es entregable la separa sin publicar nada; si no, solo avisa', async () => {
   const { reiniciarEntregables } = await import('../src/pipeline/entregables.js')
   // Hoja simulada con la forma de ACTIVIDADES_AUTOAPRENDIZAJE (título arriba, encabezados en la segunda fila). ACT-G-05 no está en la lista de respaldo.
   let csv = '"CATÁLOGO DE ACTIVIDADES",,,,\nID de la actividad,Ámbito,Nivel,Nombre de la actividad,Actividad / Entregable\n' +
@@ -512,19 +512,12 @@ test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es en
     r = await dividir(); d = await r.json()
     assert.equal(r.status, 200); assert.equal(d.dividido, false); assert.match(d.mensaje, /ACT-G-05 no está marcada como entregable/)
     assert.equal((await lista()).entregable, false); assert.equal(ordenesPublicar.length, 0)
-    // entregable otra vez y el recurso ya publicado: se vuelve a publicar dividido (el recurso sin la actividad y la actividad aparte)
+    // entregable otra vez y el recurso ya publicado: solo lo separa, NUNCA publica (eso es «Aprobar y volver a publicar»)
     csv = csv.replace('Mapa,Actividad', 'Mapa,Entregable')
     await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', enlace_recurso = 'https://drive.google.com/file/d/div1/view', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
     r = await dividir(); d = await r.json()
-    assert.equal(r.status, 202); assert.equal(d.publicado, true); assert.equal(d.entregable, true)
-    assert.equal(ordenesPublicar.length, 2)
-    assert.equal('actividad' in ordenesPublicar[0], false); assert.equal(ordenesPublicar[0].reemplazar, true)
-    assert.equal(ordenesPublicar[1].parte, 'entregable'); assert.equal(ordenesPublicar[1].plantilla, 'act-g-05-tec-c-v1')
-    // ya publicado aparte: no se repite la publicación
-    await pool.query("UPDATE pipeline_recursos SET enlace_entregable = 'https://drive.google.com/file/d/div1e/view', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
-    ordenesPublicar.length = 0
-    d = await (await dividir()).json()
-    assert.equal(d.yaEstaba, true); assert.equal(ordenesPublicar.length, 0)
+    assert.equal(r.status, 200); assert.equal(d.dividido, true); assert.equal(d.publicado, true); assert.match(d.mensaje, /Aprobar y volver a publicar/)
+    assert.equal(ordenesPublicar.length, 0); const fp = await lista(); assert.equal(fp.entregable, true); assert.equal(fp.publicando, false)
     // la hoja no responde: se usa la última lista leída y se avisa
     process.env.MATRIZ_ENTREGABLES_URL = 'http://127.0.0.1:1/no-responde.csv'
     d = await (await dividir()).json()
