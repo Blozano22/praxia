@@ -48,13 +48,7 @@ before(async () => {
       const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
       if (req.headers['x-api-key'] !== CLAVE_VIDEOS) return json(401, { detail: 'Falta la cabecera X-API-Key o no es válida' })
       if (req.url === '/salud') return json(200, { ok: true, voces: [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }] })
-      if (req.url.startsWith('/drive/carpeta')) return json(200, { ok: true, carpeta: { id: 'x', nombre: 'Carpeta de prueba', unidad: null }, cuenta: 'c@x' })
       if (req.url.startsWith('/revision/')) { estadoLote = 'procesando'; return json(200, { ok: true }) }
-      if (req.url === '/lotes/archivos' && /manual/.test(campos.referencia || '')) {
-        return json(202, { id: 'lote-man', ahora: new Date().toISOString(), plantillas: [
-          { url: 'Archivo: suelto.docx', trabajo: 'trab-man', estado: 'en_cola', titulo: 'Guion suelto', origen: 'suelto.docx', inicio: new Date().toISOString(), eventos: [{ t: 3, m: 'Leyendo el guion' }], avisos: [] },
-          { url: 'Archivo: roto.docx', trabajo: null, estado: 'rechazada', error: 'No pude leer el guion: sin momentos' }] })
-      }
       if (req.url === '/plantillas/revisar') {
         return json(200, { archivo: 'Guion T1.docx', codigo: 'U1-T1-R3 · G-05-C', videos: [
           { archivo: 'Guion T1.docx', titulo: 'Académico', formato: 'academico', codigo: 'U1-T1-R3 · G-05-C' },
@@ -172,7 +166,7 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
 })
 
-test('página de videos: carpeta, voces, historial con detalle; guiones sueltos; opciones de generación; aprobar', async () => {
+test('página de videos: carpeta del curso, voces, historial; sin guiones sueltos ni costo; opciones de generación; aprobar', async () => {
   const admi = await entrar('admi@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
   const docx = Buffer.concat([Buffer.from('PK'), Buffer.from([3, 4]), Buffer.from('contenido de prueba')]).toString('base64')
@@ -184,37 +178,11 @@ test('página de videos: carpeta, voces, historial con detalle; guiones sueltos;
   assert.deepEqual(l.voces, [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }])
   assert.ok(Array.isArray(l.pedidos) && l.pedidos.length >= 1)
 
-  // Guion suelto: se lee con el servicio (archivo .docx o enlace); lo que no es .docx se rechaza antes de molestarlo
-  let r = await admi('POST', '/videos/proyectos/c1/guiones/revisar', { nombre: 'suelto.docx', base64: docx })
-  assert.equal(r.status, 200)
-  assert.equal((await r.json()).archivo, 'Guion T1.docx')
-  const revisado = pedidos.filter((p) => p.ruta === 'POST /plantillas/revisar').pop()
-  assert.equal(revisado.campos.archivo.name, 'suelto.docx')
-  r = await admi('POST', '/videos/proyectos/c1/guiones/revisar', { nombre: 'x.docx', base64: Buffer.from('no es un zip').toString('base64') })
-  assert.equal(r.status, 422)
-  assert.equal((await admi('POST', '/videos/proyectos/c1/guiones/revisar', { nombre: 'x.docx' })).status, 400, 'ni archivo ni enlace')
-  assert.equal((await admi('POST', '/videos/proyectos/c1/carpeta/revisar', { url: 'https://drive.google.com/drive/folders/otra123456' })).status, 200)
-
-  // Pedido de guiones sueltos con las opciones de la página
-  r = await admi('POST', '/videos/proyectos/c1/pedido', { guiones: [{ nombre: 'suelto.docx', base64: docx }, { nombre: 'roto.docx', base64: docx }], formato_video: 'webm', voz: 'v1', revision: false, excluir: { 'Guion T1.docx': [0] } })
-  assert.equal(r.status, 202)
-  const lote = pedidos.filter((p) => p.ruta === 'POST /lotes/archivos').pop()
-  assert.equal(lote.campos.carpeta, CARPETA, 'sin carpeta propia usa la del curso')
-  assert.equal(lote.campos.formato_video, 'webm'); assert.equal(lote.campos.voz, 'v1'); assert.equal(lote.campos.revision, 'false')
-  assert.deepEqual(JSON.parse(lote.campos.excluir), { 'Guion T1.docx': [0] })
-  assert.deepEqual(JSON.parse(lote.campos.referencia), { praxia: 'c1', manual: true })
-  assert.match(lote.campos.clave_idempotencia, /^praxia-manual-/)
-  const filas = (await dueno.query("SELECT recurso_id, estado, error, trabajo_id FROM videos_trabajos WHERE recurso_id LIKE 'manual-%' ORDER BY estado")).rows
-  assert.equal(filas.length, 2)
-  assert.ok(filas.some((f) => f.estado === 'en_cola' && f.trabajo_id === 'trab-man'))
-  assert.ok(filas.some((f) => f.estado === 'rechazada' && /sin momentos/.test(f.error)))
-  l = await (await admi('GET', '/videos/proyectos/c1')).json()
-  const suelto = l.pedidos.find((p) => p.trabajoId === undefined && p.manual && p.estado === 'en_cola')
-  assert.ok(suelto, 'el guion suelto sale en el historial')
-  assert.equal(suelto.manual, true)
-  assert.equal(l.videos.some((v) => String(v.id).startsWith('manual-')), false, 'no se mezcla con los videos del curso')
-  assert.equal((await admi('POST', '/videos/proyectos/c1/pedido', { guiones: [{ url: GUION }], carpeta: '' })).status, 202)
-
+  assert.equal(l.costoUsd, undefined, 'no se muestra costo')
+  // Ya no hay guiones sueltos ni carpeta elegida: solo los guiones del curso en la carpeta del curso
+  for (const ruta of ['/videos/proyectos/c1/pedido', '/videos/proyectos/c1/guiones/revisar', '/videos/proyectos/c1/carpeta/revisar']) {
+    assert.equal((await admi('POST', ruta, { guiones: [{ nombre: 'a.docx', base64: docx }], nombre: 'a.docx', base64: docx, url: 'https://drive.google.com/drive/folders/otra123456' })).status, 404, ruta)
+  }
   // Un video del curso con opciones propias
   await recurso(yo, 'r-op', 'U1-T1-R3', 'Video académico', 'Videos', 1)
   const antes = pedidos.length
@@ -239,13 +207,12 @@ test('página de videos: quien no es administrador ni diseñador asignado no pid
   const doce = await entrar('doce@u.co')
   const id = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'doce@u.co'")).rows[0].id
   await proyecto(id, 'c3')
-  const docx = Buffer.from('PK\x03\x04x').toString('base64')
-  for (const [m, ruta, cuerpo] of [['POST', '/videos/proyectos/c3/pedido', { guiones: [{ nombre: 'a.docx', base64: docx }] }], ['POST', '/videos/proyectos/c3/guiones/revisar', { nombre: 'a.docx', base64: docx }],
-    ['POST', '/videos/proyectos/c3/carpeta/revisar', { url: 'https://drive.google.com/drive/folders/otra123456' }]]) {
+  const fila = (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token)
+    VALUES ($1, 'c3', 'r-x', 'U1-T1-R6', 'Podcast', 'en_revision', 'lote-abc', 'trab-1', 'tok123') RETURNING id`, [id])).rows[0].id
+  for (const [m, ruta, cuerpo] of [['POST', '/videos/proyectos/c3/generar', { recursos: ['r-x'] }], ['POST', '/videos/proyectos/c3/trabajos/' + fila + '/aprobar']]) {
     assert.ok([403, 409].includes((await doce(m, ruta, cuerpo)).status), ruta)
   }
 })
-
 test('videos: sin permiso de escritura (docente dueño no admin) no se pide nada', async () => {
   const doce = await entrar('doce@u.co')
   await proyecto((await dueno.query("SELECT id FROM usuarios WHERE correo = 'doce@u.co'")).rows[0].id, 'c2')

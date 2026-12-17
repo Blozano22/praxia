@@ -1,6 +1,6 @@
-// «Generación de videos»: página propia del curso con el diseño del servicio de videos DIEPO (carpeta, guiones, opciones de generación,
-// avance con fases y reloj, historial) y la revisión previa del servicio dentro de Praxia. Pide y sigue los videos del curso y los guiones
-// sueltos; la generación sigue en el servicio de videos (lo llama el servidor de Praxia con su clave: aquí nunca se usa).
+// «Generación de videos»: página propia del curso con el diseño del servicio de videos DIEPO (videos de los guiones del curso, opciones de generación,
+// avance con fases y reloj, historial) y la revisión previa del servicio dentro de Praxia. Praxia ya sabe la carpeta del curso y sus guiones:
+// aquí no se suben guiones ni se elige carpeta. La generación sigue en el servicio de videos (lo llama el servidor de Praxia con su clave: aquí nunca se usa).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api as apiBase, conPropietario } from '../lib/api.js'
@@ -17,8 +17,6 @@ const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', espec
 const FORMATO_ARCHIVO = [['mp4', 'MP4'], ['webm', 'WebM'], ['ambos', 'MP4 y WebM']]
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive'])
 const RECIENTE_MS = 30 * 60 * 1000
-const usd = (n) => 'US$' + n.toFixed(2).replace('.', ',')
-const num = (n, d = 1) => Number(n).toLocaleString('es', { maximumFractionDigits: d })
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const humano = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s' }
 const sinPrefijo = (m) => String(m || '').replace(/^Video \d+ de \d+ \(.*?\): /, '')
@@ -160,54 +158,6 @@ function Selector({ valor, opciones, onCambio, etiqueta }) {
   )
 }
 
-const leerBase64 = (archivo) => new Promise((ok, mal) => {
-  const r = new FileReader()
-  r.onload = () => ok(String(r.result).split(',')[1] || '')
-  r.onerror = () => mal(new Error('No se pudo leer el archivo.'))
-  r.readAsDataURL(archivo)
-})
-
-// Tarjeta de análisis de un guion suelto (como en el servicio)
-function TarjetaGuion({ it, quitar, quitarVideo }) {
-  const a = it.analisis
-  const bloque = (x) => {
-    const [mn, mx] = x.objetivo || []
-    const pido = mn === mx ? num(mn) : num(mn, 2) + ' a ' + num(mx, 2)
-    return (
-      <>
-        <div className="pv-chips">
-          <span className="pv-chip lima">{FORMATOS[x.formato] || 'Plantilla temática'}</span>
-          <span className="pv-chip">{NIVELES[x.nivel] || x.nivel}</span><span className="pv-chip">{x.escenas} escenas</span><span className="pv-chip">{x.palabras} palabras</span>
-          {x.preguntas ? <span className="pv-chip">{x.preguntas} pregunta{x.preguntas > 1 ? 's' : ''} interactiva{x.preguntas > 1 ? 's' : ''}</span> : null}
-        </div>
-        {x.minutos_estimados != null && (
-          <div className="pv-duracion">Duración estimada: <b>{num(x.minutos_estimados)} min</b> <span className="pv-chip">objetivo {pido} min</span>{' '}
-            {x.dentro ? <span className="pv-insignia ok">✓ dentro del tiempo</span>
-              : <span className="pv-insignia aviso">⚠ {x.minutos_estimados > mx ? 'más largo' : 'más corto'} de lo que pide el nivel: unas {(x.palabras_objetivo || [])[0]}–{(x.palabras_objetivo || [])[1]} palabras</span>}</div>
-        )}
-      </>
-    )
-  }
-  const fuera = it.quitados || []
-  const videos = a && a.videos ? a.videos : null
-  return (
-    <div className="pv-guion">
-      <div className="pv-g-cab">
-        <div className="t"><div className="nombre">{it.nombre}</div>
-          <div className="titulo">{a ? (videos ? (videos.length - fuera.length) + ' video' + (videos.length - fuera.length > 1 ? 's' : '') + ' en este guion' : a.titulo) : ''}</div></div>
-        <button type="button" className="pv-x" onClick={() => quitar(it.id)} aria-label="Quitar este guion" title="Quitar">×</button>
-      </div>
-      {it.estado === 'cargando' && <div className="pv-cargando"><span className="pv-giro" />Leyendo el guion…</div>}
-      {it.estado === 'error' && <div className="pv-resultado mal">{it.error}</div>}
-      {it.estado === 'listo' && (videos
-        ? videos.map((v, n) => fuera.includes(n) ? null : (
-          <div key={n} className="pv-video-guion"><div className="pv-cab-video"><div className="titulo-video">{v.titulo}</div>
-            {videos.length - fuera.length > 1 && <button type="button" className="pv-x" onClick={() => quitarVideo(it.id, n)} aria-label="Quitar este video" title="Quitar solo este video">×</button>}</div>{bloque(v)}</div>))
-        : bloque(a))}
-    </div>
-  )
-}
-
 export default function PaginaVideos({ id, propietario, soloLectura = false, onVolver }) {
   const api = useCallback((metodo, ruta, cuerpo) => apiBase(metodo, conPropietario(ruta, propietario), cuerpo), [propietario])
   const ruta = '/videos/proyectos/' + encodeURIComponent(id)
@@ -219,16 +169,10 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [enviando, setEnviando] = useState(false)
   const [sesgo, setSesgo] = useState(0)
   const [sel, setSel] = useState(() => new Set()) // videos del curso marcados para generar
-  const [items, setItems] = useState([]) // guiones sueltos
-  const [carpeta, setCarpeta] = useState('')
-  const [carpetaRes, setCarpetaRes] = useState(null) // { ok, texto }
-  const [enlaces, setEnlaces] = useState('')
   const [formato, setFormato] = useState('mp4')
   const [voz, setVoz] = useState('aleatoria')
   const [conRevision, setConRevision] = useState(true)
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
-  const [arrastra, setArrastra] = useState(false)
-  const idItem = useRef(0)
   const montado = useRef(true)
   useEffect(() => () => { montado.current = false }, [])
 
@@ -239,7 +183,6 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       setD(r); setError('')
       const t = r.pedidos.map((p) => p.detalle && p.detalle.ahora).find(Boolean)
       if (t) setSesgo(Date.parse(t) - Date.now()) // diferencia entre el reloj del servicio y el de este navegador
-      setCarpeta((c) => c || r.carpeta || '')
     } catch (e) { if (montado.current) setError(e.message || 'No se pudieron cargar los videos.') }
   }, [api, ruta])
   useEffect(() => { cargar() }, [cargar])
@@ -255,78 +198,24 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const nombreUnidad = (n) => (n ? 'Unidad ' + n : 'Sin unidad')
   const videoDe = useMemo(() => new Map(videos.map((v) => [v.id, v])), [videos])
 
-  // ---------- guiones sueltos ----------
-  const revisarGuion = useCallback(async (it) => {
-    try {
-      const cuerpo = it.base64 ? { nombre: it.nombre, base64: it.base64 } : { url: it.url }
-      const a = await api('POST', ruta + '/guiones/revisar', cuerpo)
-      setItems((l) => l.map((x) => (x.id === it.id ? { ...x, analisis: a, estado: 'listo' } : x)))
-    } catch (e) { setItems((l) => l.map((x) => (x.id === it.id ? { ...x, estado: 'error', error: e.message } : x))) }
-  }, [api, ruta])
-  const agregarArchivos = async (lista) => {
-    for (const f of [...lista]) {
-      if (!/\.docx$/i.test(f.name)) continue
-      const it = { id: ++idItem.current, nombre: f.name, estado: 'cargando' }
-      try { it.base64 = await leerBase64(f) } catch (e) { it.estado = 'error'; it.error = e.message }
-      setItems((l) => [...l, it])
-      if (it.estado === 'cargando') revisarGuion(it)
-    }
-  }
-  const agregarEnlaces = () => {
-    const urls = (enlaces.match(/https?:\/\/\S+/g) || [])
-    setEnlaces('')
-    urls.forEach((u) => {
-      if (items.some((i) => i.url === u)) return
-      const it = { id: ++idItem.current, nombre: u, url: u, estado: 'cargando' }
-      setItems((l) => [...l, it]); revisarGuion(it)
-    })
-  }
-  const quitar = (i) => setItems((l) => l.filter((x) => x.id !== i))
-  const quitarVideo = (i, n) => setItems((l) => l.map((x) => (x.id === i ? { ...x, quitados: [...(x.quitados || []), n] } : x)))
-  const revisarCarpeta = async () => {
-    const url = carpeta.trim()
-    if (!url) return setCarpetaRes({ ok: false, texto: 'Pega el enlace de la carpeta de Drive.' })
-    setCarpetaRes({ cargando: true, texto: 'Revisando la carpeta…' })
-    try { const r = await api('POST', ruta + '/carpeta/revisar', { url }); setCarpetaRes({ ok: true, texto: r.nombre || 'Carpeta lista', pie: 'Los guiones sueltos se guardarán aquí' + (r.unidad ? ' (Unidad compartida)' : '') + '.' }) } catch (e) { setCarpetaRes({ ok: false, texto: e.message }) }
-  }
-
   // ---------- generar ----------
-  const listos = items.filter((i) => i.estado === 'listo')
-  const cargandoGuion = items.some((i) => i.estado === 'cargando')
-  const nDeGuion = (i) => (i.analisis.videos ? i.analisis.videos.filter((v, n) => !(i.quitados || []).includes(n)).length : 1)
-  const nSueltos = listos.reduce((s, i) => s + nDeGuion(i), 0)
-  const nCurso = sel.size
-  const total = nSueltos + nCurso
-  const minutos = listos.reduce((s, i) => s + (i.analisis.videos ? i.analisis.videos.filter((v, n) => !(i.quitados || []).includes(n)) : [i.analisis]).reduce((m, v) => m + (v.minutos_estimados || 2), 0), 0)
-  const fueraTiempo = listos.filter((i) => i.analisis.dentro === false).length
+  const total = sel.size
   const generar = async () => {
-    if (!total || cargandoGuion || !puede) { setAviso({ tipo: 'mal', texto: cargandoGuion ? 'Espera a que termine de leerse cada guion.' : 'Marca videos del curso o agrega al menos un guion.' }); return }
-    const costo = usd(total * ((d && d.costoUsd) || 0.9))
+    if (!total || !puede) { setAviso({ tipo: 'mal', texto: 'Marca los videos del curso que quieres generar.' }); return }
     const ok = await confirmar({
       titulo: total === 1 ? '¿Generar este video?' : '¿Generar ' + total + ' videos?',
-      texto: 'Costo estimado: ' + costo + (total > 1 ? ' (unos US$0,90 por video)' : '') + '. Cada video tarda de 3 a 9 minutos' + (conRevision ? ' y pasa por la revisión previa antes de terminarse' : '') + '.',
+      texto: 'Cada video tarda de 3 a 9 minutos' + (conRevision ? ' y pasa por la revisión previa antes de terminarse' : '') + '.',
       textoConfirmar: total === 1 ? 'Generar' : 'Generar ' + total + ' videos', tono: 'aviso',
     })
     if (!ok) return
     setEnviando(true); setAviso(null)
     const opciones = { formato_video: formato, voz: voz === 'aleatoria' ? '' : voz, revision: conRevision }
-    const partes = []
     try {
-      if (nCurso) {
-        const r = await api('POST', ruta + '/generar', { recursos: [...sel], ...opciones })
-        const malos = (r.pedidos || []).filter((x) => !x.ok)
-        partes.push(malos.length ? 'No se pidieron ' + malos.length + ': ' + malos.map((x) => x.recursoId + ' (' + x.error + ')').join(' · ') : nCurso + ' del curso')
-        setSel(new Set())
-      }
-      if (nSueltos) {
-        const excluir = {}
-        listos.forEach((i) => { if ((i.quitados || []).length) excluir[i.analisis.archivo || i.nombre] = i.quitados })
-        const cambiada = carpeta.trim() && carpeta.trim() !== (d.carpeta || '').trim()
-        await api('POST', ruta + '/pedido', { guiones: listos.map((i) => (i.base64 ? { nombre: i.nombre, base64: i.base64 } : { url: i.url })), carpeta: cambiada ? carpeta.trim() : undefined, excluir, ...opciones })
-        partes.push(nSueltos + ' suelto' + (nSueltos > 1 ? 's' : ''))
-        setItems((l) => l.filter((i) => i.estado !== 'listo'))
-      }
-      setAviso({ tipo: partes.some((p) => p.startsWith('No se')) ? 'mal' : 'ok', texto: 'Pedido enviado: ' + partes.join(' y ') + '.' })
+      const r = await api('POST', ruta + '/generar', { recursos: [...sel], ...opciones })
+      const malos = (r.pedidos || []).filter((x) => !x.ok)
+      setSel(new Set())
+      setAviso(malos.length ? { tipo: 'mal', texto: 'No se pidieron ' + malos.length + ': ' + malos.map((x) => x.recursoId + ' (' + x.error + ')').join(' · ') }
+        : { tipo: 'ok', texto: 'Pedido enviado: ' + total + ' video' + (total > 1 ? 's' : '') + '.' })
     } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo pedir.' }) } finally { setEnviando(false); cargar() }
   }
   const accion = async (t, cual) => {
@@ -390,16 +279,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
         <div className="pv-app">
           <div className="pv-col">
             <section className="pv-paso">
-              <h2><span className="n">1</span>Carpeta de destino en Google Drive</h2>
-              <div className="pv-campo">
-                <input type="text" value={carpeta} onChange={(e) => { setCarpeta(e.target.value); setCarpetaRes(null) }} onKeyDown={(e) => { if (e.key === 'Enter') revisarCarpeta() }} placeholder="https://drive.google.com/drive/folders/…" autoComplete="off" aria-label="Carpeta de Drive" disabled={!puede} />
-                <button type="button" className="pv-boton sec" onClick={revisarCarpeta} disabled={!puede}>Revisar carpeta</button>
-              </div>
-              {carpetaRes && <div className={'pv-resultado ' + (carpetaRes.cargando ? '' : carpetaRes.ok ? 'ok' : 'mal')}>{carpetaRes.cargando && <span className="pv-giro" />}<div><b>{carpetaRes.ok ? carpetaRes.texto : ''}</b>{carpetaRes.ok ? <><br /><small>{carpetaRes.pie}</small></> : carpetaRes.texto}</div></div>}
-            </section>
-
-            <section className="pv-paso">
-              <h2><span className="n">2</span>Guiones de los recursos</h2>
+              <h2><span className="n">1</span>Videos de los guiones del curso</h2>
+              {!d.carpeta && <p className="pv-resultado mal">El curso no tiene registrada su carpeta de Drive: allí se guardan los videos. Regístrela en el curso antes de generar.</p>}
+              {videos.length === 0 && <p className="pv-texto">Este curso no tiene videos en sus guiones.</p>}
               {videos.length > 0 && (
                 <div className="pv-curso" aria-label="Videos del curso">
                   {unidades.map((u) => {
@@ -439,26 +321,11 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                   })}
                 </div>
               )}
-              {puede && (
-                <>
-                  {videos.length > 0 && <div className="pv-o">o agrega otros guiones</div>}
-                  <label className={'pv-zona' + (arrastra ? ' arrastra' : '')} onDragEnter={(e) => { e.preventDefault(); setArrastra(true) }} onDragOver={(e) => { e.preventDefault(); setArrastra(true) }} onDragLeave={(e) => { e.preventDefault(); setArrastra(false) }} onDrop={(e) => { e.preventDefault(); setArrastra(false); agregarArchivos(e.dataTransfer.files) }}>
-                    <strong>Arrastra aquí los guiones (.docx) o haz clic para elegirlos</strong><span>Microlearning, podcast o video académico · puedes subir varios</span>
-                    <input type="file" accept=".docx" multiple onChange={(e) => { agregarArchivos(e.target.files); e.target.value = '' }} />
-                  </label>
-                  <div className="pv-o">o pega enlaces</div>
-                  <div className="pv-campo">
-                    <textarea value={enlaces} onChange={(e) => setEnlaces(e.target.value)} placeholder="Un enlace por línea (Google Docs o un .docx de Drive)" aria-label="Enlaces de guiones" />
-                    <button type="button" className="pv-boton sec" onClick={agregarEnlaces}>Agregar enlaces</button>
-                  </div>
-                  {items.length > 0 && <div className="pv-lista-g">{items.map((it) => <TarjetaGuion key={it.id} it={it} quitar={quitar} quitarVideo={quitarVideo} />)}</div>}
-                </>
-              )}
             </section>
 
             {enAvance.length > 0 && (
               <section className="pv-paso" aria-label="Avance">
-                <h2><span className="n">3</span>Avance</h2>
+                <h2><span className="n">2</span>Avance</h2>
                 <ul className="pv-filas">
                   {enAvance.map((p) => <Pedido key={p.id} t={p} v={videoDe.get(p.recursoId)} puede={puede} ocupado={ocupado} accion={accion} revisar={abrirRevision} sesgo={sesgo} />)}
                 </ul>
@@ -472,12 +339,12 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                 <h2><span className="n">▶</span>Generar</h2>
                 <div className="pv-total"><b>{total}</b><span>video{total === 1 ? '' : 's'} por generar</span></div>
                 <div className="pv-texto">{total
-                  ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''}{nSueltos ? <> (≈ {num(minutos, 0)} min de video los sueltos)</> : null} y se guardarán en la carpeta.{fueraTiempo ? <span className="pv-aviso-t"> ⚠ {fueraTiempo} no cae{fueraTiempo > 1 ? 'n' : ''} en el tiempo de su nivel: puedes generarlo igual.</span> : null}</>
-                  : 'Marca videos del curso o agrega al menos un guion.'}</div>
+                  ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''} y se guardarán en la carpeta del curso (Audiovisuales).</>
+                  : 'Marca los videos del curso que quieres generar.'}</div>
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
                 {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
-                <button type="button" className={'pv-boton pv-gen' + (!total || cargandoGuion ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
+                <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
                 {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
               </section>
             )}

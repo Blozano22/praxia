@@ -1,10 +1,12 @@
 // «Videos del curso»: Praxia pide al servicio de videos DIEPO los videos (podcast, académico, microlearning) que vienen en los guiones.
 // API bajo /api/videos (montada en app.js con exigirCabecera). Leer: quien ve el curso. Pedir/cancelar/reintentar: el diseñador asignado y los
 // administradores (pipelineCurso con escritura, igual que los recursos H5P).
-//   GET  /api/videos/proyectos/:id                               → { configurado, costoUsd, videos: [{ recurso…, trabajo }] } (actualiza los activos)
+// Solo los videos de los guiones del curso, en la carpeta de Drive del curso (Praxia ya sabe ambas cosas: no se suben guiones ni se elige carpeta).
+//   GET  /api/videos/proyectos/:id                               → { activo, configurado, curso, carpeta, voces, pedidos, videos: [{ recurso…, trabajo }] } (actualiza los activos)
 //   POST /api/videos/proyectos/:id/generar          { recursos }  → { pedidos: [{ recursoId, ok, error? }] } (el envío sigue en segundo plano)
 //   POST /api/videos/proyectos/:id/trabajos/:t/cancelar
 //   POST /api/videos/proyectos/:id/trabajos/:t/reintentar         (error → regenerar; error_drive → reintentar la subida)
+//   POST /api/videos/proyectos/:id/trabajos/:t/aprobar            (aprueba la revisión previa sin cambios)
 import { Router } from 'express'
 import { z } from 'zod'
 import { conUsuario, sinUsuario } from '../db.js'
@@ -12,8 +14,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
-import { COSTO_ESTIMADO_USD, ESTADOS_FINALES, activo, configurado, destinoDe, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, ubicarVideo, urlRevision } from './servicio.js'
-import crypto from 'node:crypto'
+import { ESTADOS_FINALES, activo, configurado, destinoDe, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, ubicarVideo, urlRevision } from './servicio.js'
 
 export const rutasVideos = Router()
 
@@ -31,9 +32,6 @@ const CONSULTA_CADA_MS = 8000
 const ENVIO_VENCE_MS = 15 * 60 * 1000 // un pedido «enviando» que no avanzó (p. ej. se reinició Praxia a mitad): se da por fallido
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
-const MAX_DOCX = 15 * 1024 * 1024
-const esDocx = (b) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b // un .docx es un zip («PK»)
-const nombreSeguro = (n) => String(n || 'guion.docx').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').slice(0, 150)
 
 const actualizar = (id, proyecto, s) => sinUsuario(Q.videosActualizar, [id, proyecto, s.estado, s.loteId ?? null, s.trabajoId ?? null, s.progreso ?? null, s.paso ?? null,
   s.mensaje ?? null, s.error ?? null, s.revisionToken ?? null, s.archivos ? JSON.stringify(s.archivos) : null])
@@ -88,7 +86,7 @@ async function datosCurso(req, proyecto) {
 rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(ParamsCurso, 'params'), async (req, res, next) => {
   try {
     // Apagada en «Conexión n8n»: la sección no se muestra (sin consultar al servicio).
-    if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ activo: false, configurado: configurado(), costoUsd: COSTO_ESTIMADO_USD, videos: [], pedidos: [], voces: [] })
+    if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ activo: false, configurado: configurado(), videos: [], pedidos: [], voces: [] })
     const p = [req.pipe.propietarioId, req.paramsOk.id]
     const recursos = (await sinUsuario(Q.videosRecursos, p)).rows.filter(esVideo)
     let historial = []
@@ -98,7 +96,7 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
     for (const t of historial) if (!porRecurso.has(t.recursoId)) porRecurso.set(t.recursoId, t) // el más nuevo de cada recurso
     const curso = await datosCurso(req, req.paramsOk.id).catch(() => ({ curso: '', carpeta: '' }))
     res.set('Cache-Control', 'no-store').json({
-      activo: true, configurado: configurado(), costoUsd: COSTO_ESTIMADO_USD, curso: curso.curso, carpeta: curso.carpeta, voces: configurado() ? await voces() : [],
+      activo: true, configurado: configurado(), curso: curso.curso, carpeta: curso.carpeta, voces: configurado() ? await voces() : [],
       pedidos: historial.map(publico),
       videos: recursos.map((r) => {
         const d = destinoDe(r)
@@ -194,72 +192,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exig
   }
 })
 
-// ---------- Guiones sueltos (subida manual): se leen y se piden igual que en la página del servicio de videos ----------
-const Guion = z.object({ nombre: z.string().max(200).optional(), base64: z.string().max(Math.ceil(MAX_DOCX * 1.4)).optional(), url: z.string().url().max(600).optional() })
-  .refine((g) => !!g.base64 !== !!g.url, { message: 'Un guion es un archivo o un enlace.' })
-
-function archivoDe(g) {
-  const buf = Buffer.from(g.base64, 'base64')
-  if (!buf.length || buf.length > MAX_DOCX || !esDocx(buf)) throw Object.assign(new Error('«' + nombreSeguro(g.nombre) + '» no es un archivo .docx válido (o pesa más de 15 MB).'), { status: 422 })
-  return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
-}
 const errorServicio = (res, next) => (err) => (err && err.status ? res.status(err.status).json({ error: err.message }) : next(err))
-
-rutasVideos.post('/proyectos/:id/guiones/revisar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'), validar(Guion, 'body'), async (req, res, next) => {
-  try {
-    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
-    const f = new FormData()
-    if (req.bodyOk.base64) f.set('archivo', archivoDe(req.bodyOk), nombreSeguro(req.bodyOk.nombre))
-    else f.set('url', req.bodyOk.url)
-    res.json(await llamar('POST', '/plantillas/revisar', f, { tiempoMs: 120000 }))
-  } catch (err) { errorServicio(res, next)(err) }
-})
-
-rutasVideos.post('/proyectos/:id/carpeta/revisar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'), validar(z.object({ url: z.string().min(10).max(600) }), 'body'), async (req, res, next) => {
-  try {
-    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
-    const r = await llamar('GET', '/drive/carpeta?url=' + encodeURIComponent(req.bodyOk.url), undefined, { tiempoMs: 60000 })
-    res.json({ ok: true, nombre: r && r.carpeta && r.carpeta.nombre, unidad: !!(r && r.carpeta && r.carpeta.unidad), cuenta: r && r.cuenta })
-  } catch (err) { errorServicio(res, next)(err) }
-})
-
-rutasVideos.post('/proyectos/:id/pedido', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
-  validar(z.object({
-    guiones: z.array(Guion).min(1).max(20), carpeta: z.string().max(600).optional(), excluir: z.record(z.string().max(200), z.array(z.number().int().min(0).max(50)).max(50)).optional(),
-    formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional(), espacio_avatar: z.boolean().optional(),
-  }), 'body'), async (req, res, next) => {
-    try {
-      if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
-      if (!configurado()) return res.status(503).json({ error: 'La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).' })
-      const propietario = req.pipe.propietarioId, proyecto = req.paramsOk.id
-      const carpeta = (req.bodyOk.carpeta || '').trim() || (await datosCurso(req, proyecto)).carpeta
-      if (!carpeta) return res.status(400).json({ error: 'Indique la carpeta de Drive donde se guardan los videos.' })
-      const op = opcionesDe(req.bodyOk)
-      const f = new FormData()
-      f.set('carpeta', carpeta)
-      f.set('formato_video', op.formato_video); f.set('revision', op.revision ? 'true' : 'false'); f.set('espacio_avatar', op.espacio_avatar ? 'true' : 'false')
-      if (op.voz) f.set('voz', op.voz)
-      const enlaces = []
-      for (const g of req.bodyOk.guiones) { if (g.base64) f.append('archivos', archivoDe(g), nombreSeguro(g.nombre)); else enlaces.push(g.url) }
-      f.set('enlaces', enlaces.join('\n'))
-      f.set('excluir', JSON.stringify(req.bodyOk.excluir || {}))
-      f.set('referencia', JSON.stringify({ praxia: proyecto, manual: true }))
-      f.set('clave_idempotencia', 'praxia-manual-' + crypto.randomUUID())
-      f.set('solicitado_por', 'Praxia · ' + (req.usuario.correo || req.usuario.nombre || req.usuario.id))
-      const lote = await llamar('POST', '/lotes/archivos', f, { tiempoMs: 300000 })
-      // Un pedido por cada guion/video que el servicio puso en la fila (los rechazados quedan con su motivo).
-      const filas = []
-      for (const p of Array.isArray(lote.plantillas) ? lote.plantillas : []) {
-        const s = estadoDeLote({ ...lote, plantillas: [p] })
-        const clave = 'manual-' + (p.trabajo || crypto.randomUUID())
-        const id = (await sinUsuario(Q.videosCrear, [propietario, proyecto, clave, String(p.origen || p.url || '').slice(0, 150) || null, p.titulo || null, req.usuario.id])).rows[0].id
-        await actualizar(id, proyecto, p.estado === 'rechazada' ? { ...s, estado: 'rechazada', error: p.error || 'No se pudo leer el guion.' } : s)
-        filas.push(id)
-      }
-      auditar(req.usuario.id, 'videos.pedido_manual', 'proyecto', proyecto, req)
-      res.status(202).json({ ok: true, pedidos: filas.length, loteId: lote.id })
-    } catch (err) { errorServicio(res, next)(err) }
-  })
 
 rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
