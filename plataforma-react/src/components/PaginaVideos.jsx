@@ -530,17 +530,6 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const recientes = d ? d.pedidos.filter((p) => !p.final || ahora - new Date(p.actualizadoEn).getTime() < RECIENTE_MS || p.estado === 'error' || p.estado === 'error_drive') : []
   const enAvance = recientes.filter((p) => p.estado !== 'borrada')
   const activos = d ? d.pedidos.filter((p) => !p.final) : []
-  const terminados = d ? d.pedidos.filter((p) => p.final) : []
-  const claseHist = (p) => (!p.final ? (p.estado === 'en_revision' ? 'revision' : 'marcha') : p.estado === 'subido' ? 'listo' : p.estado === 'cancelado' || p.estado === 'borrada' ? 'cancelado' : 'problema')
-  const fila = (p) => (
-    <div key={p.id} className={'pv-item ' + claseHist(p)}>
-      <div className="pv-item-cab"><b>{p.titulo || p.codigo || 'Guion'}</b><span className={'pv-pill ' + p.estado}>{ETIQUETA[p.estado] || p.estado}</span></div>
-      <div className="pv-item-meta">{[p.codigo, p.manual ? 'guion suelto' : ''].filter(Boolean).join(' · ')}</div>
-      <div className="pv-item-pie"><small>{new Date(p.pedidoEn).toLocaleString('es-CO')}</small>
-        <span className="acc">{urlVideo(p.archivos) && <button type="button" className="pv-boton chico" onClick={() => verVideo(datosVer(p.titulo || p.codigo, p.archivos))}>Abrir video</button>}
-        {p.archivos[0] && p.archivos[0].enlace && <a className="pv-boton sec chico" href={p.archivos[0].enlace} target="_blank" rel="noopener noreferrer">Drive ↗</a>}</span></div>
-    </div>
-  )
 
   const nListos = videos.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length
   const nProceso = activos.filter((p) => p.estado !== 'en_revision').length
@@ -556,7 +545,6 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
           <div className="pv-mini-in">
             <div className="pv-mini-marca"><Praxia claro /></div>
             <b className="pv-mini-t">Generación de <span>videos</span></b>
-            <ul className="pv-mini-s" aria-label="Resumen">{estadisticas.slice(1).map(([n, rotulo, clase]) => <li key={rotulo} className={clase}><b>{n}</b>{rotulo}</li>)}</ul>
             {hayGaleria && <Pestanas vista={verVista} cambiar={cambiarVista} n={galeria.items.length} compacta />}
             {volver}
           </div>
@@ -659,15 +647,6 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                 {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
                 <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
                 {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
-              </section>
-            )}
-            {terminados.length + activos.length > 0 && (
-              <section className="pv-paso pv-hist">
-                <h2><span className="n">↺</span>Últimos pedidos</h2>
-                <div className="pv-hist-l">
-                  {activos.length > 0 && <><div className="pv-grupo"><span>En proceso</span><em>{activos.length}</em></div>{activos.map(fila)}</>}
-                  {terminados.length > 0 && <><div className="pv-grupo"><span>Terminados</span><em>{terminados.length}</em></div>{terminados.slice(0, 20).map(fila)}</>}
-                </div>
               </section>
             )}
           </aside>

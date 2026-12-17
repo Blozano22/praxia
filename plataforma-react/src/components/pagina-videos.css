@@ -328,7 +328,7 @@
 .pv-tabs.compacta button{min-height:34px;padding:0 16px;font-size:13px}
 
 /* Cabecera resumida: aparece al bajar */
-.pv-mini{position:fixed;top:0;left:0;right:0;z-index:60;color:#fff;background:rgba(11,23,48,.84);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);
+.pv-mini{position:fixed;top:0;left:0;right:0;z-index:60;color:#fff;background:rgba(11,23,48,.97);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);
   border-bottom:1px solid rgba(255,255,255,.14);box-shadow:0 18px 40px -20px rgba(0,0,0,.75);transform:translateY(-110%);opacity:0;transition:transform .45s var(--v-ease),opacity .3s}
 .pv-mini.ver{transform:none;opacity:1}
 .pv-mini::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,#baff00,transparent);opacity:.75}
