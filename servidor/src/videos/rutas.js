@@ -59,9 +59,14 @@ async function refrescar(propietario, proyecto, ultimos) {
   }
 }
 
+// La página del video (HTML) se muestra incrustada: solo se entrega si está en el Space de la DIEPO (o su CDN), por https; http solo hacia la propia máquina (demo).
+const HOSTS_PAGINA = new Set(['diepo.sfo3.digitaloceanspaces.com', 'diepo.sfo3.cdn.digitaloceanspaces.com'])
+export const soloPagina = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' && HOSTS_PAGINA.has(x.hostname)) || (x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname)) ? x.href : '' } catch { return '' } }
+const archivosPublicos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object').map((a) => ({ ...a, paginaUrl: soloPagina(a.paginaUrl || a.pagina_url) }))
+
 const publico = (t) => (t ? {
   id: t.id, estado: t.estado, progreso: t.progreso, paso: t.paso, mensaje: t.mensaje, error: t.error, pedidoEn: t.pedidoEn, actualizadoEn: t.actualizadoEn,
-  revisionUrl: t.estado === 'en_revision' ? urlRevision(t.trabajoId, t.revisionToken) : '', archivos: Array.isArray(t.archivos) ? t.archivos : [],
+  revisionUrl: t.estado === 'en_revision' ? urlRevision(t.trabajoId, t.revisionToken) : '', archivos: archivosPublicos(t.archivos),
   final: ESTADOS_FINALES.has(t.estado), recursoId: t.recursoId, codigo: t.codigo, titulo: t.titulo, manual: String(t.recursoId || '').startsWith('manual-'),
   detalle: t.detalle || (t.trabajoId && DETALLES.get(t.trabajoId)) || null,
 } : null)
@@ -119,7 +124,7 @@ const itemGaleria = (f) => {
   return {
     id: f.id, codigo: f.codigo || '', titulo: f.titulo || '', formato: f.formato || '', unidad: f.unidad ?? null, tema: f.tema ?? null,
     tipo: principal ? String(principal.tipo || '') : '', nombreArchivo: principal ? String(principal.nombre || '') : '',
-    enlace: soloHttps(principal && principal.enlace), videoUrl: soloHttps(conVideo && (conVideo.videoUrl || conVideo.video_url)), paginaUrl: soloHttps(conPagina && (conPagina.paginaUrl || conPagina.pagina_url)),
+    enlace: soloHttps(principal && principal.enlace), videoUrl: soloHttps(conVideo && (conVideo.videoUrl || conVideo.video_url)), paginaUrl: soloPagina(conPagina && (conPagina.paginaUrl || conPagina.pagina_url)),
     pedidoPor: f.pedidoPor || '', pedidoEn: f.pedidoEn, terminadoEn: f.terminadoEn,
   }
 }

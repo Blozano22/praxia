@@ -166,6 +166,14 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
 })
 
+test('página del video: solo se entrega si es del Space de la DIEPO (o su CDN) por https', async () => {
+  const { soloPagina } = await import('../src/videos/rutas.js')
+  assert.equal(soloPagina('https://diepo.sfo3.digitaloceanspaces.com/a/b.html'), 'https://diepo.sfo3.digitaloceanspaces.com/a/b.html')
+  assert.equal(soloPagina('https://diepo.sfo3.cdn.digitaloceanspaces.com/a.html'), 'https://diepo.sfo3.cdn.digitaloceanspaces.com/a.html')
+  for (const mala of ['https://evil.example/p.html', 'http://diepo.sfo3.digitaloceanspaces.com/a.html', 'https://diepo.sfo3.digitaloceanspaces.com.evil.example/a.html', 'javascript:alert(1)', 'data:text/html,x', '', null, undefined]) {
+    assert.equal(soloPagina(mala), '', String(mala))
+  }
+})
 test('página de videos: carpeta del curso, voces, historial; sin guiones sueltos ni costo; opciones de generación; aprobar', async () => {
   const admi = await entrar('admi@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
@@ -222,7 +230,7 @@ test('galería: solo los videos generados, con quién los pidió (nombre) y cuá
     VALUES ($1, 'c1', $2, 'U1-T1-R6', 'Podcast listo', $3, 'lote-g', 'trab-g', $4, $5::jsonb, $1)`, [yo, rec, estado, token, JSON.stringify(archivos)])
   await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id = 'c1'")
   await ins('r-pod', 'subido', arch, 'secreto-token')
-  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', videoUrl: 'http://inseguro/v.mp4' }], null)
+  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', videoUrl: 'http://inseguro/v.mp4', paginaUrl: 'https://evil.example/p.html' }], null)
   await ins('r-op', 'error', arch, null)
   await ins('r-ap', 'en_revision', [], 'otro-token')
 

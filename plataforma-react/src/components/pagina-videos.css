@@ -453,3 +453,10 @@
 .pv-v-abrir:hover{transform:translateY(-2px);box-shadow:0 14px 24px -12px rgba(120,160,0,.9)}
 .pv-v-abrir:focus-visible{outline:2px solid var(--v-teal);outline-offset:2px}
 .pv-item-pie .acc{display:flex;gap:6px;flex-wrap:wrap}
+button.pv-v-abrir,button.vg-b{border:0;font:inherit;cursor:pointer}
+button.pv-v-abrir{font-weight:800;font-size:.8rem}
+.pv-ver-solo{flex:1;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;background:#0b1730;color:#fff;text-align:center}
+.pv-ver-solo video{width:min(960px,100%);max-height:62vh;border-radius:16px;background:#000}
+.pv-ver-solo p{margin:0;max-width:60ch;font-size:.9rem;opacity:.85}
+.pv-rev-cab .pv-boton.sec{background:#fff;color:#142749;border-color:transparent}
+.pv-rev-cab .pv-boton.sec:hover{background:var(--lime,#d7ff1e)}

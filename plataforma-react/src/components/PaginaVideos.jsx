@@ -124,8 +124,40 @@ const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x
 const tonoDe = (n) => { let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
 const IcoPlay = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
 
-// Dónde se ve un video ya generado: la página con el video (Spaces, ya dibujada); si no la hay, el mp4 suelto.
-const urlVideo = (archivos) => ((archivos || []).find((a) => a.paginaUrl) || {}).paginaUrl || ((archivos || []).find((a) => a.videoUrl) || {}).videoUrl || ""
+// Dónde se ve un video ya generado: la página con el video y su transcripción (Spaces), incrustada en Praxia; si no la hay, el mp4 suelto.
+const urlVideo = (archivos) => ((archivos || []).find((a) => a.paginaUrl) || {}).paginaUrl || ((archivos || []).find((a) => a.videoUrl) || {}).videoUrl || ''
+const datosVer = (titulo, archivos) => {
+  const a = archivos || []
+  const base = a.find((x) => x.tipo === 'html') || a.find((x) => x.enlace) || {}
+  return { titulo, paginaUrl: (a.find((x) => x.paginaUrl) || {}).paginaUrl || '', videoUrl: (a.find((x) => x.videoUrl) || {}).videoUrl || '', drive: base.enlace || '' }
+}
+const verVideo = (d) => window.dispatchEvent(new CustomEvent('praxia:ver-video', { detail: d }))
+
+// Ventana con el video del pedido: la página completa (video + transcripción) en un marco; los videos antiguos, solo el mp4 y el enlace a Drive.
+function VerVideo({ d, cerrar }) {
+  useEffect(() => {
+    const f = (e) => { if (e.key === 'Escape') cerrar() }
+    document.addEventListener('keydown', f)
+    return () => document.removeEventListener('keydown', f)
+  }, [cerrar])
+  return createPortal(
+    <div className="pv-rev pv-ver" role="dialog" aria-modal="true" aria-label={'Video ' + d.titulo}>
+      <div className="pv-rev-cab">
+        <b>{d.titulo}</b>
+        {d.paginaUrl && <a className="pv-boton sec chico" href={d.paginaUrl} target="_blank" rel="noopener noreferrer">Abrir aparte ↗</a>}
+        <button type="button" className="pv-boton sec chico" onClick={cerrar} autoFocus>Cerrar</button>
+      </div>
+      {d.paginaUrl
+        ? <iframe className="pv-rev-marco" title={'Video ' + d.titulo} src={d.paginaUrl} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="fullscreen" allowFullScreen referrerPolicy="no-referrer" />
+        : <div className="pv-ver-solo">
+            {d.videoUrl && <video src={d.videoUrl} controls autoPlay playsInline />}
+            <p>{d.videoUrl ? 'Este video se generó antes de que existiera la página con la transcripción; para verla, regenéralo.' : 'No hay una copia para ver aquí.'}</p>
+            {d.drive && <a className="pv-boton chico" href={d.drive} target="_blank" rel="noopener noreferrer">Abrir la página en Drive ↗</a>}
+          </div>}
+    </div>,
+    document.body,
+  )
+}
 
 function TarjetaGaleria({ it, i, abrir }) {
   const k = tipoDe(it.formato)
@@ -160,7 +192,7 @@ function TarjetaGaleria({ it, i, abrir }) {
         </div>
         <div className="vg-acc">
           {it.videoUrl && <button type="button" className="pv-boton chico" onClick={() => abrir(it.id)}>Ver video</button>}
-          {it.paginaUrl && <a className="pv-boton chico" href={it.paginaUrl} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
+          {(it.paginaUrl || it.videoUrl) && <button type="button" className="pv-boton chico" onClick={() => verVideo({ titulo: it.titulo, paginaUrl: it.paginaUrl, videoUrl: it.videoUrl, drive: it.enlace })}>Abrir video</button>}
           {it.enlace && <a className="pv-boton sec chico" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.paginaUrl ? 'Drive ↗' : 'Abrir en Drive ↗'}</a>}
         </div>
       </div>
@@ -186,7 +218,7 @@ function Visor({ lista, id, cerrar, ir }) {
         <div className="vg-info">
           <div className="vg-info-t"><small>{[it.formato, it.codigo].filter(Boolean).join(' · ')}</small><b>{it.titulo}</b>
             <span>{(it.pedidoPor || 'Sin dato de quién lo pidió') + ' · ' + cuando(it.terminadoEn)}</span></div>
-          {it.paginaUrl && <a className="vg-b" href={it.paginaUrl} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
+          {(it.paginaUrl || it.videoUrl) && <button type="button" className="vg-b" onClick={() => verVideo({ titulo: it.titulo, paginaUrl: it.paginaUrl, videoUrl: it.videoUrl, drive: it.enlace })}>Abrir página</button>}
           {it.enlace && <a className="vg-b" href={it.enlace} target="_blank" rel="noopener noreferrer">{it.paginaUrl ? 'Drive ↗' : 'Abrir en Drive ↗'}</a>}
           {lista.length > 1 && <div className="vg-nav"><button type="button" onClick={() => ir(-1)} aria-label="Anterior">‹</button><button type="button" onClick={() => ir(1)} aria-label="Siguiente">›</button></div>}
         </div>
@@ -325,7 +357,7 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
         {(archivo && archivo.enlace) || video ? (
           <div className="pv-arch"><span>📁 {(archivo && archivo.nombre) || nombre}{archivo && archivo.carpeta ? <small> · {archivo.carpeta}</small> : null}</span>
             <span className="acc">
-              {video && <a className="pv-boton chico" href={video} target="_blank" rel="noopener noreferrer">Abrir video ↗</a>}
+              {video && <button type="button" className="pv-boton chico" onClick={() => verVideo(datosVer(titulo, t.archivos))}>Abrir video</button>}
               {archivo && archivo.enlace && <a className={'pv-boton' + ' chico' + (video ? ' sec' : '')} href={archivo.enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}
             </span></div>
         ) : null}
@@ -372,6 +404,12 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [voz, setVoz] = useState('aleatoria')
   const [conRevision, setConRevision] = useState(true)
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
+  const [viendo, setViendo] = useState(null) // { titulo, paginaUrl, videoUrl, drive }
+  useEffect(() => {
+    const f = (e) => setViendo(e.detail)
+    window.addEventListener('praxia:ver-video', f)
+    return () => window.removeEventListener('praxia:ver-video', f)
+  }, [])
   const [vista, setVista] = useState('generar') // 'generar' | 'galeria'
   const [galeria, setGaleria] = useState(null) // { items, negado?, error? }
   const [compacto, setCompacto] = useState(false) // la cabecera resumida aparece al bajar
@@ -473,7 +511,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       <div className="pv-item-cab"><b>{p.titulo || p.codigo || 'Guion'}</b><span className={'pv-pill ' + p.estado}>{ETIQUETA[p.estado] || p.estado}</span></div>
       <div className="pv-item-meta">{[p.codigo, p.manual ? 'guion suelto' : ''].filter(Boolean).join(' · ')}</div>
       <div className="pv-item-pie"><small>{new Date(p.pedidoEn).toLocaleString('es-CO')}</small>
-        <span className="acc">{urlVideo(p.archivos) && <a className="pv-boton chico" href={urlVideo(p.archivos)} target="_blank" rel="noopener noreferrer">Abrir video ↗</a>}
+        <span className="acc">{urlVideo(p.archivos) && <button type="button" className="pv-boton chico" onClick={() => verVideo(datosVer(p.titulo || p.codigo, p.archivos))}>Abrir video</button>}
         {p.archivos[0] && p.archivos[0].enlace && <a className="pv-boton sec chico" href={p.archivos[0].enlace} target="_blank" rel="noopener noreferrer">Drive ↗</a>}</span></div>
     </div>
   )
@@ -554,7 +592,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                     {v.noSePuede && <span className="pv-alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17v.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg><span>{v.noSePuede}</span></span>}
                                   </span>
                                 </label>
-                                {t && t.estado === 'subido' && urlVideo(t.archivos) && <a className="pv-v-abrir" href={urlVideo(t.archivos)} target="_blank" rel="noopener noreferrer">{IcoPlay}Abrir video ↗</a>}
+                                {t && t.estado === 'subido' && urlVideo(t.archivos) && <button type="button" className="pv-v-abrir" onClick={() => verVideo(datosVer(v.titulo, t.archivos))}>{IcoPlay}Abrir video</button>}
                               </li>
                             )
                           })}
@@ -604,6 +642,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
         </div>
       )}
       </main>
+      {viendo && <VerVideo d={viendo} cerrar={() => setViendo(null)} />}
       {revisando && createPortal(
         <div className="pv-rev" role="dialog" aria-modal="true" aria-label={'Revisión de ' + revisando.titulo}>
           <div className="pv-rev-cab">

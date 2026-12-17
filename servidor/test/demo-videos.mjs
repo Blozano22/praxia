@@ -33,6 +33,8 @@ const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revisio
 const FASE = ['', 'guion', 'dibujos', '', '', 'render', 'drive']
 const videos = http.createServer((req, res) => {
   const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
+  const pag = /^\/demo\/([123])\.html$/.exec(req.url) // página de ejemplo: el video y su transcripción, como la que publica el servicio
+  if (pag) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><meta charset=utf-8><body style="font-family:sans-serif;margin:0;background:#0b1730;color:#fff;padding:24px"><h2>Video de ejemplo ' + pag[1] + '</h2><video src="/demo/' + pag[1] + '.mp4" controls style="width:100%;max-width:820px;border-radius:12px"></video><h3>Transcripción</h3><p>Aquí va la transcripción del video, párrafo por párrafo, tal como la muestra la página real.</p>') }
   const clip = /^\/demo\/([123])\.mp4$/.exec(req.url)
   if (clip) {
     const f = path.join(clips, clip[1] + '.mp4'); const total = fs.statSync(f).size
@@ -111,7 +113,7 @@ for (const [id, tema, cod, formato, tit, quien, hace, clip] of [
   await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, 3, $3, $4, $5, $6, 'Videos', 'PENDIENTE', $7, now())`, [yo, id, tema, cod, formato, tit, G])
   const url = clip ? urlClip(clip) : ''
   const arch = formato === 'Microlearning' ? [{ tipo: 'zip', nombre: cod + ' - ' + tit + '.zip', enlace: 'https://drive.google.com/file/d/' + id + '/view' }]
-    : [{ tipo: 'html', nombre: cod + ' - ' + tit + '.html', enlace: 'https://drive.google.com/file/d/' + id + '/view', ...(url ? { videoUrl: url, paginaUrl: url } : {}), carpeta: 'Audiovisuales/Unidad 3' }]
+    : [{ tipo: 'html', nombre: cod + ' - ' + tit + '.html', enlace: 'https://drive.google.com/file/d/' + id + '/view', ...(url ? { videoUrl: url, paginaUrl: url.replace(/\.mp4$/, '.html') } : {}), carpeta: 'Audiovisuales/Unidad 3' }]
   await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, 'subido', 'lote-' || $2, 'trab-' || $2, $5::jsonb, $6, ${HORA(hace + 6)}, ${HORA(hace)})`, [yo, id, cod, tit, JSON.stringify(arch), quien])
 }
 crearApp().listen(PUERTO, () => console.log('Demo en http://127.0.0.1:' + PUERTO + ' (admi@u.co / ClaveSegura123)'))
