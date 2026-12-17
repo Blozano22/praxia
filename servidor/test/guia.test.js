@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { generarGuia, normalizar, promptGuia, seccionEvaluaciones } from '../src/guia/agente.js'
+import { armarGuia } from '../src/guia/html.js'
+
+const HAIKU = {
+  asignatura: 'Fundamentos de Administración', programa: 'Tecnología en Gestión del Servicio de Policía', nivel: 'Tecnológico', creditos: '2',
+  objetivo_general: 'Formar profesionales.', competencias: ['Analiza y aplica planes.'], justificacion: 'La asignatura <fortalece> la gestión.',
+  resultados: ['Identifica elementos.', 'Diseña estrategias.'],
+  unidades: [
+    { n: 1, nombre: 'Fundamentos administrativos', temas: [{ n: 1, nombre: 'Administración pública', subtemas: [{ nombre: '1. Concepto', horas_ad: '1', horas_ei: '3' }, { nombre: 'Valor público', horas_ad: 2, horas_ei: 2 }] }] },
+    { n: 2, nombre: 'Administración estratégica', temas: [{ n: 1, nombre: 'Diagnóstico', subtemas: [{ nombre: 'Entorno', horas_ad: '1', horas_ei: '3' }] }] }
+  ],
+  metodologia: [{ nombre: 'Aprendizaje Basado en Problemas (ABP)', descripcion: 'Los estudiantes analizan.' }],
+  evaluacion: [
+    { unidad: 1, actividades: [{ actividad: 'Evaluación Formativa 1', porcentaje: 15 }, { actividad: 'Evaluación Formativa 2', porcentaje: '10%' }, { actividad: 'Evaluación Sumativa', porcentaje: 15 }, { actividad: 'Actividad de Autoaprendizaje', porcentaje: 5 }] },
+    { unidad: 2, actividades: [{ actividad: 'Evaluación Formativa 1', porcentaje: 10 }, { actividad: 'Evaluación Formativa 2', porcentaje: 10 }, { actividad: 'Evaluación Sumativa', porcentaje: 30 }, { actividad: 'Actividad de Autoaprendizaje', porcentaje: 5 }] }
+  ]
+}
+
+test('seccionEvaluaciones corta desde la línea EVALUACIONES', () => {
+  assert.equal(seccionEvaluaciones('Tema 1: x\nEVALUACIONES\nFormativa\n15%'), 'EVALUACIONES\nFormativa\n15%')
+  assert.equal(seccionEvaluaciones('sin tabla de evaluaciones aquí'), '')
+})
+
+test('promptGuia lleva el syllabus, cada unidad y avisa la unidad sin tabla', () => {
+  const p = promptGuia({ syllabus: 'TEXTO SYLLABUS', evaluaciones: [{ n: 1, texto: 'EVALUACIONES\nFormativa' }, { n: 2, texto: '' }] })
+  assert.match(p, /TEXTO SYLLABUS/); assert.match(p, /UNIDAD 1 ===\nEVALUACIONES/); assert.match(p, /UNIDAD 2 ===\n\(el documento/)
+  assert.match(p, /No resumas, no redactes, no inventes/)
+})
+
+test('normalizar: totales por script, quita numeración de subtemas y avisa sumas que no dan 100', () => {
+  const { datos, avisos } = normalizar(HAIKU)
+  assert.deepEqual(datos.evaluacion.map((e) => e.total), [45, 55])
+  assert.equal(datos.unidades[0].temas[0].subtemas[0].nombre, 'Concepto')
+  assert.deepEqual(avisos, [])
+  const mal = normalizar({ ...HAIKU, evaluacion: [HAIKU.evaluacion[0]] })
+  assert.deepEqual(mal.avisos, ['Unidad 2: no se encontró su tabla de evaluaciones', 'Las evaluaciones suman 45% en total, no 100%'])
+})
+
+test('generarGuia llama a Haiku una vez y arma el HTML con las 5 secciones, escapado', async () => {
+  let pedidos = 0
+  const fetchFn = async (url, op) => {
+    pedidos++
+    assert.equal(url, 'https://api.anthropic.com/v1/messages')
+    assert.ok(!JSON.parse(op.body).tools, 'Haiku solo lee: sin búsqueda web')
+    return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(HAIKU) }] }) }
+  }
+  const { datos } = await generarGuia({ curso: 'X', syllabus: 's', evaluaciones: [] }, { fetchFn })
+  assert.equal(pedidos, 1)
+  const h = armarGuia(datos)
+  for (const id of ['datos', 'proposito', 'contenidos', 'metodologia', 'evaluacion']) assert.match(h, new RegExp(`<section class="block" id="${id}">`))
+  assert.match(h, /<title>Fundamentos de Administración · Recurso Moodle<\/title>/)
+  assert.match(h, /La asignatura &lt;fortalece&gt; la gestión/)
+  assert.match(h, /<th scope="col">Unidad 2<\/th>/); assert.match(h, /<td>Total por unidad<\/td><td><div class="barcell"><b>45%<\/b>/)
+  assert.match(h, /id="unit2" role="tabpanel" aria-labelledby="tab2" hidden/)
+  assert.ok(!/\{\{[A-Z]+\}\}/.test(h), 'no quedan marcas de la plantilla')
+  assert.ok(!/Última modificación/.test(h), 'sin fecha de modificación')
+  assert.match(h, /font\/ttf;base64/, 'conserva las fuentes de la plantilla')
+})
+
+test('Haiku sin JSON o cortado: error claro', async () => {
+  const resp = (d) => async () => ({ ok: true, json: async () => d })
+  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'no sé' }] }) }), /no devolvió JSON/)
+  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'max_tokens', content: [] }) }), /cortó la respuesta/)
+})

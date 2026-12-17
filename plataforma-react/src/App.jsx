@@ -10,6 +10,7 @@ import Bibliografia from './components/Bibliografia.jsx'
 import MatrizAula from './components/MatrizAula.jsx'
 import PresentacionesMoodle from './components/PresentacionesMoodle.jsx'
 import SustentoEpistemologico from './components/SustentoEpistemologico.jsx'
+import GuiaAsignatura from './components/GuiaAsignatura.jsx'
 import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
@@ -107,6 +108,7 @@ export default function App() {
     else if (p[0] === 'matriz-aula' && perm('proyectos.ver_propios')) setVista('matriz-aula')
     else if (p[0] === 'presentaciones-moodle' && perm('presentaciones.crear')) setVista('presentaciones-moodle')
     else if (p[0] === 'sustento' && perm('sustento.generar')) setVista('sustento')
+    else if (p[0] === 'guia' && perm('guia.generar')) setVista('guia')
     else if (p[0] === 'taller-plantillas' && (perm('plantillas.ver') || perm('recursos.generar'))) setVista('taller-plantillas')
     else if (p[0] === 'bibliografia' && (perm('usuarios.gestionar') || perm('bibliografia.ver_todas'))) setVista('bibliografia')
     else if (p[0] === 'usuarios' && perm('usuarios.gestionar')) setVista('usuarios')
@@ -141,7 +143,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : (yo.permisos.includes('presentaciones.crear') ? 'presentaciones-moodle' : 'dashboard'))))))
   }, [yo, vista])
 
@@ -284,6 +286,7 @@ export default function App() {
   const verRubricas = yo.permisos.includes('rubricas.generar') // rol «Generador de rúbricas»
   const verAuditor = yo.permisos.includes('guiones.auditar') // rol «Auditor de guiones» y administración
   const verSustento = yo.permisos.includes('sustento.generar') // Administración, Coordinación y Diseñador (migración 049)
+  const verGuia = yo.permisos.includes('guia.generar') // Administración, Coordinación y Diseñador (migración 051)
   const verPresentaciones = yo.permisos.includes('presentaciones.crear') // rol «Presentación de tema», Diseñador y administración
   const verImagenes = yo.permisos.includes('plantillas.imagenes') // rol «Editor de imágenes»: ve, valida y edita las imágenes de las plantillas
   const verAsignacion = yo.permisos.includes('diseno.asignar') // coordinación y administración: asignan los cursos enviados a diseño
@@ -323,6 +326,7 @@ export default function App() {
         {puedeVer && <ItemMenu on={vista === 'matriz-aula'} icono="M4 4h16v16H4V4zM4 10h16M10 4v16" texto="Matriz del aula" onClick={() => ir('matriz-aula')} />}
         {verPresentaciones && <ItemMenu on={vista === 'presentaciones-moodle'} icono="M3 4h18v12H3V4zM8 20h8M12 16v4M8 9l3 2-3 2" texto="Presentación de tema" onClick={() => ir('presentaciones-moodle')} />}
         {verSustento && <ItemMenu on={vista === 'sustento'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM9 9h6M9 13h4" texto="Sustento epistemológico" onClick={() => ir('sustento')} />}
+        {verGuia && <ItemMenu on={vista === 'guia'} icono="M6 3h9l4 4v14H6V3zM9 9h7M9 13h7M9 17h4" texto="Guía de la asignatura" onClick={() => ir('guia')} />}
         {veBibliografia && <ItemMenu on={vista === 'bibliografia'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z" texto="Bibliografía" onClick={() => ir('bibliografia')} />}
         {(verPlantillas || yo.permisos.includes('recursos.generar')) && <ItemMenu on={vista === 'taller-plantillas'} icono="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5L12 3z" texto="Taller de plantillas" onClick={() => ir('taller-plantillas')} />}
         {verPlantillas && <ItemMenu on={vista === 'plantillas'} icono="M8 7l-5 5 5 5M16 7l5 5-5 5" texto="Plantillas HTML" onClick={() => ir('plantillas')} />}
@@ -342,6 +346,7 @@ export default function App() {
       {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}
+      {vista === 'guia' && verGuia && <GuiaAsignatura />}
       {vista === 'taller-plantillas' && (verPlantillas || yo.permisos.includes('recursos.generar')) && <TallerPlantillas key={tallerAbrir ? tallerAbrir.id : 'lista'} abrir={tallerAbrir} />}
       {vista === 'bibliografia' && veBibliografia && <Bibliografia lista={lista} yo={yo} />}
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}

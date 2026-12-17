@@ -24,6 +24,7 @@ import { rutasMatrizAula } from './matriz-aula/rutas.js'
 import { rutasPresentacionesMoodle } from './presentaciones-moodle/rutas.js'
 import { rutasVideos } from './videos/rutas.js'
 import { rutasSustento } from './sustento/rutas.js'
+import { rutasGuia } from './guia/rutas.js'
 import { rutasTaller } from './plantillas/taller.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
@@ -76,6 +77,7 @@ export function crearApp() {
   app.use('/api/videos', exigirCabecera, rutasVideos) // «Videos del curso»: pide al servicio de videos DIEPO los videos de los guiones (migración 048)
   app.use('/api/presentaciones-moodle', exigirCabecera, rutasPresentacionesMoodle) // «Presentación de tema para Moodle» (permiso presentaciones.crear, migración 047; no guarda datos)
   app.use('/api/sustento', exigirCabecera, rutasSustento) // «Sustento epistemológico» (permiso sustento.generar, migraciones 049 y 050)
+  app.use('/api/guia', exigirCabecera, rutasGuia) // «Guía de la asignatura» (permiso guia.generar, migración 051)
   app.use('/api/taller-plantillas', exigirCabecera, rutasTaller) // «Taller de plantillas»: borradores que se ajustan con Claude (tabla propia, migración 045)
   app.use('/api', exigirCabecera, rutas)
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }))
