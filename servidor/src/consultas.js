@@ -214,6 +214,27 @@ export const Q = Object.freeze({
   disenoCursoDatos: `SELECT p.propietario_id, p.id, p.curso, p.programa, p.datos, up.nombre AS docente FROM proyectos p JOIN usuarios up ON up.id = p.propietario_id WHERE p.propietario_id = $1 AND p.id = $2`,
   // ---- pipeline: avisos de n8n guardados ligados al curso (sin sesión: la persona sale de pipeline_origen)
   pipeCarpetaDeProyecto: `SELECT datos->>'carpetaUrl' AS carpeta FROM proyectos WHERE propietario_id = $1 AND id = $2`,
+  // ---- Videos (servicio de videos DIEPO; tabla videos_trabajos, migración 048) ----
+  // Recursos del curso con lo necesario para decidir si son video y pedirlos (el filtro de «es video» está en videos/servicio.js).
+  videosRecursos: `
+    SELECT id, unidad, tema, codigo, titulo, formato, generador, omision, estado, enlace_guion AS "enlaceGuion"
+      FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY unidad NULLS LAST, tema NULLS LAST, codigo`,
+  // El último pedido de cada recurso.
+  videosUltimos: `
+    SELECT DISTINCT ON (recurso_id) id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
+           error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
+      FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY recurso_id, pedido_en DESC`,
+  videosUno: `
+    SELECT id, recurso_id AS "recursoId", codigo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado
+      FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  videosCrear: `
+    INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+  // Lo que se sabe del pedido en el servicio. $3 = estado; los NULL no borran lo que ya había salvo error/revisión (se fijan tal cual).
+  videosActualizar: `
+    UPDATE videos_trabajos SET lote_id = coalesce($4, lote_id), trabajo_id = coalesce($5, trabajo_id), estado = $3, progreso = $6, paso = $7, mensaje = $8,
+           error = $9, revision_token = $10, archivos = coalesce($11::jsonb, archivos), consultado_en = now(), actualizado_en = now()
+     WHERE id = $1 AND proyecto_id = $2`,
+  videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   // Matriz del aula: complementa a bibInformeProyectos (fecha y nº de unidades del syllabus) para armar la lista de syllabus elegibles.
   matrizProyectosExtra: `SELECT propietario_id, id, actualizado,
@@ -664,6 +685,11 @@ export const Q = Object.freeze({
   borradorAplicado: `UPDATE plantilla_borradores SET aprobada_en = now(), aplicada_en = now() WHERE propietario_id = $1 AND id = $2`,
   versionGuardar: `INSERT INTO plantilla_versiones (nombre, html_crudo, reemplazada_por, reemplazada_nombre, borrador_id) VALUES ($1, $2, $3, $4, $5)`,
   borradorEliminar: `DELETE FROM plantilla_borradores WHERE propietario_id = $1 AND id = $2`,
+  // Sustento epistemológico (migración 050): por persona, syllabus y unidad; cada consulta exige el propietario.
+  sustentoListar: `SELECT unidad, resultado, avisos, actualizado_en AS "actualizadoEn" FROM sustentos WHERE propietario_id = $1 AND proyecto = $2 ORDER BY unidad`,
+  sustentoGuardar: `INSERT INTO sustentos (propietario_id, proyecto, unidad, curso, resultado, avisos) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+    ON CONFLICT (propietario_id, proyecto, unidad) DO UPDATE SET curso = EXCLUDED.curso, resultado = EXCLUDED.resultado, avisos = EXCLUDED.avisos, actualizado_en = now()`,
+  sustentoProyectos: `SELECT proyecto, max(curso) AS curso, count(*)::int AS unidades, max(actualizado_en) AS "actualizadoEn" FROM sustentos WHERE propietario_id = $1 GROUP BY proyecto ORDER BY 4 DESC LIMIT 100`,
   subidasNombres: `SELECT nombre FROM plantilla_subidas WHERE archivada_en IS NULL ORDER BY nombre`,
   subidaHtml: `SELECT html FROM plantilla_subidas WHERE nombre = $1`,
   subidaCrudo: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1`,

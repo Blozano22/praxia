@@ -34,6 +34,10 @@ export const config = {
   // «Propuesta de diseño con Claude» (opción de Regenerar): clave de la API de Anthropic, solo en el servidor. Vacía = la opción queda desactivada.
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   anthropicModelo: process.env.ANTHROPIC_MODELO || 'claude-sonnet-5-5',
+  // «Sustento epistemológico»: Haiku busca teorías con la web de Anthropic; OpenAI busca en paralelo y elige. Sin las dos claves, el apartado queda desactivado.
+  anthropicModeloHaiku: process.env.ANTHROPIC_MODELO_HAIKU || 'claude-haiku-5-5',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  openaiModelo: process.env.OPENAI_MODELO || 'gpt-4.1',
   n8nPublicarUrl: process.env.N8N_PUBLICAR_URL || '', // vacío = «Aprobar y publicar» (arma el .h5p y lo sube a Drive) desactivado
   // Dirección pública de ESTA Praxia que n8n usa para responder (pedir variantes). Vacía = n8n usa la de producción. En pruebas locales:
   // la dirección https del túnel (ngrok), sin barra final ni «/api»; debe ser de ngrok o la de producción (n8n rechaza otras).
@@ -51,6 +55,9 @@ export const config = {
   // Sin clave, «Descargar .h5p» del editor responde 503.
   servicioPlantillasUrl: (process.env.SERVICIO_PLANTILLAS_URL || 'https://proyectos.americana.edu.co/plantillas-diepo').replace(/\/+$/, ''),
   servicioPlantillasClave: process.env.SERVICIO_PLANTILLAS_CLAVE || '',
+  // Servicio de videos DIEPO (podcast, video académico, microlearning de los guiones). Sin clave, la generación de videos queda apagada.
+  servicioVideosUrl: (process.env.SERVICIO_VIDEOS_URL || 'https://proyectos.americana.edu.co/diepo').replace(/\/+$/, ''),
+  servicioVideosClave: process.env.SERVICIO_VIDEOS_CLAVE || '',
   // Clave con la que el servicio de H5P consulta el banco de íconos (cabecera X-API-Key). Por defecto, la misma SERVICIO_CLAVE que ya usa Praxia con ese servicio.
   iconosClave: process.env.ICONOS_CLAVE || process.env.SERVICIO_PLANTILLAS_CLAVE || '',
   // Si la plataforma se publica en una subcarpeta (p. ej. /praxia), la cookie de sesión se limita a ella.

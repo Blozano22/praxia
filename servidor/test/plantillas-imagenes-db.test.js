@@ -189,3 +189,37 @@ test('rol presentador_tema: solo su permiso; Diseñador y administración tambi�
   const todos = ['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'presentador_tema']
   assert.equal((await admin('PATCH', '/usuarios/' + u.id + '/roles', { roles: todos })).estado, 200)
 })
+
+test('permiso sustento.generar: Administración, Coordinación y Diseñador; sustentos guardados solo para quien los generó', async () => {
+  const permisosDe = async (rol) => (await pool.query("SELECT p.codigo FROM roles r JOIN rol_permisos rp ON rp.rol_id = r.id JOIN permisos p ON p.id = rp.permiso_id WHERE r.nombre = $1", [rol])).rows.map((x) => x.codigo)
+  for (const rol of ['admin', 'coordinador', 'disenador']) assert.ok((await permisosDe(rol)).includes('sustento.generar'), rol)
+  for (const rol of ['docente', 'editor_imagenes', 'presentador_tema']) assert.ok(!(await permisosDe(rol)).includes('sustento.generar'), rol)
+  const admin = await entrar('admin@u.co'); const ela = await entrar('ela@u.co'); const dani = await entrar('dani@u.co')
+  const urls = ['https://docs.google.com/document/d/abcdefghijkl/edit']
+  assert.equal((await ela('POST', '/sustento/abrir', { urls })).estado, 403)
+  assert.equal((await admin('POST', '/sustento/abrir', {})).estado, 400) // pasa el permiso; falla la validación
+  assert.equal((await admin('POST', '/sustento/abrir', { proyecto: 'no-existe' })).estado, 404)
+  const { config } = await import('../src/config.js')
+  const claves = [config.anthropicApiKey, config.openaiApiKey]; config.anthropicApiKey = ''; config.openaiApiKey = '' // el .env local puede traerlas
+  assert.equal((await admin('POST', '/sustento/generar', { urls, unidades: [1] })).estado, 503)
+  ;[config.anthropicApiKey, config.openaiApiKey] = claves
+  assert.equal((await admin('GET', '/sustento/trabajo/x')).estado, 404)
+  assert.deepEqual((await admin('GET', '/sustento/guardados')).d, [])
+  assert.equal((await admin('POST', '/sustento/docx', { clave: 'ext~abcdefghijkl' })).estado, 404)
+  assert.equal((await admin('GET', '/sustento/syllabus')).estado, 200)
+  // lo guardado (como lo deja el agente) se lista y se descarga solo para su dueño
+  const yo = (await admin('GET', '/auth/yo')).d.id
+  const { Q } = await import('../src/consultas.js')
+  await pool.query(Q.sustentoGuardar, [yo, 'ext~abcdefghijkl', 1, 'Curso X', JSON.stringify({ n: 1, nombre: 'U1', enfoque: 'E', temas: [], referencias: [], url: urls[0] }), '[]'])
+  await pool.query(Q.sustentoGuardar, [yo, 'ext~abcdefghijkl', 1, 'Curso X', JSON.stringify({ n: 1, nombre: 'U1 nueva', enfoque: 'E2', temas: [], referencias: [], url: urls[0] }), '[]']) // regenerar reemplaza
+  const g = (await admin('GET', '/sustento/guardados')).d
+  assert.equal(g.length, 1); assert.equal(g[0].curso, 'Curso X'); assert.equal(g[0].unidades, 1)
+  assert.equal((await pool.query(Q.sustentoListar, [yo, 'ext~abcdefghijkl'])).rows[0].resultado.nombre, 'U1 nueva')
+  assert.equal((await admin('POST', '/sustento/docx', { clave: 'ext~abcdefghijkl' })).estado, 200)
+  assert.deepEqual((await dani('GET', '/sustento/guardados')).d, [])
+  assert.equal((await dani('POST', '/sustento/docx', { clave: 'ext~abcdefghijkl' })).estado, 404)
+  const html = await fetch(base + '/api/sustento/html', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1', cookie: '' }, body: '{}' })
+  assert.equal(html.status, 401) // sin sesión
+  assert.equal((await admin('POST', '/sustento/html', { clave: 'ext~abcdefghijkl', unidad: 2 })).estado, 404)
+  assert.equal((await dani('POST', '/sustento/html', { clave: 'ext~abcdefghijkl', unidad: 1 })).estado, 404)
+})

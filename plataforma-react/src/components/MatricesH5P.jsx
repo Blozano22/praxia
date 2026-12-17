@@ -5,6 +5,7 @@ import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../l
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
 import CargaRecurso from './CargaRecurso.jsx'
+import VideosCurso from './VideosCurso.jsx'
 import { useConfirmar, IconoAviso } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import './matrices.css'
@@ -845,6 +846,8 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       )}
 
       {fase === 2 && ultimaH5P && !corridaH5p && !(d && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puedeH5p && listas > 0 && !todoAlDia) && <Corrida e={ultimaH5P} />}
+
+      {d && <VideosCurso s={s} propietario={propietario} soloLectura={soloLectura} />}
 
       {d && (() => {
         const rs = d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P')

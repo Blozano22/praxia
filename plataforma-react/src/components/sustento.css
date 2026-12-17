@@ -1,0 +1,55 @@
+/* «Sustento epistemológico». Con el curso abierto usa la disposición de «Presentación de tema» (pm-*); aquí solo lo propio. */
+.se-bloque { display: grid; gap: 12px; margin-top: 18px; }
+.se-bloque h2 { margin: 0; font-size: 1.05rem; color: #1f3a68; }
+.se-bloque > .btn { justify-self: start; }
+details.se-bloque summary { cursor: pointer; list-style-position: inside; }
+details.se-bloque summary h2 { display: inline; }
+.se-form { display: grid; gap: 14px; }
+.se-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.se-form legend { font-weight: 600; margin-bottom: 6px; }
+.se-fila { display: grid; grid-template-columns: 170px 1fr auto; gap: 10px; align-items: center; }
+.se-fila label { font-weight: 500; }
+.se-fila input { width: 100%; }
+.se-fila input[aria-invalid='true'] { border-color: #c0392b; }
+.se-ayuda { color: var(--muted, #5b6470); }
+.se-form > .btn, .se-form fieldset > .btn { justify-self: start; }
+.se-guardados { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.se-guardado { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 14px; border: 1px solid #dde3ec; border-radius: 10px; background: #fff; font: inherit; cursor: pointer; }
+.se-guardado:hover:not(:disabled) { border-color: var(--brand, #2e7d5b); }
+.se-guardado span { font-size: .85rem; color: #5b667f; }
+.se-prog { display: grid; gap: 6px; }
+.se-barra { height: 8px; border-radius: 6px; background: rgba(0, 0, 0, .08); overflow: hidden; }
+.se-barra span { display: block; height: 100%; background: var(--verde, #2e7d5b); transition: width .4s ease; }
+.se-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 18px; }
+.se-vacio { display: grid; gap: 8px; justify-items: center; text-align: center; max-width: 560px; margin: 40px auto; }
+.se-vacio span { color: #5b667f; font-size: .9rem; }
+.pm-ic.se-pend { background: #eef2f6; color: #8a94a6; }
+.se-unidad h3 { color: #1f3a68; margin: 8px 0 10px; }
+.se-unidad ul { margin: 4px 0; padding-left: 22px; line-height: 1.55; }
+.se-chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #fff3cd; color: #7a5600; margin-right: 6px; }
+.se-enlace { font-size: 13px; }
+@media (max-width: 1024px) { .se-pestanas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .se-fila { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .se-barra span { transition: none; } }
+.se .pm-nav .pm-gira, .se-vacio .pm-gira.grande { border-color: rgba(19, 35, 91, .2); border-top-color: var(--nav, #13235b); }
+.se .pm-nav .pm-gira { flex: none; width: 22px; height: 22px; }
+.se .pm-vacio { color: #5b667f; }
+/* el buscador de syllabus de «Matriz del aula» está pensado sobre fondo oscuro */
+.se-ma.ma .ma-sel-l, .se-ma.ma .ma-sel-pie { color: #5b667f; }
+.se-ma.ma .ma-sel-c input { border: 1px solid #cfd6e2; box-shadow: none; }
+.se-cuerpo:has(> .se-html) { padding: 0; overflow: hidden; display: flex; }
+.se-html { flex: 1; width: 100%; min-height: 480px; border: 0; background: #f5f7f6; }
+/* colores del nivel de formación del curso (--se-base / --se-tinta los pone la pantalla) */
+.se .pm-ic.ok { background: var(--se-base, var(--brand)); }
+.se .pm-item.on { box-shadow: inset 3px 0 0 var(--se-base, var(--brand)); }
+.se-unidad h3, .se-unidad li > strong { color: var(--se-tinta, #1f3a68); }
+.se-enlace { color: var(--se-tinta, inherit); }
+.se-barra span { background: var(--se-base, var(--verde, #2e7d5b)); }
+.se .pm-centro-tt small { color: var(--se-tinta, inherit); }
+.se-lado-acc { display: inline-flex; align-items: center; gap: 8px; }
+.se-cerrar { min-height: 32px; width: 32px; padding: 0; }
+/* sin documento a la derecha, el sustento y su HTML ocupan todo el ancho */
+@media (min-width: 1025px) { .se .pm-cols:not(.con-lado) { grid-template-columns: 280px minmax(0, 1fr); } }
+@media (min-width: 1025px) and (max-width: 1366px) { .se .pm-cols:not(.con-lado) { grid-template-columns: 230px minmax(0, 1fr); } }
+
+.se-hero { margin-bottom: 18px; }

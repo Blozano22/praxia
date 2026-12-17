@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api.js'
+import SelectorSyllabus from './matriz-aula/SelectorSyllabus.jsx'
+import './matriz-aula.css'
+import './matriz-aula/tablero.css'
+import './sustento.css'
+
+// «Guía de la asignatura»: se elige un syllabus de Praxia (o se pegan los Google Docs de un curso de fuera). En el servidor (/api/guia)
+// Claude Haiku lee el syllabus y las tablas de EVALUACIONES de los documentos de unidad, y se arma el HTML de la guía para Moodle.
+// La plantilla usa solo azul marino #142749 y verde #00665F (y sus rgba). Otro nivel: se cambian por su oscuro y su tinta (contraste en texto).
+const rgba = (hex) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ','
+const recolor = (html, p) => (!p ? html : html.replaceAll('#142749', p.oscuro).replaceAll('#00665F', p.tinta).replaceAll('rgba(20,39,73,', rgba(p.oscuro)).replaceAll('rgba(0,102,95,', rgba(p.tinta)))
+const esDoc =(u) => /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}/.test(String(u || '').trim())
+
+export default function GuiaAsignatura() {
+  const [cat, setCat] = useState({ cargando: true, items: [], todos: true, error: '' })
+  const [elegido, setElegido] = useState('')
+  const [syllabus, setSyllabus] = useState('')
+  const [urls, setUrls] = useState(['', ''])
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  const [guia, setGuia] = useState(null) // { curso, avisos, niveles, html }
+  const [nivel, setNivel] = useState('') // '' = colores originales de la plantilla
+  const paleta = guia && (guia.niveles || []).find((x) => x.id === nivel)
+  const html = guia ? recolor(guia.html, paleta) : ''
+
+  const cargar = () => {
+    setCat((c) => ({ ...c, cargando: true, error: '' }))
+    api('GET', '/guia/syllabus').then((d) => setCat({ cargando: false, items: d.items, todos: d.todos, error: '' }))
+      .catch((e) => setCat({ cargando: false, items: [], todos: true, error: e.message }))
+  }
+  useEffect(cargar, [])
+
+  const generar = async (cuerpo) => {
+    setOcupado(true); setError(''); setGuia(null)
+    try { setGuia(await api('POST', '/guia/generar', cuerpo)) } catch (e) { setError(e.message) } finally { setOcupado(false) }
+  }
+
+  const bajar = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([html],{ type: 'text/html' }))
+    a.download = 'Guía de la asignatura - ' + guia.curso + '.html'
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+
+  const validas = urls.map((u) => u.trim())
+  const listoExt = esDoc(syllabus) && validas.some(Boolean) && validas.filter(Boolean).every(esDoc)
+
+  return (
+    <div className="wrapx fade se">
+      {error && <div className="msg bad" role="alert">{error}</div>}
+
+      <div className="ma se-hero">
+        <header className="ma-hero">
+          <div className="ma-hero-tx">
+            <h2 className="ma-hero-et"><span>Guía de la asignatura</span></h2>
+            <p className="ma-hero-curso ma-hero-suave">{guia ? guia.curso : 'Elija un syllabus'}</p>
+            <p className="ma-hero-sub" aria-live="polite">{ocupado ? 'Claude Haiku está leyendo los documentos (cerca de un minuto)…' : 'Al elegirlo se genera la guía.'}</p>
+          </div>
+          <div className="ma-hero-ctl">
+            <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) generar({ proyecto: k }) }} cargando={cat.cargando} error={cat.error} onReintentar={cargar} todos={cat.todos} deshabilitado={ocupado} />
+          </div>
+        </header>
+      </div>
+
+      {guia && (
+        <section className="card se-bloque">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <h2 style={{ margin: 0, flex: '1 1 240px' }}>{guia.curso}</h2>
+            <label htmlFor="ga-nivel" style={{ fontWeight: 600 }}>Colores</label>
+            <select id="ga-nivel" value={nivel} onChange={(e) => setNivel(e.target.value)} style={{ minHeight: 38, padding: '6px 10px', borderRadius: 8 }}>
+              <option value="">Original</option>
+              {(guia.niveles || []).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+            </select>
+            <button type="button" className="btn" onClick={bajar}>Descargar HTML</button>
+          </div>
+          {guia.avisos.length > 0 && <div className="msg warn"><strong>Revise:</strong><ul>{guia.avisos.map((a) => <li key={a}>{a}</li>)}</ul></div>}
+          <iframe className="se-html" title={'Vista de la guía de ' + guia.curso} srcDoc={html} sandbox="allow-scripts" style={{ width: '100%', height: '75vh', border: '1px solid #dfe4ec', borderRadius: 8 }} />
+        </section>
+      )}
+
+      <details className="card se-bloque">
+        <summary><h2>Curso fuera de Praxia</h2></summary>
+        <form className="se-form" onSubmit={(e) => { e.preventDefault(); if (listoExt && !ocupado) generar({ syllabus: syllabus.trim(), urls: validas.map((u) => u || '-') }) }} noValidate>
+          <div className="se-fila">
+            <label htmlFor="ga-syl">Syllabus</label>
+            <input id="ga-syl" type="url" inputMode="url" value={syllabus} onChange={(e) => setSyllabus(e.target.value)} placeholder="https://docs.google.com/document/d/…" aria-invalid={!!syllabus.trim() && !esDoc(syllabus)} />
+          </div>
+          <fieldset>
+            <legend>Documentos de las unidades (para la tabla de evaluaciones), en orden</legend>
+            {urls.map((u, k) => (
+              <div className="se-fila" key={k}>
+                <label htmlFor={'ga-u' + k}>Unidad {k + 1}</label>
+                <input id={'ga-u' + k} type="url" inputMode="url" value={u} onChange={(e) => setUrls(urls.map((x, j) => (j === k ? e.target.value : x)))} placeholder="https://docs.google.com/document/d/…" aria-invalid={!!u.trim() && !esDoc(u)} />
+                {urls.length > 1 && <button type="button" className="btn sec sm" onClick={() => setUrls(urls.filter((_, j) => j !== k))} aria-label={'Quitar la unidad ' + (k + 1)}>Quitar</button>}
+              </div>
+            ))}
+            {urls.length < 10 && <button type="button" className="btn sec sm" onClick={() => setUrls([...urls, ''])}>Agregar unidad</button>}
+          </fieldset>
+          <small className="se-ayuda">Compártalos como «Cualquier persona con el enlace».</small>
+          <button type="submit" className="btn" disabled={!listoExt || ocupado}>{ocupado ? 'Leyendo documentos…' : 'Generar guía'}</button>
+        </form>
+      </details>
+    </div>
+  )
+}

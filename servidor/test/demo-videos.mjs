@@ -1,0 +1,62 @@
+// Demo local de «Videos del curso» (no es prueba automática): Postgres embebido + servicio de videos simulado + Praxia sirviendo el build.
+// Uso: node test/demo-videos.mjs → http://127.0.0.1:3093 (admi@u.co / ClaveSegura123, curso «c1» en Matrices y H5P). Ctrl+C para terminar.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import EmbeddedPostgres from 'embedded-postgres'
+import pg from 'pg'
+
+const aqui = path.dirname(fileURLToPath(import.meta.url))
+const PUERTO_PG = 59461, PUERTO = 3093
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ova-pg-demo-videos-'))
+const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'duenio', port: PUERTO_PG, persistent: false, initdbFlags: ['--encoding=UTF8', '--locale=C'] })
+await servidorPg.initialise(); await servidorPg.start(); await servidorPg.createDatabase('ova')
+const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+await dueno.connect()
+await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
+for (const f of fs.readdirSync(path.join(aqui, '..', 'sql')).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) {
+  try { await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8')) } catch (e) { console.log('migración', f, '→', e.message.slice(0, 100)) }
+}
+// Servicio de videos simulado: cada consulta avanza el estado del lote.
+const lotes = new Map()
+const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revision', 'procesando', 'subido']
+const videos = http.createServer((req, res) => {
+  const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
+  req.resume(); req.on('end', () => {
+    if (req.url === '/plantillas/revisar') return json(200, { archivo: 'Guion T1.docx', codigo: 'U1-T1-R3 · G-05-C', videos: [{ codigo: 'U1-T1-R3 · G-05-C' }, { codigo: 'U1-T1-R6 · G-07-A' }, { codigo: 'U1-T2-R2' }] })
+    if (req.url === '/lotes/archivos') { const id = 'lote-' + crypto.randomUUID().slice(0, 8); lotes.set(id, 0); return json(202, { id, plantillas: [{ trabajo: 'trab-' + id, estado: 'en_cola' }] }) }
+    const m = /^\/lotes\/(lote-[\w-]+)(\/cancelar)?$/.exec(req.url)
+    if (m && lotes.has(m[1])) {
+      if (m[2]) { lotes.set(m[1], -1); return json(200, { ok: true }) }
+      const i = lotes.get(m[1]); if (i >= 0) lotes.set(m[1], Math.min(i + 1, PASOS.length - 1))
+      const estado = i < 0 ? 'cancelado' : PASOS[i]
+      return json(200, { id: m[1], plantillas: [{ trabajo: 'trab-' + m[1], estado, progreso: estado === 'procesando' ? 35 + i * 10 : estado === 'subido' ? 100 : 0, mensaje: estado === 'procesando' ? 'Renderizando escenas' : '',
+        revision: estado === 'en_revision' ? { token: 'tok' } : undefined,
+        archivos_drive: estado === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/', video_url: 'https://example.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1' }] : [] }] })
+    }
+    json(404, { detail: 'No existe' })
+  })
+}).listen(0)
+process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
+process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
+process.env.SERVICIO_VIDEOS_URL = 'http://127.0.0.1:' + videos.address().port
+process.env.SERVICIO_VIDEOS_CLAVE = 'demo'
+process.env.CARPETA_WEB = path.join(aqui, '..', '..', 'plataforma-react', 'dist')
+const { crearApp } = await import('../src/app.js')
+const db = await import('../src/db.js')
+const { hashClave } = await import('../src/seguridad.js')
+const { Q } = await import('../src/consultas.js')
+await db.pool.query(Q.usuarioCrear, ['Admi', 'admi@u.co', await hashClave('ClaveSegura123'), ['admin', 'coordinador']])
+const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+await dueno.query("INSERT INTO proyectos (propietario_id, id, programa, curso, datos) VALUES ($1, 'c1', 'Especialización', 'Curso demo', $2)", [yo, JSON.stringify({ id: 'c1', programa: 'Especialización', curso: 'Curso demo', creado: Date.now(), carpetaUrl: 'https://drive.google.com/drive/folders/demo', recursos: [], guiones: [], info: {} })])
+await dueno.query("INSERT INTO configuracion (clave, valor) VALUES ('videos.activo', '1') ON CONFLICT (clave) DO UPDATE SET valor = '1'") // interruptor de «Conexión n8n» encendido
+const G = 'https://docs.google.com/document/d/guionDemoabcdefghijklmnop/edit'
+for (const [id, u, t, cod, formato, gen, tit] of [['r1', 1, 1, 'U1-T1-R1', 'Línea de tiempo', 'H5P', 'Línea de tiempo'], ['r3', 1, 1, 'U1-T1-R3', 'Video académico', 'Videos', 'Consecuencias sociales de la violencia'], ['r6', 1, 1, 'U1-T1-R6', 'Podcast', 'Videos', 'Problema aplicado sobre factores estructurales'], ['r22', 1, 2, 'U1-T2-R2', 'Microlearning', 'Videos', 'Conceptos clave en 3 minutos'], ['r9', 2, 1, 'U2-T1-R9', 'Video académico', 'Videos', 'Sin guion enlazado']]) {
+  await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, $5, $6, $7, $8, 'PENDIENTE', $9, now())`, [yo, id, u, t, cod, formato, tit, gen, id === 'r9' ? null : G])
+}
+crearApp().listen(PUERTO, () => console.log('Demo en http://127.0.0.1:' + PUERTO + ' (admi@u.co / ClaveSegura123)'))
+const salir = async () => { try { await db.pool.end(); await dueno.end(); await servidorPg.stop() } finally { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0) } }
+process.on('SIGINT', salir); process.on('SIGTERM', salir)

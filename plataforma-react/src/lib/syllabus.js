@@ -8,15 +8,15 @@ const WEBHOOKS_ANTERIORES = ['https://n8n.americana.edu.co/webhook/syllabus-a-pl
 
 // Las direcciones de n8n son UNA para toda la plataforma: las guarda el administrador en el servidor y todas las personas las leen de allí.
 // '' = la dirección original (la del código).
-let config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', evaluaciones_explorar: '', pruebas_plantillas: false }
+let config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', evaluaciones_explorar: '', pruebas_plantillas: false, videos_activo: false }
 let cargaEnCurso = null
 export const cargarConfigN8n = (forzar = false) => {
   if (!cargaEnCurso || forzar) {
-    cargaEnCurso = api('GET', '/config/n8n').then((c) => { config = { syllabus: (c && c.syllabus) || '', guiones: (c && c.guiones) || '', matrices: (c && c.matrices) || '', h5p: (c && c.h5p) || '', publicar: (c && c.publicar) || '', preparacion: (c && c.preparacion) || '', rubricas: (c && c.rubricas) || '', auditor: (c && c.auditor) || '', compartir_carpeta: (c && c.compartir_carpeta) || '', evaluaciones: (c && c.evaluaciones) || '', evaluaciones_explorar: (c && c.evaluaciones_explorar) || '', pruebas_plantillas: !!(c && c.pruebas_plantillas) } }).catch(() => { cargaEnCurso = null })
+    cargaEnCurso = api('GET', '/config/n8n').then((c) => { config = { syllabus: (c && c.syllabus) || '', guiones: (c && c.guiones) || '', matrices: (c && c.matrices) || '', h5p: (c && c.h5p) || '', publicar: (c && c.publicar) || '', preparacion: (c && c.preparacion) || '', rubricas: (c && c.rubricas) || '', auditor: (c && c.auditor) || '', compartir_carpeta: (c && c.compartir_carpeta) || '', evaluaciones: (c && c.evaluaciones) || '', evaluaciones_explorar: (c && c.evaluaciones_explorar) || '', pruebas_plantillas: !!(c && c.pruebas_plantillas), videos_activo: !!(c && c.videos_activo) } }).catch(() => { cargaEnCurso = null })
   }
   return cargaEnCurso
 }
-export const olvidarConfigN8n = () => { config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', evaluaciones_explorar: '', pruebas_plantillas: false }; cargaEnCurso = null }
+export const olvidarConfigN8n = () => { config = { syllabus: '', guiones: '', matrices: '', h5p: '', publicar: '', preparacion: '', rubricas: '', auditor: '', compartir_carpeta: '', evaluaciones: '', evaluaciones_explorar: '', pruebas_plantillas: false, videos_activo: false }; cargaEnCurso = null }
 const guardarConfig = (campo, u) => api('PUT', '/config/n8n', { [campo]: u }).then(() => { config = { ...config, [campo]: u } })
 
 export const leerWebhook = () => (!config.syllabus || WEBHOOKS_ANTERIORES.includes(config.syllabus) ? WEBHOOK_POR_DEFECTO : config.syllabus)
@@ -47,6 +47,9 @@ export const guardarWebhookExplorar = (u) => guardarConfig('evaluaciones_explora
 // Modo de pruebas de plantillas (solo administración): encendido, al preparar un curso se asigna cualquier plantilla subida, aprobada o no, pero siempre de la formación del curso.
 export const leerPruebasPlantillas = () => !!config.pruebas_plantillas
 export const guardarPruebasPlantillas = (b) => guardarConfig('pruebas_plantillas', !!b)
+// Generación de videos («Videos del curso», servicio de videos DIEPO): interruptor de la administración; apagada por defecto.
+export const leerVideosActivo = () => !!config.videos_activo
+export const guardarVideosActivo = (b) => guardarConfig('videos_activo', !!b)
 
 export const RE_DOC = /^https:\/\/docs\.google\.com\/document\/d\/[A-Za-z0-9_-]+/
 export const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/

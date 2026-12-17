@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Titulo from './Titulo.jsx'
 import { api } from '../lib/api.js'
-import { cargarConfigN8n, guardarWebhook, guardarWebhookGuiones, guardarWebhookH5p, guardarWebhookMatrices, guardarWebhookPublicar, guardarPruebasPlantillas, guardarWebhookPreparacion, guardarWebhookRubricas, leerWebhookRubricas, guardarWebhookAuditor, leerWebhookAuditor, guardarWebhookCompartir, leerWebhookCompartir, guardarWebhookEvaluaciones, leerWebhookEvaluaciones, guardarWebhookExplorar, leerWebhookExplorar, leerPruebasPlantillas, leerWebhook, leerWebhookGuiones, leerWebhookH5p, leerWebhookPublicar, leerWebhookMatrices, leerWebhookPreparacion } from '../lib/syllabus.js'
+import { cargarConfigN8n, guardarWebhook, guardarWebhookGuiones, guardarWebhookH5p, guardarWebhookMatrices, guardarWebhookPublicar, guardarPruebasPlantillas, guardarWebhookPreparacion, guardarWebhookRubricas, leerWebhookRubricas, guardarWebhookAuditor, leerWebhookAuditor, guardarWebhookCompartir, leerWebhookCompartir, guardarWebhookEvaluaciones, leerWebhookEvaluaciones, guardarWebhookExplorar, leerWebhookExplorar, leerPruebasPlantillas, leerVideosActivo, guardarVideosActivo, leerWebhook, leerWebhookGuiones, leerWebhookH5p, leerWebhookPublicar, leerWebhookMatrices, leerWebhookPreparacion } from '../lib/syllabus.js'
 
 // Direcciones (webhooks) de n8n que usa la plataforma. Se guardan en el servidor: el cambio vale para todas las personas.
 const RE_URL = /^https:\/\/\S+$/
@@ -94,6 +94,44 @@ function ModoPruebas({ aviso }) {
   )
 }
 
+// Interruptor de la administración: «Videos del curso» (pedir los videos de los guiones al servicio de videos DIEPO). Viene apagado.
+function ModoVideos({ aviso }) {
+  const [on, setOn] = useState(leerVideosActivo())
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  const cambiar = async () => {
+    if (ocupado) return
+    setOcupado(true); setError('')
+    try {
+      await guardarVideosActivo(!on)
+      setOn(!on)
+      aviso && aviso(!on ? 'Generación de videos encendida' : 'Generación de videos apagada')
+    } catch (e) { setError(e.message || 'No se pudo guardar.') }
+    setOcupado(false)
+  }
+  return (
+    <section className={'cx-fila cx-pruebas' + (on ? ' activo' : '')}>
+      <div className="cx-que">
+        <span className="cx-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONOS.capas} /></svg></span>
+        <div>
+          <h2>Generación de videos</h2>
+          <p>Sección «Videos del curso» en Matrices y H5P: pide al servicio de videos DIEPO los podcast, videos académicos y microlearning de los guiones. <b>Apagada</b>, la sección no aparece y no se puede pedir ningún video. Vale para <b>todas las personas</b>.</p>
+        </div>
+      </div>
+      <div className="cx-dir">
+        <label htmlFor="cx-videos">Estado</label>
+        <div className="cx-campo">
+          <button id="cx-videos" type="button" role="switch" aria-checked={on} className={'cx-switch' + (on ? ' on' : '')} disabled={ocupado} onClick={cambiar}>
+            <i aria-hidden="true" /><span>{on ? 'Encendida' : 'Apagada'}</span>
+          </button>
+        </div>
+        <span className={'cx-est ' + (on ? 'ok' : 'falta')} aria-live="polite"><i aria-hidden="true" />{on ? 'Encendida: se ven y se pueden pedir los videos.' : 'Apagada: no se muestran ni se piden videos.'}</span>
+        {error && <div className="msg bad" role="alert">{error}</div>}
+      </div>
+    </section>
+  )
+}
+
 export default function Conexiones({ aviso }) {
   const [listo, setListo] = useState(false)
   const [enCurso, setEnCurso] = useState(0)
@@ -127,6 +165,7 @@ export default function Conexiones({ aviso }) {
               leer={leerWebhookH5p} guardar={guardarWebhookH5p} aviso={aviso} opcional sinDireccion="Falta la dirección: sin ella no aparece el botón «Generar H5P»." />
             <Conexion titulo="Publicar un recurso H5P aprobado" icono="codigo" ayuda="Recibe la orden de armar el .h5p de un recurso que la persona aprobó y subirlo a Drive (si ya existía, reemplaza el contenido del mismo archivo). Responde enseguida y avisa el resultado a Praxia."
               leer={leerWebhookPublicar} guardar={guardarWebhookPublicar} aviso={aviso} opcional sinDireccion="Falta la dirección: sin ella no aparece «Aprobar y publicar»." />
+            <ModoVideos aviso={aviso} />
             <Conexion titulo="Generar rúbricas de evaluación" icono="tabla" ayuda="Recibe los enlaces de las unidades de una asignatura (unidad_url, uno por línea) y la carpeta de Drive (carpeta_url), crea la rúbrica en Google Sheets y responde con su enlace (url) y un detalle (log). Praxia espera su respuesta hasta 6 minutos."
               leer={leerWebhookRubricas} guardar={guardarWebhookRubricas} aviso={aviso} opcional sinDireccion="Falta la dirección: sin ella la pantalla «Generar rúbrica» no puede generar." />
             <Conexion titulo="Auditar guion (Auditor de guiones)" icono="doc" ayuda="Recibe por POST (multipart) los campos guion_file o guion_url, syllabus_file o syllabus_url, estructura_file o estructura_url, nombre y correo, y responde { ok, job_id }. Praxia consulta el avance en esta misma dirección terminada en «-estado» (…-estado?job=…) cada 6 segundos, hasta 20 minutos."
