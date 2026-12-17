@@ -29,7 +29,10 @@ import { rutasTaller } from './plantillas/taller.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
 export function crearApp() {
-  const app = express()
+  // Dirección (origen) del servicio de videos: la revisión previa se muestra dentro de Praxia en un iframe.
+const origenServicioVideos = (() => { try { return new URL(config.servicioVideosUrl).origin } catch { return 'https://proyectos.americana.edu.co' } })()
+
+const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 1)
   app.use(helmet({
@@ -41,7 +44,9 @@ export function crearApp() {
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         // Vista previa de los documentos y carpetas de Google (solo esos dos sitios).
-        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com'],
+        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', origenServicioVideos],
+        // Videos de la galería de «Generación de videos»: el espacio S3 de la DIEPO (allí quedan los .mp4) y el servicio de videos.
+        mediaSrc: ["'self'", 'blob:', 'https://diepo.sfo3.digitaloceanspaces.com', origenServicioVideos],
         connectSrc: ["'self'", 'https://n8n.americana.edu.co'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],

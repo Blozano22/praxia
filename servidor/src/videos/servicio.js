@@ -60,12 +60,13 @@ export function ubicarVideo(revision, codigo) {
 }
 
 // Cuerpo multipart del pedido de UN video del guion (los demás videos del mismo guion se excluyen).
-export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, destino, referencia, clave, solicitadoPor }) {
+export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, destino, referencia, clave, solicitadoPor, opciones = {} }) {
   const f = new FormData()
   f.set('carpeta', carpeta)
   f.set('enlaces', guionUrl)
-  f.set('revision', 'true') // el flujo del servicio queda tal cual: revisión previa del editor
-  f.set('formato_video', 'mp4')
+  f.set('revision', opciones.revision === false ? 'false' : 'true') // por defecto, el flujo del servicio tal cual: revisión previa del editor
+  f.set('formato_video', opciones.formato_video || 'mp4')
+  if (opciones.voz) f.set('voz', opciones.voz)
   const otros = []
   for (let i = 0; i < total; i++) if (i !== posicion) otros.push(i)
   if (otros.length) f.set('excluir', JSON.stringify({ [archivo]: otros }))
@@ -74,6 +75,27 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
   f.set('clave_idempotencia', String(clave || '').slice(0, 200))
   if (solicitadoPor) f.set('solicitado_por', String(solicitadoPor).slice(0, 200))
   return f
+}
+
+// Opciones de generación que se aceptan de la página (formato, voz, revisión previa, espacio para el avatar).
+export const FORMATOS_VIDEO = ['mp4', 'webm', 'ambos']
+export const opcionesDe = (o) => ({
+  formato_video: FORMATOS_VIDEO.includes(o && o.formato_video) ? o.formato_video : 'mp4',
+  voz: o && typeof o.voz === 'string' && o.voz && o.voz !== 'aleatoria' ? o.voz.slice(0, 100) : '',
+  revision: !(o && o.revision === false),
+  espacio_avatar: !!(o && o.espacio_avatar),
+})
+
+// Detalle vivo de un pedido para la página (reloj, línea de estado, avisos); no se guarda en la base: se pide al servicio.
+export function detalleDe(lote, p) {
+  return {
+    inicio: p.inicio || null, corre_desde: p.corre_desde || null, ahora: lote.ahora || null, fin: p.fin || null,
+    eventos: Array.isArray(p.eventos) ? p.eventos.slice(-8).map((e) => ({ t: Number(e.t) || 0, m: String(e.m || '').slice(0, 200) })) : [],
+    avisos: Array.isArray(p.avisos) ? p.avisos.slice(0, 8).map((a) => String(a).slice(0, 300)) : [],
+    aprobado: !!p.aprobado, nivel: p.nivel || null, formato_video: p.formato_video || null, origen: p.origen || null,
+    tiempo_s: Number.isFinite(Number(p.tiempo_s)) ? Number(p.tiempo_s) : null,
+    videos: Array.isArray(p.videos) ? p.videos.slice(0, 20).map((v) => ({ n: v.n, nombre: v.nombre, duracion_s: v.duracion_s })) : [],
+  }
 }
 
 // Lo que Praxia guarda de la plantilla (el video) de un lote.
@@ -89,7 +111,7 @@ export function estadoDeLote(lote) {
     paso: p.paso ? String(p.paso).slice(0, 200) : null, mensaje: p.mensaje ? String(p.mensaje).slice(0, 500) : null,
     error: p.error ? String(p.error).slice(0, 600) : null,
     revisionToken: p.estado === 'en_revision' && p.revision && p.revision.token ? String(p.revision.token) : null,
-    titulo: p.titulo || null, archivos,
+    titulo: p.titulo || null, archivos, detalle: detalleDe(lote, p),
   }
 }
 
@@ -103,11 +125,11 @@ function mensajeError(status, cuerpo) {
   return 'El servicio de videos respondió ' + status + '.'
 }
 
-export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl = fetch } = {}) {
+export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl = fetch, json } = {}) {
   if (!configurado()) throw Object.assign(new Error('La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).'), { status: 503 })
   let r
   try {
-    r = await fetchImpl(config.servicioVideosUrl + ruta, { method: metodo, headers: { 'x-api-key': config.servicioVideosClave, accept: 'application/json' }, body: cuerpo, signal: AbortSignal.timeout(tiempoMs), redirect: 'error' })
+    r = await fetchImpl(config.servicioVideosUrl + ruta, { method: metodo, headers: { 'x-api-key': config.servicioVideosClave, accept: 'application/json', ...(json !== undefined ? { 'content-type': 'application/json' } : {}) }, body: json !== undefined ? JSON.stringify(json) : cuerpo, signal: AbortSignal.timeout(tiempoMs), redirect: 'error' })
   } catch (e) {
     throw Object.assign(new Error('No se pudo conectar con el servicio de videos' + (e && e.name === 'TimeoutError' ? ' (tardó demasiado).' : '.')), { status: 502 })
   }

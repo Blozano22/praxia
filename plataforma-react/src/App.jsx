@@ -11,6 +11,7 @@ import MatrizAula from './components/MatrizAula.jsx'
 import PresentacionesMoodle from './components/PresentacionesMoodle.jsx'
 import SustentoEpistemologico from './components/SustentoEpistemologico.jsx'
 import GuiaAsignatura from './components/GuiaAsignatura.jsx'
+import PaginaVideos from './components/PaginaVideos.jsx'
 import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
@@ -55,6 +56,7 @@ export default function App() {
   const [vista, setVista] = useState('dashboard') // dashboard | nuevo | workspace | editor | curso-piloto (y las del menú)
   const [actualId, setActualId] = useState(null)
   const [supSel, setSupSel] = useState(null) // seguimiento: curso ajeno abierto { propietario, id }
+  const [videosSel, setVideosSel] = useState(null) // página «Generación de videos»: { id, propietario, soloLectura, volver: { vista, ... } }
   const [tab, setTab] = useState('syllabus')
   const [recId, setRecId] = useState(null)
   const [unidadSel, setUnidadSel] = useState(null)
@@ -89,6 +91,12 @@ export default function App() {
       setActualId(proy.id); setTab(['syllabus', 'docs', 'unidades', 'recursos', 'matrices'].includes(p[2]) ? p[2] : 'syllabus'); setUnidadSel(p[3] ? (Number(p[3]) || null) : null); setVista('workspace')
     } else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) {
       if (p[1] && p[2]) { setSupSel({ propietario: p[1], id: p[2] }); setTab(['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) ? p[3] : 'syllabus'); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista('seguimiento')
+    } else if (p[0] === 'videos' && p[1] && (perm('proyectos.ver_propios') || yo.roles.includes('disenador'))) {
+      const qs = new URLSearchParams(location.hash.split('?')[1] || '')
+      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: !qs.get('p') ? 'workspace' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : 'seguimiento-curso' })
+      if (qs.get('p')) setSupSel({ propietario: qs.get('p'), id: p[1] })
+      else if (proy) setActualId(proy.id)
+      setVista('videos')
     } else if (p[0] === 'editor' && proy && proy.recursos.some((r) => r.id === p[2])) {
       setActualId(proy.id); setRecId(p[2]); setVista('editor')
     } else if (['dashboard', 'nuevo'].includes(p[0]) && perm('proyectos.ver_propios')) setVista(p[0])
@@ -123,8 +131,20 @@ export default function App() {
     else if (vista === 'editor' && actualId && recId) h = '#/editor/' + actualId + '/' + recId
     else if (vista === 'seguimiento-curso' && supSel) h = '#/seguimiento/' + supSel.propietario + '/' + supSel.id + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
     else if (vista === 'seguimiento-curso') h = '#/seguimiento'
+    else if (vista === 'videos' && videosSel) h = '#/videos/' + videosSel.id + (videosSel.propietario || videosSel.soloLectura ? '?' + [videosSel.propietario ? 'p=' + encodeURIComponent(videosSel.propietario) : '', videosSel.soloLectura ? 'l=1' : ''].filter(Boolean).join('&') : '')
     if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(null, '', h)
-  }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel])
+  }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel])
+
+  // El botón «Generación de videos» del curso abre su página (ver VideosCurso.jsx); al volver se regresa al curso desde el que se abrió.
+  useEffect(() => {
+    const f = (e) => {
+      const d = e.detail || {}
+      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: vistaRef.current === 'mis-cursos-diseno' ? 'mis-cursos-diseno' : d.propietario ? 'seguimiento-curso' : 'workspace' })
+      setVista('videos'); window.scrollTo(0, 0)
+    }
+    window.addEventListener('praxia:videos', f)
+    return () => window.removeEventListener('praxia:videos', f)
+  }, [])
 
   useEffect(() => { api('GET', '/auth/yo').then(setYo).catch(() => setYo(null)) }, [])
   // «Rediseñar con Claude» (desde Regenerar) pide abrir el taller con un borrador recién creado.
@@ -294,6 +314,20 @@ export default function App() {
   const veBibliografia = esAdmin || yo.permisos.includes('bibliografia.ver_todas') // lectura de la bibliografía de todas las personas
   const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: ve el avance de todos los cursos
   const abrirSeguimiento = (propietario, id) => { setSupSel({ propietario, id }); setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); ir('seguimiento-curso') }
+
+  // «Generación de videos»: página completa, sin el menú ni la cabecera de Praxia. Volver regresa al curso desde el que se abrió.
+  const volverDeVideos = () => {
+    if (videosSel.volver === 'mis-cursos-diseno') { history.replaceState(null, '', '#/mis-cursos-diseno?p=' + encodeURIComponent(videosSel.propietario) + '&c=' + encodeURIComponent(videosSel.id)); setVista('mis-cursos-diseno'); window.scrollTo(0, 0) }
+    else { setTab('matrices'); ir(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace') }
+  }
+  if (vista === 'videos' && videosSel && (puedeVer || esDisenador)) {
+    return (
+      <>
+        <PaginaVideos key={videosSel.id + (videosSel.propietario || '')} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={volverDeVideos} />
+        {toast && <div className="toast-app">{toast}</div>}
+      </>
+    )
+  }
 
   return (
     <>

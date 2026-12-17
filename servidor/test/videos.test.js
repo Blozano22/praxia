@@ -44,9 +44,11 @@ before(async () => {
         const fd = await new Request('http://x', { method: 'POST', headers: { 'content-type': req.headers['content-type'] }, body: cuerpo }).formData()
         campos = Object.fromEntries(fd.entries())
       }
-      pedidos.push({ ruta: req.method + ' ' + req.url, clave: req.headers['x-api-key'], campos })
+      pedidos.push({ ruta: req.method + ' ' + req.url, clave: req.headers['x-api-key'], campos, texto: /json/.test(req.headers['content-type'] || '') ? cuerpo.toString() : '' })
       const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
       if (req.headers['x-api-key'] !== CLAVE_VIDEOS) return json(401, { detail: 'Falta la cabecera X-API-Key o no es válida' })
+      if (req.url === '/salud') return json(200, { ok: true, voces: [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }] })
+      if (req.url.startsWith('/revision/')) { estadoLote = 'procesando'; return json(200, { ok: true }) }
       if (req.url === '/plantillas/revisar') {
         return json(200, { archivo: 'Guion T1.docx', codigo: 'U1-T1-R3 · G-05-C', videos: [
           { archivo: 'Guion T1.docx', titulo: 'Académico', formato: 'academico', codigo: 'U1-T1-R3 · G-05-C' },
@@ -162,6 +164,85 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.deepEqual(t.archivos, [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1' }])
   // La clave del servicio nunca llega al navegador
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
+})
+
+test('página de videos: carpeta del curso, voces, historial; sin guiones sueltos ni costo; opciones de generación; aprobar', async () => {
+  const admi = await entrar('admi@u.co')
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  const docx = Buffer.concat([Buffer.from('PK'), Buffer.from([3, 4]), Buffer.from('contenido de prueba')]).toString('base64')
+
+  // El curso trae su nombre, la carpeta, las voces del servicio y el historial de pedidos
+  let l = await (await admi('GET', '/videos/proyectos/c1')).json()
+  assert.equal(l.carpeta, CARPETA)
+  assert.equal(l.curso, '')
+  assert.deepEqual(l.voces, [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }])
+  assert.ok(Array.isArray(l.pedidos) && l.pedidos.length >= 1)
+
+  assert.equal(l.costoUsd, undefined, 'no se muestra costo')
+  // Ya no hay guiones sueltos ni carpeta elegida: solo los guiones del curso en la carpeta del curso
+  for (const ruta of ['/videos/proyectos/c1/pedido', '/videos/proyectos/c1/guiones/revisar', '/videos/proyectos/c1/carpeta/revisar']) {
+    assert.equal((await admi('POST', ruta, { guiones: [{ nombre: 'a.docx', base64: docx }], nombre: 'a.docx', base64: docx, url: 'https://drive.google.com/drive/folders/otra123456' })).status, 404, ruta)
+  }
+  // Un video del curso con opciones propias
+  await recurso(yo, 'r-op', 'U1-T1-R3', 'Video académico', 'Videos', 1)
+  const antes = pedidos.length
+  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], formato_video: 'ambos', voz: 'v1', revision: false })).status, 202)
+  for (let i = 0; i < 60 && !pedidos.slice(antes).some((p) => p.ruta === 'POST /lotes/archivos'); i++) await esperar(50)
+  const pedido = pedidos.slice(antes).find((p) => p.ruta === 'POST /lotes/archivos')
+  assert.equal(pedido.campos.formato_video, 'ambos'); assert.equal(pedido.campos.voz, 'v1'); assert.equal(pedido.campos.revision, 'false')
+
+  // Aprobar desde Praxia: solo si el video espera aprobación; el token del servicio no sale al navegador
+  const fila = (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token)
+    VALUES ($1, 'c1', 'r-ap', 'U1-T1-R6', 'Podcast', 'en_revision', 'lote-abc', 'trab-1', 'tok123') RETURNING id`, [yo])).rows[0].id
+  const rev = await admi('POST', '/videos/proyectos/c1/trabajos/' + fila + '/aprobar')
+  assert.equal(rev.status, 200)
+  const ap = pedidos.filter((p) => p.ruta === 'POST /revision/trab-1/tok123/aprobar').pop()
+  assert.ok(ap, 'se aprobó en el servicio')
+  assert.deepEqual(JSON.parse(ap.texto), { ediciones: [] })
+  assert.equal((await admi('POST', '/videos/proyectos/c1/trabajos/' + fila + '/aprobar')).status, 409, 'ya no espera aprobación')
+  assert.ok(!JSON.stringify(await (await admi('GET', '/videos/proyectos/c1')).json()).includes(CLAVE_VIDEOS), 'la clave del servicio no sale al navegador')
+})
+
+test('página de videos: quien no es administrador ni diseñador asignado no pide ni aprueba', async () => {
+  const doce = await entrar('doce@u.co')
+  const id = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'doce@u.co'")).rows[0].id
+  await proyecto(id, 'c3')
+  const fila = (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token)
+    VALUES ($1, 'c3', 'r-x', 'U1-T1-R6', 'Podcast', 'en_revision', 'lote-abc', 'trab-1', 'tok123') RETURNING id`, [id])).rows[0].id
+  for (const [m, ruta, cuerpo] of [['POST', '/videos/proyectos/c3/generar', { recursos: ['r-x'] }], ['POST', '/videos/proyectos/c3/trabajos/' + fila + '/aprobar']]) {
+    assert.ok([403, 409].includes((await doce(m, ruta, cuerpo)).status), ruta)
+  }
+})
+test('galería: solo los videos generados, con quién los pidió (nombre) y cuándo; sin datos internos; un docente no la ve', async () => {
+  const admi = await entrar('admi@u.co')
+  const doce = await entrar('doce@u.co')
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  const arch = [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/g1/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4' }]
+  const ins = (rec, estado, archivos, token) => dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token, archivos, pedido_por)
+    VALUES ($1, 'c1', $2, 'U1-T1-R6', 'Podcast listo', $3, 'lote-g', 'trab-g', $4, $5::jsonb, $1)`, [yo, rec, estado, token, JSON.stringify(archivos)])
+  await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id = 'c1'")
+  await ins('r-pod', 'subido', arch, 'secreto-token')
+  await ins('r-aca', 'subido', [{ tipo: 'html', nombre: 'x.html', enlace: 'javascript:alert(1)', video_url: 'http://inseguro/v.mp4' }], null)
+  await ins('r-op', 'error', arch, null)
+  await ins('r-ap', 'en_revision', [], 'otro-token')
+
+  const r = await admi('GET', '/videos/proyectos/c1/galeria')
+  assert.equal(r.status, 200)
+  const { items } = await r.json()
+  assert.equal(items.length, 2, 'solo los generados (ni el error ni el que espera revisión)')
+  const pod = items.find((x) => x.enlace.includes('/g1/'))
+  assert.equal(pod.pedidoPor, 'Admi', 'quién lo pidió: el nombre, no el correo')
+  assert.equal(pod.formato, 'Podcast'); assert.equal(pod.tipo, 'html')
+  assert.equal(pod.videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/g1.mp4')
+  assert.ok(pod.pedidoEn && pod.terminadoEn)
+  const malo = items.find((x) => x !== pod)
+  assert.equal(malo.enlace, '', 'un enlace que no es https no sale'); assert.equal(malo.videoUrl, '')
+  const texto = JSON.stringify(items)
+  for (const prohibido of ['secreto-token', 'otro-token', 'trab-g', 'lote-g', 'revisionToken', 'trabajoId', 'loteId', 'admi@u.co', CLAVE_VIDEOS]) assert.ok(!texto.includes(prohibido), prohibido + ' no sale al navegador')
+  // Un docente no la ve: ni en un curso ajeno ni en el suyo
+  assert.equal((await doce('GET', '/videos/proyectos/c1/galeria?propietario=' + yo)).status, 403, 'curso ajeno')
+  assert.equal((await doce('GET', '/videos/proyectos/c3/galeria')).status, 403, 'su propio curso')
+  assert.equal((await fetch(base + '/api/videos/proyectos/c1/galeria')).status, 401, 'sin sesión')
 })
 
 test('videos: sin permiso de escritura (docente dueño no admin) no se pide nada', async () => {
