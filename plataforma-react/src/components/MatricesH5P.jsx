@@ -691,6 +691,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     <div className="mx">
       {dialogo}
       {dialogoRegenerar}
+      <VideosCurso s={s} propietario={propietario} soloLectura={soloLectura} />
       <div className="mx3-cab">
         <div>
           <h2>Matrices y H5P</h2>
@@ -846,8 +847,6 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       )}
 
       {fase === 2 && ultimaH5P && !corridaH5p && !(d && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puedeH5p && listas > 0 && !todoAlDia) && <Corrida e={ultimaH5P} />}
-
-      {d && <VideosCurso s={s} propietario={propietario} soloLectura={soloLectura} />}
 
       {d && (() => {
         const rs = d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P')

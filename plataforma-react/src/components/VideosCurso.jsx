@@ -1,21 +1,38 @@
-// «Generación de videos» en el curso: un solo botón que abre la página propia (PaginaVideos.jsx, ruta #/videos/<curso>).
-// Se muestra solo si la generación está encendida en «Conexión n8n» y el curso tiene videos en sus guiones.
+// «Generación de videos» en el curso: banner al inicio de la sección (visible en las dos fases) que abre la página propia (PaginaVideos.jsx, ruta #/videos/<curso>).
+// Se muestra solo si la generación está encendida en «Conexión n8n» y el curso tiene videos en sus guiones. Trae el conteo del curso y avisa si hay videos en marcha o por revisar.
 import { useEffect, useState } from 'react'
 import { api as apiBase, conPropietario } from '../lib/api.js'
 import './videos-curso.css'
 
 export default function VideosCurso({ s, propietario, soloLectura = false }) {
-  const [hay, setHay] = useState(false)
+  const [d, setD] = useState(null)
   useEffect(() => {
     let vivo = true
-    apiBase('GET', conPropietario('/videos/proyectos/' + encodeURIComponent(s.id), propietario)).then((d) => { if (vivo) setHay(!!(d && d.activo && d.videos.length > 0)) }).catch(() => {})
-    return () => { vivo = false }
+    const pedir = () => apiBase('GET', conPropietario('/videos/proyectos/' + encodeURIComponent(s.id), propietario)).then((r) => { if (vivo) setD(r) }).catch(() => {})
+    pedir()
+    const i = setInterval(() => { if (!document.hidden) pedir() }, 20000)
+    return () => { vivo = false; clearInterval(i) }
   }, [s.id, propietario])
-  if (!hay) return null
+  if (!d || !d.activo || !d.videos.length) return null
   const abrir = () => window.dispatchEvent(new CustomEvent('praxia:videos', { detail: { id: s.id, propietario: propietario || '', soloLectura } }))
+  const listos = d.videos.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length
+  const activos = d.pedidos.filter((p) => !p.final)
+  const enProceso = activos.filter((p) => p.estado !== 'en_revision').length
+  const porRevisar = activos.length - enProceso
   return (
-    <div className="vc-entrada">
-      <button type="button" className="vc-abrir" onClick={abrir}>Generación de videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
-    </div>
+    <button type="button" className="vc-banner" onClick={abrir}>
+      <span className="vc-fondo" aria-hidden="true"><i className="a" /><i className="b" /></span>
+      <span className="vc-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10 9.5 5 2.5-5 2.5z" /></svg></span>
+      <span className="vc-texto">
+        <b>Generación de videos</b>
+        <span className="vc-chips">
+          <span className="vc-chip"><b>{d.videos.length}</b> en el curso</span>
+          <span className="vc-chip ok"><b>{listos}</b> listos</span>
+          {enProceso > 0 && <span className="vc-chip vivo"><b>{enProceso}</b> generándose</span>}
+          {porRevisar > 0 && <span className="vc-chip rev"><b>{porRevisar}</b> por revisar</span>}
+        </span>
+      </span>
+      <span className="vc-cta">{soloLectura ? 'Ver videos' : 'Generar videos'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+    </button>
   )
 }
