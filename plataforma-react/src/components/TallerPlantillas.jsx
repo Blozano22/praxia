@@ -45,9 +45,8 @@ const ATAJOS = [
   ['Menos texto con tarjetas', 'Reduce el texto visible: en cada apartado muestra solo el título y una frase corta, y deja el resto del texto detrás de una tarjeta que se abre con clic. Ningún texto se borra ni se parte: cada campo sigue completo en su propio elemento y editable.']
 ]
 
-const PRIMER_MENSAJE = 'Revisa este recurso con las guías de diseño: divide bien la información y preséntala de una forma más amigable. Empieza por los cambios más importantes, aplícalos a la plantilla y explícame qué hiciste y qué queda para el siguiente paso.'
 
-function Chat({ id, auto, onVolver }) {
+function Chat({ id, onVolver }) {
   const [b, setB] = useState(null)
   const [texto, setTexto] = useState('')
   const [espera, setEspera] = useState(false)
@@ -63,8 +62,6 @@ function Chat({ id, auto, onVolver }) {
     setEspera(false); setPendiente('')
   }
   const enviar = (e) => { e.preventDefault(); mandar(texto.trim()) }
-  const primero = useRef(false)
-  useEffect(() => { if (auto && b && b.historial.length === 0 && !primero.current) { primero.current = true; mandar(PRIMER_MENSAJE) } }, [b]) // eslint-disable-line react-hooks/exhaustive-deps
   const aprobar = async () => {
     if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos ya generados no cambian hasta que se regeneren.')) return
     setError('')
@@ -123,7 +120,7 @@ export default function TallerPlantillas({ abrir = null }) {
     if (!window.confirm('¿Eliminar el borrador «' + b.nombre + '»? No se puede deshacer.')) return
     try { await api('DELETE', RUTA + '/' + b.id); cargar() } catch (e) { setError(msg(e)) }
   }
-  if (abierto) return <Chat id={abierto} auto={!!(abrir && abrir.auto && abrir.id === abierto)} onVolver={() => { setAbierto(null); cargar() }} />
+  if (abierto) return <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} />
   if (!datos) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}</div>
   return <Lista datos={datos} onAbrir={setAbierto} onCrear={crear} onEliminar={eliminar} error={error} ocupado={ocupado} />
 }

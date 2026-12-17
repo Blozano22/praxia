@@ -450,7 +450,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
     if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
       const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
       const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: r.plantilla, recurso: r.codigo, contenido: c.contenido })
-      window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id, auto: true } }))
+      window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id } }))
       return false
     }
     const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: [itemRegenerar(r.codigo, sel)] })
