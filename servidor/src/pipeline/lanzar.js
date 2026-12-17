@@ -173,6 +173,18 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   const pedidas = [...new Set(unidades)].sort((a, b) => a - b)
   const sin = pedidas.filter((u) => !aprobadas.has(u))
   if (sin.length) return falla(400, 'Estas unidades no existen o no están aprobadas: ' + sin.join(', ') + '.')
+  // Antes de armar la matriz, cada unidad debe tener sus plantillas asignadas: si falta algo, corre la preparación del curso
+  // (la misma de «Crear los guiones»). Si no logra asignarlas, no se arma una matriz sin «Plantilla usada» (17-12-2026: un curso
+  // cuyos guiones no pasaron por la preparación salía con la matriz incompleta y n8n no generaba ningún H5P). Con «conservar»
+  // ya la corrió «Actualizar actividades asignadas».
+  if (!conservar) {
+    for (const n of pedidas) {
+      try { await asegurarAsignacion({ usuario, proyectoId, unidad: n, publicarFn }) } catch (e) {
+        if (e instanceof ErrorPropio) return falla(409, 'No se generó la matriz: ' + e.message, { preparacion: 'error' })
+        throw e
+      }
+    }
+  }
   const detalle = []
   for (const n of pedidas) {
     let filas = []

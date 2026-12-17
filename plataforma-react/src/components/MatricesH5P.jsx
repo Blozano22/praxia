@@ -590,7 +590,9 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
       setAviso((conservar ? 'Se pidió agregar las actividades a' : forzar ? 'Se pidió volver a generar' : 'Se pidió generar') + (nums.length === 1 ? ' la matriz de la Unidad ' + nums[0] : ' las matrices de las unidades ' + nums.join(', ')) + '. n8n la está preparando; esta pantalla se actualiza sola.')
       await cargar()
     } catch (e) {
-      if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { setYaEnCurso(Date.now()); setEnviadas(nums); setLanzadoEn(Date.now()) } // no es un fallo: ya hay una en marcha
+      // 409 con «preparacion: error»: no se pudieron asignar las plantillas y la matriz no se generó (se explica cuáles faltan)
+      if (e && e.datos && e.datos.preparacion === 'error') setError(e.message)
+      else if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { setYaEnCurso(Date.now()); setEnviadas(nums); setLanzadoEn(Date.now()) } // no es un fallo: ya hay una en marcha
       else setError(e.message || 'No se pudo lanzar la generación')
     }
     setLanzando(false)
@@ -703,7 +705,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
         </div>
       </div>
 
-      {error && <div className="msg warn" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+      {error && <div className="msg warn" role="alert" style={{ marginTop: 12, whiteSpace: 'pre-line' }}>{error}</div>}
       {!d && !error && <p className="help" style={{ marginTop: 14 }}>Cargando…</p>}
 
       {d && resumen && (

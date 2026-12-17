@@ -24,6 +24,7 @@ let servidor, base, pool, dueno, n8n
 const ids = {}
 const prep = [] // lo que recibió el flujo de preparación
 const guiones = [] // lo que recibió el flujo de guiones
+const matrices = [] // lo que recibió el flujo de matrices
 let planPrep = {} // proyecto → recursos que el flujo de preparación pedirá a Praxia
 let falloPrep = null // { estado, cuerpo } para que la preparación falle
 let pausaPrep = null // promesa que retiene la respuesta de la preparación
@@ -43,6 +44,7 @@ before(async () => {
       const cuerpo = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}')
       const responder = (estado, obj) => { res.writeHead(estado, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
       if (req.url === '/webhook/guiones') { guiones.push(cuerpo); return responder(200, { archivos: [{ nombre: 'Guion', tema: 1 }] }) }
+      if (req.url === '/webhook/matrices') { matrices.push(cuerpo); return responder(200, { ok: true, ejecucion_id: 'ej-mat' }) }
       prep.push(cuerpo)
       if (pausaPrep) await pausaPrep
       if (falloPrep) return responder(falloPrep.estado, falloPrep.cuerpo)
@@ -71,6 +73,7 @@ before(async () => {
   pool = db.pool
   ids.ana = (await pool.query(Q.usuarioCrear, ['Ana', 'ana@u.co', await hashClave(CLAVE), ['docente']])).rows[0].id
   await dueno.query("INSERT INTO configuracion (clave, valor) VALUES ('n8n.guiones', $1)", ['http://127.0.0.1:' + puerto + '/webhook/guiones'])
+  await dueno.query("INSERT INTO configuracion (clave, valor) VALUES ('n8n.matrices', $1)", ['http://127.0.0.1:' + puerto + '/webhook/matrices'])
   servidor = crearApp().listen(0)
   base = 'http://127.0.0.1:' + servidor.address().port
 })
@@ -277,4 +280,31 @@ test('modo de pruebas de plantillas: se asignan las plantillas subidas aunque no
   assert.equal((await ana('POST', '/guiones/trabajos', pedido('curso-conf', bibCon, 1, { reasignar: true }))).status, 202)
   const t4 = await terminado(ana, 'curso-conf', 1)
   assert.equal(t4.estado, 'error'); assert.match(t4.error, /No hay variantes aprobadas/); await limpiar(ana, t4)
+})
+
+test('matrices: antes de armarlas se asignan las plantillas de cada unidad; si la preparación no las asigna, no se genera una matriz incompleta', async () => {
+  // las matrices las lanza la administración (o el diseñador asignado): el curso es de una administradora
+  const { Q } = await import('../src/consultas.js'); const { hashClave } = await import('../src/seguridad.js')
+  await pool.query(Q.usuarioCrear, ['Admi', 'admi-mx@u.co', await hashClave(CLAVE), ['admin', 'coordinador']])
+  const ana = await entrar('admi-mx@u.co')
+  await categoria('TST-09')
+  const g = (u) => ({ archivos: [{ url: 'https://docs.google.com/document/d/guionMx' + u + 'abcdefghij/edit', tema: 1, nombre: 'Guion U' + u }] })
+  assert.equal((await ana('PUT', '/proyectos/curso-mx', { ...curso('curso-mx'), guionesUnidad: { 1: g(1), 2: g(2) } })).status, 200)
+  const antesPrep = prep.length, antesMat = matrices.length
+  // la preparación responde bien pero no asigna nada (p. ej. la formación no tiene variantes): no sale la orden de matrices
+  planPrep['curso-mx'] = []
+  let r = await ana('POST', '/proyectos/curso-mx/pipeline/matrices', { unidades: [1, 2] })
+  assert.equal(r.status, 409)
+  const j = await r.json()
+  assert.match(j.error, /^No se generó la matriz: .*no asignó variantes a la unidad 1/); assert.equal(j.preparacion, 'error')
+  assert.equal(prep.length, antesPrep + 1); assert.equal(matrices.length, antesMat)
+  // con variantes: la preparación las asigna y la orden de matrices lleva la plantilla de cada recurso
+  await variante('tst-09-v01', 'TST-09'); await variante('tst-09-v02', 'TST-09')
+  planPrep['curso-mx'] = [rec('U1-T1-R1', 'TST-09'), rec('U2-T1-R1', 'TST-09')]
+  r = await ana('POST', '/proyectos/curso-mx/pipeline/matrices', { unidades: [1, 2] })
+  assert.equal(r.status, 202, JSON.stringify(await r.clone().json()))
+  assert.equal(prep.length, antesPrep + 2) // una sola preparación para las dos unidades
+  assert.equal(matrices.length, antesMat + 1)
+  assert.deepEqual(matrices.at(-1).unidades_detalle.map((u) => u.asignaciones.map((a) => a.codigo)), [['U1-T1-R1'], ['U2-T1-R1']])
+  assert.ok(matrices.at(-1).unidades_detalle.every((u) => /^tst-09-v0[12]$/.test(u.asignaciones[0].plantilla)), 'cada recurso lleva su plantilla')
 })
