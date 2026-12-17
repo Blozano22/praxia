@@ -30,7 +30,7 @@ import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } 
 
 export function crearApp() {
   // Dirección (origen) del servicio de videos: la revisión previa se muestra dentro de Praxia en un iframe.
-const origenSpaces = 'https://diepo.sfo3.digitaloceanspaces.com' // donde el servicio de videos publica el video y su página (se ven incrustados)
+const origenesSpaces = ['https://diepo.sfo3.digitaloceanspaces.com', 'https://diepo.sfo3.cdn.digitaloceanspaces.com'] // donde el servicio de videos publica el video y su página (se ven incrustados); el mismo par que acepta videos/rutas.js
 const origenServicioVideos = (() => { try { return new URL(config.servicioVideosUrl).origin } catch { return 'https://proyectos.americana.edu.co' } })()
 
 const app = express()
@@ -45,9 +45,9 @@ const app = express()
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         // Vista previa de los documentos y carpetas de Google (solo esos dos sitios).
-        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', origenServicioVideos, origenSpaces],
+        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', origenServicioVideos, ...origenesSpaces],
         // Videos de la galería de «Generación de videos»: el espacio S3 de la DIEPO (allí quedan los .mp4) y el servicio de videos.
-        mediaSrc: ["'self'", 'blob:', origenSpaces, origenServicioVideos],
+        mediaSrc: ["'self'", 'blob:', ...origenesSpaces, origenServicioVideos],
         connectSrc: ["'self'", 'https://n8n.americana.edu.co'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
