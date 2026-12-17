@@ -218,9 +218,9 @@
 /* Tarjetas de los videos del curso */
 .pv-curso{display:grid;gap:28px}
 .pv-u-cab{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:14px}
-.pv-u-n{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--v-navy),#1d3a73);color:var(--v-lima);font-size:20px;font-weight:800;box-shadow:0 10px 20px -10px rgba(20,39,73,.6)}
+.pv-u-n{flex:none;white-space:nowrap;min-width:46px;height:34px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:#e3f3f1;color:#00665f;border:1.5px solid #9fd3cd;font-size:13px;font-weight:800;letter-spacing:.04em}
 .pv-u-tt{flex:1;min-width:140px;display:grid;gap:1px}
-.pv-u-tt h3{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--v-tinta)}
+.pv-u-tt h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--v-tinta)}
 .pv-u-tt small{font-size:12.5px;font-weight:600;color:var(--v-tinta2)}
 .pv-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .pv-vid{--fm:var(--v-navy);--fm2:#1d3a73;min-width:0;display:grid;gap:8px;align-content:start}
@@ -279,3 +279,13 @@
   .pv-paso{padding:20px 16px;border-radius:20px}
   .pv-total b{font-size:52px}
 }
+
+/* Un video con problema se distingue de los demás y su aviso va dentro de la tarjeta */
+.pv-curso .pv-u-cab{padding-bottom:10px;border-bottom:1.5px dashed var(--v-linea2)}
+.pv-vid.malo .pv-tarjeta{background:linear-gradient(180deg,#fff7f6,#fff);border-color:#f0b9b4;box-shadow:0 1px 2px rgba(179,38,30,.06),0 14px 28px -18px rgba(179,38,30,.4)}
+.pv-vid.malo .pv-tarjeta::before{background:repeating-linear-gradient(135deg,var(--v-mal) 0 10px,#e0675f 10px 20px)}
+.pv-vid.malo .pv-v-cod{color:var(--v-mal)}
+.pv-vid.malo .pv-v-ic{background:linear-gradient(135deg,#7d8aa3,#a6b0c3);box-shadow:none}
+.pv-alerta{display:flex;align-items:flex-start;gap:10px;margin-top:4px;padding:10px 12px;border-radius:12px;background:var(--v-mal-bg);border:1px solid #f3c1bd;color:#8f1f19;font-size:12.5px;font-weight:600;line-height:1.4}
+.pv-alerta svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--v-mal);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pv-vid.malo .pv-check:hover .pv-tarjeta{transform:none}

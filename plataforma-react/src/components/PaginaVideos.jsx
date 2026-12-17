@@ -408,7 +408,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                     return (
                       <div key={u} className="pv-unidad">
                         <div className="pv-u-cab">
-                          <span className="pv-u-n">{u || '·'}</span>
+                          <span className="pv-u-n">{u ? 'U' + u : '·'}</span>
                           <div className="pv-u-tt"><h3>{nombreUnidad(u)}</h3><small>{vs.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length} de {vs.length} listos</small></div>
                           {puede && libres > 1 && <button type="button" className="pv-boton sec chico" onClick={() => marcarPendientes(u)}>Marcar los pendientes ({libres})</button>}
                         </div>
@@ -416,8 +416,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                           {vs.map((v) => {
                             const t = v.trabajo
                             const libre = claveVideo(v) && !(t && !t.final)
+                            const malo = !!v.noSePuede || !!(t && ['error', 'error_drive', 'rechazada', 'fallo_envio'].includes(t.estado))
                             return (
-                              <li key={v.id} className={'pv-vid ' + tipoDe(v.formato) + (sel.has(v.id) ? ' marcado' : '') + (libre ? '' : ' fijo')}>
+                              <li key={v.id} className={'pv-vid ' + tipoDe(v.formato) + (sel.has(v.id) ? ' marcado' : '') + (libre ? '' : ' fijo') + (malo ? ' malo' : '')}>
                                 <label className="pv-check">
                                   <input type="checkbox" checked={sel.has(v.id)} disabled={!puede || !libre} onChange={() => alternar(v)} />
                                   <span className="pv-tarjeta">
@@ -426,9 +427,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                     <b className="pv-v-cod">{v.codigo || v.id}</b>
                                     <span className="pv-v-ti">{v.titulo}</span>
                                     <span className="pv-v-pie">{t ? <span className={'pv-pill ' + t.estado}>{ETIQUETA[t.estado] || t.estado}</span> : <span className="pv-pill">Sin generar</span>}</span>
+                                    {v.noSePuede && <span className="pv-alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17v.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg><span>{v.noSePuede}</span></span>}
                                   </span>
                                 </label>
-                                {v.noSePuede && <div className="pv-msg mal">{v.noSePuede}</div>}
                               </li>
                             )
                           })}
