@@ -477,3 +477,8 @@
 .er-tm-fila{display:flex;align-items:center;padding-right:12px}.er-tm-fila .er-tm-t{flex:1;min-width:0}
 .er-un-cab .er-sel-ck{margin-left:auto}
 @media (max-width:640px){.er-sel-b{min-height:42px}.er-sel-tog{height:36px}.er-nav-cab b{padding-right:120px}.er-sel-ck{width:24px;height:24px}.er-sel-fila{min-width:42px}}
+
+/* Documento (PDF) que pide mostrar la vista previa de la bibliografía: ventana grande con el visor del navegador */
+.er-dlg.er-doc{width:min(1100px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);padding:14px}
+.er-doc .er-dlg-cab{display:flex;align-items:center;gap:8px}.er-doc .er-dlg-cab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.er-doc .er-sp{flex:1}.er-doc a.er-b{text-decoration:none}
+.er-doc-marco{flex:1;width:100%;min-height:0;border:1px solid #d5dbe5;border-radius:10px;background:#f3f4f6}

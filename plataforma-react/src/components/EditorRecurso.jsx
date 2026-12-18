@@ -666,6 +666,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [dlgImgOpciones, setDlgImgOpciones] = useState([]) // campos de imagen vacíos entre los que elegir (clic en una «Imagen pendiente»): [{ ruta, texto }]
   const [dlgDesc, setDlgDesc] = useState('') // descripción (prompt) de la imagen del diálogo, para generar una nueva
   const [dlgEnf, setDlgEnf] = useState({ x: 50, y: 50 }) // punto de enfoque (% de object-position) de la imagen del diálogo; 50,50 = centro
+  const [verDoc, setVerDoc] = useState(null) // { url, titulo }: PDF que la vista previa pidió mostrar (mensaje «ver_documento»)
   const [cajaImg, setCajaImg] = useState(null) // { ancho, alto } del último cuadro de imagen pulsado en la vista (mensaje «imagen_caja»); da la forma del marco de encuadre
   const [imgNat, setImgNat] = useState(null) // tamaño natural de la imagen del diálogo
   const marcoEnc = useRef(null)
@@ -780,6 +781,13 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         return
       }
       if (!marco.current || e.source !== marco.current.contentWindow) return
+      // La vista previa está aislada (sandbox) y ahí el navegador no muestra PDF: la plantilla de bibliografía le pide a Praxia que lo muestre.
+      // Solo documentos del Space de la DIEPO (los que la CSP deja incrustar).
+      if (d && d.tipo === 'ver_documento') {
+        const url = String(d.url || '')
+        if (/^https:\/\/diepo\.[a-z0-9]+\.(?:cdn\.)?digitaloceanspaces\.com\/[^\s"'<>]+$/i.test(url)) setVerDoc({ url, titulo: String(d.titulo || '').slice(0, 200) })
+        return
+      }
       if (d && d.tipo === 'imagen_caja') { // tamaño en pantalla del cuadro de la imagen pulsada (lo manda el script de encuadre, sin «fuente»)
         const an = Number(d.ancho), al = Number(d.alto)
         if (an > 0 && al > 0 && an < 20000 && al < 20000) setCajaImg({ ancho: an, alto: al })
@@ -1427,6 +1435,19 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <button type="submit" className="er-b pri" disabled={!!ocupado || !imgDlgValida}>{ocupado === 'imagen' ? 'Guardando…' : 'Guardar'}</button>
             </div>
           </form>
+        </div>
+      )}
+      {verDoc && (
+        <div className="er-dlg-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerDoc(null) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setVerDoc(null) } }}>
+          <div className="er-dlg er-doc" role="dialog" aria-modal="true" aria-label={'Documento: ' + (verDoc.titulo || 'PDF')}>
+            <div className="er-dlg-cab">
+              <b>{verDoc.titulo || 'Documento'}</b>
+              <span className="er-sp" />
+              <a className="er-b" href={verDoc.url} target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+              <button type="button" className="er-b" autoFocus onClick={() => setVerDoc(null)}>Cerrar</button>
+            </div>
+            <iframe className="er-doc-marco" title={'Documento: ' + (verDoc.titulo || 'PDF')} src={verDoc.url + '#view=FitH'} />
+          </div>
         </div>
       )}
       {bancoAbierto && <SelectorBancoFotos onCancelar={() => setBancoAbierto(false)} onElegir={(url) => { setDlgImg(url); setDlgEnf({ x: 50, y: 50 }); setImgNat(null); setBancoAbierto(false) }} />}
