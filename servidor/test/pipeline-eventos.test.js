@@ -55,7 +55,7 @@ before(async () => {
       if (!['/h5p', '/html', '/moodle'].includes(req.url) || req.headers['x-api-key'] !== 'clave-del-servicio') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"error":"clave"}') }
       if (ultimaPeticionServicio.cuerpo.plantilla === 'mala') { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"error":"contenido inválido"}') }
       if (req.url === '/html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<html>pres</html>') }
-      if (req.url === '/moodle') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('<div class="diepo-pieza-v1">pres</div>') }
+      if (req.url === '/moodle') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<div class="diepo-pieza-v1">pres</div>') }
       res.writeHead(200, { 'content-type': 'application/zip', 'x-iconos-sin-resolver': 'np_99' }); res.end(Buffer.from('PK-h5p-simulado'))
     })
   })
@@ -411,9 +411,9 @@ test('editar el contenido de un recurso: solo textos, solo el propio curso; y el
   assert.equal(await pres.text(), '<html>pres</html>')
   assert.equal(ultimaPeticionServicio.url, '/html'); assert.equal(ultimaPeticionServicio.cuerpo.plantilla, 'g-11-doc-v01'); assert.equal(ultimaPeticionServicio.cuerpo.imagen_url, 'https://x.test/a.png'); assert.equal(ultimaPeticionServicio.cuerpo.contenido.titulo, 'Regenerado')
   assert.equal('actividad' in ultimaPeticionServicio.cuerpo, false); assert.equal('bibliografia' in ultimaPeticionServicio.cuerpo, false)
-  // ?formato=moodle: la misma pieza como .txt para una etiqueta de Moodle (servicio POST /moodle)
+  // ?formato=moodle: la misma pieza como fragmento HTML para el editor de Moodle (servicio POST /moodle)
   const presM = await fetch(base + '/api/proyectos/curso-a/pipeline/recursos/f1/h5p?formato=moodle', { method: 'POST', headers: ana })
-  assert.equal(presM.status, 200); assert.match(presM.headers.get('content-type'), /^text\/plain; charset=utf-8/); assert.match(presM.headers.get('content-disposition'), /attachment; filename="U1-PRES[^"]*\.txt"/)
+  assert.equal(presM.status, 200); assert.match(presM.headers.get('content-type'), /^text\/html; charset=utf-8/); assert.match(presM.headers.get('content-disposition'), /attachment; filename="U1-PRES[^"]*\.html"/)
   assert.equal(await presM.text(), '<div class="diepo-pieza-v1">pres</div>'); assert.equal(ultimaPeticionServicio.url, '/moodle'); assert.equal(ultimaPeticionServicio.cuerpo.plantilla, 'g-11-doc-v01')
   await pool.query("UPDATE pipeline_recursos SET codigo = 'U1-T1-R1', imagen_url = NULL, actividad = NULL, bibliografia = NULL WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])
   assert.equal((await h5p(beto)).status, 409) // otro curso

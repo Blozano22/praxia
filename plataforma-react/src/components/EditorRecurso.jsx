@@ -902,7 +902,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   }
 
   const esPres = /^U\d+-PRES$/.test(String(recurso.codigo || ''))
-  // moodle: la pieza HTML (presentación o entregable) como .txt para una etiqueta de Moodle (formato DIEPO).
+  // moodle: la pieza (presentación o entregable) como fragmento HTML para pegar en el editor de Moodle (Parámetros HTML de DIEPO).
   const descargar = async (parteEnt, moodle = false) => {
     const ent = parteEnt === 'entregable'
     const q = [ent && 'parte=entregable', moodle && 'formato=moodle'].filter(Boolean).join('&')
@@ -915,9 +915,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       const url = URL.createObjectURL(await r.blob())
       const a = document.createElement('a')
       const delServidor = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') // U1-T1-R1-Titulo[-ENTREGABLE].h5p, armado en el servidor
-      a.href = url; a.download = delServidor ? delServidor[1] : ((recurso.codigo || recurso.id) + '').replace(/[^A-Za-z0-9_-]+/g, '_') + (ent ? '.1-ENTREGABLE' : '') + (moodle ? '.txt' : esPres || ent ? '.html' : '.h5p')
+      a.href = url; a.download = delServidor ? delServidor[1] : ((recurso.codigo || recurso.id) + '').replace(/[^A-Za-z0-9_-]+/g, '_') + (ent ? '.1-ENTREGABLE' : '') + (esPres || ent ? '.html' : '.h5p')
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
-      setMsg(sin ? { tipo: 'warn', texto: 'Descargado, pero no se pudieron resolver estos íconos: ' + sin } : { tipo: 'ok', texto: (moodle ? 'Archivo para Moodle (.txt)' : esPres || ent ? 'HTML' : 'H5P') + ' descargado con los cambios.' })
+      setMsg(sin ? { tipo: 'warn', texto: 'Descargado, pero no se pudieron resolver estos íconos: ' + sin } : { tipo: 'ok', texto: (moodle ? 'HTML para Moodle' : esPres || ent ? 'HTML' : 'H5P') + ' descargado con los cambios.' })
     } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo armar el H5P.' }) }
     finally { setOcupado('') }
   }
@@ -1239,9 +1239,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 }, titulo: 'Abre en otra pestaña la variante con la que se generó ' + (parte === 'actividad' ? 'esta actividad' : parte === 'bibliografia' ? 'esta bibliografía' : 'este recurso') },
                 puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && { k: 'div', texto: ocupado === 'dividir' ? 'Revisando la matriz…' : 'Dividir actividad', icono: 'M4 6h16M4 12h7M13 12h7M4 18h16', onClick: dividirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Revisa en la matriz si la actividad es entregable; si lo es, la separa en un HTML aparte (no publica nada). Si no lo es, solo avisa.' },
                 { k: 'h5p', texto: ocupado === 'h5p' ? (esPres ? 'Armando el HTML…' : 'Armando el H5P…') : esPres ? 'Descargar .html' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar(), deshab: !!ocupado },
-                esPres && { k: 'moodle', texto: 'Descargar para Moodle (.txt)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('', true), deshab: !!ocupado, titulo: 'La presentación como texto para pegar en una etiqueta de Moodle (Código fuente)' },
+                esPres && { k: 'moodle', texto: 'Descargar para Moodle (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('', true), deshab: !!ocupado, titulo: 'La presentación como fragmento HTML para pegar en el editor de Moodle (vista de código)' },
                 actual.entregable && { k: 'ent', texto: 'Descargar entregable (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable'), deshab: !!ocupado, titulo: 'Descarga solo la actividad como un .html aparte' },
-                actual.entregable && { k: 'entm', texto: 'Descargar entregable para Moodle (.txt)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable', true), deshab: !!ocupado, titulo: 'La actividad como texto para pegar en una etiqueta de Moodle (Código fuente)' }
+                actual.entregable && { k: 'entm', texto: 'Descargar entregable para Moodle (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable', true), deshab: !!ocupado, titulo: 'La actividad como fragmento HTML para pegar en el editor de Moodle (vista de código)' }
               ].filter(Boolean)} />
             </div>
           )}
