@@ -265,10 +265,13 @@ test('galería general: todos los cursos para administración; el diseñador sol
   for (const [prop, p, rec] of [[idAdmi, 'c1', 'r-1'], [idDoce, 'c3', 'r-2']]) {
     await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por) VALUES ($1, $2, $3, 'U1-T1-R1', 'Video ' || $2, 'subido', $4::jsonb, $5)`, [prop, p, rec, arch, idAdmi])
   }
+  // Un video regenerado deja dos pedidos «subido» del mismo recurso: en la galería sale solo el más nuevo
+  await dueno.query("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por, actualizado_en) VALUES ($1, 'c1', 'r-1', 'U1-T1-R1', 'Video viejo', 'subido', $2::jsonb, $1, now() - interval '1 day')",[idAdmi, arch])
   const lista = async (quien) => { const r = await quien('GET', '/videos/galeria'); assert.equal(r.status, 200); return (await r.json()).items }
   const todos = await lista(admi)
   assert.equal(todos.length, 2, 'administración ve los de todos los cursos')
   const uno = todos.find((x) => x.proyectoId === 'c3')
+  assert.ok(!todos.some((x) => x.titulo === 'Video viejo'), 'el regenerado reemplaza al anterior')
   assert.equal(uno.curso, 'Curso'); assert.equal(uno.programa, 'P'); assert.equal(uno.docente, 'Doce'); assert.equal(uno.pedidoPor, 'Admi')
   assert.equal((await lista(dise)).length, 0, 'un diseñador sin cursos asignados no ve ninguno')
   await dueno.query("INSERT INTO curso_diseno (propietario_id, proyecto_id, estado, disenador_id) VALUES ($1, 'c3', 'asignado', $2) ON CONFLICT (propietario_id, proyecto_id) DO UPDATE SET disenador_id = $2, estado = 'asignado'", [idDoce, idDise])
