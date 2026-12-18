@@ -323,12 +323,16 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       // Las presentaciones de unidad (U#-PRES) se descargan como HTML (POST /html: solo plantilla, contenido e imagen); el resto, como .h5p.
       // Los entregables (la actividad aparte) también se descargan como HTML, con la plantilla y el contenido de la actividad.
       const esPres = (/^U\d+-PRES$/.test(String(f.codigo || '')) && !soloEntregable) || soloEntregable
+      // ?formato=moodle: la misma pieza HTML como texto para una etiqueta de Moodle (servicio POST /moodle; formato DIEPO / generar.py).
+      const moodle = req.query.formato === 'moodle'
+      if (moodle && !esPres) return res.status(409).json({ error: 'Solo los entregables y las presentaciones se descargan para Moodle (.txt).' })
+      const rutaHtml = moodle ? '/moodle' : '/html'
       const cuerpo = cuerpoServicioH5p(f)
       if (entregable) delete cuerpo.actividad
       const pedido = soloEntregable
-        ? { ruta: '/html', cuerpo: { plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
+        ? { ruta: rutaHtml, cuerpo: { plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
         : esPres
-        ? { ruta: '/html', cuerpo: { plantilla: f.plantilla, contenido: f.contenido, ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
+        ? { ruta: rutaHtml, cuerpo: { plantilla: f.plantilla, contenido: f.contenido, ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
         : { ruta: '/h5p', cuerpo }
       let r
       try {
@@ -343,7 +347,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const buf = Buffer.from(await r.arrayBuffer())
       const sin = r.headers.get('x-iconos-sin-resolver')
       const nombre = nombreArchivo(f, soloEntregable)
-      res.set({ 'Content-Type': esPres ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (esPres ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
+      res.set({ 'Content-Type': moodle ? 'text/plain; charset=utf-8' : esPres ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (moodle ? '.txt' : esPres ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
       res.send(buf)
