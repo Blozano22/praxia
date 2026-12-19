@@ -15,7 +15,7 @@ const ETIQUETA = {
 const FORMATOS = { microlearning: 'Microlearning', podcast: 'Podcast', academico: 'Video académico' }
 const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado' }
 const FORMATO_ARCHIVO = [['mp4', 'MP4'], ['webm', 'WebM'], ['ambos', 'MP4 y WebM']]
-const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive'])
+const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
 const RECIENTE_MS = 30 * 60 * 1000
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const humano = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s' }
@@ -399,6 +399,7 @@ const ICO_REP = {
   atras: <path d="M6 5.5v13M19 6.2v11.6a.7.7 0 0 1-1.1.6L9.6 12.6a.7.7 0 0 1 0-1.2l8.3-5.8a.7.7 0 0 1 1.1.6Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   sigue: <path d="M18 5.5v13M5 6.2v11.6a.7.7 0 0 0 1.1.6l8.3-5.8a.7.7 0 0 0 0-1.2L6.1 5.6A.7.7 0 0 0 5 6.2Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   volumen: <path d="M11 4.8v14.4a.9.9 0 0 1-1.5.7L5.6 16H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.6l3.9-3.9a.9.9 0 0 1 1.5.7ZM15.5 8.5a5 5 0 0 1 0 7M18.3 5.7a9 9 0 0 1 0 12.6" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />,
+  mudo: <path d="M11 4.8v14.4a.9.9 0 0 1-1.5.7L5.6 16H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.6l3.9-3.9a.9.9 0 0 1 1.5.7ZM16 9.5l5 5M21 9.5l-5 5" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />,
   ok: <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />,
 }
 const IcoRep = ({ k }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICO_REP[k]}</svg>
@@ -411,7 +412,7 @@ function ReproductorVoz({ voces, voz, onUsar }) {
   const [estado, setEstado] = useState('') // '' | 'cargando' | 'sonando' | 'pausa' | 'mal'
   const [t, setT] = useState(0)
   const [dur, setDur] = useState(0)
-  const [vol, setVol] = useState(0.9)
+  const [mudo, setMudo] = useState(false)
   const audio = useRef(null) // { id, el }
   const turno = useRef(0)
   const actual = lista[Math.min(idx, lista.length - 1)]
@@ -419,7 +420,7 @@ function ReproductorVoz({ voces, voz, onUsar }) {
   useEffect(() => parar, [parar])
   // Si eligen la voz en la lista desplegable, el reproductor se pone en ella
   useEffect(() => { const i = lista.findIndex((v) => v.id === voz); if (i >= 0 && i !== idx) { parar(); setIdx(i) } }, [voz]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (audio.current) audio.current.el.volume = vol }, [vol])
+  useEffect(() => { if (audio.current) audio.current.el.muted = mudo }, [mudo])
 
   const sonar = useCallback(async (v) => {
     const mio = ++turno.current
@@ -435,7 +436,7 @@ function ReproductorVoz({ voces, voz, onUsar }) {
       }
       if (mio !== turno.current) return
       const el = new Audio(url)
-      el.volume = vol
+      el.muted = mudo
       el.ontimeupdate = () => setT(el.currentTime)
       el.onloadedmetadata = () => setDur(el.duration)
       el.onended = () => { setEstado('pausa'); setT(0) }
@@ -443,7 +444,7 @@ function ReproductorVoz({ voces, voz, onUsar }) {
       await el.play()
       if (mio === turno.current) setEstado('sonando')
     } catch { if (mio === turno.current) { audio.current = null; setEstado('mal') } }
-  }, [vol])
+  }, [mudo])
 
   const alternar = () => {
     if (!actual) return
@@ -464,23 +465,23 @@ function ReproductorVoz({ voces, voz, onUsar }) {
         <div className="pv-rep-pfp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         <div className="pv-rep-tx" key={actual.id}>
           <b>{actual.nombre}</b>
-          <small>{estado === 'cargando' ? 'Cargando la muestra…' : estado === 'mal' ? 'No se pudo cargar la muestra' : 'Muestra · ' + (Math.min(idx, lista.length - 1) + 1) + ' de ' + lista.length}</small>
+          <small>{estado === 'cargando' ? 'Cargando…' : estado === 'mal' ? 'No se pudo cargar' : 'Muestra ' + (Math.min(idx, lista.length - 1) + 1) + ' de ' + lista.length}</small>
         </div>
+        <button type="button" className="pv-rep-b grande" onClick={alternar} disabled={estado === 'cargando'} aria-label={sonando ? 'Pausar' : 'Escuchar'}>{estado === 'cargando' ? <span className="pv-giro" /> : <IcoRep k={sonando ? 'pausa' : 'play'} />}</button>
       </div>
       <div className="pv-rep-prog">
         <span>{tiempo(t)}</span>
         <input type="range" min="0" max="1" step="0.001" value={avance} onChange={saltar} disabled={!dur} aria-label="Avance de la muestra" style={{ '--p': avance * 100 + '%' }} />
         <span>{tiempo(dur)}</span>
       </div>
-      <div className="pv-rep-ctl">
-        <label className="pv-rep-vol" title="Volumen"><IcoRep k="volumen" /><input type="range" min="0" max="1" step="0.05" value={vol} onChange={(e) => setVol(Number(e.target.value))} aria-label="Volumen" style={{ '--p': vol * 100 + '%' }} /></label>
-        <div className="pv-rep-bot">
-          <button type="button" className="pv-rep-b" onClick={() => ir(-1)} disabled={lista.length < 2} aria-label="Voz anterior"><IcoRep k="atras" /></button>
-          <button type="button" className="pv-rep-b grande" onClick={alternar} disabled={estado === 'cargando'} aria-label={sonando ? 'Pausar' : 'Escuchar'}>{estado === 'cargando' ? <span className="pv-giro" /> : <IcoRep k={sonando ? 'pausa' : 'play'} />}</button>
-          <button type="button" className="pv-rep-b" onClick={() => ir(1)} disabled={lista.length < 2} aria-label="Voz siguiente"><IcoRep k="sigue" /></button>
+      <div className="pv-rep-pie">
+        <div className="pv-rep-nav">
+          <button type="button" className="pv-rep-b" onClick={() => ir(-1)} disabled={lista.length < 2} aria-label="Voz anterior" title="Voz anterior"><IcoRep k="atras" /></button>
+          <button type="button" className="pv-rep-b" onClick={() => ir(1)} disabled={lista.length < 2} aria-label="Voz siguiente" title="Voz siguiente"><IcoRep k="sigue" /></button>
+          <button type="button" className="pv-rep-b" onClick={() => setMudo(!mudo)} aria-pressed={mudo} aria-label={mudo ? 'Activar el sonido' : 'Silenciar'} title={mudo ? 'Activar el sonido' : 'Silenciar'}><IcoRep k={mudo ? 'mudo' : 'volumen'} /></button>
         </div>
+        <button type="button" className="pv-rep-usar" onClick={() => onUsar(actual.id)} disabled={elegida}>{elegida ? <><IcoRep k="ok" />Elegida</> : 'Usar esta voz'}</button>
       </div>
-      <button type="button" className="pv-rep-usar" onClick={() => onUsar(actual.id)} disabled={elegida}>{elegida ? <><IcoRep k="ok" />Voz elegida</> : 'Usar esta voz'}</button>
     </div>
   )
 }
