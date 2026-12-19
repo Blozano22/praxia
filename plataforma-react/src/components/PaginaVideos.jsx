@@ -390,6 +390,45 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   )
 }
 
+// ---------- Muestra de una voz: el audio que ElevenLabs ya tiene (no se genera nada ni se gasta) ----------
+const muestrasBlob = new Map() // id de voz → dirección local del audio ya descargado
+let sonando = null // { id, audio, parar } (una sola muestra a la vez)
+function BotonMuestra({ id, nombre }) {
+  const [estado, setEstado] = useState('') // '' | 'cargando' | 'sonando' | 'mal'
+  useEffect(() => () => { if (sonando && sonando.id === id) { sonando.audio.pause(); sonando = null } }, [id])
+  const alternar = async (e) => {
+    e.stopPropagation()
+    if (sonando && sonando.id === id) { sonando.audio.pause(); sonando.parar(); sonando = null; return }
+    if (sonando) { sonando.audio.pause(); sonando.parar(); sonando = null }
+    try {
+      setEstado('cargando')
+      let url = muestrasBlob.get(id)
+      if (!url) {
+        const r = await fetch('/api/videos/voces/' + encodeURIComponent(id) + '/muestra', { credentials: 'same-origin', headers: { 'x-ova': '1' } })
+        if (!r.ok) throw new Error('muestra')
+        url = URL.createObjectURL(await r.blob())
+        muestrasBlob.set(id, url)
+      }
+      const audio = new Audio(url)
+      const parar = () => setEstado('')
+      audio.onended = () => { if (sonando && sonando.audio === audio) sonando = null; parar() }
+      sonando = { id, audio, parar }
+      await audio.play()
+      setEstado('sonando')
+    } catch { sonando = null; setEstado('mal') }
+  }
+  return (
+    <button type="button" className={'pv-muestra' + (estado === 'sonando' ? ' sonando' : '')} onClick={alternar} onKeyDown={(e) => e.stopPropagation()} disabled={estado === 'cargando'}
+      aria-label={(estado === 'sonando' ? 'Detener la muestra de ' : 'Escuchar la muestra de ') + nombre} title={estado === 'mal' ? 'No se pudo cargar la muestra' : estado === 'sonando' ? 'Detener' : 'Escuchar muestra'}>
+      {estado === 'sonando'
+        ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h4v12H7zM13 6h4v12h-4z" fill="currentColor" /></svg>
+        : estado === 'mal'
+          ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.5v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" fill="none" /></svg>
+          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>}
+    </button>
+  )
+}
+
 // ---------- Selector propio (como el del servicio) ----------
 function Selector({ valor, opciones, onCambio, etiqueta }) {
   const [abierto, setAbierto] = useState(false)
@@ -405,7 +444,7 @@ function Selector({ valor, opciones, onCambio, etiqueta }) {
       <button type="button" className="pv-sel-btn" aria-haspopup="listbox" aria-expanded={abierto} aria-label={etiqueta} onClick={() => setAbierto(!abierto)}><span>{actual[1]}</span></button>
       {abierto && (
         <div className="pv-sel-menu" role="listbox">
-          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}>{o[1]}</div>)}
+          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}><span>{o[1]}</span>{o[2] && <BotonMuestra id={o[0]} nombre={o[1]} />}</div>)}
         </div>
       )}
     </div>
@@ -667,7 +706,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                   : 'Marca los videos del curso que quieres generar.'}</div>
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
-                {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
+                {d.voces.length > 0 && <div className="pv-formato">Voz<div className="pv-voz-fila"><Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : ''), !!v.muestra])]} />{(d.voces.find((v) => v.id === voz) || {}).muestra && <BotonMuestra id={voz} nombre={d.voces.find((v) => v.id === voz).nombre} />}</div></div>}
                 <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
                 {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
               </section>

@@ -74,14 +74,42 @@ const publico = (t) => (t ? {
 
 // Voces del servicio (catálogo de /salud), recordadas 10 minutos.
 let vocesCache = { en: 0, lista: [] }
+const muestrasUrl = new Map() // id de voz → dirección de la muestra que ElevenLabs ya tiene (solo de https en sus sitios)
+const muestrasMp3 = new Map() // id de voz → { en, buf }: el MP3 ya descargado
+const HOSTS_MUESTRA = /(^|\.)(elevenlabs\.io|elevenlabsusercontent\.com|googleapis\.com)$/
+const muestraSegura = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && HOSTS_MUESTRA.test(x.hostname) ? x.href : '' } catch { return '' } }
 async function voces() {
   if (Date.now() - vocesCache.en < 600000) return vocesCache.lista
   try {
     const s = await llamar('GET', '/salud', undefined, { tiempoMs: 8000 })
-    vocesCache = { en: Date.now(), lista: (Array.isArray(s && s.voces) ? s.voces : []).slice(0, 40).map((v) => ({ id: String(v.id), nombre: String(v.nombre || v.id), genero: v.genero || '' })) }
+    const lista = (Array.isArray(s && s.voces) ? s.voces : []).slice(0, 40)
+    muestrasUrl.clear()
+    for (const v of lista) { const u = muestraSegura(v.muestra); if (u) muestrasUrl.set(String(v.id), u) }
+    vocesCache = { en: Date.now(), lista: lista.map((v) => ({ id: String(v.id), nombre: String(v.nombre || v.id), genero: v.genero || '', muestra: muestrasUrl.has(String(v.id)) })) }
   } catch { vocesCache.en = Date.now() - 540000 } // reintenta en un minuto
   return vocesCache.lista
 }
+
+// Muestra de una voz para oírla antes de elegirla: el MP3 que ya tiene ElevenLabs (no genera audio ni gasta créditos). Se descarga una vez y se sirve desde aquí.
+rutasVideos.get('/voces/:id/muestra', exigirSesion, async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '')
+    if (!/^[A-Za-z0-9]{20}$/.test(id)) return res.status(400).json({ error: 'Voz no válida' })
+    await voces()
+    const url = muestrasUrl.get(id)
+    if (!url) return res.status(404).json({ error: 'Esa voz no tiene muestra' })
+    let m = muestrasMp3.get(id)
+    if (!m || Date.now() - m.en > 6 * 3600000) {
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000) })
+      if (!r.ok) return res.status(502).json({ error: 'No se pudo traer la muestra' })
+      const buf = Buffer.from(await r.arrayBuffer())
+      if (buf.length < 500 || buf.length > 5 * 1024 * 1024) return res.status(502).json({ error: 'No se pudo traer la muestra' })
+      m = { en: Date.now(), buf }
+      muestrasMp3.set(id, m)
+    }
+    res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=3600', 'Content-Length': String(m.buf.length) }).send(m.buf)
+  } catch (err) { next(err) }
+})
 
 // Datos del curso que necesita la página (nombre y carpeta de Drive). proyectos tiene RLS: se lee como en asignar-diseno.js.
 async function datosCurso(req, proyecto) {

@@ -184,7 +184,10 @@ test('página de videos: carpeta del curso, voces, historial; sin guiones suelto
   let l = await (await admi('GET', '/videos/proyectos/c1')).json()
   assert.equal(l.carpeta, CARPETA)
   assert.equal(l.curso, '')
-  assert.deepEqual(l.voces, [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }])
+  assert.deepEqual(l.voces, [{ id: 'v1', nombre: 'Voz Uno', genero: 'F', muestra: false }])
+  // Muestras de voz: una voz sin muestra o con id raro no baja nada
+  assert.equal((await admi('GET', '/videos/voces/ABCDEFGHIJKLMNOPQRST/muestra')).status, 404)
+  assert.equal((await admi('GET', '/videos/voces/no-valida/muestra')).status, 400)
   assert.ok(Array.isArray(l.pedidos) && l.pedidos.length >= 1)
 
   assert.equal(l.costoUsd, undefined, 'no se muestra costo')
