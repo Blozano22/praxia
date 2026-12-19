@@ -159,11 +159,12 @@ export default function App() {
   useEffect(() => { const f = (e) => { try { localStorage.setItem('praxia:taller-ret:' + e.detail.id, JSON.stringify({ vista: vistaAhora.current, hash: location.hash })) } catch { /* sin almacenamiento: no habrá botón de regreso */ } setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
   const irAlCurso = (id) => { const r = retornoDe(id); if (r) { setTallerAbrir(null); history.replaceState(null, '', r.hash); setVista(r.vista) } }
 
-  // Con sesión iniciada se cargan SOLO los syllabus de esta persona (el servidor no entrega otros).
+  // Con sesión iniciada se cargan SOLO los syllabus de esta persona (el servidor no entrega otros). Sin syllabus propios, la pantalla de inicio depende del rol:
+  // el diseñador entra a «Cursos asignados» (antes caía en Plantillas HTML).
   useEffect(() => {
     if (!yo) return
     setCargado(false)
-    if (!yo.permisos.includes('proyectos.ver_propios')) { setVista(yo.permisos.includes('usuarios.gestionar') ? 'usuarios' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('rubricas.generar') ? 'rubricas' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('presentaciones.crear') ? 'presentaciones-moodle' : 'plantillas'))))); setCargado(true); return }
+    if (!yo.permisos.includes('proyectos.ver_propios')) { setVista(yo.permisos.includes('usuarios.gestionar') ? 'usuarios' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('rubricas.generar') ? 'rubricas' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : (!yo.permisos.includes('plantillas.ver') && yo.permisos.includes('presentaciones.crear') ? 'presentaciones-moodle' : 'plantillas'))))); setCargado(true); return }
     todos().then((l) => { l.forEach((p) => { versiones.current[p.id] = p._v }); setLista(l.sort((a, b) => b.creado - a.creado)) }).catch(() => {}).finally(() => setCargado(true))
     locales().then(setPendientesLocales)
   }, [yo])
@@ -172,7 +173,7 @@ export default function App() {
   useEffect(() => {
     if (!yo) return
     const exige = { usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
-    if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : (yo.permisos.includes('presentaciones.crear') ? 'presentaciones-moodle' : 'dashboard'))))))
+    if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) setVista(yo.permisos.includes('proyectos.ver_propios') ? 'dashboard' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : (yo.permisos.includes('plantillas.ver') ? 'plantillas' : (yo.permisos.includes('plantillas.imagenes') ? 'plantillas-imagenes' : (yo.permisos.includes('rubricas.generar') ? 'rubricas' : (yo.permisos.includes('guiones.auditar') ? 'auditor-guiones' : (yo.permisos.includes('presentaciones.crear') ? 'presentaciones-moodle' : 'dashboard'))))))
   }, [yo, vista])
 
   const importarLocales = async () => {
