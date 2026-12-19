@@ -392,40 +392,96 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
 
 // ---------- Muestra de una voz: el audio que ElevenLabs ya tiene (no se genera nada ni se gasta) ----------
 const muestrasBlob = new Map() // id de voz → dirección local del audio ya descargado
-let sonando = null // { id, audio, parar } (una sola muestra a la vez)
-function BotonMuestra({ id, nombre }) {
-  const [estado, setEstado] = useState('') // '' | 'cargando' | 'sonando' | 'mal'
-  useEffect(() => () => { if (sonando && sonando.id === id) { sonando.audio.pause(); sonando = null } }, [id])
-  const alternar = async (e) => {
-    e.stopPropagation()
-    if (sonando && sonando.id === id) { sonando.audio.pause(); sonando.parar(); sonando = null; return }
-    if (sonando) { sonando.audio.pause(); sonando.parar(); sonando = null }
+const tiempo = (s) => { const n = Math.max(0, Math.floor(s || 0)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') }
+const ICO_REP = {
+  play: <path d="M8 5.5v13l11-6.5z" fill="currentColor" />,
+  pausa: <path d="M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z" fill="currentColor" />,
+  atras: <path d="M6 5.5v13M19 6.2v11.6a.7.7 0 0 1-1.1.6L9.6 12.6a.7.7 0 0 1 0-1.2l8.3-5.8a.7.7 0 0 1 1.1.6Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  sigue: <path d="M18 5.5v13M5 6.2v11.6a.7.7 0 0 0 1.1.6l8.3-5.8a.7.7 0 0 0 0-1.2L6.1 5.6A.7.7 0 0 0 5 6.2Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  volumen: <path d="M11 4.8v14.4a.9.9 0 0 1-1.5.7L5.6 16H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.6l3.9-3.9a.9.9 0 0 1 1.5.7ZM15.5 8.5a5 5 0 0 1 0 7M18.3 5.7a9 9 0 0 1 0 12.6" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />,
+  ok: <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />,
+}
+const IcoRep = ({ k }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICO_REP[k]}</svg>
+
+// Reproductor de las muestras de voz (el audio que ya tiene ElevenLabs: no genera ni gasta nada). Adelantar/retroceder cambia a la
+// voz siguiente/anterior y la reproduce; «Usar esta voz» la deja elegida para el pedido.
+function ReproductorVoz({ voces, voz, onUsar }) {
+  const lista = useMemo(() => voces.filter((v) => v.muestra), [voces])
+  const [idx, setIdx] = useState(() => Math.max(0, lista.findIndex((v) => v.id === voz)))
+  const [estado, setEstado] = useState('') // '' | 'cargando' | 'sonando' | 'pausa' | 'mal'
+  const [t, setT] = useState(0)
+  const [dur, setDur] = useState(0)
+  const [vol, setVol] = useState(0.9)
+  const audio = useRef(null) // { id, el }
+  const turno = useRef(0)
+  const actual = lista[Math.min(idx, lista.length - 1)]
+  const parar = useCallback(() => { turno.current++; if (audio.current) { audio.current.el.pause(); audio.current = null } setT(0); setDur(0); setEstado('') }, [])
+  useEffect(() => parar, [parar])
+  // Si eligen la voz en la lista desplegable, el reproductor se pone en ella
+  useEffect(() => { const i = lista.findIndex((v) => v.id === voz); if (i >= 0 && i !== idx) { parar(); setIdx(i) } }, [voz]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (audio.current) audio.current.el.volume = vol }, [vol])
+
+  const sonar = useCallback(async (v) => {
+    const mio = ++turno.current
+    if (audio.current) { audio.current.el.pause(); audio.current = null }
+    setT(0); setDur(0); setEstado('cargando')
     try {
-      setEstado('cargando')
-      let url = muestrasBlob.get(id)
+      let url = muestrasBlob.get(v.id)
       if (!url) {
-        const r = await fetch('/api/videos/voces/' + encodeURIComponent(id) + '/muestra', { credentials: 'same-origin', headers: { 'x-ova': '1' } })
+        const r = await fetch('/api/videos/voces/' + encodeURIComponent(v.id) + '/muestra', { credentials: 'same-origin', headers: { 'x-ova': '1' } })
         if (!r.ok) throw new Error('muestra')
         url = URL.createObjectURL(await r.blob())
-        muestrasBlob.set(id, url)
+        muestrasBlob.set(v.id, url)
       }
-      const audio = new Audio(url)
-      const parar = () => setEstado('')
-      audio.onended = () => { if (sonando && sonando.audio === audio) sonando = null; parar() }
-      sonando = { id, audio, parar }
-      await audio.play()
-      setEstado('sonando')
-    } catch { sonando = null; setEstado('mal') }
+      if (mio !== turno.current) return
+      const el = new Audio(url)
+      el.volume = vol
+      el.ontimeupdate = () => setT(el.currentTime)
+      el.onloadedmetadata = () => setDur(el.duration)
+      el.onended = () => { setEstado('pausa'); setT(0) }
+      audio.current = { id: v.id, el }
+      await el.play()
+      if (mio === turno.current) setEstado('sonando')
+    } catch { if (mio === turno.current) { audio.current = null; setEstado('mal') } }
+  }, [vol])
+
+  const alternar = () => {
+    if (!actual) return
+    if (audio.current && audio.current.id === actual.id) {
+      const el = audio.current.el
+      if (el.paused) { el.play(); setEstado('sonando') } else { el.pause(); setEstado('pausa') }
+    } else sonar(actual)
   }
+  const ir = (d) => { const n = (idx + d + lista.length) % lista.length; setIdx(n); sonar(lista[n]) }
+  const saltar = (e) => { if (audio.current) { audio.current.el.currentTime = Number(e.target.value) * (dur || 0); setT(audio.current.el.currentTime) } }
+  if (!actual) return null
+  const elegida = voz === actual.id
+  const sonando = estado === 'sonando'
+  const avance = dur ? Math.min(1, t / dur) : 0
   return (
-    <button type="button" className={'pv-muestra' + (estado === 'sonando' ? ' sonando' : '')} onClick={alternar} onKeyDown={(e) => e.stopPropagation()} disabled={estado === 'cargando'}
-      aria-label={(estado === 'sonando' ? 'Detener la muestra de ' : 'Escuchar la muestra de ') + nombre} title={estado === 'mal' ? 'No se pudo cargar la muestra' : estado === 'sonando' ? 'Detener' : 'Escuchar muestra'}>
-      {estado === 'sonando'
-        ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h4v12H7zM13 6h4v12h-4z" fill="currentColor" /></svg>
-        : estado === 'mal'
-          ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.5v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" fill="none" /></svg>
-          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>}
-    </button>
+    <div className={'pv-rep' + (sonando ? ' sonando' : '') + (elegida ? ' elegida' : '')} role="group" aria-label="Escuchar las voces">
+      <div className="pv-rep-top">
+        <div className="pv-rep-pfp" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        <div className="pv-rep-tx" key={actual.id}>
+          <b>{actual.nombre}</b>
+          <small>{estado === 'cargando' ? 'Cargando la muestra…' : estado === 'mal' ? 'No se pudo cargar la muestra' : 'Muestra · ' + (Math.min(idx, lista.length - 1) + 1) + ' de ' + lista.length}</small>
+        </div>
+      </div>
+      <div className="pv-rep-prog">
+        <span>{tiempo(t)}</span>
+        <input type="range" min="0" max="1" step="0.001" value={avance} onChange={saltar} disabled={!dur} aria-label="Avance de la muestra" style={{ '--p': avance * 100 + '%' }} />
+        <span>{tiempo(dur)}</span>
+      </div>
+      <div className="pv-rep-ctl">
+        <label className="pv-rep-vol" title="Volumen"><IcoRep k="volumen" /><input type="range" min="0" max="1" step="0.05" value={vol} onChange={(e) => setVol(Number(e.target.value))} aria-label="Volumen" style={{ '--p': vol * 100 + '%' }} /></label>
+        <div className="pv-rep-bot">
+          <button type="button" className="pv-rep-b" onClick={() => ir(-1)} disabled={lista.length < 2} aria-label="Voz anterior"><IcoRep k="atras" /></button>
+          <button type="button" className="pv-rep-b grande" onClick={alternar} disabled={estado === 'cargando'} aria-label={sonando ? 'Pausar' : 'Escuchar'}>{estado === 'cargando' ? <span className="pv-giro" /> : <IcoRep k={sonando ? 'pausa' : 'play'} />}</button>
+          <button type="button" className="pv-rep-b" onClick={() => ir(1)} disabled={lista.length < 2} aria-label="Voz siguiente"><IcoRep k="sigue" /></button>
+        </div>
+      </div>
+      <button type="button" className="pv-rep-usar" onClick={() => onUsar(actual.id)} disabled={elegida}>{elegida ? <><IcoRep k="ok" />Voz elegida</> : 'Usar esta voz'}</button>
+    </div>
   )
 }
 
@@ -444,7 +500,7 @@ function Selector({ valor, opciones, onCambio, etiqueta }) {
       <button type="button" className="pv-sel-btn" aria-haspopup="listbox" aria-expanded={abierto} aria-label={etiqueta} onClick={() => setAbierto(!abierto)}><span>{actual[1]}</span></button>
       {abierto && (
         <div className="pv-sel-menu" role="listbox">
-          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}><span>{o[1]}</span>{o[2] && <BotonMuestra id={o[0]} nombre={o[1]} />}</div>)}
+          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}>{o[1]}</div>)}
         </div>
       )}
     </div>
@@ -700,13 +756,14 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
             {puede && (
               <section className="pv-paso pv-accion">
                 <h2><span className="n">▶</span>Generar</h2>
-                <div className="pv-total"><b>{total}</b><span>video{total === 1 ? '' : 's'} por generar</span></div>
+                <div className="pv-total"><b key={total}>{total}</b><span>video{total === 1 ? '' : 's'} por generar</span></div>
                 <div className="pv-texto">{total
                   ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''} y se guardarán en la carpeta del curso (Audiovisuales).</>
                   : 'Marca los videos del curso que quieres generar.'}</div>
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
-                {d.voces.length > 0 && <div className="pv-formato">Voz<div className="pv-voz-fila"><Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : ''), !!v.muestra])]} />{(d.voces.find((v) => v.id === voz) || {}).muestra && <BotonMuestra id={voz} nombre={d.voces.find((v) => v.id === voz).nombre} />}</div></div>}
+                {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
+                {d.voces.some((v) => v.muestra) && <ReproductorVoz voces={d.voces} voz={voz} onUsar={setVoz} />}
                 <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
                 {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
               </section>
