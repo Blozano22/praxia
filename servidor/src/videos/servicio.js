@@ -81,7 +81,7 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
 export const FORMATOS_VIDEO = ['mp4', 'webm', 'ambos']
 export const opcionesDe = (o) => ({
   formato_video: FORMATOS_VIDEO.includes(o && o.formato_video) ? o.formato_video : 'mp4',
-  voz: o && typeof o.voz === 'string' && o.voz && o.voz !== 'aleatoria' ? o.voz.slice(0, 100) : '',
+  voz: o && typeof o.voz === 'string' && o.voz && !['aleatoria', 'automatica'].includes(o.voz) ? o.voz.slice(0, 100) : '',
   revision: !(o && o.revision === false),
   espacio_avatar: !!(o && o.espacio_avatar),
 })

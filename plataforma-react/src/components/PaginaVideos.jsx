@@ -520,7 +520,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [sesgo, setSesgo] = useState(0)
   const [sel, setSel] = useState(() => new Set()) // videos del curso marcados para generar
   const [formato, setFormato] = useState('mp4')
-  const [voz, setVoz] = useState('aleatoria')
+  const [voz, setVoz] = useState('automatica')
   const [conRevision, setConRevision] = useState(true)
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
   const [viendo, setViendo] = useState(null) // { titulo, paginaUrl, videoUrl, drive }
@@ -592,7 +592,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     })
     if (!ok) return
     setEnviando(true); setAviso(null)
-    const opciones = { formato_video: formato, voz: voz === 'aleatoria' ? '' : voz, revision: conRevision }
+    const opciones = { formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision }
     try {
       const r = await api('POST', ruta + '/generar', { recursos: [...sel], ...opciones })
       const malos = (r.pedidos || []).filter((x) => !x.ok)
@@ -617,7 +617,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (!ok) return
     setEnviando(true); setAviso(null)
     try {
-      const r = await api('POST', ruta + '/generar', { recursos: [v.id], formato_video: formato, voz: voz === 'aleatoria' ? '' : voz, revision: conRevision })
+      const r = await api('POST', ruta + '/generar', { recursos: [v.id], formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision })
       const mal = (r.pedidos || []).find((x) => !x.ok)
       setAviso(mal ? { tipo: 'mal', texto: 'No se pidió: ' + mal.error } : { tipo: 'ok', texto: 'Pedido enviado: se está regenerando ' + (v.codigo || v.titulo) + '.' })
     } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo pedir.' }) } finally { setEnviando(false); cargar() }
@@ -763,8 +763,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                   : 'Marca los videos del curso que quieres generar.'}</div>
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
-                {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['aleatoria', 'Aleatoria (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
+                {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['automatica', 'Automática (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
                 {d.voces.some((v) => v.muestra) && <ReproductorVoz voces={d.voces} voz={voz} onUsar={setVoz} />}
+                {d.voces.length > 0 && <div className="pv-nota-voz">{voz !== 'automatica' ? 'Todos los videos de este pedido usarán esta voz (en un podcast, la del primer hablante; la del segundo se elige según el guion).' : conRevision ? 'Cada video usa la voz que pide su guion (género, región) o la que se infiere de lo que dice. En la revisión puedes verla, escucharla y cambiarla.' : 'Cada video usa la voz que pide su guion (género, región) o la que se infiere de lo que dice. Sin revisión previa no podrás cambiarla después.'}</div>}
                 <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
                 {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
               </section>

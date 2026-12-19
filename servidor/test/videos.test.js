@@ -167,6 +167,14 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
 })
 
+test('opciones de generación: «automática» (o la antigua «aleatoria») no fija voz y el servicio elige según el guion; una voz concreta se conserva', async () => {
+  const { opcionesDe } = await import('../src/videos/servicio.js')
+  assert.equal(opcionesDe({ voz: 'automatica' }).voz, '')
+  assert.equal(opcionesDe({ voz: 'aleatoria' }).voz, '')
+  assert.equal(opcionesDe({}).voz, '')
+  assert.equal(opcionesDe({ voz: 'kDDJE8DyJPTwV8EYSghu' }).voz, 'kDDJE8DyJPTwV8EYSghu')
+})
+
 test('página del video: solo se entrega si es del Space de la DIEPO (o su CDN) por https', async () => {
   const { soloPagina } = await import('../src/videos/rutas.js')
   assert.equal(soloPagina('https://diepo.sfo3.digitaloceanspaces.com/a/b.html'), 'https://diepo.sfo3.digitaloceanspaces.com/a/b.html')
