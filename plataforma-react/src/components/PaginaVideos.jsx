@@ -3,7 +3,7 @@
 // aquí no se suben guiones ni se elige carpeta. La generación sigue en el servicio de videos (lo llama el servidor de Praxia con su clave: aquí nunca se usa).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { api as apiBase, conPropietario } from '../lib/api.js'
+import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { LEMA, Praxia } from './Marca.jsx'
 import './pagina-videos.css'
@@ -428,7 +428,7 @@ function ReproductorVoz({ voces, voz, onUsar }) {
     try {
       let url = muestrasBlob.get(v.id)
       if (!url) {
-        const r = await fetch('/api/videos/voces/' + encodeURIComponent(v.id) + '/muestra', { credentials: 'same-origin', headers: { 'x-ova': '1' } })
+        const r = await fetch(RUTA_API + '/videos/voces/' + encodeURIComponent(v.id) + '/muestra', { credentials: 'same-origin', headers: { 'x-ova': '1' } })
         if (!r.ok) throw new Error('muestra')
         url = URL.createObjectURL(await r.blob())
         muestrasBlob.set(v.id, url)
