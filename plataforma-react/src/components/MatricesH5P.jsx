@@ -434,6 +434,10 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   const [faseSel, setFaseSel] = useState(null) // fase elegida a mano (1 = Matrices, 2 = Recursos H5P); null = la que corresponde al estado
   const [yaEnCurso, setYaEnCurso] = useState(0) // el servidor dijo que ya hay una generación en marcha
   const [enviadas, setEnviadas] = useState([]) // unidades cuya matriz se pidió hace poco
+  // Matrices por UNIDAD: unidades distintas se piden por separado sin esperar a las demás. lanzandoU: pedido en curso (incluye la preparación del curso);
+  // pedidasU: unidad → cuándo se pidió (hasta que n8n avise el inicio o el resultado).
+  const [lanzandoU, setLanzandoU] = useState([])
+  const [pedidasU, setPedidasU] = useState({})
   // Aprobar = pedir a n8n que arme el .h5p y lo suba a Drive; si ya estaba publicado, reemplaza el contenido del mismo archivo. Lanza el error para que quien llama lo muestre.
   const aprobarRecurso = async (r) => {
     if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: 'Este recurso ya está publicado en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
@@ -584,32 +588,37 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   }, [cargar])
 
   const lanzar = useCallback(async (nums, forzar, conservar) => {
-    setLanzando(true); setError(''); setAviso('')
+    setLanzandoU((l) => [...new Set([...l, ...nums])]); setError(''); setAviso('')
     try {
       await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/matrices', { unidades: nums, forzar, ...(conservar ? { conservar: true } : {}) })
-      setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas(nums); setFaseSel(1)
+      const ahora = Date.now()
+      setLanzadoEn(ahora); setYaEnCurso(0); setEnviadas((e) => [...new Set([...e, ...nums])].sort((a, b) => a - b)); setPedidasU((p) => ({ ...p, ...Object.fromEntries(nums.map((n) => [n, ahora])) })); setFaseSel(1)
       setAviso((conservar ? 'Se pidió agregar las actividades a' : forzar ? 'Se pidió volver a generar' : 'Se pidió generar') + (nums.length === 1 ? ' la matriz de la Unidad ' + nums[0] : ' las matrices de las unidades ' + nums.join(', ')) + '. n8n la está preparando; esta pantalla se actualiza sola.')
       await cargar()
     } catch (e) {
       // 409 con «preparacion: error»: no se pudieron asignar las plantillas y la matriz no se generó (se explica cuáles faltan)
       if (e && e.datos && e.datos.preparacion === 'error') setError(e.message)
-      else if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { setYaEnCurso(Date.now()); setEnviadas(nums); setLanzadoEn(Date.now()) } // no es un fallo: ya hay una en marcha
+      else if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { const us = (e.datos && e.datos.unidades) || nums; setPedidasU((p) => ({ ...p, ...Object.fromEntries(us.map((n) => [n, Date.now()])) })); setAviso(e.message) } // no es un fallo: esa unidad ya está en marcha (las demás se pueden pedir)
       else setError(e.message || 'No se pudo lanzar la generación')
     }
-    setLanzando(false)
+    setLanzandoU((l) => l.filter((x) => !nums.includes(x)))
   }, [s.id, cargar])
 
   // «Actualizar actividades asignadas»: el servidor corre la preparación (sin forzar) y, si no hay pendientes, la matriz con conservar (solo «Actividad usada»).
   const actualizarActividades = async (n) => {
     if (!(await confirmar({ titulo: '¿Actualizar las actividades de la Unidad ' + n + '?', texto: 'Asigna las actividades nuevas o corregidas de la estructura y las escribe en la matriz, sin cambiar estados ni recursos ya generados.\nDespués regenere los recursos afectados.', tono: 'aviso', icono: IconoAviso, textoConfirmar: 'Actualizar actividades' }))) return
-    setLanzando(true); setError(''); setAviso('')
+    setLanzandoU((l) => [...new Set([...l, n])]); setError(''); setAviso('')
     try {
       const r = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/actualizar-actividades', { unidad: n })
-      setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([n]); setFaseSel(1)
+      const ahora = Date.now()
+      setLanzadoEn(ahora); setYaEnCurso(0); setEnviadas((e) => [...new Set([...e, n])].sort((a, b) => a - b)); setPedidasU((p) => ({ ...p, [n]: ahora })); setFaseSel(1)
       setAviso('Actividades de la Unidad ' + n + ' actualizadas (' + ((r && r.preparacion && r.preparacion.asignadas) || 0) + ' recursos con variante asignada). n8n está escribiendo «Actividad usada» en la matriz; esta pantalla se actualiza sola. Después regenere los recursos afectados.')
       await cargar()
-    } catch (e) { setError(e.message || 'No se pudieron actualizar las actividades de la unidad ' + n + '.') }
-    setLanzando(false)
+    } catch (e) {
+      if (e && e.estado === 409 && e.datos && e.datos.ya) { setPedidasU((p) => ({ ...p, [n]: Date.now() })); setAviso(e.message) }
+      else setError(e.message || 'No se pudieron actualizar las actividades de la unidad ' + n + '.')
+    }
+    setLanzandoU((l) => l.filter((x) => x !== n))
   }
 
   // «Usar variantes de los guiones»: el servidor lee los guiones de la unidad y, donde indican una plantilla distinta a la asignada, la cambia (todos los cambios juntos);
@@ -662,11 +671,18 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   const ultimaH5P = d && d.ejecuciones.find((e) => e.etapa === 'h5p')
   const corridaNueva = !!ultimaH5P && ultimaH5P.estado !== 'en_curso' && lanzadoEn > 0 && enviadas.length === 0 && new Date(ultimaH5P.ultimoEventoEn).getTime() >= lanzadoEn - 15000 // la corrida pedida ya terminó
   const puede = !soloLectura && !!(d && d.puedeGenerarMatrices) // el docente solo lee: las matrices y los H5P los genera el diseñador
-  const ocupado = lanzando || lanzadoReciente || !!(d && (d.matrices.some((m) => m.estado === 'generando' && !m.sinRespuesta) || d.ejecuciones.some((e) => e.etapa === 'matrices' && e.estado === 'en_curso' && !e.sinRespuesta)))
+  // Una unidad está ocupada si su pedido va en camino, si su matriz se está generando o si se pidió hace menos de 2 minutos y n8n aún no da el resultado.
+  const ocupadaU = (n) => {
+    if (lanzandoU.includes(n)) return true
+    const m = d && d.matrices.find((x) => x.unidad === n)
+    if (m && m.estado === 'generando' && !m.sinRespuesta) return true
+    const t = pedidasU[n]
+    return !!t && Date.now() - t < 120000 && !(m && m.estado !== 'generando' && new Date(m.actualizadoEn).getTime() >= t - 15000)
+  }
   const puedeH5p = !soloLectura && !!(d && d.puedeGenerarH5p)
   const puedePublicar = !soloLectura && !!(d && d.puedePublicar)
   const listas = d ? d.matrices.filter((m) => ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(m.estado) && !m.sinRespuesta).length : 0
-  const h5pOcupado = lanzando || (lanzadoReciente && !corridaNueva) || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
+  const h5pOcupado = lanzando || lanzandoU.length > 0 || (lanzadoReciente && !corridaNueva) || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
   const conError = d ? d.recursos.filter((r) => r.estado === 'ERROR').length : 0
   const porRevisarTotal = d ? d.recursos.filter((r) => r.estado === 'POR_REVISAR').length : 0
   // Recursos H5P con contenido que ya se puede abrir en el editor: primero los por revisar, luego los que dieron error y al final los publicados
@@ -748,7 +764,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
               <h3>{faltan.length === 1 ? 'Genere la matriz de la Unidad ' + faltan[0] : 'Genere las matrices de ' + (faltan.length === unidades.length ? 'las ' + faltan.length + ' unidades' : 'las unidades ' + faltan.join(', '))}</h3>
               <p>{faltan.length === unidades.length ? 'Ninguna unidad tiene matriz todavía.' : 'Estas unidades aún no tienen matriz.'} Puede crear {faltan.length === 1 ? 'esta' : 'todas'} de una vez{faltan.length > 1 ? ' o una por una desde la lista' : ''}. Las que ya existen no se tocan.</p>
             </div>
-            <button type="button" className="mx3-gran" disabled={ocupado} onClick={() => lanzar(faltan, false)}>{lanzando ? 'Enviando…' : faltan.length === 1 ? 'Generar la matriz' : 'Generar ' + (faltan.length === unidades.length ? 'las ' + faltan.length + ' matrices' : 'las ' + faltan.length + ' que faltan')}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+            <button type="button" className="mx3-gran" disabled={!faltan.some((n) => !ocupadaU(n))} onClick={() => lanzar(faltan.filter((n) => !ocupadaU(n)), false)}>{faltan.some((n) => lanzandoU.includes(n)) ? 'Enviando…' : faltan.length === 1 ? 'Generar la matriz' : 'Generar ' + (faltan.length === unidades.length ? 'las ' + faltan.length + ' matrices' : 'las ' + faltan.length + ' que faltan')}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
           </div>
         </section>
       )}
@@ -873,7 +889,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           <h4 className="mx2-h mx3-h">Unidades</h4>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} puede={puede} ocupado={ocupado} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
             ))}
           </div>
         </>

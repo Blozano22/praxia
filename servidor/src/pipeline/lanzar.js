@@ -139,6 +139,21 @@ async function reservar({ usuarioId, proyectoId, carpeta, etapa, unidad }) {
   return ocupado ? null : trabajoId
 }
 
+// Matrices: se reserva por UNIDAD (17-12-2026, Roger: varias unidades del mismo curso por separado, sin esperar a que termine la otra).
+// Devuelve { trabajoId } o { ocupadas: [n…] } con las pedidas que ya se están generando. El candado de la transacción evita que dos pedidos se crucen.
+async function reservarMatrices({ usuarioId, proyectoId, carpeta, unidades }) {
+  const trabajoId = randomUUID()
+  return conTransaccion(async (c) => {
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pipeline-matrices:' + usuarioId + ':' + proyectoId])
+    const filas = (await c.query(Q.pipeMatricesOcupadas, [usuarioId, proyectoId])).rows
+    const todas = filas.some((f) => f.unidad == null)
+    const ocupadas = todas ? unidades.slice() : unidades.filter((u) => filas.some((f) => Number(f.unidad) === u))
+    if (ocupadas.length) return { ocupadas }
+    await c.query(Q.pipeOrigenGuardar, [trabajoId, usuarioId, proyectoId, carpeta, 'matrices', unidades.length === 1 ? unidades[0] : null])
+    return { trabajoId }
+  })
+}
+
 // Entrega la orden a n8n. n8n solo confirma que la recibió (o, en H5P, que ya planificó); el resultado llega por avisos.
 async function entregar({ url, cuerpo, minutos, trabajoId, publicarFn, nombre }) {
   const olvidar = () => sinUsuario(Q.pipeOrigenBorrar, [trabajoId]).catch(() => {})
@@ -194,8 +209,9 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   const sinGuiones = detalle.filter((d) => !d.guiones.length).map((d) => d.numero)
   if (sinGuiones.length) return falla(400, 'Estas unidades todavía no tienen guiones generados, y la matriz se arma con ellos: ' + sinGuiones.join(', ') + '.')
 
-  const trabajoId = await reservar({ usuarioId: usuario.id, proyectoId, carpeta: curso.carpeta, etapa: 'matrices', unidad: pedidas.length === 1 ? pedidas[0] : null })
-  if (!trabajoId) return falla(409, 'Ya se están generando las matrices de este curso. Espere a que termine.', { ya: true })
+  const reserva = await reservarMatrices({ usuarioId: usuario.id, proyectoId, carpeta: curso.carpeta, unidades: pedidas })
+  if (reserva.ocupadas) return falla(409, 'Ya se está generando ' + (reserva.ocupadas.length === 1 ? 'la matriz de la Unidad ' + reserva.ocupadas[0] : 'las matrices de las unidades ' + reserva.ocupadas.join(', ')) + '. Espere a que termine' + (reserva.ocupadas.length === 1 ? '' : 'n') + '; las demás unidades se pueden pedir.', { ya: true, unidades: reserva.ocupadas })
+  const trabajoId = reserva.trabajoId
   // Dos minutos son de sobra para que n8n confirme que recibió la orden.
   const r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'matrices',
     cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, unidades: pedidas, unidades_detalle: detalle, forzar, ...(conservar ? { conservar: true } : {}), ...enlacePublico() } })

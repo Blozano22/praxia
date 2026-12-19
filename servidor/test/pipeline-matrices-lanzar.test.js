@@ -128,7 +128,7 @@ test('lanzar: valida el curso y las unidades, entrega la orden a n8n con los ide
   assert.equal(lectura.puedeGenerarMatrices, true)
 })
 
-test('una sola generación a la vez por curso; al terminar (aviso firmado) se puede volver a lanzar, con forzar', async () => {
+test('una sola generación a la vez por UNIDAD (unidades distintas del curso en paralelo); al terminar (aviso firmado) se puede volver a lanzar, con forzar', async () => {
   const ana = await entrar('ana@u.co')
   const seg = await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1] })
   assert.equal(seg.status, 409); assert.equal((await seg.json()).ya, true)
@@ -140,9 +140,19 @@ test('una sola generación a la vez por curso; al terminar (aviso firmado) se pu
   assert.equal((await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1] })).status, 409) // la corrida avisó: sigue en curso
   assert.equal((await firmado({ evento_id: 'm-fin-0001', evento: 'matrices_fin', ...comunes, secuencia: 2, fecha_evento: fecha(2),
     resultados: [{ unidad: 1, formacion: 'Tecnológico', resultado: 'creada', matriz: { id: 'M1', url: 'https://docs.google.com/spreadsheets/d/m1abcdefgh/edit', nombre: 'Matriz U1' }, filas: [] }] })).status, 200)
+  // la Unidad 2 de esa misma orden sigue «generando»: ella sí está ocupada; la 1 ya terminó
+  const dos = await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [2] })
+  assert.equal(dos.status, 409); assert.deepEqual((await dos.json()).unidades, [2])
   const otra = await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1], forzar: true })
   assert.equal(otra.status, 202)
   assert.equal(recibidas.at(-1).forzar, true)
+  // la misma unidad no se pide dos veces mientras n8n no empieza; una unidad distinta del mismo curso no espera a la otra
+  const repetida = await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1] })
+  assert.equal(repetida.status, 409); assert.deepEqual((await repetida.json()).unidades, [1])
+  assert.equal((await firmado({ evento_id: 'm-fin-0002', evento: 'matrices_fin', ...comunes, secuencia: 3, fecha_evento: fecha(3),
+    resultados: [{ unidad: 2, formacion: 'Tecnológico', resultado: 'creada', matriz: { id: 'M2', url: 'https://docs.google.com/spreadsheets/d/m2abcdefgh/edit', nombre: 'Matriz U2' }, filas: [] }] })).status, 200)
+  const paralela = await ana('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [2] })
+  assert.equal(paralela.status, 202) // la Unidad 1 sigue en marcha y no la bloquea
 })
 
 test('si n8n no acepta la orden (409, error o caído) se avisa con claridad y no queda bloqueado el curso', async () => {

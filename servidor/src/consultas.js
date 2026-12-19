@@ -315,6 +315,16 @@ export const Q = Object.freeze({
        AND NOT EXISTS (SELECT 1 FROM pipeline_ejecuciones e WHERE e.propietario_id = o.propietario_id AND e.proyecto_id = o.proyecto_id
                           AND e.etapa = $3 AND e.estado = 'terminada' AND (e.trabajo_id = o.trabajo_id OR e.origen_trabajo_id = o.trabajo_id))
     LIMIT 1`,
+  // Unidades del curso cuya matriz se está generando: la matriz en «generando» (n8n ya avisó el inicio) o una orden de matrices de los últimos 3 minutos
+  // que n8n aún no empezó. unidad NULL = orden de varias unidades sin aviso de inicio todavía: cuenta como todas. Unidades distintas no se estorban.
+  pipeMatricesOcupadas: `
+    SELECT unidad FROM pipeline_matrices
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'generando' AND actualizado_en > now() - interval '15 minutes'
+    UNION ALL
+    SELECT o.unidad FROM pipeline_origen o
+     WHERE o.propietario_id = $1 AND o.proyecto_id = $2 AND o.etapa = 'matrices' AND o.creado > now() - interval '3 minutes'
+       AND NOT EXISTS (SELECT 1 FROM pipeline_ejecuciones e WHERE e.propietario_id = o.propietario_id AND e.proyecto_id = o.proyecto_id
+                          AND e.etapa = 'matrices' AND (e.trabajo_id = o.trabajo_id OR e.origen_trabajo_id = o.trabajo_id))`,
   pipeOrigenGuardar: `
     INSERT INTO pipeline_origen (trabajo_id, propietario_id, proyecto_id, carpeta_raiz, etapa, unidad) VALUES ($1, $2, $3, $4, $5, $6)
     ON CONFLICT (trabajo_id) DO NOTHING`,
