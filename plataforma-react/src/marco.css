@@ -24,24 +24,31 @@
 /* ---------- Menú lateral ---------- */
 .shell{grid-template-columns:238px 1fr;min-height:calc(100vh - var(--alto-top))}
 .shell.min{grid-template-columns:68px 1fr}
-.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));overflow-y:auto;overflow-x:hidden;padding:22px 14px;gap:2px;border-right:1px solid rgba(255,255,255,.1)}
-.rail-ola{position:absolute;left:0;bottom:0;width:100%;height:190px;pointer-events:none}
+.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));overflow-y:auto;overflow-x:hidden;padding:0 14px;gap:2px;border-right:1px solid rgba(255,255,255,.1)}
+/* La ola va al final del flujo pero pegada (sticky) al borde inferior visible: no se mueve con el scroll,
+   reserva su propio espacio al final de la lista y, al ser opaca (fondo del menú), tapa lo que pase por debajo. */
+.rail-ola{order:99;flex:none;position:sticky;bottom:0;z-index:3;margin:auto -14px 0;width:calc(100% + 28px);height:120px;pointer-events:none;background:var(--nav)}
 .rail>*:not(.rail-ola){position:relative}
+/* Desvanecidos del menú: arriba (bajo la cabecera) y encima de la ola. No ocupan espacio ni capturan clics. */
+.rail::before,.rail::after{content:"";flex:none;position:sticky;z-index:4;margin-left:-14px;margin-right:-14px;pointer-events:none}
+.rail::before{top:0;height:34px;margin-bottom:-6px;background:linear-gradient(var(--nav) 40%,rgba(0,0,0,0));background:linear-gradient(var(--nav) 40%,color-mix(in srgb,var(--nav) 0%,transparent))}
+.rail::after{order:98;bottom:120px;height:46px;background:linear-gradient(color-mix(in srgb,var(--nav) 0%,transparent),var(--nav))}
 .rail .rail-tog{padding:0 14px 14px;min-height:0;margin-bottom:10px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);color:#9fb0e6;font-size:.7rem;letter-spacing:.14em}
 .rail .rail-tog:hover{background:transparent;color:#fff}
 .rail button:not(.rail-tog){border-radius:12px;padding:12px 14px;color:#dbe3ff}
 .rail button:not(.rail-tog):not(.on)::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:1px;background:rgba(255,255,255,.09)}
 .rail button:not(.rail-tog):hover{background:rgba(255,255,255,.08)}
 .rail button.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 4px 0 0 var(--lime)}
-.shell.min .rail{padding:22px 10px}
+.shell.min .rail{padding:0 10px}
+.shell.min .rail::before,.shell.min .rail::after{margin-left:-10px;margin-right:-10px}
 .shell.min .rail .rail-tog{padding:0 0 14px;min-height:0;margin-bottom:10px}
 .shell.min .rail button:not(.rail-tog)::after{left:10px;right:10px}
-.shell.min .rail-ola{width:238px}
+.shell.min .rail-ola{width:238px;margin-left:-10px;margin-right:0}
 
 @media(max-width:860px){
   .shell,.shell.min{grid-template-columns:1fr}
-  .rail{height:auto;padding:8px 12px}
-  .rail-ola,.rail button:not(.rail-tog)::after{display:none}
+  .rail,.shell.min .rail{height:auto;padding:8px 12px}
+  .rail-ola,.rail button:not(.rail-tog)::after,.rail::before,.rail::after{display:none}
   .rail .rail-tog{border-bottom:0;margin:0}
   .rail button.on{box-shadow:inset 0 -3px 0 var(--lime)}
 }
