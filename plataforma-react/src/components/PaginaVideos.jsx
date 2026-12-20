@@ -347,6 +347,8 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const html = t.archivos.find((a) => a.tipo === 'html')
   const archivo = html || t.archivos.find((a) => a.tipo !== 'editables')
   const editables = t.archivos.filter((a) => a.tipo === 'editables' && a.editablesUrl) // paquete para editar el video (Spaces, carpeta Editables)
+  const editablesPreparando = !editables.length && t.archivos.some((a) => a.tipo === 'editables' && a.estado === 'preparando')
+  const editablesError = !editables.length && !editablesPreparando ? t.archivos.find((a) => a.tipo === 'editables' && a.estado === 'error') : null
   const video = urlVideo(t.archivos)
   const nombre = (v && (v.codigo || v.id)) || t.codigo || t.titulo || ''
   const titulo = (v && v.titulo) || t.titulo || t.codigo || 'Guion'
@@ -389,6 +391,14 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
           <div className="pv-arch" key={'ed' + i}><span>🎞️ Editables para edición de video{e.mb ? <small> · {e.mb} MB</small> : null}</span>
             <span className="acc"><a className="pv-boton sec chico" href={e.editablesUrl} target="_blank" rel="noopener noreferrer" download>Descargar .zip ↗</a></span></div>
         ))}
+        {/* El video se entrega primero; el paquete se arma después: mientras tanto el botón dice «Generando editables…» y, al estar, pasa a «Descargar .zip» */}
+        {editablesPreparando && (
+          <div className="pv-arch" data-editables="preparando"><span>🎞️ Editables para edición de video<small> · tardan unos minutos más que el video</small></span>
+            <span className="acc"><button type="button" className="pv-boton sec chico" disabled aria-busy="true"><i className="pv-giro" aria-hidden="true" />Generando editables…</button></span></div>
+        )}
+        {editablesError && (
+          <div className="pv-arch" data-editables="error"><span>🎞️ Editables para edición de video<small> · no se pudieron generar{editablesError.error ? ': ' + editablesError.error : ''}</small></span></div>
+        )}
         {puede && (t.estado === 'error' || t.estado === 'error_drive') && <div><button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>{t.estado === 'error' ? '↻ Regenerar el video' : 'Reintentar la subida'}</button></div>}
       </div>
     </li>
@@ -552,7 +562,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     } catch (e) { if (montado.current) setError(e.message || 'No se pudieron cargar los videos.') }
   }, [api, ruta])
   useEffect(() => { cargar() }, [cargar])
-  const hayActivos = !!(d && d.pedidos.some((p) => !p.final))
+  // Un video ya entregado puede tener aún su paquete de edición «preparando» (el servicio lo arma después): se sigue consultando
+  const preparaEditables = (p) => (p.archivos || []).some((a) => a.tipo === 'editables' && a.estado === 'preparando')
+  const hayActivos = !!(d && d.pedidos.some((p) => !p.final || preparaEditables(p)))
   // Un pedido que acaba de entrar figura «en cola» hasta que se consulta al servicio, aunque ya haya empezado: durante el primer minuto y medio
   // (desde que cambia la cantidad de pedidos en espera) se consulta cada 2 s en vez de cada 5 s.
   const nEspera = d ? d.pedidos.filter((p) => p.estado === 'en_cola' || p.estado === 'enviando').length : 0

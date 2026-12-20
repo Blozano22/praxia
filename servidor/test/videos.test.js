@@ -24,6 +24,8 @@ const GUION = 'https://docs.google.com/document/d/guionT1abcdefghijklmnopq/edit'
 let servidor, base, pool, videos, dueno
 const pedidos = [] // lo que recibió el servicio de videos: { ruta, clave, campos }
 let estadoLote = 'en_revision'
+let editablesLote = null // null: no se pidieron; 'preparando' | 'subido' | 'error': lo que informa el servicio del paquete de edición
+const ED_URL = 'https://diepo.sfo3.digitaloceanspaces.com/P/C/Videos/Unidad%201/1/Editables/x-0123456789.zip'
 
 before(async () => {
   await servidorPg.initialise()
@@ -56,6 +58,7 @@ before(async () => {
       }
       const lote = () => ({ id: 'lote-abc', referencia: 'x', plantillas: [{ trabajo: 'trab-1', estado: estadoLote, progreso: estadoLote === 'subido' ? 100 : 40, paso: 'render', mensaje: 'Va bien',
         revision: estadoLote === 'en_revision' ? { token: 'tok123', estado: 'pendiente' } : undefined,
+        ...(editablesLote ? { editables_estado: editablesLote, editables: editablesLote === 'subido' ? [{ n: 1, video: 'Podcast', url: ED_URL, mb: 41.5 }] : [], editables_error: editablesLote === 'error' ? 'se reinició el servicio' : null } : {}),
         archivos_drive: estadoLote === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', pagina_url: 'https://diepo.sfo3.digitaloceanspaces.com/v.html', carpeta: 'Audiovisuales/Unidad 1', id: 'htmlid' }] : [] }] })
       if (req.url === '/lotes/archivos') return json(202, lote())
       if (req.url === '/lotes/lote-abc') return json(200, lote())
@@ -166,6 +169,40 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.deepEqual(t.archivos, [{ tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/file/d/htmlid/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.mp4', paginaUrl: 'https://diepo.sfo3.digitaloceanspaces.com/v.html', carpeta: 'Audiovisuales/Unidad 1' }])
   // La clave del servicio nunca llega al navegador
   assert.ok(!JSON.stringify(l).includes(CLAVE_VIDEOS))
+
+  // Editables: el servicio entrega primero el video y arma el paquete después. El pedido ya está «subido» (final), pero se le sigue
+  // preguntando mientras el paquete esté «preparando»; al estar listo aparece su enlace y se deja de preguntar.
+  const consultas = () => pedidos.filter((p) => p.ruta === 'GET /lotes/lote-abc').length
+  const fuerza = () => dueno.query("UPDATE videos_trabajos SET consultado_en = now() - interval '1 minute'")
+  const trabajo = async () => (await (await admi('GET', '/videos/proyectos/c1')).json()).videos.find((v) => v.id === 'r-pod').trabajo
+  // (el servicio deja el video «listo» y el paquete «preparando» en la misma escritura: la primera consulta que ve el video entregado ya trae ambos)
+  await dueno.query("UPDATE videos_trabajos SET estado = 'procesando', archivos = '[]'::jsonb")
+  editablesLote = 'preparando'
+  await fuerza()
+  t = await trabajo()
+  assert.equal(t.estado, 'subido')
+  assert.equal(t.final, true, 'el video ya está entregado')
+  assert.deepEqual(t.archivos.map((a) => [a.tipo, a.estado]), [['html', undefined], ['editables', 'preparando']], 'el paquete figura «preparando», sin enlace')
+  assert.equal(t.archivos[1].editablesUrl, '')
+  await fuerza() // sigue preparándose: se vuelve a preguntar aunque el pedido ya sea final
+  const antes = consultas()
+  t = await trabajo()
+  assert.equal(consultas(), antes + 1, 'mientras prepara, un pedido final se sigue consultando')
+  assert.equal(t.archivos[1].estado, 'preparando')
+  editablesLote = 'subido'
+  await fuerza()
+  t = await trabajo()
+  assert.deepEqual(t.archivos[1], { tipo: 'editables', estado: 'listo', nombre: 'Podcast', enlace: '', editablesUrl: ED_URL, mb: 41.5, paginaUrl: '' }, 'listo: con su enlace de descarga')
+  await fuerza()
+  const despues = consultas()
+  await trabajo()
+  assert.equal(consultas(), despues, 'con el paquete listo el pedido final ya no se consulta más')
+  // Si el servicio informa que no pudo prepararlo, queda el motivo y deja de preguntarse
+  editablesLote = 'error'
+  await dueno.query("UPDATE videos_trabajos SET archivos = jsonb_set(archivos, '{1}', '{\"tipo\":\"editables\",\"estado\":\"preparando\",\"nombre\":\"\",\"enlace\":\"\",\"editablesUrl\":\"\",\"mb\":null}'::jsonb), consultado_en = now() - interval '1 minute'")
+  t = await trabajo()
+  assert.deepEqual(t.archivos[1], { tipo: 'editables', estado: 'error', nombre: '', enlace: '', editablesUrl: '', mb: null, error: 'se reinició el servicio', paginaUrl: '' })
+  editablesLote = null
 })
 
 test('opciones de generación: «automática» (o la antigua «aleatoria») no fija voz y el servicio elige según el guion; una voz concreta se conserva', async () => {
@@ -206,7 +243,21 @@ test('editables: se piden solo si se marcan, y su enlace se entrega solo si es d
   const ed = { n: 1, video: 'Riesgo - Podcast', url: 'https://diepo.sfo3.digitaloceanspaces.com/P/C/Videos/Unidad%201/2/Editables/x-0123456789.zip', mb: 41.5 }
   const s = estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [{ tipo: 'html', nombre: 'a.html', enlace: 'https://drive/x' }], editables: [ed] }] })
   assert.deepEqual(s.archivos.map((a) => a.tipo), ['html', 'editables'], 'el paquete va como una entrada más de los archivos del pedido')
-  assert.deepEqual(s.archivos[1], { tipo: 'editables', nombre: 'Riesgo - Podcast', enlace: '', editablesUrl: ed.url, mb: 41.5 })
+  assert.deepEqual(s.archivos[1], { tipo: 'editables', estado: 'listo', nombre: 'Riesgo - Podcast', enlace: '', editablesUrl: ed.url, mb: 41.5 })
+  // Mientras el servicio arma el paquete (después de entregar el video): entrada «preparando», sin enlace; y si falla, «error» con el motivo
+  const prep = estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: [], editables_estado: 'preparando' }] })
+  assert.deepEqual(prep.archivos, [{ tipo: 'editables', estado: 'preparando', nombre: '', enlace: '', editablesUrl: '', mb: null }])
+  const fallo = estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: [], editables_estado: 'error', editables_error: 'x'.repeat(500) }] })
+  assert.equal(fallo.archivos[0].estado, 'error')
+  assert.equal(fallo.archivos[0].error.length, 300, 'el motivo se recorta')
+  assert.equal(estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: [], editables_estado: 'raro' }] }).archivos.length, 0, 'un estado desconocido no muestra nada')
+  const { editablesPreparando } = await import('../src/videos/rutas.js')
+  const ahora = Date.now()
+  const iso = (msAtras) => new Date(ahora - msAtras).toISOString()
+  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: prep.archivos }, ahora), true)
+  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: s.archivos }, ahora), false, 'con el paquete listo no hay nada que esperar')
+  assert.equal(editablesPreparando({ pedidoEn: iso(4 * 3600 * 1000), archivos: prep.archivos }, ahora), false, 'pasadas 3 horas se deja de esperar')
+  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: null }, ahora), false)
   assert.equal(estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: null }] }).archivos.length, 0, 'sin editables (no se pidieron), nada que mostrar')
   const publico = archivosPublicos([s.archivos[1], { tipo: 'editables', editablesUrl: 'https://evil.example/x.zip' }, { tipo: 'html', nombre: 'a.html' }])
   assert.equal(publico[0].editablesUrl, ed.url)

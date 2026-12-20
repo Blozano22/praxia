@@ -107,10 +107,15 @@ export function estadoDeLote(lote) {
   const archivos = Array.isArray(p.archivos_drive) ? p.archivos_drive.map((a) => ({
     tipo: a.tipo || '', nombre: a.nombre || '', enlace: a.enlace || '', videoUrl: a.video_url || '', paginaUrl: a.pagina_url || '', carpeta: a.carpeta || '',
   })) : []
-  // Paquete de edición (si se pidió): va junto a los archivos como una entrada más, de tipo «editables» (el enlace público de Spaces)
-  if (Array.isArray(p.editables)) {
-    for (const e of p.editables.slice(0, 5)) archivos.push({ tipo: 'editables', nombre: String(e.video || '').slice(0, 200), enlace: '', editablesUrl: String(e.url || ''), mb: Number.isFinite(Number(e.mb)) ? Number(e.mb) : null })
-  }
+  // Paquete de edición (si se pidió): va junto a los archivos como una entrada más, de tipo «editables» (el enlace público de Spaces).
+  // El servicio entrega primero el video y arma el paquete después: `editables_estado` dice si todavía se prepara («preparando»), ya
+  // está («subido») o falló («error»). La entrada lleva `estado`: «preparando» (sin enlace aún), «listo» (con enlace) o «error».
+  const estadoEd = ['preparando', 'subido', 'error'].includes(p.editables_estado) ? p.editables_estado : ''
+  const sinEnlace = { tipo: 'editables', nombre: '', enlace: '', editablesUrl: '', mb: null }
+  if (estadoEd === 'preparando') archivos.push({ ...sinEnlace, estado: 'preparando' })
+  else if (Array.isArray(p.editables) && p.editables.length) {
+    for (const e of p.editables.slice(0, 5)) archivos.push({ tipo: 'editables', estado: 'listo', nombre: String(e.video || '').slice(0, 200), enlace: '', editablesUrl: String(e.url || ''), mb: Number.isFinite(Number(e.mb)) ? Number(e.mb) : null })
+  } else if (estadoEd === 'error') archivos.push({ ...sinEnlace, estado: 'error', error: String(p.editables_error || '').slice(0, 300) })
   return {
     loteId: lote.id || null, trabajoId: p.trabajo || null, estado: String(p.estado || 'en_cola'),
     progreso: Number.isFinite(Number(p.progreso)) ? Math.round(Number(p.progreso)) : null,

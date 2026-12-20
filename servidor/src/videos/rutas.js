@@ -37,6 +37,12 @@ const CONSULTA_PRONTA_MS = 1500
 const PRONTA_HASTA_MS = 90000
 export const consultaCadaMs = (t, ahora = Date.now()) => ((t.estado === 'en_cola' || t.estado === 'enviando') && ahora - new Date(t.pedidoEn).getTime() < PRONTA_HASTA_MS ? CONSULTA_PRONTA_MS : CONSULTA_CADA_MS)
 const ENVIO_VENCE_MS = 15 * 60 * 1000 // un pedido «enviando» que no avanzó (p. ej. se reinició Praxia a mitad): se da por fallido
+// El servicio entrega primero el video y arma el paquete de edición después: el pedido ya está «subido» (final) pero su entrada de tipo
+// «editables» sigue «preparando» hasta que el servicio la sube. Mientras tanto se le sigue preguntando. Si pasan 3 horas sin que llegue
+// (el servicio se perdió ese paquete), se deja de esperar y se muestra como no generado.
+const EDITABLES_VENCEN_MS = 3 * 3600 * 1000
+export const editablesPreparando = (t, ahora = Date.now()) => Array.isArray(t.archivos) && ahora - new Date(t.pedidoEn).getTime() < EDITABLES_VENCEN_MS
+  && t.archivos.some((a) => a && a.tipo === 'editables' && a.estado === 'preparando')
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
 
@@ -46,7 +52,7 @@ const actualizar = (id, proyecto, s) => sinUsuario(Q.videosActualizar, [id, proy
 // Pregunta al servicio por los pedidos activos que no se consultaron hace poco (como mucho 10 por vez).
 async function refrescar(propietario, proyecto, ultimos) {
   const ahora = Date.now()
-  const activos = ultimos.filter((t) => !ESTADOS_FINALES.has(t.estado) && t.loteId && (!t.consultadoEn || ahora - new Date(t.consultadoEn).getTime() > consultaCadaMs(t, ahora))).slice(0, 10)
+  const activos = ultimos.filter((t) => (!ESTADOS_FINALES.has(t.estado) || editablesPreparando(t, ahora)) && t.loteId && (!t.consultadoEn || ahora - new Date(t.consultadoEn).getTime() > consultaCadaMs(t, ahora))).slice(0, 10)
   await Promise.all(activos.map(async (t) => {
     try {
       const s = estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))
@@ -71,10 +77,13 @@ export const soloPagina = (u) => { try { const x = new URL(u); return (x.protoco
 // El paquete de edición (tipo «editables», editablesUrl) también solo se entrega si está en el Space de la DIEPO.
 export const archivosPublicos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object')
   .map((a) => ({ ...a, paginaUrl: soloPagina(a.paginaUrl || a.pagina_url), ...(a.editablesUrl !== undefined ? { editablesUrl: soloPagina(a.editablesUrl) } : {}) }))
+// Un paquete «preparando» que lleva demasiado sin llegar se muestra como error (ver EDITABLES_VENCEN_MS)
+const conEditablesVencidos = (t, archivos) => (editablesPreparando(t) ? archivos
+  : archivos.map((a) => (a.tipo === 'editables' && a.estado === 'preparando' ? { ...a, estado: 'error', error: 'No llegó a generarse.' } : a)))
 
 const publico = (t) => (t ? {
   id: t.id, estado: t.estado, progreso: t.progreso, paso: t.paso, mensaje: t.mensaje, error: t.error, pedidoEn: t.pedidoEn, actualizadoEn: t.actualizadoEn,
-  revisionUrl: t.estado === 'en_revision' ? urlRevision(t.trabajoId, t.revisionToken) : '', archivos: archivosPublicos(t.archivos),
+  revisionUrl: t.estado === 'en_revision' ? urlRevision(t.trabajoId, t.revisionToken) : '', archivos: conEditablesVencidos(t, archivosPublicos(t.archivos)),
   final: ESTADOS_FINALES.has(t.estado), recursoId: t.recursoId, codigo: t.codigo, titulo: t.titulo, manual: String(t.recursoId || '').startsWith('manual-'),
   detalle: t.detalle || (t.trabajoId && DETALLES.get(t.trabajoId)) || null,
 } : null)

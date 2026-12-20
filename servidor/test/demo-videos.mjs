@@ -29,6 +29,7 @@ try {
 } catch { hayClips = false; console.log('Sin ffmpeg: la galería se verá con las portadas sin video.') }
 // Servicio de videos simulado: cada consulta avanza el estado del lote.
 const lotes = new Map()
+const enFinal = new Map() // lote → cuántas consultas van con el video ya entregado (para simular el paquete «preparando»)
 const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revision', 'procesando', 'subido']
 const FASE = ['', 'guion', 'dibujos', '', '', 'render', 'drive']
 const videos = http.createServer((req, res) => {
@@ -65,12 +66,16 @@ const videos = http.createServer((req, res) => {
       if (m[2]) { lotes.set(m[1], -1); return json(200, { ok: true }) }
       const i = lotes.get(m[1]); if (i >= 0 && i !== 3) lotes.set(m[1], Math.min(i + 1, PASOS.length - 1)); else if (i === 3) lotes.set(m[1], 4)
       const estado = i < 0 ? 'cancelado' : PASOS[i]
+      // Con «Incluir editables» el servicio entrega primero el video y arma el paquete después: las primeras consultas con el video ya
+      // entregado dicen «preparando» (≈ 15 s a este ritmo); luego, el enlace del paquete.
+      const finales = estado === 'subido' ? (enFinal.set(m[1], (enFinal.get(m[1]) || 0) + 1), enFinal.get(m[1])) : 0
+      const editables = estado === 'subido' ? (finales <= 3 ? { editables_estado: 'preparando', editables: [] } : { editables_estado: 'subido', editables: [{ n: 1, video: 'Consecuencias sociales de la violencia', url: 'https://diepo.sfo3.digitaloceanspaces.com/Demo/Curso/Videos/Unidad%201/1/Editables/' + m[1] + '-0123456789.zip', mb: 41.5 }] }) : {}
       const ahora = new Date()
       return json(200, { id: m[1], ahora: ahora.toISOString(), plantillas: [{ trabajo: 'trab-' + m[1], estado, progreso: estado === 'procesando' ? 35 + i * 10 : estado === 'subido' ? 100 : 0, paso: FASE[i] || 'render',
         mensaje: estado === 'procesando' ? 'Renderizando escenas' : '', titulo: 'Consecuencias sociales de la violencia', nivel: 'especializacion', formato_video: 'academico', aprobado: false,
         inicio: new Date(ahora - 95000).toISOString(), corre_desde: new Date(ahora - 95000).toISOString(), tiempo_s: estado === 'subido' ? 214 : undefined,
         eventos: [{ t: 4, m: 'Claude escribe los textos' }, { t: 40, m: 'Voz lista' }], avisos: estado === 'subido' ? ['La escena 5 quedó sin foto de apoyo (sin crédito de imágenes).'] : [],
-        revision: estado === 'en_revision' ? { token: 'tok' } : undefined,
+        revision: estado === 'en_revision' ? { token: 'tok' } : undefined, ...editables,
         archivos_drive: estado === 'subido' ? [{ n: 1, tipo: 'html', nombre: 'U1-T1-R6 - Podcast.html', enlace: 'https://drive.google.com/', video_url: 'https://example.com/v.mp4', carpeta: 'Audiovisuales/Unidad 1' }] : [] }] })
     }
     json(404, { detail: 'No existe' })
