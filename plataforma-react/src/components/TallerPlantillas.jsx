@@ -46,12 +46,41 @@ const ATAJOS = [
 ]
 
 
+// Tras reemplazar la plantilla: el recurso del que salió el borrador guarda el contenido que quedó en el taller (ediciones incluidas) y se manda a regenerar
+// con la plantilla nueva. Usa las rutas del curso (permisos, bloqueos y cola incluidos). Un fallo aquí no deshace el reemplazo de la plantilla: se avisa qué falta.
+async function actualizarRecurso(rec) {
+  const cod = rec.codigo || rec.id
+  const base = '/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/recursos/' + encodeURIComponent(rec.id) + '/contenido'
+  let guardado = ''
+  try {
+    if (rec.contenido) {
+      // Se guarda con la versión que tenía el recurso al abrir el taller: si alguien lo editó o se regeneró después, el servidor rechaza (409) y no se pisa nada.
+      // Sin esa versión (borrador anterior a este control) tampoco se escribe: no se puede saber si el recurso cambió.
+      if (!rec.version) guardado = ' No se guardó el contenido editado del taller porque este borrador no recuerda la versión del recurso; edítelo desde el recurso si lo necesita.'
+      else {
+        try {
+          await api('PUT', base, { contenido: rec.contenido, parte: rec.parte, actualizadoEn: rec.version.actualizadoEn, editadoEn: rec.version.editadoEn || '' })
+          guardado = ' Se guardó el contenido editado.'
+        } catch (er) {
+          if (er && er.estado === 409 && er.datos && er.datos.version) guardado = ' No se sobrescribió el contenido del recurso: cambió desde que abrió el taller (alguien lo editó o se regeneró). Se conservó la versión actual.'
+          else throw er
+        }
+      }
+    }
+  } catch (er) { return 'La plantilla se reemplazó, pero no se pudo guardar el contenido en el recurso ' + cod + ': ' + msg(er) + ' Regenérelo desde el curso cuando se resuelva.' }
+  try {
+    const resp = await api('POST', '/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/h5p', { regenerar: [{ codigo: rec.codigo, partes: [rec.parte] }] })
+    return 'Plantilla reemplazada.' + guardado + (resp && resp.encolado ? ' El recurso ' + cod + ' quedó en cola para regenerarse con la plantilla nueva.' : ' El recurso ' + cod + ' se está regenerando con la plantilla nueva.')
+  } catch (er) { return 'La plantilla se reemplazó.' + guardado + ' El recurso ' + cod + ' no se pudo mandar a regenerar: ' + msg(er) }
+}
+
 function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   const [b, setB] = useState(null)
   const [texto, setTexto] = useState('')
   const [espera, setEspera] = useState(false)
   const [pendiente, setPendiente] = useState('') // lo que se acaba de mandar y Claude aún no contestó
   const [error, setError] = useState('')
+  const [aviso, setAviso] = useState('') // resultado de actualizar el recurso al aprobar
   const caja = useRef(null)
   useEffect(() => { api('GET', RUTA + '/' + id).then(setB).catch((e) => setError(msg(e))) }, [id])
   useEffect(() => { if (caja.current) caja.current.scrollTop = caja.current.scrollHeight }, [b, espera]) // solo la caja del chat: scrollIntoView movía toda la página
@@ -63,9 +92,15 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   }
   const enviar = (e) => { e.preventDefault(); mandar(texto.trim()) }
   const aprobar = async () => {
-    if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos ya generados no cambian hasta que se regeneren.')) return
-    setError('')
-    try { await api('POST', RUTA + '/' + id + '/aplicar', {}); setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() })) } catch (er) { setError(msg(er)) }
+    const deRecurso = Boolean(b.recurso)
+    if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos ya generados no cambian hasta que se regeneren.' + (deRecurso ? '\n\nEl recurso ' + b.recurso + ', del que salió este borrador, se actualizará y se mandará a regenerar con la plantilla nueva.' : ''))) return
+    // Ya aprobada y sin cambios desde entonces: volver a aplicar no cambia nada, pero volvería a mandar el recurso a regenerar (con su costo). Se pregunta aparte.
+    const repetida = Boolean(b.aprobadaEn)
+    const regenerar = !(deRecurso && repetida) || window.confirm('Esta versión ya se aprobó y no ha cambiado desde entonces. ¿Mandar el recurso ' + b.recurso + ' a regenerar otra vez?\n\nAceptar: se regenera de nuevo.\nCancelar: solo se vuelve a aplicar la plantilla.')
+    setError(''); setAviso('')
+    let r
+    try { r = await api('POST', RUTA + '/' + id + '/aplicar', {}); setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() })) } catch (er) { setError(msg(er)); return }
+    if (r && r.recurso) setAviso(regenerar ? await actualizarRecurso(r.recurso) : 'Plantilla aplicada de nuevo. El recurso ' + b.recurso + ' no se mandó a regenerar.')
   }
   const descargar = () => {
     const a = document.createElement('a')
@@ -93,6 +128,7 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
             {espera && <p className="tp-nota" role="status">Claude está trabajando… puede tardar hasta un par de minutos.</p>}
           </div>
           {error && <p className="tp-error" role="alert">{error}</p>}
+          {aviso && <p className="tp-nota" role="status">{aviso}</p>}
           <div className="tp-atajos">{ATAJOS.map(([n, t]) => <button key={n} type="button" className="tp-atajo" disabled={espera} onClick={() => setTexto(t)}>{n}</button>)}</div>
           <form className="tp-envio" onSubmit={enviar}>
             <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={4000} placeholder="¿Qué quiere cambiar en la plantilla?" disabled={espera} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) enviar(e) }} aria-label="Mensaje para Claude" />
