@@ -175,7 +175,7 @@
   function parcharEntrada(en, anterior, nuevo) {   // cambia solo la parte del valor dentro del nodo (conserva numeración/etiquetas que agregó la plantilla)
     try {
       if (!enlazar(en)) return false;
-      var texto = String(nuevo).split(/\n{2,}/).join(' ');
+      var texto = String(nuevo);
       if (en.attr) { en.el.setAttribute(en.attr, texto); return true; }
       var t = en.nd.nodeValue, i = t.indexOf(anterior);
       if (anterior === '' && norm(t) !== '') return false;   // campo que estaba vacío: solo se parcha un nodo vacío; si no, se repinta
@@ -287,7 +287,7 @@
     try {
       if (!el || el.children.length) return false;
       if (plano(el.textContent) !== plano(viejo)) return false;
-      el.textContent = String(nuevo).split(/\n{2,}/).join(' ');
+      el.textContent = String(nuevo);
       return true;
     } catch (e) { return false; }
   }
@@ -295,8 +295,10 @@
     var anterior = leer(ruta);
     if (typeof anterior !== 'string' || !poner(ruta, valor)) return false;
     var ents = est.mapa.filter(function (x) { return x.ruta === ruta; }), parchado = false;
-    if (ents.length) { est.mapa.forEach(enlazar); parchado = ents.every(function (x) { return x.ok && parcharEntrada(x, anterior, valor); }); }
-    if (!parchado && elemento && !ents.length && anterior !== '') parchado = parchar(elemento, anterior, valor);
+    // Con saltos de línea (antes o ahora) no se cambia en pantalla: la plantilla arma párrafos con ellos y solo se ven bien al volver a pintar.
+    var saltos = /\n/.test(String(valor).trim()) || /\n/.test(String(anterior).trim());
+    if (ents.length && !saltos) { est.mapa.forEach(enlazar); parchado = ents.every(function (x) { return x.ok && parcharEntrada(x, anterior, valor); }); }
+    if (!parchado && !saltos && elemento && !ents.length && anterior !== '') parchado = parchar(elemento, anterior, valor);
     var tag = document.getElementById('contenido'); if (tag) { try { tag.textContent = JSON.stringify(est.contenido); } catch (e) { /* sin etiqueta de contenido */ } }
     indexar();
     emitir({ tipo: 'campo', ruta: ruta, valor: valor, anterior: anterior, parchado: parchado, ambiguo: !!ambiguo });
