@@ -553,10 +553,20 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   }, [api, ruta])
   useEffect(() => { cargar() }, [cargar])
   const hayActivos = !!(d && d.pedidos.some((p) => !p.final))
+  // Un pedido que acaba de entrar figura «en cola» hasta que se consulta al servicio, aunque ya haya empezado: durante el primer minuto y medio
+  // (desde que cambia la cantidad de pedidos en espera) se consulta cada 2 s en vez de cada 5 s.
+  const nEspera = d ? d.pedidos.filter((p) => p.estado === 'en_cola' || p.estado === 'enviando').length : 0
+  const [pronto, setPronto] = useState(false)
   useEffect(() => {
-    const id2 = setInterval(() => { if (!document.hidden) cargar() }, hayActivos ? 5000 : 30000)
+    if (!nEspera) { setPronto(false); return undefined }
+    setPronto(true)
+    const id = setTimeout(() => setPronto(false), 90000)
+    return () => clearTimeout(id)
+  }, [nEspera])
+  useEffect(() => {
+    const id2 = setInterval(() => { if (!document.hidden) cargar() }, pronto ? 2000 : hayActivos ? 5000 : 30000)
     return () => clearInterval(id2)
-  }, [hayActivos, cargar])
+  }, [hayActivos, pronto, cargar])
 
   const cargada = !!(d || error)
   const activa = !!(d && d.activo)

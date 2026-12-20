@@ -184,6 +184,16 @@ test('opciones de generación: «automática» (o la antigua «aleatoria») no f
   assert.equal(formularioLote({ ...base }).get('formato_video'), 'webm')
 })
 
+test('consulta al servicio: un pedido recién hecho que figura «en cola» se consulta seguido (casi seguro ya empezó); el resto, cada 8 s', async () => {
+  const { consultaCadaMs } = await import('../src/videos/rutas.js')
+  const ahora = Date.now(), hace = (s) => new Date(ahora - s * 1000).toISOString()
+  assert.equal(consultaCadaMs({ estado: 'en_cola', pedidoEn: hace(3) }, ahora), 1500)
+  assert.equal(consultaCadaMs({ estado: 'enviando', pedidoEn: hace(3) }, ahora), 1500)
+  assert.equal(consultaCadaMs({ estado: 'en_cola', pedidoEn: hace(300) }, ahora), 8000, 'si lleva rato en cola de verdad, no se le pregunta cada segundo')
+  assert.equal(consultaCadaMs({ estado: 'procesando', pedidoEn: hace(3) }, ahora), 8000)
+  assert.equal(consultaCadaMs({ estado: 'en_revision', pedidoEn: hace(3) }, ahora), 8000)
+})
+
 test('editables: se piden solo si se marcan, y su enlace se entrega solo si es del Space de la DIEPO', async () => {
   const { opcionesDe, formularioLote, estadoDeLote } = await import('../src/videos/servicio.js')
   const { archivosPublicos } = await import('../src/videos/rutas.js')

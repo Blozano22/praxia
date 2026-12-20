@@ -31,6 +31,11 @@ const ParamsCurso = z.object({ id: IdProyecto })
 const ParamsTrabajo = z.object({ id: IdProyecto, t: z.string().uuid() })
 const MAX_POR_PEDIDO = 30
 const CONSULTA_CADA_MS = 8000
+// Un pedido recién hecho que figura «en cola» (o «enviando») casi seguro ya empezó: el servicio lo toma al instante si hay turno.
+// Se le pregunta seguido durante el primer minuto y medio para no mostrarlo en cola ~10 s de más; después, al ritmo normal.
+const CONSULTA_PRONTA_MS = 1500
+const PRONTA_HASTA_MS = 90000
+export const consultaCadaMs = (t, ahora = Date.now()) => ((t.estado === 'en_cola' || t.estado === 'enviando') && ahora - new Date(t.pedidoEn).getTime() < PRONTA_HASTA_MS ? CONSULTA_PRONTA_MS : CONSULTA_CADA_MS)
 const ENVIO_VENCE_MS = 15 * 60 * 1000 // un pedido «enviando» que no avanzó (p. ej. se reinició Praxia a mitad): se da por fallido
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
@@ -41,7 +46,7 @@ const actualizar = (id, proyecto, s) => sinUsuario(Q.videosActualizar, [id, proy
 // Pregunta al servicio por los pedidos activos que no se consultaron hace poco (como mucho 10 por vez).
 async function refrescar(propietario, proyecto, ultimos) {
   const ahora = Date.now()
-  const activos = ultimos.filter((t) => !ESTADOS_FINALES.has(t.estado) && t.loteId && (!t.consultadoEn || ahora - new Date(t.consultadoEn).getTime() > CONSULTA_CADA_MS)).slice(0, 10)
+  const activos = ultimos.filter((t) => !ESTADOS_FINALES.has(t.estado) && t.loteId && (!t.consultadoEn || ahora - new Date(t.consultadoEn).getTime() > consultaCadaMs(t, ahora))).slice(0, 10)
   await Promise.all(activos.map(async (t) => {
     try {
       const s = estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))
