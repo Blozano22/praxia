@@ -14,7 +14,7 @@ import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
-import { conVozUrl, deteccionAuto, estadoVozFila, marcasVoz, resumenVozCurso, textoIndicacion } from './pipeline/voz.js'
+import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, categoriaActividad, esEntregable, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
@@ -251,10 +251,14 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
 const PARAMS_RECURSO = z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) })
 const partesConPlantilla = (f) => [{ parte: 'recurso', plantilla: f.plantilla }, { parte: 'actividad', plantilla: f.actividad && f.actividad.plantilla }].filter((p) => p.plantilla)
 async function leerEstadoVoz(f) {
-  const [e, auto, marcas] = await Promise.all([estadoVozFila(f), deteccionAuto(partesConPlantilla(f).map((p) => p.plantilla)), marcasVoz(partesConPlantilla(f).map((p) => p.plantilla))])
+  const [e, info] = await Promise.all([estadoVozFila(f), infoVozPlantillas(partesConPlantilla(f).map((p) => p.plantilla))])
   const partes = {}
   for (const { parte, plantilla } of partesConPlantilla(f)) {
-    if (e.partes[parte]) partes[parte] = { ...e.partes[parte], plantilla, detectada_auto: auto.get(plantilla) === true, manual: marcas.has(plantilla) ? marcas.get(plantilla) : null, indicacion: textoIndicacion(parte === 'recurso' ? f.contenido : f.actividad.contenido) !== '' }
+    if (!e.partes[parte]) continue
+    const i = info.get(plantilla), r = i && i.revision
+    partes[parte] = { ...e.partes[parte], plantilla, detectada_auto: !!(i && i.probable), revisada: !!(i && i.revisada),
+      ...(r ? { voz: r.con_voz, conectable: r.conectable, tipo: r.tipo, boton: r.boton, motivo: r.motivo } : {}),
+      indicacion: textoIndicacion(parte === 'recurso' ? f.contenido : f.actividad.contenido) !== '' }
   }
   return { partes, resumen: e.resumen }
 }
@@ -265,22 +269,21 @@ rutas.get('/proyectos/:id/pipeline/recursos/:recurso/voz', exigirSesion, pipelin
     res.set('Cache-Control', 'no-store').json(await leerEstadoVoz(f))
   } catch (err) { next(err) }
 })
-rutas.post('/proyectos/:id/pipeline/recursos/:recurso/voz/marcar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteEditarRecurso,
-  validar(PARAMS_RECURSO, 'params'), validar(z.object({ parte: z.enum(['recurso', 'actividad']), con_voz: z.boolean() }).strict(), 'body'), async (req, res, next) => {
+// «Revisar si tiene voz»: el servicio de plantillas abre cada variante en Chrome, pulsa sus botones y dice si leen la indicación (5–40 s por plantilla). No gasta ElevenLabs.
+rutas.post('/proyectos/:id/pipeline/recursos/:recurso/voz/revisar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteEditarRecurso,
+  validar(PARAMS_RECURSO, 'params'), async (req, res, next) => {
     try {
+      const cuerpo = z.object({ parte: z.enum(['recurso', 'actividad']).optional() }).safeParse(req.body || {})
+      if (!cuerpo.success) return res.status(400).json({ error: 'Datos no válidos' })
       const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
       if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
-      const { parte, con_voz: conVoz } = req.bodyOk
-      const plantilla = parte === 'recurso' ? f.plantilla : f.actividad && f.actividad.plantilla
-      if (!plantilla) return res.status(409).json({ error: 'Ese recurso no tiene esa parte con plantilla.' })
-      const auto = (await deteccionAuto([plantilla])).get(plantilla) === true
-      try {
-        // Se borra la marca cuando coincide con lo detectado en el HTML; si no, queda guardada la marca explícita.
-        if (conVoz === auto) await sinUsuario(Q.vozQuitarMarca, [plantilla])
-        else await sinUsuario(Q.vozMarcar, [plantilla, conVoz, req.usuario.id])
-      } catch { return res.status(503).json({ error: 'No se pudo guardar la marca: falta aplicar la migración de la voz en el servidor.' }) }
-      auditar(req.usuario.id, conVoz ? 'plantilla.voz_agregar' : 'plantilla.voz_quitar', 'plantilla', plantilla, req)
-      res.json(await leerEstadoVoz(f))
+      const aRevisar = partesConPlantilla(f).filter((p) => (!cuerpo.data.parte || p.parte === cuerpo.data.parte) && textoIndicacion(p.parte === 'recurso' ? f.contenido : f.actividad.contenido) !== '')
+      if (!aRevisar.length) return res.status(409).json({ error: 'Este recurso no tiene una indicación que se lea en voz alta.' })
+      const resultados = await revisarPlantillas(aRevisar.map((p) => p.plantilla), { forzar: true })
+      const revision = {}
+      for (const { parte, plantilla } of aRevisar) { const r = resultados[plantilla] || {}; revision[parte] = { plantilla, voz: r.voz ?? null, conectable: !!r.conectable, tipo: r.tipo || null, boton: r.boton || null, motivo: r.motivo || '', error: r.error || null } }
+      auditar(req.usuario.id, 'plantilla.voz_revisar', 'proyecto', req.paramsOk.id, req)
+      res.json({ ...(await leerEstadoVoz(f)), revision })
     } catch (err) { next(err) }
   })
 
@@ -375,9 +378,9 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const cuerpo = cuerpoServicioH5p(f)
       if (entregable) delete cuerpo.actividad
       const pedido = soloEntregable
-        ? { ruta: rutaHtml, cuerpo: { plantilla: f.actividad.plantilla, contenido: conVozUrl(f.actividad.contenido, f.voz && f.voz.actividad && f.voz.actividad.url), ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
+        ? { ruta: rutaHtml, cuerpo: { plantilla: f.actividad.plantilla, contenido: conVozUrl(f.actividad.contenido, ...vozDe(f.voz, 'actividad')), ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
         : esPres
-        ? { ruta: rutaHtml, cuerpo: { plantilla: f.plantilla, contenido: conVozUrl(f.contenido, f.voz && f.voz.recurso && f.voz.recurso.url), ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
+        ? { ruta: rutaHtml, cuerpo: { plantilla: f.plantilla, contenido: conVozUrl(f.contenido, ...vozDe(f.voz, 'recurso')), ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
         : { ruta: '/h5p', cuerpo }
       let r
       try {

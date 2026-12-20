@@ -573,10 +573,12 @@ export const Q = Object.freeze({
   vozLeer: `SELECT to_jsonb(r) -> 'voz' AS voz FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   vozGuardar: `UPDATE pipeline_recursos SET voz = $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   vozHtmls: `SELECT nombre, html FROM plantilla_subidas WHERE nombre = ANY($1::text[])`,
-  vozMarcas: `SELECT plantilla, con_voz FROM plantilla_voz WHERE plantilla = ANY($1::text[])`,
-  vozMarcar: `INSERT INTO plantilla_voz (plantilla, con_voz, marcado_por) VALUES ($1, $2, $3)
-    ON CONFLICT (plantilla) DO UPDATE SET con_voz = EXCLUDED.con_voz, marcado_por = EXCLUDED.marcado_por, marcado_en = now()`,
-  vozQuitarMarca: `DELETE FROM plantilla_voz WHERE plantilla = $1`,
+  // Revisión por comportamiento de cada variante (la hace el servicio de plantillas en Chrome).
+  vozRevisiones: `SELECT plantilla, con_voz, conectable, tipo, ruta, boton, motivo, html_huella, error, revisado_en FROM plantilla_voz WHERE plantilla = ANY($1::text[])`,
+  vozRevisionGuardar: `INSERT INTO plantilla_voz (plantilla, con_voz, conectable, tipo, ruta, boton, motivo, html_huella, error, revisado_en)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+    ON CONFLICT (plantilla) DO UPDATE SET con_voz = EXCLUDED.con_voz, conectable = EXCLUDED.conectable, tipo = EXCLUDED.tipo, ruta = EXCLUDED.ruta,
+      boton = EXCLUDED.boton, motivo = EXCLUDED.motivo, html_huella = EXCLUDED.html_huella, error = EXCLUDED.error, revisado_en = now()`,
   // Imágenes de la última publicación (sql/041): contenido vigente + lista guardada. Se lee en el aviso GENERADO; sin la columna da error 42703 (se ignora).
   pipeImagenesLeer: `SELECT imagen_url, to_jsonb(r) -> 'contenido' AS contenido, actividad, bibliografia, imagenes_publicadas FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // De la lista de URLs ($1 text[]), las que OTRA fila (otro recurso o curso; se excluye la actual: $2 propietario, $3 curso, $4 id) sigue usando.
