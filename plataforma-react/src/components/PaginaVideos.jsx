@@ -14,7 +14,7 @@ const ETIQUETA = {
 }
 const FORMATOS = { microlearning: 'Microlearning', podcast: 'Podcast', academico: 'Video académico' }
 const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado' }
-const FORMATO_ARCHIVO = [['mp4', 'MP4'], ['webm', 'WebM', 'Recomendada']] // el tercer valor es una nota pequeña al costado de la opción
+const FORMATO_ARCHIVO = [['webm', 'WebM', 'Recomendada'], ['mp4', 'MP4']] // el tercer valor es una nota pequeña al costado de la opción
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
 const RECIENTE_MS = 30 * 60 * 1000
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
@@ -527,7 +527,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [formato, setFormato] = useState('webm')
   const [voz, setVoz] = useState('automatica')
   const [conRevision, setConRevision] = useState(true)
-  const [conEditables, setConEditables] = useState(false) // paquete para editar el video en Premiere, DaVinci o similar (tarda más y pesa más)
+  const [conEditables, setConEditables] = useState(true) // paquete para editar el video en Premiere, DaVinci o similar (tarda más y pesa más): va activo y cada quien lo apaga si no lo quiere
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
   const [viendo, setViendo] = useState(null) // { titulo, paginaUrl, videoUrl, drive }
   useEffect(() => {
