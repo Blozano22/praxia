@@ -521,6 +521,7 @@ export const Q = Object.freeze({
     SELECT id, codigo, titulo, plantilla, estado, enlace_recurso AS "enlaceRecurso", imagen_url AS "imagenUrl", to_jsonb(r) -> 'contenido' AS contenido, actualizado_en AS "actualizadoEn",
            to_jsonb(r) ->> 'contenido_editado_en' AS "editadoEn",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad, bibliografia,
+           to_jsonb(r) -> 'voz' AS voz, -- sql/052; sin la columna queda NULL
            alerta_actividad AS "alertaActividad", actividad_editado_en AS "actividadEditadoEn", bibliografia_editado_en AS "bibliografiaEditadoEn", (SELECT s.formacion FROM plantilla_subidas s WHERE s.nombre = r.plantilla) AS formacion
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Guarda el contenido editado a mano (solo si el recurso ya tenía contenido y no está en proceso). $5 = versión esperada (editado_en como texto; '' = nunca editado; NULL = sin control): si no coincide no actualiza. No toca actualizado_en/secuencia: eso es del orden de los avisos de n8n.
@@ -560,7 +561,22 @@ export const Q = Object.freeze({
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
     RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
-              to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo"`, // sin la columna (migración 040 pendiente) queda NULL
+              to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo", to_jsonb(pipeline_recursos) -> 'voz' AS voz`, // sin la columna (migración 040 o 052 pendiente) queda NULL
+  // ---- voz de la indicación (sql/052)
+  // Para la lista del curso: solo las filas que traen indicación; el texto sirve para saber si la voz está desactualizada.
+  pipeVozResumen: `
+    SELECT id, plantilla, actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) -> 'voz' AS voz,
+           to_jsonb(r) #>> '{contenido,indicacion}' AS "indicacionRecurso", actividad #>> '{contenido,indicacion}' AS "indicacionActividad"
+      FROM pipeline_recursos r
+     WHERE propietario_id = $1 AND proyecto_id = $2
+       AND (to_jsonb(r) #>> '{contenido,indicacion}' IS NOT NULL OR actividad #>> '{contenido,indicacion}' IS NOT NULL)`,
+  vozLeer: `SELECT to_jsonb(r) -> 'voz' AS voz FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  vozGuardar: `UPDATE pipeline_recursos SET voz = $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  vozHtmls: `SELECT nombre, html FROM plantilla_subidas WHERE nombre = ANY($1::text[])`,
+  vozMarcas: `SELECT plantilla, con_voz FROM plantilla_voz WHERE plantilla = ANY($1::text[])`,
+  vozMarcar: `INSERT INTO plantilla_voz (plantilla, con_voz, marcado_por) VALUES ($1, $2, $3)
+    ON CONFLICT (plantilla) DO UPDATE SET con_voz = EXCLUDED.con_voz, marcado_por = EXCLUDED.marcado_por, marcado_en = now()`,
+  vozQuitarMarca: `DELETE FROM plantilla_voz WHERE plantilla = $1`,
   // Imágenes de la última publicación (sql/041): contenido vigente + lista guardada. Se lee en el aviso GENERADO; sin la columna da error 42703 (se ignora).
   pipeImagenesLeer: `SELECT imagen_url, to_jsonb(r) -> 'contenido' AS contenido, actividad, bibliografia, imagenes_publicadas FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // De la lista de URLs ($1 text[]), las que OTRA fila (otro recurso o curso; se excluye la actual: $2 propietario, $3 curso, $4 id) sigue usando.

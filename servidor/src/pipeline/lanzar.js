@@ -12,6 +12,7 @@ import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
 import { cargarEntregables, esEntregable } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
+import { conVozUrl, prepararVoces } from './voz.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
 const RE_CODIGO = /^U\d{1,3}-(?:T\d{1,3}-R\d{1,3}|PRES)$/
@@ -343,17 +344,20 @@ export async function drenarColaRegenerar({ propietarioId, proyectoId, publicarF
 }
 
 // Cuerpo que entiende el servicio de plantillas (publicar y descargar): plantilla y contenido, imagen principal si es válida y las partes guardadas.
+// El enlace de la voz de la indicación (fila.voz, ver voz.js) va como contenido.voz_url en una COPIA del contenido de cada parte (la bibliografía nunca lleva voz).
 export function cuerpoServicioH5p(f) {
+  const urlVoz = (parte) => (f.voz && f.voz[parte] && f.voz[parte].url) || null
   return {
-    plantilla: f.plantilla, contenido: f.contenido,
+    plantilla: f.plantilla, contenido: conVozUrl(f.contenido, urlVoz('recurso')),
     ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}),
-    ...(f.actividad ? { actividad: { plantilla: f.actividad.plantilla, contenido: f.actividad.contenido, ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } } : {}),
+    ...(f.actividad ? { actividad: { plantilla: f.actividad.plantilla, contenido: conVozUrl(f.actividad.contenido, urlVoz('actividad')), ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } } : {}),
     ...(f.bibliografia ? { bibliografia: { plantilla: f.bibliografia.plantilla, contenido: f.bibliografia.contenido } } : {}) }
 }
 
 // Etapa 2 del H5P: la persona aprobó el contenido de un recurso y n8n debe armar el .h5p y publicarlo en Drive (si ya había un archivo, reemplaza el contenido del mismo archivo).
 // Devuelve { codigo, cuerpo }. El resultado llega después por un aviso h5p_recurso (GENERADO con el enlace, o ERROR); mientras tanto «aprobado_en» marca que se está publicando.
-export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarFn = publicar }) {
+// regenerarVoz: true = si el texto de la indicación cambió, se pide una voz nueva a ElevenLabs; false = se publica con la voz anterior (la que falta sí se genera).
+export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarFn = publicar, regenerarVoz = false }) {
   const url = await urlPublicar()
   if (!url) return falla(503, 'La publicación de recursos H5P no está configurada en el servidor.')
   const curso = await leerCurso(usuario, proyectoId)
@@ -378,6 +382,8 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   const act = marcado.actividad
   if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
   const entregable = !!(act && act.contenido && esEntregable(act.plantilla))
+  // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
+  try { await prepararVoces({ fila: marcado, curso: programaCurso(curso.datos), usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
   const cuerpoRecurso = cuerpoServicioH5p(marcado)
   if (entregable) delete cuerpoRecurso.actividad
   const r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
@@ -394,7 +400,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
     await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoEnt, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
     const re = await entregar({ url, minutos: 2, trabajoId: trabajoEnt, publicarFn, nombre: 'la publicación del entregable',
       cuerpo: { trabajo_id: trabajoEnt, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null, parte: 'entregable',
-        plantilla: act.plantilla, contenido: act.contenido, ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
+        plantilla: act.plantilla, contenido: conVozUrl(act.contenido, marcado.voz && marcado.voz.actividad && marcado.voz.actividad.url), ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
         enlace_recurso: reemplazarEnt ? enlaceEnt : null, reemplazar: reemplazarEnt,
         ...(reemplazarEnt && formatoEnt === 'html' ? { enlace_es_html: true } : {}) } })
     entregableEnviado = re.codigo === 202

@@ -369,6 +369,10 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-lista .mx4-r.hija .mx4-nota{margin-left:34px}
 /* Entregable: fila hija desplegable bajo su recurso */
 .mx4-chipent{flex:none;padding:2px 9px;border-radius:99px;background:#e8eefb;color:#2a448f;font-size:.7rem;font-weight:800;white-space:nowrap}
+.mx4-chipvoz{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;background:#eef2f6;color:#475569;font-size:.7rem;font-weight:800;white-space:nowrap}
+.mx4-chipvoz.ok{background:#e3f6ea;color:#15703b}
+.mx4-chipvoz.av{background:#fff3da;color:#8a5a00}
+.mx4-chipvoz.er{background:#fde8e8;color:#a32020}
 .mx4-chev{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #d5dce8;border-radius:8px;background:#fff;color:var(--nav);cursor:pointer;padding:0}
 .mx4-chev:hover{background:#f1f4f9}.mx4-chev:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .mx4-chev svg{transition:transform .2s}.mx4-chev[aria-expanded="true"] svg{transform:rotate(180deg)}

@@ -926,6 +926,32 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [senalCorr, setSenalCorr] = useState(0)
   const [alertaVer, setAlertaVer] = useState(null) // id del recurso cuya alerta de actividad se muestra completa
   const pedirCorr = () => setSenalCorr((n) => n + 1)
+  // Voz de la indicación (ElevenLabs, se genera al publicar): estado por parte del recurso abierto. La pregunta de «¿generar de nuevo?» la hace onAprobar (MatricesH5P).
+  const [vozEstado, setVozEstado] = useState(null)
+  const [vozTick, setVozTick] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    setVozEstado(null)
+    api('GET', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/voz').then((r) => { if (vivo) setVozEstado(r) }).catch(() => {})
+    return () => { vivo = false }
+  }, [proyecto, actual.id, vozTick, sucio])
+  const vozChip = vozEstado && vozEstado.resumen && vozEstado.resumen.aplica ? (vozEstado.resumen.error ? 'Voz con error' : vozEstado.resumen.cambio ? 'Voz desactualizada' : vozEstado.resumen.pendiente ? 'Voz pendiente (se genera al publicar)' : 'Voz lista') : ''
+  const cambiarVoz = async (parte, conVoz) => {
+    const p = vozEstado && vozEstado.partes && vozEstado.partes[parte]
+    if (!p) return
+    const ok = await confirmar(conVoz
+      ? { titulo: '¿Agregar voz a la indicación?', texto: 'Marca la variante ' + p.plantilla + ' como plantilla con voz: todos los recursos que la usan tendrán voz de ElevenLabs al publicarse. Úselo solo si la plantilla tiene un botón para escuchar la indicación.', tono: 'aviso', textoConfirmar: 'Agregar voz' }
+      : { titulo: '¿Quitar la voz?', texto: 'Quita la voz de la variante ' + p.plantilla + ': los recursos que la usan dejarán de generar voz al publicarse.', tono: 'aviso', textoConfirmar: 'Quitar voz' })
+    if (ok !== true) return
+    setOcupado('voz'); setMsg(null)
+    try {
+      setVozEstado(await api('POST', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/voz/marcar', { parte, con_voz: conVoz }))
+      setVozTick((n) => n + 1)
+      setMsg({ tipo: 'ok', texto: conVoz ? 'La variante ' + p.plantilla + ' quedó con voz. Se generará al publicar.' : 'La variante ' + p.plantilla + ' quedó sin voz.' })
+      if (onActualizar) onActualizar()
+    } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo cambiar la voz de la variante.' }) }
+    finally { setOcupado('') }
+  }
   const aprobarYPublicar = async () => {
     if (actual.alertaActividad) {
       const dec = await confirmar({ titulo: 'Este recurso tiene una alerta', texto: actual.alertaActividad + '\nSi lo aprueba ahora, se publicará sin actividad. Lo recomendable es pedir la corrección al docente.', tono: 'aviso', textoConfirmar: puedePedirCorr ? 'Pedir corrección al docente' : 'Aprobar de todas formas', textoSecundario: puedePedirCorr ? 'Aprobar de todas formas' : undefined })
@@ -1212,7 +1238,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         <header className="er-cab">
           <button type="button" className="er-volver" onClick={cerrar} aria-label="Volver a Matrices y H5P"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver</button>
           {recursos.length > 0 && <button type="button" className={'er-navbtn' + (navAbierta ? ' on' : '')} aria-expanded={navAbierta} onClick={() => setNavAbierta(!navAbierta)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Recursos</button>}
-          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span>{recurso.titulo || 'Sin título'}</span>{estado === 'listo' && imgEstado && (() => {
+          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span>{recurso.titulo || 'Sin título'}</span>{vozChip && <small className="er-cons" style={{ color: vozEstado.resumen.error ? '#a32020' : vozEstado.resumen.cambio ? '#8a5a00' : '#15703b' }} title="Voz de ElevenLabs para la indicación de la actividad (se genera al publicar)">{vozChip}</small>}{estado === 'listo' && imgEstado && (() => {
             const ok = imgEstado.some((x) => x.ok), mal = imgEstado.filter((x) => x.error)
             if (!imgEstado.length) return <small className="er-cons" style={{ color: '#6b7280' }}>Esta plantilla no muestra imagen</small>
             const ej = imgEstado.find((x) => x.esEjemplo), src = (ej || imgEstado[0]).src
@@ -1238,6 +1264,15 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(plantillaVista), '_blank', 'noopener')
                 }, titulo: 'Abre en otra pestaña la variante con la que se generó ' + (parte === 'actividad' ? 'esta actividad' : parte === 'bibliografia' ? 'esta bibliografía' : 'este recurso') },
                 puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && { k: 'div', texto: ocupado === 'dividir' ? 'Revisando la matriz…' : 'Dividir actividad', icono: 'M4 6h16M4 12h7M13 12h7M4 18h16', onClick: dividirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Revisa en la matriz si la actividad es entregable; si lo es, la separa en un HTML aparte (no publica nada). Si no lo es, solo avisa.' },
+                ...(puedePublicar && puedeGenerar && !soloLectura && vozEstado && vozEstado.partes ? ['actividad', 'recurso'].flatMap((pt) => {
+                  const p = vozEstado.partes[pt]
+                  if (!p) return []
+                  const de = pt === 'actividad' ? 'la actividad' : 'el recurso'
+                  return [
+                    p.indicacion && !p.aplica && { k: 'vozmas-' + pt, texto: 'Agregar voz a la indicación' + (pt === 'recurso' ? ' (recurso)' : ''), icono: 'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7', onClick: () => cambiarVoz(pt, true), deshab: !!ocupado || publicandoAhora, titulo: 'Marca la variante de ' + de + ' (' + p.plantilla + ') como plantilla con voz de ElevenLabs' },
+                    p.manual === true && { k: 'vozmenos-' + pt, texto: 'Quitar voz' + (pt === 'recurso' ? ' (recurso)' : ''), icono: 'M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6', onClick: () => cambiarVoz(pt, false), deshab: !!ocupado || publicandoAhora, titulo: 'Quita la marca de voz de la variante de ' + de + ' (' + p.plantilla + ')' }
+                  ].filter(Boolean)
+                }) : []),
                 { k: 'h5p', texto: ocupado === 'h5p' ? (esPres ? 'Armando el HTML…' : 'Armando el H5P…') : esPres ? 'Descargar .html' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar(), deshab: !!ocupado },
                 esPres && { k: 'moodle', texto: 'Descargar para Moodle (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('', true), deshab: !!ocupado, titulo: 'La presentación como fragmento HTML para pegar en el editor de Moodle (vista de código)' },
                 actual.entregable && { k: 'ent', texto: 'Descargar entregable (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable'), deshab: !!ocupado, titulo: 'Descarga solo la actividad como un .html aparte' },

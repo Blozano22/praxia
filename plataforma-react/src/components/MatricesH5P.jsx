@@ -205,6 +205,14 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       <span className="mx4-rt" title={r.titulo || ''}>{r.titulo || 'Sin título'}</span>
       <span className="mx4-re">{texto}</span>
       {r.entregable && <span className="mx4-chipent">Con entregable</span>}
+      {r.voz && r.voz.aplica && (() => {
+        const v = r.voz
+        const [clase, txt, ayuda] = v.error ? ['er', 'Voz con error', 'No se pudo generar la voz de la indicación; se publicará con la voz anterior (si la hay) o sin voz. Se vuelve a intentar al publicar.']
+          : v.cambio ? ['av', 'Voz desactualizada', 'La indicación cambió desde que se generó su voz. Al publicar se preguntará si se genera de nuevo.']
+          : v.pendiente ? ['pe', 'Voz pendiente', 'La voz de la indicación se genera con ElevenLabs al publicar.']
+          : ['ok', 'Voz lista', 'La voz de la indicación ya está generada.']
+        return <span className={'mx4-chipvoz ' + clase} title={ayuda}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></svg>{txt}</span>
+      })()}
       {r.entregable && <button type="button" className="mx4-chev" aria-expanded={abierto} aria-label={(abierto ? 'Ocultar' : 'Mostrar') + ' el entregable de ' + (r.codigo || r.id)} onClick={() => setAbierto((v) => !v)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>}
       {r.alertaActividad && <span className="mx4-alerta" title={r.alertaActividad}>Alerta de actividad</span>}
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
@@ -441,7 +449,11 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   // Aprobar = pedir a n8n que arme el .h5p y lo suba a Drive; si ya estaba publicado, reemplaza el contenido del mismo archivo. Lanza el error para que quien llama lo muestre.
   const aprobarRecurso = async (r) => {
     if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: 'Este recurso ya está publicado en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
-    await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/aprobar')
+    // Voz de la indicación: si el texto cambió desde que se generó su voz, se pregunta si se genera de nuevo (gasta ElevenLabs) o se publica con la anterior.
+    // Se consulta el estado vigente (el de la lista puede ser anterior a una edición recién guardada).
+    const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
+    const regenerarVoz = !!((vozVigente && vozVigente.resumen ? vozVigente.resumen.cambio : r.voz && r.voz.cambio)) && (await confirmar({ titulo: '¿Generar de nuevo la voz?', texto: 'La indicación de la actividad cambió desde que se generó su voz con ElevenLabs. Puede generarla de nuevo con el texto actual o publicar con la voz anterior (que leerá el texto viejo).', tono: 'aviso', textoConfirmar: 'Generar la voz de nuevo', textoCancelar: 'Usar la voz anterior' })) === true
+    await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/aprobar', { regenerar_voz: regenerarVoz })
     setAviso('Se aprobó ' + (r.codigo || r.id) + '. n8n está armando el H5P y subiéndolo a Drive; aparecerá como Generado en unos instantes.')
     cargar()
     return true
