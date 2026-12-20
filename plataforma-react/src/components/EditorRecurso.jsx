@@ -121,7 +121,10 @@ const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Generado', PENDIENTE: 'Por generar' }
 
-function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar }) {
+// Ícono de voz (barras) que reemplaza al del estado en la lista cuando el recurso tiene botón de voz detectado: toma el color del estado (amarillo, blanco sobre verde o rojo).
+const IconoVoz = () => <svg className="er-rec-voz" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M3 10.5v3M6.5 7v10M10 3.5v17M13.5 8v8M17 6v12M20.5 10v4" /></svg>
+const textoVozLista = (v) => (v.error ? 'Voz con error' : v.cambio ? 'Voz desactualizada' : v.pendiente ? 'Voz pendiente (se genera al publicar)' : 'Voz lista')
+function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar, revisandoVoz = null }) {
   const [filtro, setFiltro] = useState(() => (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
@@ -281,7 +284,7 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                       <li className={'er-rec ' + k + (r.id === actualId && !enActEnt ? ' on' : '')}>
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'recurso')}>
-                          <span className={'er-rec-ic ' + k} aria-hidden="true">{cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span>
+                          {(() => { const vz = !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : vz ? <IconoVoz /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span> })()}
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small>{r.titulo || 'Sin título'}</small>{(r.tieneActividad || r.tieneBibliografia) && <small className="er-rec-partes">{[r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · ')}</small>}{r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}</span>
                           <span className={'er-rec-et ' + k}>{pub ? 'Publicando…' : cr ? 'En cola para regenerar' : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
                         </button>
@@ -295,7 +298,7 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                         <li className={'er-rec er-rec-hijo ' + kE + (enActEnt ? ' on' : '')}>
                           <span className="er-rec-l" aria-hidden="true" />
                           <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
-                            <span className={'er-rec-ic ' + kE} aria-hidden="true">{kE === 'en' ? <i className="er-gira" /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span>
+                            {(() => { const vz = r.voz && r.voz.aplica && kE !== 'en', rv = revisandoVoz === r.id; return <span className={'er-rec-ic ' + kE + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv || kE === 'en' ? <i className="er-gira" /> : vz ? <IconoVoz /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span> })()}
                             <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1 · Entregable'}</b><small>{(r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje'}</small></span>
                             <span className={'er-rec-et ' + kE}>{etE}</span>
                           </button>
@@ -935,7 +938,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     api('GET', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/voz').then((r) => { if (vivo) setVozEstado(r) }).catch(() => {})
     return () => { vivo = false }
   }, [proyecto, actual.id, vozTick, sucio])
-  const vozChip = vozEstado && vozEstado.resumen && vozEstado.resumen.aplica ? (vozEstado.resumen.error ? 'Voz con error' : vozEstado.resumen.cambio ? 'Voz desactualizada' : vozEstado.resumen.pendiente ? 'Voz pendiente (se genera al publicar)' : 'Voz lista') : ''
+  const vozR = vozEstado && vozEstado.resumen && vozEstado.resumen.aplica ? vozEstado.resumen : null
+  const vozChip = vozR ? (vozR.error ? 'Voz con error' : vozR.cambio ? 'Voz desactualizada' : vozR.pendiente ? 'Voz pendiente' : 'Voz lista') : ''
+  const vozAyuda = !vozR ? '' : vozR.error ? 'No se pudo generar o revisar la voz de la indicación; se vuelve a intentar al publicar.' : vozR.cambio ? 'La indicación cambió desde que se generó su voz: al publicar se pregunta si se genera de nuevo.' : vozR.pendiente ? 'Tiene botón para escuchar la indicación: la voz se genera con ElevenLabs al publicar.' : 'La voz de la indicación ya está generada con ElevenLabs.'
   // «Revisar si tiene voz»: el servicio abre la plantilla en Chrome y pulsa sus botones (5–40 s); no gasta créditos de ElevenLabs, así que no pide confirmación.
   const revisarVoz = async (parte) => {
     setOcupado('voz'); setMsg(null)
@@ -1239,16 +1244,16 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         <header className="er-cab">
           <button type="button" className="er-volver" onClick={cerrar} aria-label="Volver a Matrices y H5P"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver</button>
           {recursos.length > 0 && <button type="button" className={'er-navbtn' + (navAbierta ? ' on' : '')} aria-expanded={navAbierta} onClick={() => setNavAbierta(!navAbierta)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Recursos</button>}
-          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span>{recurso.titulo || 'Sin título'}</span>{vozChip && <small className="er-cons" style={{ color: vozEstado.resumen.error ? '#a32020' : vozEstado.resumen.cambio ? '#8a5a00' : '#15703b' }} title="Voz de ElevenLabs para la indicación de la actividad (se genera al publicar)">{vozChip}</small>}{estado === 'listo' && imgEstado && (() => {
+          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span>{recurso.titulo || 'Sin título'}</span><div className="er-tt-chips">{vozChip && <small className="er-cons" style={{ color: vozEstado.resumen.error ? '#a32020' : vozEstado.resumen.cambio ? '#8a5a00' : '#15703b' }} title={vozAyuda}>{vozChip}</small>}{estado === 'listo' && imgEstado && (() => {
             const ok = imgEstado.some((x) => x.ok), mal = imgEstado.filter((x) => x.error)
-            if (!imgEstado.length) return <small className="er-cons" style={{ color: '#6b7280' }}>Esta plantilla no muestra imagen</small>
+            if (!imgEstado.length) return <small className="er-cons" style={{ color: '#6b7280' }} title="Esta plantilla no muestra imagen">Sin imagen</small>
             const ej = imgEstado.find((x) => x.esEjemplo), src = (ej || imgEstado[0]).src
             if (ok) return ej && imgHayNueva
-              ? <small className="er-cons" style={{ color: '#b45309' }} title={src}>Imagen: cargó · es la IMAGEN DE EJEMPLO (no se reemplazó)</small>
-              : <small className="er-cons" style={{ color: '#15803d' }} title={src}>Imagen: cargó · {ej ? 'es la imagen de ejemplo' : 'es la imagen del recurso/actividad'}</small>
-            if (mal.length) { const u = mal[0].src; return <small className="er-cons" style={{ color: '#b45309' }} title={u}>Imagen: no cargó — haga clic en la imagen para revisar el enlace ({u.length > 60 ? u.slice(0, 57) + '…' : u})</small> }
+              ? <small className="er-cons" style={{ color: '#b45309' }} title={'Cargó, pero es la IMAGEN DE EJEMPLO (no se reemplazó): ' + src}>Imagen de ejemplo</small>
+              : <small className="er-cons" style={{ color: '#15803d' }} title={'Cargó · ' + (ej ? 'es la imagen de ejemplo' : 'es la imagen del recurso/actividad') + ': ' + src}>{ej ? 'Imagen de ejemplo' : 'Imagen OK'}</small>
+            if (mal.length) { const u = mal[0].src; return <small className="er-cons" style={{ color: '#b45309' }} title={'No cargó: haga clic en la imagen para revisar el enlace (' + u + ')'}>Imagen no cargó</small> }
             return null
-          })()}{actual.consumo && /* el servidor solo envía el consumo a administradores */ <small className="er-cons" title="Consumo de la generación de este recurso">{miles(tokensDe(actual.consumo))} tokens · {imagenesDe(actual.consumo)} img · {usd(costoDe(actual.consumo))}{actual.consumo.costo_parcial ? ' (parcial)' : ''}</small>}</div>
+          })()}{actual.consumo && /* el servidor solo envía el consumo a administradores */ <small className="er-cons" title="Consumo de la generación de este recurso">{miles(tokensDe(actual.consumo))} tokens · {imagenesDe(actual.consumo)} img · {usd(costoDe(actual.consumo))}{actual.consumo.costo_parcial ? ' (parcial)' : ''}</small>}</div></div>
           {estado === 'listo' && (
             <div className="er-cab-acc">
               {!soloLectura && sucio && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
@@ -1279,7 +1284,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} revisandoVoz={ocupado === 'voz' ? actual.id : null} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (
@@ -1291,6 +1296,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <button type="button" className="er-toast-x" aria-label="Cerrar aviso" onClick={() => setMsg(null)}>×</button>
             </div>
           )}
+          {ocupado === 'voz' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Revisando si la plantilla tiene un botón para escuchar la indicación: se abre en el servidor y se prueban sus botones. Puede tardar hasta un minuto.</p></div>}
           {publicandoAhora && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Publicando en Drive. Este aviso se quita solo cuando n8n termina; puede seguir revisando otros recursos mientras tanto.</p></div>}
           {bloqueado && estado === 'listo' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">{publicandoAhora ? 'Se está publicando' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Generando'}: la edición está desactivada hasta que termine.</p>{!publicandoAhora && !!actual.enColaRegenerar && !soloLectura && puedeGenerar && onQuitarCola && <button type="button" className="er-toast-b" disabled={!!ocupado} onClick={() => quitarCola([actual.codigo])}>Quitar de la cola</button>}</div>}
           {hayNueva && (
