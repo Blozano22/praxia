@@ -46,8 +46,10 @@ const ATAJOS = [
 ]
 
 
-// Tras reemplazar la plantilla: el recurso del que salió el borrador guarda el contenido que quedó en el taller (ediciones incluidas) y se manda a regenerar
-// con la plantilla nueva. Usa las rutas del curso (permisos, bloqueos y cola incluidos). Un fallo aquí no deshace el reemplazo de la plantilla: se avisa qué falta.
+// Tras reemplazar la plantilla: el recurso del que salió el borrador guarda el contenido que quedó en el taller (ediciones incluidas). NO se manda a regenerar:
+// la vista del recurso se arma en el momento con la plantilla vigente + su contenido guardado, así que ya se ve con el diseño nuevo. Regenerar (n8n) volvía a
+// escribir el contenido con la IA y se perdían las imágenes generadas y los ajustes. Usa las rutas del curso (permisos y bloqueos incluidos).
+// Un fallo aquí no deshace el reemplazo de la plantilla: se avisa qué falta.
 async function actualizarRecurso(rec) {
   const cod = rec.codigo || rec.id
   const base = '/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/recursos/' + encodeURIComponent(rec.id) + '/contenido'
@@ -67,11 +69,8 @@ async function actualizarRecurso(rec) {
         }
       }
     }
-  } catch (er) { return 'La plantilla se reemplazó, pero no se pudo guardar el contenido en el recurso ' + cod + ': ' + msg(er) + ' Regenérelo desde el curso cuando se resuelva.' }
-  try {
-    const resp = await api('POST', '/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/h5p', { regenerar: [{ codigo: rec.codigo, partes: [rec.parte] }] })
-    return 'Plantilla reemplazada.' + guardado + (resp && resp.encolado ? ' El recurso ' + cod + ' quedó en cola para regenerarse con la plantilla nueva.' : ' El recurso ' + cod + ' se está regenerando con la plantilla nueva.')
-  } catch (er) { return 'La plantilla se reemplazó.' + guardado + ' El recurso ' + cod + ' no se pudo mandar a regenerar: ' + msg(er) }
+  } catch (er) { return 'La plantilla se reemplazó, pero no se pudo guardar el contenido en el recurso ' + cod + ': ' + msg(er) + ' Edítelo desde el recurso cuando se resuelva.' }
+  return 'Plantilla reemplazada.' + guardado + ' El recurso ' + cod + ' ya se ve con la plantilla nueva, con su contenido e imágenes. Si ya estaba publicado, vuelva a publicarlo para que el enlace muestre el diseño nuevo.'
 }
 
 function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
@@ -93,14 +92,11 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   const enviar = (e) => { e.preventDefault(); mandar(texto.trim()) }
   const aprobar = async () => {
     const deRecurso = Boolean(b.recurso)
-    if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos ya generados no cambian hasta que se regeneren.' + (deRecurso ? '\n\nEl recurso ' + b.recurso + ', del que salió este borrador, se actualizará y se mandará a regenerar con la plantilla nueva.' : ''))) return
-    // Ya aprobada y sin cambios desde entonces: volver a aplicar no cambia nada, pero volvería a mandar el recurso a regenerar (con su costo). Se pregunta aparte.
-    const repetida = Boolean(b.aprobadaEn)
-    const regenerar = !(deRecurso && repetida) || window.confirm('Esta versión ya se aprobó y no ha cambiado desde entonces. ¿Mandar el recurso ' + b.recurso + ' a regenerar otra vez?\n\nAceptar: se regenera de nuevo.\nCancelar: solo se vuelve a aplicar la plantilla.')
+    if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos que usan esta plantilla se verán con el diseño nuevo, con su mismo contenido.' + (deRecurso ? '\n\nEl recurso ' + b.recurso + ', del que salió este borrador, guardará lo que se ajustó aquí (sus imágenes se conservan; no se regenera con la IA).' : ''))) return
     setError(''); setAviso('')
     let r
     try { r = await api('POST', RUTA + '/' + id + '/aplicar', {}); setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() })) } catch (er) { setError(msg(er)); return }
-    if (r && r.recurso) setAviso(regenerar ? await actualizarRecurso(r.recurso) : 'Plantilla aplicada de nuevo. El recurso ' + b.recurso + ' no se mandó a regenerar.')
+    if (r && r.recurso) setAviso(await actualizarRecurso(r.recurso))
   }
   const descargar = () => {
     const a = document.createElement('a')
