@@ -9,6 +9,7 @@
 //   DELETE /:id
 // Claude no reescribe el archivo: devuelve ediciones {buscar, reemplazar} que deben coincidir UNA sola vez (así no se pierde nada por truncado).
 import fs from 'node:fs'
+import crypto from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Router } from 'express'
@@ -121,6 +122,8 @@ export async function preguntarAClaude(html, historial, texto, correccion = '') 
   catch { throw Object.assign(new Error(d.stop_reason === 'max_tokens' ? 'La respuesta de Claude quedó incompleta. Pídale primero una sola parte (por ejemplo, solo las diapositivas).' : 'Claude devolvió una respuesta que no se pudo leer. Intente de nuevo.'), { estado: 502 }) }
 }
 
+const huella = (obj) => crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex')
+
 export const rutasTaller = Router()
 rutasTaller.use(exigirSesion, exigirAlguno('plantillas.ver', 'recursos.generar'))
 
@@ -140,7 +143,7 @@ rutasTaller.get('/', async (req, res, next) => {
 
 rutasTaller.post('/', async (req, res, next) => {
   try {
-    const p = z.object({ nombre: z.string().trim().min(1).max(80), base: z.string().regex(/^[a-z0-9-]{1,80}$/), recurso: z.string().max(100).optional(), contenido: z.record(z.string(), z.any()).optional() }).strict().safeParse(req.body)
+    const p = z.object({ nombre: z.string().trim().min(1).max(80), base: z.string().regex(/^[a-z0-9-]{1,80}$/), recurso: z.string().max(100).optional(), contenido: z.record(z.string(), z.any()).optional(), proyecto: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(), recursoId: z.string().min(1).max(100).optional(), parte: z.enum(['recurso', 'actividad']).optional(), version: z.object({ actualizadoEn: z.string().max(64).nullable().optional(), editadoEn: z.string().max(64).nullable().optional() }).strict().optional() }).strict().safeParse(req.body)
     if (!p.success) return res.status(400).json({ error: 'Escriba un nombre y elija la plantilla de partida.' })
     const f = (await sinUsuario(Q.subidaCrudo, [p.data.base])).rows[0]
     if (!f || !f.html_crudo) return res.status(404).json({ error: 'Esa plantilla no está disponible para copiar.' })
@@ -153,6 +156,12 @@ rutasTaller.post('/', async (req, res, next) => {
       if (!armarSubida(crudo).ok) return res.status(400).json({ error: 'No se pudo armar la plantilla con el contenido de este recurso.' })
     }
     const id = (await sinUsuario(Q.borradorCrear, [req.usuario.id, p.data.nombre, p.data.base, crudo, p.data.recurso || null])).rows[0].id
+    // De qué recurso del curso salió (para actualizarlo al aprobar). Si falta la migración 053, el borrador funciona igual, solo que sin esa función.
+    // Se guarda también la versión del recurso y una huella de su contenido de entonces: al aprobar solo se escribe en el recurso si no cambió desde que se abrió el taller.
+    if (p.data.proyecto && p.data.recursoId) {
+      const version = { actualizadoEn: p.data.version ? p.data.version.actualizadoEn ?? null : null, editadoEn: p.data.version ? p.data.version.editadoEn ?? null : null, huella: p.data.contenido ? huella(p.data.contenido) : null, conVersion: Boolean(p.data.version) }
+      await sinUsuario(Q.borradorRecursoMarcar, [req.usuario.id, id, p.data.proyecto, p.data.recursoId, p.data.parte || 'recurso', JSON.stringify(version)]).catch((e) => { if (e && e.code !== '42703') console.error('[taller] no se pudo marcar el recurso de origen del borrador:', e.message) })
+    }
     res.status(201).json({ id })
   } catch (err) { next(err) }
 })
@@ -219,7 +228,19 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
     if (!r.rowCount) return res.status(404).json({ error: 'La plantilla de origen ya no existe.' })
     await sinUsuario(Q.borradorAplicado, [u.id, f.id])
     await auditar(u.id, 'plantilla_reemplazar', 'plantilla', f.base, req)
-    res.json({ ok: true, plantilla: f.base })
+    // Si el borrador salió de un recurso del curso, se devuelve lo que el cliente necesita para actualizarlo (con los permisos del curso, por sus propias rutas):
+    // el contenido que quedó en el borrador (con las ediciones de texto de la persona o de Claude) y de qué recurso es. El de la plantilla original ya se restauró arriba.
+    let recurso = null
+    if (f.proyecto && f.recursoId) {
+      const bloque = RE_EJEMPLO.exec(f.htmlCrudo)
+      let contenido = null
+      if (bloque) { try { const j = JSON.parse(bloque[1].replace(/<\\\//g, '</')); if (j && typeof j === 'object' && !Array.isArray(j)) contenido = j } catch { /* el bloque ya no es JSON: se conserva el contenido guardado en el recurso */ } }
+      const v = f.version && typeof f.version === 'object' ? f.version : null
+      // Si el contenido es el mismo con el que se abrió el taller, no hay nada que guardar en el recurso (solo se regenera con la plantilla nueva).
+      if (contenido && v && v.huella && huella(contenido) === v.huella) contenido = null
+      recurso = { proyecto: f.proyecto, id: f.recursoId, codigo: f.recurso, parte: f.parte === 'actividad' ? 'actividad' : 'recurso', contenido, version: v && v.conVersion ? { actualizadoEn: v.actualizadoEn ?? null, editadoEn: v.editadoEn ?? null } : null }
+    }
+    res.json({ ok: true, plantilla: f.base, recurso })
   } catch (err) { next(err) }
 })
 
