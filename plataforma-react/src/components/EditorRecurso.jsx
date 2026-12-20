@@ -937,7 +937,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     setVozEstado(null)
     api('GET', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/voz').then((r) => { if (vivo) setVozEstado(r) }).catch(() => {})
     return () => { vivo = false }
-  }, [proyecto, actual.id, vozTick, sucio])
+  }, [proyecto, actual.id, vozTick, sucio, actual.estado, !!actual.publicando, actual.actualizadoEn]) // al aprobar (desde el editor o la lista) la voz se genera: se vuelve a consultar
   const vozR = vozEstado && vozEstado.resumen && vozEstado.resumen.aplica ? vozEstado.resumen : null
   const vozChip = vozR ? (vozR.error ? 'Voz con error' : vozR.cambio ? 'Voz desactualizada' : vozR.pendiente ? 'Voz pendiente' : 'Voz lista') : ''
   const vozAyuda = !vozR ? '' : vozR.error ? 'No se pudo generar o revisar la voz de la indicación; se vuelve a intentar al publicar.' : vozR.cambio ? 'La indicación cambió desde que se generó su voz: al publicar se pregunta si se genera de nuevo.' : vozR.pendiente ? 'Tiene botón para escuchar la indicación: la voz se genera con ElevenLabs al publicar.' : 'La voz de la indicación ya está generada con ElevenLabs.'
@@ -968,7 +968,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     setOcupado('aprobar'); setMsg(null)
     try { const hecho = await onAprobar(actual); if (hecho) setMsg({ tipo: 'ok', texto: 'Enviado a publicar. Puede seguir revisando otros recursos mientras se publica.' }) }
     catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo aprobar el recurso.' }) }
-    finally { setOcupado('') }
+    finally { setOcupado(''); setVozTick((n) => n + 1) }
   }
 
 
