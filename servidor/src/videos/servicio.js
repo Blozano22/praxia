@@ -65,7 +65,7 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
   f.set('carpeta', carpeta)
   f.set('enlaces', guionUrl)
   f.set('revision', opciones.revision === false ? 'false' : 'true') // por defecto, el flujo del servicio tal cual: revisión previa del editor
-  f.set('formato_video', opciones.formato_video || 'mp4')
+  f.set('formato_video', opciones.formato_video || 'webm')
   if (opciones.editables) f.set('editables', 'true') // paquete para editar el video (clips por escena, voz, música, subtítulos): el servicio lo guarda junto al video
   if (opciones.voz) f.set('voz', opciones.voz)
   const otros = []
@@ -79,9 +79,9 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
 }
 
 // Opciones de generación que se aceptan de la página (formato, voz, revisión previa, espacio para el avatar).
-export const FORMATOS_VIDEO = ['mp4', 'webm', 'ambos']
+export const FORMATOS_VIDEO = ['mp4', 'webm'] // WebM es el recomendado y el de por defecto; «ambos» ya no se ofrece
 export const opcionesDe = (o) => ({
-  formato_video: FORMATOS_VIDEO.includes(o && o.formato_video) ? o.formato_video : 'mp4',
+  formato_video: FORMATOS_VIDEO.includes(o && o.formato_video) ? o.formato_video : 'webm',
   voz: o && typeof o.voz === 'string' && o.voz && !['aleatoria', 'automatica'].includes(o.voz) ? o.voz.slice(0, 100) : '',
   revision: !(o && o.revision === false),
   espacio_avatar: !!(o && o.espacio_avatar),

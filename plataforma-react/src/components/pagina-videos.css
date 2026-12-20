@@ -146,6 +146,9 @@
 .pv-sel-op{padding:9px 12px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer}
 .pv-sel-op:hover,.pv-sel-op:focus-visible{background:var(--v-sup2);outline:none}
 .pv-sel-op[aria-selected="true"]{background:#eef2fa;color:var(--v-navy)}
+/* Nota pequeña al costado de una opción («Recomendada»): lima sobre el botón oscuro, píldora suave sobre el menú claro */
+.pv-sel-nota{margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.01em;color:var(--v-lima)}
+.pv-sel-op .pv-sel-nota{padding:2px 8px;border-radius:999px;background:#e9f7b4;color:#3f5600}
 .pv-accion .pv-gen{width:100%;padding:14px;font-size:15px;background:var(--v-lima);color:var(--v-navy);box-shadow:0 10px 24px -10px rgba(186,255,0,.55)}
 .pv-accion .pv-gen:hover:not(:disabled){background:#cdff4a;color:var(--v-navy)}
 .pv-accion .pv-gen.inactivo{background:rgba(255,255,255,.14);color:rgba(255,255,255,.55);box-shadow:none}

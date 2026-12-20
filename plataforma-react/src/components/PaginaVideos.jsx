@@ -14,7 +14,7 @@ const ETIQUETA = {
 }
 const FORMATOS = { microlearning: 'Microlearning', podcast: 'Podcast', academico: 'Video académico' }
 const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado' }
-const FORMATO_ARCHIVO = [['mp4', 'MP4'], ['webm', 'WebM'], ['ambos', 'MP4 y WebM']]
+const FORMATO_ARCHIVO = [['mp4', 'MP4'], ['webm', 'WebM', 'Recomendada']] // el tercer valor es una nota pequeña al costado de la opción
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
 const RECIENTE_MS = 30 * 60 * 1000
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
@@ -503,10 +503,10 @@ function Selector({ valor, opciones, onCambio, etiqueta }) {
   const actual = opciones.find((o) => o[0] === valor) || opciones[0]
   return (
     <div className={'pv-sel' + (abierto ? ' abierto' : '')} ref={raiz} onKeyDown={(e) => { if (e.key === 'Escape') setAbierto(false) }}>
-      <button type="button" className="pv-sel-btn" aria-haspopup="listbox" aria-expanded={abierto} aria-label={etiqueta} onClick={() => setAbierto(!abierto)}><span>{actual[1]}</span></button>
+      <button type="button" className="pv-sel-btn" aria-haspopup="listbox" aria-expanded={abierto} aria-label={etiqueta} onClick={() => setAbierto(!abierto)}><span>{actual[1]}{actual[2] && <small className="pv-sel-nota">{actual[2]}</small>}</span></button>
       {abierto && (
         <div className="pv-sel-menu" role="listbox">
-          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}>{o[1]}</div>)}
+          {opciones.map((o) => <div key={o[0]} className="pv-sel-op" role="option" tabIndex={0} aria-selected={o[0] === valor} onClick={() => { onCambio(o[0]); setAbierto(false) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCambio(o[0]); setAbierto(false) } }}>{o[1]}{o[2] && <small className="pv-sel-nota">{o[2]}</small>}</div>)}
         </div>
       )}
     </div>
@@ -524,7 +524,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [enviando, setEnviando] = useState(false)
   const [sesgo, setSesgo] = useState(0)
   const [sel, setSel] = useState(() => new Set()) // videos del curso marcados para generar
-  const [formato, setFormato] = useState('mp4')
+  const [formato, setFormato] = useState('webm')
   const [voz, setVoz] = useState('automatica')
   const [conRevision, setConRevision] = useState(true)
   const [conEditables, setConEditables] = useState(false) // paquete para editar el video en Premiere, DaVinci o similar (tarda más y pesa más)

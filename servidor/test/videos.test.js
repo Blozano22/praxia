@@ -174,6 +174,14 @@ test('opciones de generación: «automática» (o la antigua «aleatoria») no f
   assert.equal(opcionesDe({ voz: 'aleatoria' }).voz, '')
   assert.equal(opcionesDe({}).voz, '')
   assert.equal(opcionesDe({ voz: 'kDDJE8DyJPTwV8EYSghu' }).voz, 'kDDJE8DyJPTwV8EYSghu')
+  // Formato: WebM por defecto (recomendado); solo MP4 o WebM, lo demás (incluida la antigua «ambos») cae en WebM
+  const { formularioLote } = await import('../src/videos/servicio.js')
+  assert.equal(opcionesDe({}).formato_video, 'webm')
+  assert.equal(opcionesDe({ formato_video: 'mp4' }).formato_video, 'mp4')
+  assert.equal(opcionesDe({ formato_video: 'webm' }).formato_video, 'webm')
+  assert.equal(opcionesDe({ formato_video: 'ambos' }).formato_video, 'webm')
+  const base = { carpeta: 'c', guionUrl: 'g', archivo: 'a.docx', posicion: 0, total: 1, destino: {} }
+  assert.equal(formularioLote({ ...base }).get('formato_video'), 'webm')
 })
 
 test('editables: se piden solo si se marcan, y su enlace se entrega solo si es del Space de la DIEPO', async () => {
@@ -227,10 +235,10 @@ test('página de videos: carpeta del curso, voces, historial; sin guiones suelto
   // Un video del curso con opciones propias
   await recurso(yo, 'r-op', 'U1-T1-R3', 'Video académico', 'Videos', 1)
   const antes = pedidos.length
-  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], formato_video: 'ambos', voz: 'v1', revision: false, editables: true })).status, 202)
+  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], formato_video: 'mp4', voz: 'v1', revision: false, editables: true })).status, 202)
   for (let i = 0; i < 60 && !pedidos.slice(antes).some((p) => p.ruta === 'POST /lotes/archivos'); i++) await esperar(50)
   const pedido = pedidos.slice(antes).find((p) => p.ruta === 'POST /lotes/archivos')
-  assert.equal(pedido.campos.formato_video, 'ambos'); assert.equal(pedido.campos.voz, 'v1'); assert.equal(pedido.campos.revision, 'false')
+  assert.equal(pedido.campos.formato_video, 'mp4'); assert.equal(pedido.campos.voz, 'v1'); assert.equal(pedido.campos.revision, 'false')
   assert.equal(pedido.campos.editables, 'true', 'el interruptor «Incluir editables» llega al servicio')
   assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], editables: 'si' })).status, 400, 'editables es verdadero o falso')
 
