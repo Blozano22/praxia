@@ -345,7 +345,8 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const d = t.detalle || {}
   const activo = !t.final
   const html = t.archivos.find((a) => a.tipo === 'html')
-  const archivo = html || t.archivos[0]
+  const archivo = html || t.archivos.find((a) => a.tipo !== 'editables')
+  const editables = t.archivos.filter((a) => a.tipo === 'editables' && a.editablesUrl) // paquete para editar el video (Spaces, carpeta Editables)
   const video = urlVideo(t.archivos)
   const nombre = (v && (v.codigo || v.id)) || t.codigo || t.titulo || ''
   const titulo = (v && v.titulo) || t.titulo || t.codigo || 'Guion'
@@ -384,6 +385,10 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
               {archivo && archivo.enlace && <a className={'pv-boton' + ' chico' + (video ? ' sec' : '')} href={archivo.enlace} target="_blank" rel="noopener noreferrer">Abrir en Drive ↗</a>}
             </span></div>
         ) : null}
+        {editables.map((e, i) => (
+          <div className="pv-arch" key={'ed' + i}><span>🎞️ Editables para edición de video{e.mb ? <small> · {e.mb} MB</small> : null}</span>
+            <span className="acc"><a className="pv-boton sec chico" href={e.editablesUrl} target="_blank" rel="noopener noreferrer" download>Descargar .zip ↗</a></span></div>
+        ))}
         {puede && (t.estado === 'error' || t.estado === 'error_drive') && <div><button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>{t.estado === 'error' ? '↻ Regenerar el video' : 'Reintentar la subida'}</button></div>}
       </div>
     </li>
@@ -522,6 +527,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [formato, setFormato] = useState('mp4')
   const [voz, setVoz] = useState('automatica')
   const [conRevision, setConRevision] = useState(true)
+  const [conEditables, setConEditables] = useState(false) // paquete para editar el video en Premiere, DaVinci o similar (tarda más y pesa más)
   const [revisando, setRevisando] = useState(null) // { url, titulo, t }
   const [viendo, setViendo] = useState(null) // { titulo, paginaUrl, videoUrl, drive }
   useEffect(() => {
@@ -587,12 +593,12 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (!total || !puede) { setAviso({ tipo: 'mal', texto: 'Marca los videos del curso que quieres generar.' }); return }
     const ok = await confirmar({
       titulo: total === 1 ? '¿Generar este video?' : '¿Generar ' + total + ' videos?',
-      texto: 'Cada video tarda de 3 a 9 minutos' + (conRevision ? ' y pasa por la revisión previa antes de terminarse' : '') + '.',
+      texto: 'Cada video tarda de 3 a 9 minutos' + (conRevision ? ' y pasa por la revisión previa antes de terminarse' : '') + (conEditables ? '; el paquete para editar tarda unos minutos más' : '') + '.',
       textoConfirmar: total === 1 ? 'Generar' : 'Generar ' + total + ' videos', tono: 'aviso',
     })
     if (!ok) return
     setEnviando(true); setAviso(null)
-    const opciones = { formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision }
+    const opciones = { formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision, editables: conEditables }
     try {
       const r = await api('POST', ruta + '/generar', { recursos: [...sel], ...opciones })
       const malos = (r.pedidos || []).filter((x) => !x.ok)
@@ -617,7 +623,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (!ok) return
     setEnviando(true); setAviso(null)
     try {
-      const r = await api('POST', ruta + '/generar', { recursos: [v.id], formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision })
+      const r = await api('POST', ruta + '/generar', { recursos: [v.id], formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision, editables: conEditables })
       const mal = (r.pedidos || []).find((x) => !x.ok)
       setAviso(mal ? { tipo: 'mal', texto: 'No se pidió: ' + mal.error } : { tipo: 'ok', texto: 'Pedido enviado: se está regenerando ' + (v.codigo || v.titulo) + '.' })
     } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo pedir.' }) } finally { setEnviando(false); cargar() }
@@ -762,6 +768,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                   ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''} y se guardarán en la carpeta del curso (Audiovisuales).</>
                   : 'Marca los videos del curso que quieres generar.'}</div>
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
+                <button type="button" className="pv-interruptor" role="switch" aria-checked={conEditables} onClick={() => setConEditables(!conEditables)} title="Además del video, un paquete .zip para editarlo en Premiere, DaVinci Resolve o similar: clips por escena sin subtítulos, voz y música por separado, subtítulos y la secuencia armada. Se guarda junto al video, en la carpeta Editables"><span className="caja" />Incluir editables para edición de video</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
                 {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['automatica', 'Automática (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
                 {d.voces.some((v) => v.muestra) && <ReproductorVoz voces={d.voces} voz={voz} onUsar={setVoz} />}

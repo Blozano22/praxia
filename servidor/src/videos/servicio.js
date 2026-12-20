@@ -1,7 +1,7 @@
 // Cliente del servicio de videos DIEPO (repo RogerOFG/MicroVideos---DIEPO, FastAPI) y las reglas para pedirle UN video de un guion.
 // Contrato (acordado con la sesión «DIEPO - Videos», dic-2026):
 //   POST /plantillas/revisar   (multipart: url)                       → qué videos trae el guion: { archivo, codigo, …, videos?: [{ codigo, … }] }
-//   POST /lotes/archivos       (multipart: carpeta, enlaces, revision, excluir, destino, referencia, clave_idempotencia, solicitado_por)
+//   POST /lotes/archivos       (multipart: carpeta, enlaces, revision, editables, excluir, destino, referencia, clave_idempotencia, solicitado_por)
 //                                                                       → 202 con el lote (igual que GET /lotes/{id}); repetir la clave devuelve el mismo lote
 //   GET  /lotes/{id}           → { plantillas: [{ trabajo, estado, progreso, paso, mensaje, error, revision?: { token }, archivos_drive: [...] }] }
 //   POST /lotes/{id}/cancelar · POST /videos/{trabajo}/regenerar (estado «error») · POST /videos/{trabajo}/drive (estado «error_drive»)
@@ -66,6 +66,7 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
   f.set('enlaces', guionUrl)
   f.set('revision', opciones.revision === false ? 'false' : 'true') // por defecto, el flujo del servicio tal cual: revisión previa del editor
   f.set('formato_video', opciones.formato_video || 'mp4')
+  if (opciones.editables) f.set('editables', 'true') // paquete para editar el video (clips por escena, voz, música, subtítulos): el servicio lo guarda junto al video
   if (opciones.voz) f.set('voz', opciones.voz)
   const otros = []
   for (let i = 0; i < total; i++) if (i !== posicion) otros.push(i)
@@ -84,6 +85,7 @@ export const opcionesDe = (o) => ({
   voz: o && typeof o.voz === 'string' && o.voz && !['aleatoria', 'automatica'].includes(o.voz) ? o.voz.slice(0, 100) : '',
   revision: !(o && o.revision === false),
   espacio_avatar: !!(o && o.espacio_avatar),
+  editables: !!(o && o.editables === true),
 })
 
 // Detalle vivo de un pedido para la página (reloj, línea de estado, avisos); no se guarda en la base: se pide al servicio.
@@ -105,6 +107,10 @@ export function estadoDeLote(lote) {
   const archivos = Array.isArray(p.archivos_drive) ? p.archivos_drive.map((a) => ({
     tipo: a.tipo || '', nombre: a.nombre || '', enlace: a.enlace || '', videoUrl: a.video_url || '', paginaUrl: a.pagina_url || '', carpeta: a.carpeta || '',
   })) : []
+  // Paquete de edición (si se pidió): va junto a los archivos como una entrada más, de tipo «editables» (el enlace público de Spaces)
+  if (Array.isArray(p.editables)) {
+    for (const e of p.editables.slice(0, 5)) archivos.push({ tipo: 'editables', nombre: String(e.video || '').slice(0, 200), enlace: '', editablesUrl: String(e.url || ''), mb: Number.isFinite(Number(e.mb)) ? Number(e.mb) : null })
+  }
   return {
     loteId: lote.id || null, trabajoId: p.trabajo || null, estado: String(p.estado || 'en_cola'),
     progreso: Number.isFinite(Number(p.progreso)) ? Math.round(Number(p.progreso)) : null,

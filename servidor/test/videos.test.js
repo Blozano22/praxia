@@ -140,6 +140,7 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
   assert.equal(lote.campos.carpeta, CARPETA)
   assert.equal(lote.campos.enlaces, GUION)
   assert.equal(lote.campos.revision, 'true')
+  assert.equal(lote.campos.editables, undefined, 'sin pedirlos, no se piden los editables')
   assert.deepEqual(JSON.parse(lote.campos.excluir), { 'Guion T1.docx': [0] }, 'el académico (posición 0) se excluye: solo el podcast')
   assert.deepEqual(JSON.parse(lote.campos.destino), { 'Guion T1.docx': { 1: { unidad: 1, tema: 1, recurso: 6 } } })
   assert.match(lote.campos.clave_idempotencia, /^praxia-[0-9a-f-]{36}$/)
@@ -175,6 +176,26 @@ test('opciones de generación: «automática» (o la antigua «aleatoria») no f
   assert.equal(opcionesDe({ voz: 'kDDJE8DyJPTwV8EYSghu' }).voz, 'kDDJE8DyJPTwV8EYSghu')
 })
 
+test('editables: se piden solo si se marcan, y su enlace se entrega solo si es del Space de la DIEPO', async () => {
+  const { opcionesDe, formularioLote, estadoDeLote } = await import('../src/videos/servicio.js')
+  const { archivosPublicos } = await import('../src/videos/rutas.js')
+  assert.equal(opcionesDe({}).editables, false)
+  assert.equal(opcionesDe({ editables: true }).editables, true)
+  assert.equal(opcionesDe({ editables: 'true' }).editables, false, 'solo el booleano verdadero')
+  const base = { carpeta: 'c', guionUrl: 'g', archivo: 'a.docx', posicion: 0, total: 1, destino: {} }
+  assert.equal(formularioLote({ ...base, opciones: opcionesDe({ editables: true }) }).get('editables'), 'true')
+  assert.equal(formularioLote({ ...base, opciones: opcionesDe({}) }).has('editables'), false)
+  const ed = { n: 1, video: 'Riesgo - Podcast', url: 'https://diepo.sfo3.digitaloceanspaces.com/P/C/Videos/Unidad%201/2/Editables/x-0123456789.zip', mb: 41.5 }
+  const s = estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [{ tipo: 'html', nombre: 'a.html', enlace: 'https://drive/x' }], editables: [ed] }] })
+  assert.deepEqual(s.archivos.map((a) => a.tipo), ['html', 'editables'], 'el paquete va como una entrada más de los archivos del pedido')
+  assert.deepEqual(s.archivos[1], { tipo: 'editables', nombre: 'Riesgo - Podcast', enlace: '', editablesUrl: ed.url, mb: 41.5 })
+  assert.equal(estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: null }] }).archivos.length, 0, 'sin editables (no se pidieron), nada que mostrar')
+  const publico = archivosPublicos([s.archivos[1], { tipo: 'editables', editablesUrl: 'https://evil.example/x.zip' }, { tipo: 'html', nombre: 'a.html' }])
+  assert.equal(publico[0].editablesUrl, ed.url)
+  assert.equal(publico[1].editablesUrl, '', 'un enlace que no es del Space no se entrega')
+  assert.equal('editablesUrl' in publico[2], false, 'los demás archivos quedan como estaban')
+})
+
 test('página del video: solo se entrega si es del Space de la DIEPO (o su CDN) por https', async () => {
   const { soloPagina } = await import('../src/videos/rutas.js')
   assert.equal(soloPagina('https://diepo.sfo3.digitaloceanspaces.com/a/b.html'), 'https://diepo.sfo3.digitaloceanspaces.com/a/b.html')
@@ -206,10 +227,12 @@ test('página de videos: carpeta del curso, voces, historial; sin guiones suelto
   // Un video del curso con opciones propias
   await recurso(yo, 'r-op', 'U1-T1-R3', 'Video académico', 'Videos', 1)
   const antes = pedidos.length
-  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], formato_video: 'ambos', voz: 'v1', revision: false })).status, 202)
+  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], formato_video: 'ambos', voz: 'v1', revision: false, editables: true })).status, 202)
   for (let i = 0; i < 60 && !pedidos.slice(antes).some((p) => p.ruta === 'POST /lotes/archivos'); i++) await esperar(50)
   const pedido = pedidos.slice(antes).find((p) => p.ruta === 'POST /lotes/archivos')
   assert.equal(pedido.campos.formato_video, 'ambos'); assert.equal(pedido.campos.voz, 'v1'); assert.equal(pedido.campos.revision, 'false')
+  assert.equal(pedido.campos.editables, 'true', 'el interruptor «Incluir editables» llega al servicio')
+  assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-op'], editables: 'si' })).status, 400, 'editables es verdadero o falso')
 
   // Aprobar desde Praxia: solo si el video espera aprobación; el token del servicio no sale al navegador
   const fila = (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token)

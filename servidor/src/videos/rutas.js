@@ -63,7 +63,9 @@ async function refrescar(propietario, proyecto, ultimos) {
 // La página del video (HTML) se muestra incrustada: solo se entrega si está en el Space de la DIEPO (o su CDN), por https; http solo hacia la propia máquina (demo).
 const HOSTS_PAGINA = new Set(['diepo.sfo3.digitaloceanspaces.com', 'diepo.sfo3.cdn.digitaloceanspaces.com'])
 export const soloPagina = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' && HOSTS_PAGINA.has(x.hostname)) || (x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname)) ? x.href : '' } catch { return '' } }
-const archivosPublicos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object').map((a) => ({ ...a, paginaUrl: soloPagina(a.paginaUrl || a.pagina_url) }))
+// El paquete de edición (tipo «editables», editablesUrl) también solo se entrega si está en el Space de la DIEPO.
+export const archivosPublicos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object')
+  .map((a) => ({ ...a, paginaUrl: soloPagina(a.paginaUrl || a.pagina_url), ...(a.editablesUrl !== undefined ? { editablesUrl: soloPagina(a.editablesUrl) } : {}) }))
 
 const publico = (t) => (t ? {
   id: t.id, estado: t.estado, progreso: t.progreso, paso: t.paso, mensaje: t.mensaje, error: t.error, pedidoEn: t.pedidoEn, actualizadoEn: t.actualizadoEn,
@@ -205,7 +207,7 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
 }
 
 rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
-  validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO), formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional() }), 'body'), async (req, res, next) => {
+  validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO), formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional(), editables: z.boolean().optional() }), 'body'), async (req, res, next) => {
     try {
       if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
       if (!configurado()) return res.status(503).json({ error: 'La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).' })
