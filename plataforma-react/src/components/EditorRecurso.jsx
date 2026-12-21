@@ -1051,7 +1051,6 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     finally { setOcupado('') }
   }
   // Imágenes vacías (elementos nuevos): se piden por ruta; el servidor arma lo vigente desde lo guardado, así que primero se guardan los cambios.
-  const rutasVacias = estado === 'listo' ? [...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta) : []
   const generarImagenesFaltan = async () => {
     if (!(await confirmar({ titulo: 'Generar imágenes que faltan (' + rutasVacias.length + ')?', texto: 'Se generarán solo las imágenes vacías' + (sucio ? ' (antes se guardan los cambios)' : '') + '; las demás no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
     if (sucio && !(await guardar())) return
@@ -1113,6 +1112,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // Imagen del recurso: se cambia con un clic sobre ella en la vista previa (enlace https; cadena vacía = quitarla).
   const [imgGuardada, setImgGuardada] = useState({}) // id → URL guardada en esta sesión (hasta que la lista del curso se refresque)
   const imgActual = actual.id in imgGuardada ? imgGuardada[actual.id] : actual.imagenUrl || ''
+  // La imagen principal también cuenta como faltante si la plantilla la usa (declara IMAGEN_EJEMPLO) y el recurso no tiene una válida: la vista muestra la de ejemplo.
+  const faltaPrincipal = estado === 'listo' && !!ref.current.partes.recurso && RE_IMAGEN_EJEMPLO.test(ref.current.partes.recurso.esqueleto || '') && !esUrlImagen(imgActual)
+  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal ? ['IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta)] : []
   const imgDlgValida = dlgImg !== null && (dlgImg.trim() === '' || esUrlImagen(dlgImg.trim()))
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
   // Encuadre: se arrastra la imagen dentro de un marco con la forma del cuadro real (object-fit: cover + object-position).

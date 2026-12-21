@@ -384,6 +384,13 @@ test('editar el contenido de un recurso: solo textos, solo el propio curso; y el
   assert.equal(buena.status, 200); const nueva = await buena.json(); assert.ok(nueva.editadoEn); assert.equal(nueva.actualizadoEn, j.actualizadoEn)
   assert.equal((await put(ana, { contenido: { titulo: 'Reutiliza la vieja', bloques: [] }, editadoEn: j.editadoEn })).status, 409) // ya no es la vigente
   assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [] }, editadoEn: nueva.editadoEn })).status, 200)
+  // «imagen» (texto, primer nivel) = descripción de la imagen principal: se puede AGREGAR si no existía; otro campo nuevo o «imagen» como objeto no
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], imagen: { descripcion: 'x' } } })).status, 400)
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], imagen: 'Dos policías en una oficina', otro: 'x' } })).status, 400)
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], imagen: 'Dos policías en una oficina' } })).status, 200)
+  assert.equal((await (await fetch(base + url, { headers: ana })).json()).contenido.imagen, 'Dos policías en una oficina')
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], imagen: 'Otra descripción' } })).status, 200) // ya existe: cambiar el texto es una edición normal
+  await pool.query("UPDATE pipeline_recursos SET contenido = contenido - 'imagen' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana]) // lo que sigue usa la estructura sin «imagen»
   // en proceso: no se guarda
   await pool.query("UPDATE pipeline_recursos SET estado = 'EN_PROCESO' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])
   const enProceso = await put(ana, { contenido: { titulo: 'Durante', bloques: [] } })

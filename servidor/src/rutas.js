@@ -212,6 +212,9 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       const actual = parte === 'recurso' ? f?.contenido : f?.[parte]?.contenido
       if (!f || !actual) return res.status(404).json({ error: parte === 'recurso' ? 'Este recurso no tiene contenido guardado para editar.' : 'Este recurso no tiene esa parte guardada para editar.' })
       const cmp = compararEsquemas(esquemaDe(actual), esquemaDe(nuevo))
+      // Única excepción: «imagen» (texto) de primer nivel es la descripción de la imagen principal (el servicio la lee para generarla). Hay plantillas
+      // cuyo contenido no la trae; el editor la agrega al pedir «Generar imagen nueva». Se acepta solo si no existía.
+      if (actual.imagen == null || actual.imagen === '') { cmp.sobran = cmp.sobran.filter((x) => x !== 'imagen:texto'); cmp.coincide = !cmp.faltan.length && !cmp.sobran.length }
       if (!cmp.coincide) return res.status(400).json({ error: 'Solo se pueden editar textos: el contenido cambió de estructura (' + [...cmp.faltan.map((x) => 'falta ' + x.split(':')[0]), ...cmp.sobran.map((x) => 'sobra ' + x.split(':')[0])].slice(0, 5).join(', ') + ').' })
       // Se está regenerando (EN_PROCESO) o espera en la cola de regenerar: guardar ahora se perdería o pisaría el resultado nuevo.
       let enCola = false
