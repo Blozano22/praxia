@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '046_imagen_editada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '046_imagen_editada.sql', '054_actividad_cambiada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -1083,4 +1083,28 @@ test('imagen elegida a mano: un aviso de n8n solo la reemplaza si regenera las i
   // generación completa (por revisar con contenido, sin partes) sí repone la imagen
   assert.equal(await ev('im1', 'POR_REVISAR', { contenido: { titulo: 'y', bloques: [] }, imagen_url: A }), 200)
   f = await leer('im1'); assert.equal(f.imagen_url, A); assert.equal(f.imagen_editada_en, null)
+})
+
+test('entregable «Por revisar» si su actividad cambió después de publicarlo (migración 054); el mismo contenido no cuenta', async () => {
+  const entrar = async (correo) => { const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo, clave: CLAVE }) }); return { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1' } }
+  const ana = await entrar('ana@u.co')
+  const fila = async () => (await (await fetch(base + '/api/proyectos/curso-a/pipeline', { headers: ana })).json()).recursos.find((x) => x.id === 'act1')
+  const h = (seg, extra) => aviso('h5p_recurso', 'h5p', { ejecucion_id: 'ac1', unidad: 1, id: 'act1', codigo: 'U1-T1-R40', ...extra }, seg)
+  const ACT = { plantilla: 'act-g-02-tec-p-v1', contenido: { pregunta: 'A' } }
+  assert.equal((await enviar(h(1200, { estado: 'POR_REVISAR', plantilla: 'g-11-doc-v01', contenido: { v: 1 }, actividad: ACT }))).estado, 200)
+  assert.equal((await enviar(h(1201, { estado: 'GENERADO', parte: 'entregable', enlace_recurso: 'https://drive.google.com/file/d/entact1/view' }))).estado, 200)
+  let f = await fila()
+  assert.equal(f.entregableEstado, 'GENERADO'); assert.equal(f.actividadSinPublicar, false)
+  // se regenera solo la actividad: el entregable publicado queda desactualizado
+  assert.equal((await enviar(h(1202, { estado: 'POR_REVISAR', actividad: { plantilla: 'act-g-02-tec-p-v1', contenido: { pregunta: 'B' } } }))).estado, 200)
+  f = await fila()
+  assert.equal(f.entregableEstado, 'GENERADO'); assert.equal(f.actividadSinPublicar, true)
+  // se vuelve a publicar: deja de estar por revisar; un aviso con la MISMA actividad no lo vuelve a marcar
+  assert.equal((await enviar(h(1203, { estado: 'GENERADO', parte: 'entregable', enlace_recurso: 'https://drive.google.com/file/d/entact1/view' }))).estado, 200)
+  assert.equal((await fila()).actividadSinPublicar, false)
+  assert.equal((await enviar(h(1204, { estado: 'POR_REVISAR', actividad: { plantilla: 'act-g-02-tec-p-v1', contenido: { pregunta: 'B' } } }))).estado, 200)
+  assert.equal((await fila()).actividadSinPublicar, false)
+  // editar la actividad a mano también cuenta
+  await pool.query("UPDATE pipeline_recursos SET actividad = jsonb_set(actividad, '{contenido,pregunta}', '\"C\"') WHERE propietario_id = $1 AND id = 'act1'", [ids.ana])
+  assert.equal((await fila()).actividadSinPublicar, true)
 })
