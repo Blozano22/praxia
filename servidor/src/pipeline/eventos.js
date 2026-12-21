@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { conTransaccion, sinUsuario } from '../db.js'
 import { Q, QConservar } from '../consultas.js'
-import { urlsImagenesRecurso, imagenesSobrantes, borrarImagenes } from './imagenes-publicadas.js'
+import { urlsImagenesRecurso, imagenesSobrantes, borrarImagenes, leerImagenesFila, imagenesParaBorrar } from './imagenes-publicadas.js'
 
 const VENTANA_S = 300 // un aviso con más de 5 minutos de diferencia respecto a la hora del servidor se rechaza (evita repeticiones)
 const MAX_AVISOS = 50
@@ -270,6 +270,16 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
       // ¿El aviso REGENERA la imagen? (por revisar con la parte «imagenes», o generación completa: sin partes y con contenido). Solo entonces pisa una imagen elegida a mano.
       const partesR = Array.isArray(ev.partes_regeneradas) ? ev.partes_regeneradas : []
       const regeneraImagen = ev.estado === 'POR_REVISAR' && (partesR.includes('imagenes') || (!partesR.length && Boolean(ev.contenido)))
+      // Si el aviso puede cambiar imágenes, se lee lo que la fila usaba antes para borrar del bucket lo que reemplaza (después del commit). Sin la columna (041) se ignora.
+      const cambiaImagenes = Boolean(ev.contenido || ev.actividad || ev.bibliografia || ev.imagen_url)
+      let imagenesAntes = null
+      if (cambiaImagenes) {
+        await c.query('SAVEPOINT imagenes_antes')
+        try { imagenesAntes = await leerImagenesFila((q, v) => c.query(q, v), P, Y, claveR); await c.query('RELEASE SAVEPOINT imagenes_antes') } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT imagenes_antes')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
       const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
         (ev.partes_regeneradas && ev.partes_regeneradas.length ? ((ev.observaciones ? ev.observaciones + ' ' : '') + 'Regenerado: ' + ev.partes_regeneradas.map((x) => ETIQUETA_PARTE[x]).join(', ') + '.').slice(0, 2000) : ev.observaciones || null), null, ev.enlace_recurso || null, null, fecha, sec, ev.plantilla || null, ev.contenido ? JSON.stringify(ev.contenido) : null, ev.revision_pendiente ?? null, ev.imagen_url || null, ev.consumo ? JSON.stringify(ev.consumo) : null,
         ev.tipo_actividad || null, ev.actividad_guion ? JSON.stringify(ev.actividad_guion) : null, ev.actividad ? JSON.stringify(ev.actividad) : null, ev.bibliografia ? JSON.stringify(ev.bibliografia) : null, ev.alerta_actividad ?? null, regeneraImagen])
@@ -286,6 +296,18 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
         await c.query('SAVEPOINT formato_archivo')
         try { await c.query(Q.pipeFormatoArchivoGuardar, [P, Y, claveR, ev.formato]); await c.query('RELEASE SAVEPOINT formato_archivo') } catch (e) {
           await c.query('ROLLBACK TO SAVEPOINT formato_archivo')
+          if (!e || e.code !== '42703') throw e
+        }
+      }
+      // Imágenes que esta regeneración reemplazó: se borran del bucket si la fila ya no las usa, no están en el archivo publicado y ninguna otra fila las usa.
+      if (r.rowCount && imagenesAntes) {
+        await c.query('SAVEPOINT imagenes_descartadas')
+        try {
+          const lista = await imagenesParaBorrar((q, v) => c.query(q, v), P, Y, claveR, imagenesAntes, await leerImagenesFila((q, v) => c.query(q, v), P, Y, claveR))
+          if (lista.length) salida.borrar = (salida.borrar || []).concat(lista)
+          await c.query('RELEASE SAVEPOINT imagenes_descartadas')
+        } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT imagenes_descartadas')
           if (!e || e.code !== '42703') throw e
         }
       }

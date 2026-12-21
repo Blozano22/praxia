@@ -1064,6 +1064,43 @@ test('limpieza del bucket: el banco y las imágenes que otro recurso (de otro cu
   assert.equal(llamadasBorrar.length, 1); assert.deepEqual([...llamadasBorrar[0].urls].sort(), [G(1), G(4)].sort())
 })
 
+test('imágenes reemplazadas entre publicaciones: se borran del bucket solo si la fila ya no las usa, no están publicadas y nadie más las usa', async () => {
+  const { imagenesDescartadas } = await import('../src/pipeline/imagenes-publicadas.js')
+  const D = 'https://diepo.sfo3.digitaloceanspaces.com/'
+  const BANCO = D + 'Banco%20Imagenes%20DIEPO/IMG-0009.jpg'
+  const G = (n) => D + 'Curso/Audiovisuales/Unidad%201/Tema%201%20-%20X/Imagenes/U1-T1-x-dq' + n + '.jpg'
+  const esperar = () => new Promise((r) => setTimeout(r, 150))
+  let sec = 20000
+  const ev = async (id, codigo, estado, extra) => { sec++; return (await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'dq-' + id, unidad: 1, id, codigo, estado, plantilla: 'g-11-doc-v01', fecha_evento: new Date().toISOString(), secuencia: sec, ...extra }))).estado }
+  const cont = (...urls) => ({ titulo: 'D', bloques: urls.map((u) => ({ imagen_url: u })) })
+  // función pura
+  assert.deepEqual(imagenesDescartadas([G(1), G(2), BANCO], [G(2)], null), [G(1)])
+  assert.deepEqual(imagenesDescartadas([G(1), G(2)], [], [G(1) + '#enfoque=1,2']), [G(2)])
+  llamadasBorrar.length = 0; borrarFalla = false
+  // otro recurso (de otra persona) usa G(5)
+  await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, codigo, estado, actualizado_en, secuencia, contenido) VALUES ($1, 'curso-a', 'dq-otro', 1, 'U1-T1-R31', 'GENERADO', now(), 1, $2::jsonb)", [ids.beto, JSON.stringify(cont(G(5)))])
+  // regeneración: primera vez no hay nada anterior; G(3) está en la lista publicada y G(7) solo cambia de encuadre
+  assert.equal(await ev('dq1', 'U1-T1-R30', 'POR_REVISAR', { contenido: cont(G(1), G(3), G(4), G(5), BANCO, G(7)), imagen_url: G(2) }), 200); await esperar()
+  assert.deepEqual(llamadasBorrar, [])
+  await pool.query("UPDATE pipeline_recursos SET imagenes_publicadas = $3::jsonb WHERE propietario_id = $1 AND id = $2", [ids.ana, 'dq1', JSON.stringify([G(3)])])
+  assert.equal(await ev('dq1', 'U1-T1-R30', 'POR_REVISAR', { contenido: cont(G(8), G(7) + '#enfoque=10,20'), imagen_url: G(9) }), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1)
+  assert.deepEqual([...llamadasBorrar[0].urls].sort(), [G(1), G(2), G(4)].sort()) // no G3 (publicada), G5 (otra fila), banco ni G7 (mismo archivo)
+  // cambio manual desde el editor: imagen principal y texto del contenido
+  llamadasBorrar.length = 0
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })
+  const cab = { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1', 'content-type': 'application/json' }
+  const poner = (imagenUrl) => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/imagen', { method: 'PUT', headers: cab, body: JSON.stringify({ recursoId: 'dq1', imagenUrl }) }).then((x) => x.status)
+  assert.equal(await poner(G(20)), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [G(9)])
+  llamadasBorrar.length = 0
+  assert.equal(await poner(G(20) + '#enfoque=5,5'), 200); await esperar() // mismo archivo, otro encuadre
+  assert.deepEqual(llamadasBorrar, [])
+  const guardar = (c) => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/dq1/contenido', { method: 'PUT', headers: cab, body: JSON.stringify({ contenido: c, parte: 'recurso' }) }).then((x) => x.status)
+  assert.equal(await guardar(cont(G(21), G(7))), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [G(8)])
+})
+
 test('imagen elegida a mano: un aviso de n8n solo la reemplaza si regenera las imágenes (migración 046)', async () => {
   const D = 'https://drive.google.com/thumbnail?id='
   const [A, B, C, E] = ['a', 'b', 'c', 'e'].map((x) => D + x + '&sz=w800')

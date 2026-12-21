@@ -14,6 +14,7 @@ import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
 import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
+import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
 import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, actividadSeparada, categoriaActividad, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
@@ -174,10 +175,13 @@ rutas.put('/proyectos/:id/pipeline/recursos/imagen', exigirSesion, pipelineCurso
       const actividad = parte === 'actividad'
       const valores = [req.pipe.propietarioId, req.paramsOk.id, recursoId, imagenUrl || null]
       let r
-      try { r = await sinUsuario(actividad ? Q.pipeActividadImagen : Q.pipeRecursoImagen, valores) } catch (e) {
-        if (actividad || !e || e.code !== '42703') throw e
-        r = await sinUsuario(Q.pipeRecursoImagenSinMarca, valores) // migración 046 pendiente: sin marca de imagen elegida a mano
-      }
+      // La imagen anterior se borra del bucket si nadie más la usa (ver conLimpiezaDeImagenes).
+      r = await conLimpiezaDeImagenes(sinUsuario, req.pipe.propietarioId, req.paramsOk.id, recursoId, async () => {
+        try { return await sinUsuario(actividad ? Q.pipeActividadImagen : Q.pipeRecursoImagen, valores) } catch (e) {
+          if (actividad || !e || e.code !== '42703') throw e
+          return await sinUsuario(Q.pipeRecursoImagenSinMarca, valores) // migración 046 pendiente: sin marca de imagen elegida a mano
+        }
+      })
       if (!r.rows.length) return res.status(404).json({ error: actividad ? 'Ese recurso no tiene actividad en el curso.' : 'No se encontró ese recurso en el curso.' })
       res.json(r.rows[0])
     } catch (err) { next(err) }
@@ -226,9 +230,10 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       const editadoActual = parte === 'recurso' ? f.editadoEn : f[parte + 'EditadoEn']
       if (req.bodyOk.editadoEn !== undefined && ms(req.bodyOk.editadoEn) !== ms(editadoActual)) return res.status(409).json({ error: MSG_VERSION, version: true })
       const esperada = req.bodyOk.editadoEn === undefined ? null : (req.bodyOk.editadoEn || '')
-      const r = parte === 'recurso'
-        ? await sinUsuario(Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo), esperada])
-        : await sinUsuario(parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])
+      // Las imágenes que el cambio deja de usar se borran del bucket si nadie más las usa (ver conLimpiezaDeImagenes).
+      const r = await conLimpiezaDeImagenes(sinUsuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, () => (parte === 'recurso'
+        ? sinUsuario(Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo), esperada])
+        : sinUsuario(parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])))
       if (!r.rowCount) return res.status(409).json({ error: MSG_VERSION, version: true }) // cambió entre la lectura y el guardado
       auditar(req.usuario.id, 'recurso.contenido_editar', 'proyecto', req.paramsOk.id, req)
       res.json({ ok: true, actualizadoEn: f.actualizadoEn, editadoEn: r.rows[0].editadoEn })

@@ -3,6 +3,7 @@
 // (b) su ruta tiene la carpeta «/Imagenes/» (las que el servicio sube por recurso) y (c) ninguna OTRA fila de pipeline_recursos la usa (consulta pipeImagenesEnUso, en eventos.js).
 // Todo es «mejor esfuerzo»: un error del servicio nunca afecta al aviso de n8n.
 import { config } from '../config.js'
+import { Q } from '../consultas.js'
 
 const RE_BUCKET = /^https:\/\/[^/]+\.digitaloceanspaces\.com\/.+\.(jpe?g|png|webp)(\?|$)/i
 const RE_CLAVE_IMAGEN = /(url|src|imagen|image)$/i
@@ -57,6 +58,45 @@ export function imagenesSobrantes(anteriores, nuevas) {
   if (!Array.isArray(anteriores)) return []
   const siguen = new Set((nuevas || []).map(sinFragmento))
   return [...new Set(anteriores.map(sinFragmento))].filter((u) => esImagenBorrable(u) && !siguen.has(u))
+}
+
+// Imágenes que una fila dejó de usar al cambiar (regeneración o edición): estaban ANTES, ya no están DESPUÉS, no siguen en el archivo publicado (imagenes_publicadas;
+// ese se limpia al republicar) y son borrables (bucket, carpeta «/Imagenes/», nunca el banco). Todo se compara sin el #fragmento del encuadre.
+// «antes» y «despues» son listas de URLs (urlsImagenesRecurso); «publicadas» es la lista guardada de la última publicación (o null).
+export function imagenesDescartadas(antes, despues, publicadas) {
+  const siguen = new Set([...(despues || []), ...(Array.isArray(publicadas) ? publicadas : [])].map(sinFragmento))
+  return [...new Set((antes || []).map(sinFragmento))].filter((u) => esImagenBorrable(u) && !siguen.has(u))
+}
+
+// Lee las imágenes de la fila (con su lista publicada). «consulta» = (sql, valores) => Promise<{rows}>. Sin la columna imagenes_publicadas (migración 041) lanza el error 42703.
+export async function leerImagenesFila(consulta, P, Y, id) {
+  const f = (await consulta(Q.pipeImagenesLeer, [P, Y, id])).rows[0]
+  return f ? { urls: urlsImagenesRecurso(f), publicadas: Array.isArray(f.imagenes_publicadas) ? f.imagenes_publicadas : null } : null
+}
+
+// De lo que la fila usaba antes (lectura de leerImagenesFila) y usa ahora, devuelve lo que se puede borrar del bucket: lo descartado y que ninguna OTRA fila usa.
+export async function imagenesParaBorrar(consulta, P, Y, id, antes, despues) {
+  if (!antes || !despues) return []
+  let lista = imagenesDescartadas(antes.urls, despues.urls, [...(antes.publicadas || []), ...(despues.publicadas || [])])
+  if (!lista.length) return []
+  const enUso = new Set((await consulta(Q.pipeImagenesEnUso, [lista, P, Y, id])).rows.map((x) => x.url))
+  lista = lista.filter((u) => !enUso.has(u))
+  return lista
+}
+
+// Para las rutas del editor (sin transacción abierta): ejecuta el cambio entre la lectura de antes y la de después y pide borrar lo descartado, sin esperar y sin que
+// un fallo (incluida la columna aún no migrada) afecte la respuesta.
+export async function conLimpiezaDeImagenes(consulta, P, Y, id, cambio) {
+  let antes = null
+  try { antes = await leerImagenesFila(consulta, P, Y, id) } catch { /* sin la columna o sin lectura: no se limpia */ }
+  const r = await cambio()
+  if (antes && r && r.rowCount) {
+    try {
+      const lista = await imagenesParaBorrar(consulta, P, Y, id, antes, await leerImagenesFila(consulta, P, Y, id))
+      if (lista.length) setImmediate(() => borrarImagenes(lista).catch((e) => console.error('[imagenes] ' + ((e && e.message) || e))))
+    } catch (e) { console.error('[imagenes] no se pudo revisar qué imágenes sobran: ' + ((e && e.message) || e)) }
+  }
+  return r
 }
 
 // Llama al servicio en lotes de 100; devuelve cuántas se mandaron. Nunca lanza.
