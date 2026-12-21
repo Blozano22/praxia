@@ -1284,8 +1284,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 })() : []),
                 { k: 'h5p', texto: ocupado === 'h5p' ? (esPres ? 'Armando el HTML…' : 'Armando el H5P…') : esPres ? 'Descargar .html' : 'Descargar .h5p', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar(), deshab: !!ocupado },
                 esPres && { k: 'moodle', texto: 'Descargar para Moodle (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('', true), deshab: !!ocupado, titulo: 'La presentación como fragmento HTML para pegar en el editor de Moodle (vista de código)' },
-                actual.entregable && { k: 'ent', texto: 'Descargar entregable (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable'), deshab: !!ocupado, titulo: 'Descarga solo la actividad como un .html aparte' },
-                actual.entregable && { k: 'entm', texto: 'Descargar entregable para Moodle (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable', true), deshab: !!ocupado, titulo: 'La actividad como fragmento HTML para pegar en el editor de Moodle (vista de código)' }
+                actual.entregable && { k: 'ent', texto: 'Descargar entregable (.html)', icono: 'M12 4v11M7 11l5 5 5-5M4 20h16', onClick: () => descargar('entregable'), deshab: !!ocupado, titulo: 'Descarga solo la actividad como un .html aparte' }
               ].filter(Boolean)} />
             </div>
           )}
