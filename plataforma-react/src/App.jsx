@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Dashboard from './components/Dashboard.jsx'
+import Dashboard, { DashboardEsqueleto } from './components/Dashboard.jsx'
 import PortalSyllabus from './components/PortalSyllabus.jsx'
 import Workspace from './components/Workspace.jsx'
 import Editor from './components/Editor.jsx'
@@ -36,7 +36,6 @@ import { api } from './lib/api.js'
 import { NOMBRE_ROL, resumenRoles } from './lib/roles.js'
 import { borrar, borrarLocal, guardar, locales, normalizar, todos } from './lib/store.js'
 import { uid } from './lib/util.js'
-import CargaRecurso from './components/CargaRecurso.jsx'
 
 // Opción del menú lateral: icono + texto; con el menú contraído solo se ve el icono y el texto queda como etiqueta.
 function ItemMenu({ on, icono, texto, onClick }) {
@@ -420,12 +419,7 @@ export default function App() {
       )}
 
       {/* mientras llega la lista de cursos (GET /proyectos) la pantalla no queda en blanco */}
-      {vista === 'dashboard' && !cargado && (
-        <div className="wrapx" role="status" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '80px 0' }}>
-          <CargaRecurso tam="medio" etiqueta="Cargando sus cursos" />
-          <p className="help" style={{ margin: 0 }}>Cargando sus cursos…</p>
-        </div>
-      )}
+      {vista === 'dashboard' && !cargado && <DashboardEsqueleto />}
       {(vista === 'dashboard' || vista === 'nuevo') && cargado && <div className="wrapx"><UnidadesEnCurso /></div>}
       {vista === 'dashboard' && cargado && (
         <Dashboard lista={lista} onNuevo={() => { setEntrada('syllabus'); ir('nuevo') }}

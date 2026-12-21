@@ -403,6 +403,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .db2-acc .btn{min-height:40px}
 .btn.danger.sure{background:#a63a32;color:#fff;border-color:#a63a32}
 .db2-vacio{padding:36px;text-align:center;color:var(--muted)}
+/* Esqueleto del Dashboard (usa .pl-sk para el brillo; aquí solo las medidas) */
+.db2-sk-h1{height:30px;width:min(100%,260px);margin-bottom:8px}
+.db2-sk-lead{height:16px;width:min(100%,420px)}
+.db2-sk-busca{flex:0 1 300px;min-height:46px;border-radius:10px}
+.db2-sk-nuevo{width:150px;min-height:46px;border-radius:10px}
+.db2-sk-nom{height:18px;margin-bottom:8px}
+.db2-sk-sub{height:12px;width:45%}
+.db2-sk-estado{width:130px;height:28px}
+.db2-sk-acc{width:76px;height:40px}
+.db2-seg i.pl-sk{height:6px;border-radius:99px}
+@media (max-width:760px){.db2-sk-busca{flex:1 1 100%}.db2-sk-nuevo{width:100%}}
 
 /* Barra superior fija: el menú lateral queda pegado justo debajo, sin hueco al desplazarse */
 .top{position:sticky;top:0;z-index:60;min-height:58px;box-sizing:border-box}

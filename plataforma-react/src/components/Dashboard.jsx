@@ -17,6 +17,48 @@ const avance = (s) => {
   return n
 }
 
+// Esqueleto con la misma forma que el Dashboard mientras llega la lista de cursos.
+const ANCHOS_SK = ['62%', '48%', '70%', '55%', '66%']
+export function DashboardEsqueleto({ filas = 5 }) {
+  return (
+    <div className="wrapx fade" aria-busy="true" aria-label="Cargando sus cursos" role="status">
+      <div className="db2-cab">
+        <Titulo icono="inicio">
+          <div className="pl-sk pl-sk-txt db2-sk-h1" />
+          <div className="pl-sk pl-sk-txt db2-sk-lead" />
+        </Titulo>
+        <div className="pl-sk db2-sk-busca" />
+        <div className="pl-sk db2-sk-nuevo" />
+      </div>
+      <div className="db2-progs" aria-hidden="true">
+        {[84, 110, 96].map((w, i) => <span key={i} className="pl-sk pl-sk-pill" style={{ width: w, height: 42 }} />)}
+      </div>
+      <div className="db2-tabla" aria-hidden="true">
+        <div className="db2-scroll"><div className="db2-min">
+          <div className="db2-fila db2-cabt"><span>Syllabus</span><span>Avance</span><span>Estado</span><span>Acciones</span></div>
+          {Array.from({ length: filas }, (_, i) => (
+            <div className="db2-fila" key={i}>
+              <div className="db2-nom">
+                <div className="pl-sk pl-sk-txt db2-sk-nom" style={{ width: ANCHOS_SK[i % ANCHOS_SK.length] }} />
+                <div className="pl-sk pl-sk-txt db2-sk-sub" />
+              </div>
+              <div className="db2-av">
+                <div className="db2-seg">{[0, 1, 2].map((k) => <i key={k} className="pl-sk" />)}</div>
+                <div className="pl-sk pl-sk-txt db2-sk-sub" style={{ width: '80%' }} />
+              </div>
+              <span><span className="pl-sk pl-sk-pill db2-sk-estado" /></span>
+              <div className="db2-acc">
+                <span className="pl-sk pl-sk-btn db2-sk-acc" />
+                <span className="pl-sk pl-sk-btn db2-sk-acc" />
+              </div>
+            </div>
+          ))}
+        </div></div>
+      </div>
+    </div>
+  )
+}
+
 export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
   const [prog, setProg] = useState('todos')
   const [q, setQ] = useState('')
