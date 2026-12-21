@@ -472,7 +472,7 @@ export const Q = Object.freeze({
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", to_jsonb(r) ->> 'formato_archivo' AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
-           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_formato_archivo' AS "entregableFormatoArchivo",to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
+           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", (to_jsonb(r) ->> 'actividad_separada')::boolean AS "separadaManual", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_formato_archivo' AS "entregableFormatoArchivo",to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
            to_jsonb(r) -> 'regenerando_partes' AS "regenerandoPartes", to_jsonb(r) ->> 'estado_previo' AS "estadoPrevio",
            COALESCE(to_jsonb(r) ->> 'entregable_estado' = 'EN_PROCESO' AND (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz < now() - interval '15 minutes', false) AS "entregableSinRespuesta",
            -- la actividad cambió (regenerada o editada) después de la última publicación del entregable (migración 054): el entregable se ve «Por revisar»
@@ -524,6 +524,7 @@ export const Q = Object.freeze({
            to_jsonb(r) ->> 'contenido_editado_en' AS "editadoEn",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad, bibliografia,
            to_jsonb(r) -> 'voz' AS voz, -- sql/052; sin la columna queda NULL
+           (to_jsonb(r) ->> 'actividad_separada')::boolean AS "separadaManual", -- sql/055: NULL = sigue la matriz; true = dividida; false = unida
            alerta_actividad AS "alertaActividad", actividad_editado_en AS "actividadEditadoEn", bibliografia_editado_en AS "bibliografiaEditadoEn", (SELECT s.formacion FROM plantilla_subidas s WHERE s.nombre = r.plantilla) AS formacion
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Guarda el contenido editado a mano (solo si el recurso ya tenía contenido y no está en proceso). $5 = versión esperada (editado_en como texto; '' = nunca editado; NULL = sin control): si no coincide no actualiza. No toca actualizado_en/secuencia: eso es del orden de los avisos de n8n.
@@ -557,13 +558,16 @@ export const Q = Object.freeze({
   // Formato del archivo del entregable ('h5p'|'html'), solo cuando el aviso lo trae junto con un enlace (sql/042).
   pipeEntregableFormatoGuardar: `UPDATE pipeline_recursos SET entregable_formato_archivo = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeEntregableEnlace: `SELECT to_jsonb(r) ->> 'enlace_entregable' AS enlace, to_jsonb(r) ->> 'entregable_formato_archivo' AS formato FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  // «Dividir / Unir actividad» (sql/055): true = separada a mano; false = unida a mano. Solo si el recurso tiene actividad.
+  pipeActividadSeparar: `UPDATE pipeline_recursos SET actividad_separada = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND actividad IS NOT NULL RETURNING id`,
   pipeEntregableEnCurso: `UPDATE pipeline_recursos SET entregable_estado = 'EN_PROCESO', entregable_actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeAprobar: `
     UPDATE pipeline_recursos SET aprobado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
     RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
-              to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo", to_jsonb(pipeline_recursos) -> 'voz' AS voz`, // sin la columna (migración 040 o 052 pendiente) queda NULL
+              to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo", to_jsonb(pipeline_recursos) -> 'voz' AS voz,
+              (to_jsonb(pipeline_recursos) ->> 'actividad_separada')::boolean AS "separadaManual"`, // sin la columna (migración 040, 052 o 055 pendiente) queda NULL
   // ---- voz de la indicación (sql/052)
   // Para la lista del curso: solo las filas que traen indicación; el texto sirve para saber si la voz está desactualizada.
   pipeVozResumen: `

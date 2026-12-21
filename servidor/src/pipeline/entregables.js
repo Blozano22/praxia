@@ -110,6 +110,13 @@ export function esEntregable(plantillaActividad, conjunto = vivo.conjunto || CAT
   return !!c && conjunto.has(c)
 }
 
+// ¿La actividad sale separada (HTML/H5P aparte)? Lo marcado a mano manda (true = dividida, false = unida); sin marca (null) sigue la matriz.
+export function actividadSeparada(separadaManual, plantillaActividad, conjunto) {
+  if (separadaManual === true) return true
+  if (separadaManual === false) return false
+  return conjunto ? esEntregable(plantillaActividad, conjunto) : esEntregable(plantillaActividad)
+}
+
 // Nombre de archivo ordenable (igual que en Drive): U1-T1-R1-Titulo_del_recurso y su entregable U1-T1-R1.1-ENTREGABLE (queda debajo al ordenar).
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
 export function nombreArchivo({ codigo, id, titulo }, entregable = false) {

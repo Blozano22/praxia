@@ -36,7 +36,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '046_imagen_editada.sql', '054_actividad_cambiada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '037_entregable.sql', '038_reparar_plantilla_entregable.sql', '039_regenerando_partes.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '046_imagen_editada.sql', '054_actividad_cambiada.sql', '055_actividad_separada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -497,7 +497,7 @@ test('etapa 2: un recurso «por revisar» se aprueba y n8n recibe la orden de pu
   f = await lista(); assert.equal(f.estado, 'POR_REVISAR'); assert.equal(f.publicando, false)
 })
 
-test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es entregable la separa sin publicar nada; si no, solo avisa', async () => {
+test('«Dividir / Unir actividad»: se marcan a mano sin depender de la matriz (que solo es el valor por defecto) y nunca publican', async () => {
   const { reiniciarEntregables } = await import('../src/pipeline/entregables.js')
   // Hoja simulada con la forma de ACTIVIDADES_AUTOAPRENDIZAJE (título arriba, encabezados en la segunda fila). ACT-G-05 no está en la lista de respaldo.
   let csv = '"CATÁLOGO DE ACTIVIDADES",,,,\nID de la actividad,Ámbito,Nivel,Nombre de la actividad,Actividad / Entregable\n' +
@@ -520,21 +520,34 @@ test('«Dividir actividad»: lee la matriz en ese momento; si la actividad es en
     assert.equal(r.status, 200); assert.equal(d.dividido, true); assert.equal(d.publicado, false); assert.equal(d.categoria, 'ACT-G-05')
     assert.equal(ordenesPublicar.length, 0)
     assert.equal((await lista()).entregable, true)
-    // la hoja cambia: ya no es entregable → solo avisa y no cambia nada
+    assert.equal((await lista()).separadaManual, true)
+    // unir: vuelve a juntarla aunque la hoja la marque entregable
+    const unir = () => fetch(base + '/api/proyectos/curso-a/pipeline/recursos/div1/unir', { method: 'POST', headers: ana })
+    r = await unir(); d = await r.json()
+    assert.equal(r.status, 200); assert.equal(d.unido, true); assert.equal(d.publicado, false); assert.match(d.mensaje, /unida al recurso/)
+    let fu = await lista(); assert.equal(fu.entregable, false); assert.equal(fu.separadaManual, false)
+    // la hoja cambia a «Actividad»: dividir ya no depende de la matriz, se divide igual
     csv = csv.replace('Mapa,Entregable', 'Mapa,Actividad')
     r = await dividir(); d = await r.json()
-    assert.equal(r.status, 200); assert.equal(d.dividido, false); assert.match(d.mensaje, /ACT-G-05 no está marcada como entregable/)
-    assert.equal((await lista()).entregable, false); assert.equal(ordenesPublicar.length, 0)
+    assert.equal(r.status, 200); assert.equal(d.dividido, true); assert.doesNotMatch(d.mensaje, /matriz/)
+    assert.equal((await lista()).entregable, true); assert.equal(ordenesPublicar.length, 0)
+    // sin actividad no se puede unir (409) ni sobre un recurso inexistente (404)
+    assert.equal((await fetch(base + '/api/proyectos/curso-a/pipeline/recursos/no-existe/unir', { method: 'POST', headers: ana })).status, 404)
+    // sin marca manual (NULL) vuelve a seguir la matriz (se descarta la copia de 5 min para que relea la hoja)
+    reiniciarEntregables()
+    await pool.query("UPDATE pipeline_recursos SET actividad_separada = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
+    fu = await lista(); assert.equal(fu.entregable, false); assert.equal(fu.separadaManual, null)
+    csv = csv.replace('Mapa,Actividad', 'Mapa,Entregable'); reiniciarEntregables()
+    await pool.query("UPDATE pipeline_recursos SET actividad_separada = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
     // entregable otra vez y el recurso ya publicado: solo lo separa, NUNCA publica (eso es «Aprobar y volver a publicar»)
-    csv = csv.replace('Mapa,Actividad', 'Mapa,Entregable')
     await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', enlace_recurso = 'https://drive.google.com/file/d/div1/view', aprobado_en = NULL WHERE propietario_id = $1 AND id = 'div1'", [ids.ana])
     r = await dividir(); d = await r.json()
     assert.equal(r.status, 200); assert.equal(d.dividido, true); assert.equal(d.publicado, true); assert.match(d.mensaje, /Aprobar y volver a publicar/)
     assert.equal(ordenesPublicar.length, 0); const fp = await lista(); assert.equal(fp.entregable, true); assert.equal(fp.publicando, false)
-    // la hoja no responde: se usa la última lista leída y se avisa
-    process.env.MATRIZ_ENTREGABLES_URL = 'http://127.0.0.1:1/no-responde.csv'
-    d = await (await dividir()).json()
-    assert.equal(d.dividido, true); assert.match(d.mensaje, /No se pudo leer la matriz/)
+    // unir con el recurso ya publicado: avisa que el archivo no cambia hasta volver a publicar
+    d = await (await unir()).json()
+    assert.equal(d.unido, true); assert.equal(d.publicado, true); assert.match(d.mensaje, /Aprobar y volver a publicar/)
+    assert.equal(ordenesPublicar.length, 0)
   } finally {
     hoja.close(); delete process.env.MATRIZ_ENTREGABLES_URL; reiniciarEntregables()
   }

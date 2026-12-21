@@ -10,7 +10,7 @@ import { conTransaccion, conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
-import { cargarEntregables, esEntregable } from './entregables.js'
+import { cargarEntregables, actividadSeparada } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
 import { conVozUrl, prepararVoces, vozDe } from './voz.js'
 
@@ -398,7 +398,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
   const act = marcado.actividad
   if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
-  const entregable = !!(act && act.contenido && esEntregable(act.plantilla))
+  const entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
   // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
   try { await prepararVoces({ fila: marcado, curso: programaCurso(curso.datos), usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
   const cuerpoRecurso = cuerpoServicioH5p(marcado)

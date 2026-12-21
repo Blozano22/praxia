@@ -1033,17 +1033,20 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     if (!dec) return false
     return dec === 'otro' ? true : guardar()
   }
-  // «Dividir actividad»: el servidor revisa en la matriz si la actividad es entregable; si lo es, la separa en un HTML aparte sin publicar nada. Si no lo es, solo avisa.
-  const dividirActividad = async () => {
-    if (!(await antesDeLanzar('dividir la actividad'))) return
-    setOcupado('dividir'); setMsg(null)
+  // «Dividir actividad» / «Unir actividad»: se marca a mano si la actividad sale en un HTML aparte (la matriz solo es el valor por defecto). No publica nada.
+  const cambiarSeparacion = async (accion) => {
+    const dividir = accion === 'dividir'
+    if (!(await antesDeLanzar(dividir ? 'dividir la actividad' : 'unir la actividad'))) return
+    setOcupado(accion); setMsg(null)
     try {
-      const r = await api('POST', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/dividir')
-      setMsg({ tipo: r && r.dividido ? 'ok' : 'warn', texto: (r && r.mensaje) || 'Listo.' })
-      if (r && r.dividido && onActualizar) onActualizar()
-    } catch (e) { setMsg({ tipo: 'bad', texto: e.message || 'No se pudo dividir la actividad.' }) }
+      const r = await api('POST', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/' + accion)
+      setMsg({ tipo: 'ok', texto: (r && r.mensaje) || 'Listo.' })
+      if (onActualizar) onActualizar()
+    } catch (e) { setMsg({ tipo: 'bad', texto: e.message || (dividir ? 'No se pudo dividir la actividad.' : 'No se pudo unir la actividad.') }) }
     finally { setOcupado('') }
   }
+  const dividirActividad = () => cambiarSeparacion('dividir')
+  const unirActividad = () => cambiarSeparacion('unir')
   const generarFalta = async () => {
     if (!(await confirmar({ titulo: textoFalta + '?', texto: 'Se generará solo lo que falta; el texto y las imágenes no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
     if (!(await antesDeLanzar('generar lo que falta'))) return
@@ -1273,7 +1276,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   const v = String(plantillaVista).toLowerCase(); const m = parte === 'recurso' ? v.match(/^([a-z]-\d+)/i) : v.match(/^(.+?)-v\d+$/i)
                   window.open(veGestion ? location.origin + location.pathname + location.search + '#/plantillas?' + (m ? 'categoria=' + encodeURIComponent(m[1].toUpperCase()) + '&' : '') + 'variante=' + encodeURIComponent(v) : RUTA_API.replace(/[/]api$/, '') + '/plantillas-html/ver/' + encodeURIComponent(plantillaVista), '_blank', 'noopener')
                 }, titulo: 'Abre en otra pestaña la variante con la que se generó ' + (parte === 'actividad' ? 'esta actividad' : parte === 'bibliografia' ? 'esta bibliografía' : 'este recurso') },
-                puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && { k: 'div', texto: ocupado === 'dividir' ? 'Revisando la matriz…' : 'Dividir actividad', icono: 'M4 6h16M4 12h7M13 12h7M4 18h16', onClick: dividirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Revisa en la matriz si la actividad es entregable; si lo es, la separa en un HTML aparte (no publica nada). Si no lo es, solo avisa.' },
+                puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && !actual.entregable && { k: 'div', texto: ocupado === 'dividir' ? 'Dividiendo…' : 'Dividir actividad', icono: 'M4 6h16M4 12h7M13 12h7M4 18h16', onClick: dividirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Separa la actividad del recurso en un HTML aparte (no publica nada hasta que apruebes y publiques).' },
+                puedePublicar && onAprobar && !soloLectura && actual.tieneActividad && actual.entregable && { k: 'uni', texto: ocupado === 'unir' ? 'Uniendo…' : 'Unir actividad', icono: 'M4 6h16M4 12h16M4 18h16', onClick: unirActividad, deshab: !!ocupado || publicandoAhora, titulo: 'Vuelve a juntar la actividad con el recurso (no publica nada hasta que apruebes y publiques).' },
                 ...(puedeGenerar && !soloLectura && vozEstado && vozEstado.partes ? (() => {
                   const conIndic = ['actividad', 'recurso'].filter((pt) => vozEstado.partes[pt] && vozEstado.partes[pt].indicacion)
                   return conIndic.map((pt) => ({ k: 'vozrev-' + pt, texto: ocupado === 'voz' ? 'Revisando la plantilla… (puede tardar hasta un minuto)' : 'Revisar si tiene voz' + (conIndic.length > 1 ? (pt === 'recurso' ? ' (recurso)' : ' (actividad)') : ''), icono: 'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7', onClick: () => revisarVoz(pt), deshab: !!ocupado || publicandoAhora, titulo: 'El servicio abre la plantilla (' + vozEstado.partes[pt].plantilla + ') en Chrome y comprueba si tiene un botón que lea la indicación. No gasta créditos de ElevenLabs.' }))
