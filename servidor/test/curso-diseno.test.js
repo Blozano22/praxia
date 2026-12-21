@@ -122,12 +122,15 @@ test('en_diseno y asignado: el docente no guarda ni usa guiones ni pipeline; lee
   }
 })
 
-test('en_revision_docente: guarda el curso y lanza guiones, pero no matrices ni H5P', async () => {
+test('en_revision_docente: guarda el curso, lanza guiones y genera matrices, pero no H5P', async () => {
   const ana = await entrar('ana@u.co')
   await pool.query("UPDATE curso_diseno SET estado = 'en_revision_docente' WHERE proyecto_id = 'curso-1'")
   const v = (await (await ana('GET', '/proyectos')).json())[0]._v
   assert.equal((await ana('PUT', '/proyectos/curso-1', proyecto({ _v: v, curso: 'Corregido' }))).status, 200)
-  for (const ruta of ['/proyectos/curso-1/pipeline/matrices', '/proyectos/curso-1/pipeline/h5p']) assert.equal((await ana('POST', ruta, {})).status, ruta.endsWith('/h5p') ? 403 : 409, ruta)
+  assert.equal((await ana('POST', '/proyectos/curso-1/pipeline/h5p', {})).status, 403)
+  // las matrices sí: pasa el bloqueo de diseño (después puede fallar por otra causa del entorno de prueba)
+  for (const [ruta, cuerpo] of [['/proyectos/curso-1/pipeline/matrices', { unidades: [1] }], ['/proyectos/curso-1/pipeline/actualizar-actividades', { unidad: 1 }]]) assert.ok(!(await (await ana('POST', ruta, cuerpo)).json()).bloqueado, ruta)
+  assert.equal((await ana('POST', '/proyectos/curso-1/pipeline/recursos/x/aprobar', {})).status, 409) // el resto del pipeline sigue siendo del diseñador
   const g = await ana('POST', GUIONES, pedidoGuion)
   assert.ok(!(await g.json()).bloqueado) // pasa el bloqueo (después falla por otra causa: no hay bibliografía)
 })
@@ -152,4 +155,14 @@ test('asignado con una corrección abierta: el docente guarda el curso y lanza g
   assert.ok(!(await (await ana('POST', GUIONES, pedidoGuion)).json()).bloqueado)
   await pool.query("UPDATE correcciones SET estado = 'corregida' WHERE id = $1", [cid])
   assert.equal((await ana('PUT', '/proyectos/curso-1', proyecto({ curso: 'Otra vez' }))).status, 409)
+})
+
+test('sin enviar a diseño: el docente genera sus matrices, pero no H5P ni el resto del pipeline', async () => {
+  const ana = await entrar('ana@u.co')
+  assert.equal((await ana('PUT', '/proyectos/curso-nuevo', { ...proyecto(), id: 'curso-nuevo' })).status, 200)
+  const m = await ana('POST', '/proyectos/curso-nuevo/pipeline/matrices', { unidades: [1] })
+  assert.ok(!(await m.json()).bloqueado, 'matrices: ' + m.status)
+  assert.equal((await ana('POST', '/proyectos/curso-nuevo/pipeline/h5p', {})).status, 403)
+  const a = await ana('POST', '/proyectos/curso-nuevo/pipeline/recursos/x/aprobar', {})
+  assert.equal(a.status, 409); assert.match((await a.json()).error, /diseñador/)
 })

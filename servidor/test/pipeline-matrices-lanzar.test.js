@@ -180,7 +180,7 @@ test('si n8n no acepta la orden (409, error o caído) se avisa con claridad y no
 test('nadie lanza sobre un curso ajeno y dos clics a la vez lanzan una sola vez', async () => {
   const ana = await entrar('ana@u.co')
   const beto = await entrar('beto@u.co')
-  assert.equal((await beto('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1] })).status, 409) // el docente ajeno (y no admin) no genera matrices: 409 antes de mirar el curso
+  assert.equal((await beto('POST', '/proyectos/curso-m/pipeline/matrices', { unidades: [1] })).status, 404) // el curso de otro docente no existe para él
   assert.equal((await ana('PUT', '/proyectos/curso-p', curso('curso-p'))).status, 200)
   const antes = recibidas.length
   const rs = await Promise.all([1, 2, 3, 4].map(() => ana('POST', '/proyectos/curso-p/pipeline/matrices', { unidades: [1] })))

@@ -859,7 +859,7 @@ test('matrices_fin «actualizada»: se acepta, cuenta como matriz lista y no deg
   assert.equal((await una('ana', 'pipeline_recursos', "id = 'x11'"))[0].estado, 'PENDIENTE')
 })
 
-test('las acciones de escritura del pipeline son del diseñador: el dueño docente (no admin) recibe 409 sin enviar a diseño y puede leer; el admin dueño puede', async () => {
+test('las acciones de escritura del pipeline (salvo las matrices) son del diseñador: el dueño docente (no admin) recibe 409 sin enviar a diseño y puede leer; el admin dueño puede', async () => {
   const entrar = async (correo) => { const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo, clave: CLAVE }) }); return { cookie: (r.headers.get('set-cookie') || '').split(';')[0], 'x-ova': '1', 'content-type': 'application/json' } }
   const ana = await entrar('ana@u.co'), beto = await entrar('beto@u.co')
   const MSG = 'Las matrices y los H5P los genera el diseñador asignado: envíe el curso a diseño.'
@@ -867,6 +867,7 @@ test('las acciones de escritura del pipeline son del diseñador: el dueño docen
   for (const [m, ruta, cuerpo] of [['POST', '/matrices', { unidades: [1] }], ['POST', '/h5p', { maximo: 3 }], ['POST', '/matrices', { regenerar: ['x'] }], ['POST', '/recursos/f1/aprobar'], ['POST', '/recursos/f1/h5p'], ['PUT', '/recursos/f1/contenido', { contenido: { titulo: 't', bloques: [] } }], ['PUT', '/recursos/imagen', { recursoId: 'f1', imagenUrl: 'https://x.test/a.png' }]]) {
     const r = await pedir(beto, m, ruta, cuerpo)
     if (ruta === '/h5p') { assert.equal(r.status, 403, m + ' ' + ruta); continue } // H5P: el docente no tiene el permiso
+    if (ruta === '/matrices') { assert.notEqual(r.json.bloqueado, true, m + ' ' + ruta + ' ' + JSON.stringify(cuerpo)); continue } // las matrices también las genera el docente dueño mientras tenga el curso
     assert.equal(r.status, 409, m + ' ' + ruta); assert.equal(r.json.error, MSG)
   }
   assert.equal((await pedir(beto, 'GET', '')).status, 200)

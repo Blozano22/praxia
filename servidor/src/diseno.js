@@ -63,17 +63,25 @@ export async function cursoPipeline(req, proyectoId, escritura) {
   return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f.estado }
 }
 
+// ¿Puede el docente dueño generar matrices? Solo mientras el curso está con él: sin enviar a diseño o devuelto para su revisión.
+// Con el curso en manos del diseñador (en_diseno / asignado) no: sus H5P dependen de esas matrices.
+export const MENSAJE_MATRICES_DISENO = 'El curso está con el diseñador: las matrices las genera él mientras lo tenga asignado.'
+export const docentePuedeMatrices = (fila) => !fila || fila.estado === 'en_revision_docente'
+
 // Middleware: deja en req.pipe el curso efectivo. Sin `propietario`: permiso normal del docente + bloqueo de la fase 1 (en escritura).
 // Con `propietario`: la autorización es la asignación (o ser admin); no se exigen permisos proyectos.*.
-export const pipelineCurso = (permiso, escritura = true) => async (req, res, next) => {
+// opciones.matrices: ruta de matrices, que el docente dueño también puede usar (ver docentePuedeMatrices).
+export const pipelineCurso = (permiso, escritura = true, opciones = {}) => async (req, res, next) => {
   try {
     const id = req.params.id
     const r = await cursoPipeline(req, id, escritura)
     if (r.error) return res.status(r.error.codigo).json(r.error.cuerpo)
     if (!r.delegado) {
       if (!req.usuario.permisos.has(permiso)) return res.status(403).json({ error: 'No tienes permiso para esto' })
-      // Las matrices y los H5P los genera el diseñador: el dueño no-admin no escribe en el pipeline en ningún estado.
-      if (escritura && !esAdmin(req.usuario)) return res.status(409).json({ error: MENSAJE_PIPELINE, bloqueado: true })
+      if (escritura && !esAdmin(req.usuario)) {
+        if (!opciones.matrices) return res.status(409).json({ error: MENSAJE_PIPELINE, bloqueado: true })   // los H5P los genera el diseñador
+        if (!docentePuedeMatrices(await estadoDiseno(req.usuario.id, id))) return res.status(409).json({ error: MENSAJE_MATRICES_DISENO, bloqueado: true })
+      }
     }
     req.pipe = r
     next()

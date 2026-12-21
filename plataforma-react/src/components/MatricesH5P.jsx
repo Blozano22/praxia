@@ -416,7 +416,8 @@ function marcarEnCola(data) {
   return { ...data, recursos: data.recursos.map((r) => (r.estado !== 'EN_PROCESO' && !yaHecho(r) && (codigos.has(r.codigo) || (!r.codigo && ids.has(r.id))) ? { ...r, enCola: true, regenera: r.estado !== 'PENDIENTE' } : r)) }
 }
 
-export default function MatricesH5P({ s, propietario, soloLectura = false }) {
+// matricesDocente: el docente dueño (en solo lectura para los H5P) sí puede generar y rehacer las matrices de su curso.
+export default function MatricesH5P({ s, propietario, soloLectura = false, matricesDocente = false }) {
   const [confirmar, dialogo] = useConfirmar()
   const [pedirRegenerar, dialogoRegenerar] = usePedirRegenerar()
   descargaEntregable = async (r) => {
@@ -682,7 +683,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
   }, [d, unidades.length])
   const ultimaH5P = d && d.ejecuciones.find((e) => e.etapa === 'h5p')
   const corridaNueva = !!ultimaH5P && ultimaH5P.estado !== 'en_curso' && lanzadoEn > 0 && enviadas.length === 0 && new Date(ultimaH5P.ultimoEventoEn).getTime() >= lanzadoEn - 15000 // la corrida pedida ya terminó
-  const puede = !soloLectura && !!(d && d.puedeGenerarMatrices) // el docente solo lee: las matrices y los H5P los genera el diseñador
+  const puede = (!soloLectura || matricesDocente) && !!(d && d.puedeGenerarMatrices) // los H5P los genera el diseñador; las matrices también el docente mientras tenga el curso
   // Una unidad está ocupada si su pedido va en camino, si su matriz se está generando o si se pidió hace menos de 2 minutos y n8n aún no da el resultado.
   const ocupadaU = (n) => {
     if (lanzandoU.includes(n)) return true
@@ -780,7 +781,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false }) {
           </div>
         </section>
       )}
-      {d && !puede && <p className="help" style={{ marginTop: 10 }}>La generación de matrices desde Praxia todavía no está activada en este servidor.</p>}
+      {d && !d.puedeGenerarMatrices && <p className="help" style={{ marginTop: 10 }}>La generación de matrices desde Praxia todavía no está activada en este servidor.</p>}
       {d && fase === 1 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && faltan.length === 0 && listas > 0 && (
         <section className="mx3-ahora listo" aria-label="Matrices listas">
           <div className="mx3-ahora-fila">

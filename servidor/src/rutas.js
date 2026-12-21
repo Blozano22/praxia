@@ -405,8 +405,8 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
     } catch (err) { next(err) }
   })
 
-// Asigna las actividades nuevas o corregidas de la estructura de una unidad y las escribe en la matriz (conservar) sin reiniciarla. Solo diseñador asignado o admin.
-rutas.post('/proyectos/:id/pipeline/actualizar-actividades', exigirSesion, pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaActualizarActividades, 'body'), async (req, res, next) => {
+// Asigna las actividades nuevas o corregidas de la estructura de una unidad y las escribe en la matriz (conservar) sin reiniciarla. Diseñador asignado, admin o el docente dueño mientras tenga el curso.
+rutas.post('/proyectos/:id/pipeline/actualizar-actividades', exigirSesion, pipelineCurso('proyectos.crear', true, { matrices: true }), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaActualizarActividades, 'body'), async (req, res, next) => {
   try {
     const r = await actualizarActividades({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, unidad: req.bodyOk.unidad })
     if (r.codigo === 202) auditar(req.usuario.id, 'matrices.actualizar_actividades', 'proyecto', req.paramsOk.id, req)
@@ -415,7 +415,7 @@ rutas.post('/proyectos/:id/pipeline/actualizar-actividades', exigirSesion, pipel
 })
 
 // Lanza la generación de matrices (las que faltan, o volver a generar con forzar). Responde 202 en cuanto n8n confirma la orden.
-rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaLanzarMatrices, 'body'), async (req, res, next) => {
+rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proyectos.crear', true, { matrices: true }), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaLanzarMatrices, 'body'), async (req, res, next) => {
   try {
     const { unidades, forzar, conservar } = req.bodyOk
     const r = await lanzarMatrices({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, unidades, forzar, conservar })

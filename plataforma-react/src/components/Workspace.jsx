@@ -55,6 +55,8 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   useEffect(() => { if (sup) return; api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(s.id)).then((r) => setConAbierta(((r && r.correcciones) || []).some((c) => c.estado === 'abierta'))).catch(() => {}) }, [s.id, estadoDis]) // eslint-disable-line react-hooks/exhaustive-deps
   const lectura = sup ? true : (estadoDis === 'en_diseno' || estadoDis === 'asignado') && !conAbierta
   const revision = sup ? false : estadoDis === 'en_revision_docente'
+  // El docente dueño genera sus matrices mientras tiene el curso (sin enviar o devuelto para revisión); igual que el servidor (docentePuedeMatrices).
+  const matricesDocente = !sup && !esAdmin && (!estadoDis || estadoDis === 'en_revision_docente')
   const ETIQUETA_DIS = { en_diseno: 'En diseño (sin asignar)', asignado: 'Asignado', en_revision_docente: 'Revisión solicitada' }
   const enviarADiseno = async () => {
     const ok = await confirmar({
@@ -278,10 +280,10 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
         <>
           {sup ? null : esAdmin
             ? <p className="help" style={{ margin: '0 0 8px' }}>Como administrador puede generar aquí (normalmente lo hace el diseñador).</p>
-            : <div className="msg info" style={{ marginBottom: 10 }}>{estadoDis
-              ? <><b>Las matrices y los recursos H5P los genera el diseñador asignado.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : estadoDis === 'en_diseno' ? 'en diseño, pendiente de asignar' : 'revisión solicitada'}.</>
-              : <><b>Las matrices y los recursos H5P los genera el diseñador asignado.</b> Envíe el curso a diseño cuando sus guiones estén aprobados.</>}</div>}
-          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin} propietario={sup ? sup.propietario : undefined} />
+            : <div className="msg info" style={{ marginBottom: 10 }}>{matricesDocente
+              ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados'}.</>
+              : <><b>Mientras el curso está con el diseñador, él genera las matrices y los recursos H5P.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : 'en diseño, pendiente de asignar'}.</>}</div>}
+          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : undefined} />
         </>
       )}
 
