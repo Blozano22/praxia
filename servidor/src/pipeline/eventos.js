@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { conTransaccion, sinUsuario } from '../db.js'
 import { Q, QConservar } from '../consultas.js'
-import { urlsImagenesRecurso, imagenesSobrantes, borrarImagenes, leerImagenesFila, imagenesParaBorrar } from './imagenes-publicadas.js'
+import { urlsImagenesRecurso, sinFragmento, borrarImagenes, leerImagenesFila, imagenesParaBorrar } from './imagenes-publicadas.js'
 
 const VENTANA_S = 300 // un aviso con más de 5 minutos de diferencia respecto a la hora del servidor se rechaza (evita repeticiones)
 const MAX_AVISOS = 50
@@ -311,22 +311,16 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           if (!e || e.code !== '42703') throw e
         }
       }
-      // Publicación terminada (GENERADO con enlace): las imágenes del bucket de la versión publicada anterior que la nueva ya no usa se borran después (fuera de la transacción).
-      // La primera publicación (sin lista guardada) solo guarda. Sin la columna (migración 041 pendiente) se ignora.
+      // Publicación terminada (GENERADO con enlace): se SUMAN las imágenes de esta versión a las ya publicadas. Una imagen que estuvo en algo publicado
+      // NUNCA se borra del bucket: el .h5p o el HTML solo apuntan a ella y una copia vieja puede seguir montada en Moodle (decisión DIEPO, 21-12-2026).
+      // Lo que se reemplaza y nunca se publicó sí se borra (bloque «imagenes_descartadas», arriba). Sin la columna (migración 041 pendiente) se ignora.
       if (r.rowCount && ev.estado === 'GENERADO' && ev.enlace_recurso) {
         await c.query('SAVEPOINT imagenes_publicadas')
         try {
           const fr = (await c.query(Q.pipeImagenesLeer, [P, Y, claveR])).rows[0]
           if (fr) {
-            const nuevas = urlsImagenesRecurso(fr)
-            let sobran = imagenesSobrantes(fr.imagenes_publicadas, nuevas)
-            // Solo se borra lo que ninguna otra fila (otro recurso o curso) sigue usando.
-            if (sobran.length) {
-              const enUso = new Set((await c.query(Q.pipeImagenesEnUso, [sobran, P, Y, claveR])).rows.map((x) => x.url))
-              sobran = sobran.filter((u) => !enUso.has(u))
-            }
-            await c.query(Q.pipeImagenesGuardar, [P, Y, claveR, JSON.stringify(nuevas)])
-            if (sobran.length) salida.borrar = (salida.borrar || []).concat(sobran)
+            const todas = [...new Set([...(Array.isArray(fr.imagenes_publicadas) ? fr.imagenes_publicadas : []), ...urlsImagenesRecurso(fr)].map(sinFragmento))]
+            await c.query(Q.pipeImagenesGuardar, [P, Y, claveR, JSON.stringify(todas)])
           }
           await c.query('RELEASE SAVEPOINT imagenes_publicadas')
         } catch (e) {

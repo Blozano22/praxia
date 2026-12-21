@@ -971,7 +971,7 @@ test('entregable en HTML (migración 042): el aviso con formato html lo guarda e
   assert.equal('enlace_es_html' in ordenesPublicar.find((o) => o.parte !== 'entregable'), false)
 })
 
-test('imágenes al republicar (migración 041): la primera publicación solo guarda; al republicar se borran del bucket solo las que ya no se usan; fuera del bucket o aún en uso nunca; si el servicio falla el aviso se aplica', async () => {
+test('imágenes al republicar (migración 041): cada publicación SUMA sus imágenes a la lista y nada publicado se borra del bucket (una copia vieja puede seguir en Moodle)', async () => {
   const B = (n, ext = 'jpg') => `https://diepo.sfo3.digitaloceanspaces.com/Curso/Imagenes/img${n}.${ext}`
   const FUERA = 'https://otro.example.com/fuera.jpg'
   const ENL = 'https://drive.google.com/file/d/ib1/view'
@@ -989,22 +989,23 @@ test('imágenes al republicar (migración 041): la primera publicación solo gua
   assert.equal(await publicado(), 200); await esperar()
   assert.deepEqual(llamadasBorrar, [])
   assert.deepEqual([...(await guardadas())].sort(), [B(1), B(2, 'png'), B(3), FUERA].sort())
-  // republicar con B3 → B4 y la de fuera → otra de fuera: solo B3 se manda a borrar (B1 y B2 siguen en uso; ninguna de fuera del bucket)
+  // republicar con B3 → B4: B3 estuvo publicada, así que NO se borra; la lista suma B4
   assert.equal(await revisar(cont(B(1), 'https://otro.example.com/otra.jpg', B(4))), 200)
   assert.equal(await publicado(), 200); await esperar()
-  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [B(3)])
-  assert.deepEqual([...(await guardadas())].sort(), [B(1), B(2, 'png'), B(4), 'https://otro.example.com/otra.jpg'].sort())
+  assert.deepEqual(llamadasBorrar, [])
+  assert.deepEqual([...(await guardadas())].sort(), [B(1), B(2, 'png'), B(3), B(4), FUERA, 'https://otro.example.com/otra.jpg'].sort())
   // republicar sin cambios de imágenes: no hay llamada
   llamadasBorrar.length = 0
   assert.equal(await publicado(), 200); await esperar()
   assert.deepEqual(llamadasBorrar, [])
-  // el servicio responde 500: el aviso igual se aplica y la lista nueva se guarda
+  // B6 se genera y se reemplaza por B5 antes de publicar (nunca publicada): esa sí se borra; si el servicio responde 500 el aviso igual se aplica
   borrarFalla = true
-  assert.equal(await revisar(cont(B(1), FUERA, B(5))), 200)
+  assert.equal(await revisar(cont(B(1), FUERA, B(6))), 200)
+  assert.equal(await revisar(cont(B(1), FUERA, B(5))), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [B(6)])
   assert.equal(await publicado(), 200); await esperar()
-  assert.equal(llamadasBorrar.length, 1); assert.deepEqual(llamadasBorrar[0].urls, [B(4)])
   assert.equal((await una('ana', 'pipeline_recursos', "id = 'ib1'"))[0].estado, 'GENERADO')
-  assert.ok((await guardadas()).includes(B(5)))
+  assert.ok((await guardadas()).includes(B(5))); assert.ok((await guardadas()).includes(B(4)))
   borrarFalla = false
 })
 
@@ -1043,7 +1044,7 @@ test('imagenesSobrantes: nunca el banco compartido ni rutas sin carpeta «/Image
   assert.equal(esImagenBorrable(BANCO), false); assert.equal(esImagenBorrable(GEN), true)
 })
 
-test('limpieza del bucket: el banco y las imágenes que otro recurso (de otro curso) sigue usando no se borran; las que nadie usa sí', async () => {
+test('limpieza del bucket: lo publicado no se borra al republicar; lo nunca publicado y sin uso sí, salvo el banco y lo que otro recurso (de otro curso) usa', async () => {
   const D = 'https://diepo.sfo3.digitaloceanspaces.com/'
   const BANCO = D + 'Banco%20Imagenes%20DIEPO/IMG-0003.jpg'
   const G = (n) => D + 'Curso/Audiovisuales/Unidad%201/Tema%201%20-%20X/Imagenes/U1-T1-x-img' + n + '-h' + n + '.jpg'
@@ -1058,10 +1059,14 @@ test('limpieza del bucket: el banco y las imágenes que otro recurso (de otro cu
   assert.equal(await ev('POR_REVISAR', { contenido: cont(BANCO, G(1), G(2), G(3), G(4)) }), 200)
   assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
   assert.deepEqual(llamadasBorrar, [])
-  // republica sin ninguna: el banco, G(2) y G(3) (en uso por otro) se quedan; G(1) y G(4) se borran
+  // republica sin ninguna: todas estuvieron publicadas, ninguna se borra
   assert.equal(await ev('POR_REVISAR', { contenido: cont() }), 200)
   assert.equal(await ev('GENERADO', { enlace_recurso: ENL }), 200); await esperar()
-  assert.equal(llamadasBorrar.length, 1); assert.deepEqual([...llamadasBorrar[0].urls].sort(), [G(1), G(4)].sort())
+  assert.deepEqual(llamadasBorrar, [])
+  // G(5), G(6), G(2) y el banco llegan en una revisión y se reemplazan antes de publicar: se borran G(5) y G(6); G(2) (otro recurso la usa) y el banco no
+  assert.equal(await ev('POR_REVISAR', { contenido: cont(BANCO, G(2), G(5), G(6)) }), 200)
+  assert.equal(await ev('POR_REVISAR', { contenido: cont() }), 200); await esperar()
+  assert.equal(llamadasBorrar.length, 1); assert.deepEqual([...llamadasBorrar[0].urls].sort(), [G(5), G(6)].sort())
 })
 
 test('imágenes reemplazadas entre publicaciones: se borran del bucket solo si la fila ya no las usa, no están publicadas y nadie más las usa', async () => {
