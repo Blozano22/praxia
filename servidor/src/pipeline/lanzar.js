@@ -302,6 +302,24 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
   return { codigo: 202, cuerpo: { trabajo_id: trabajoId, ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(codigosReg ? { regenerar: codigosReg } : {}), reintentarErrores, ...(ejecucion ? { ejecucion_id: ejecucion } : {}) } }
 }
 
+// Revisión periódica (index.js, cada 5 minutos): la cola de un curso solo se lanzaba con el aviso h5p_fin; si la corrida se cortó (n8n se cayó
+// a mitad de corrida, 21-12-2026) ese aviso nunca llega y la cola quedaba esperando para siempre. Aquí, cada curso con algo en cola y SIN corrida
+// activa en Praxia (mismo criterio que al pedir: un evento en los últimos 15 min o una orden de los últimos 3 min) se drena como si hubiera llegado
+// el aviso. Si n8n sigue ocupado (su propio bloqueo por carpeta) responde 409 y los códigos vuelven a la cola para la próxima revisión.
+export async function revisarColasRegenerar({ publicarFn = publicar } = {}) {
+  let cursos = []
+  try { cursos = (await sinUsuario(Q.colaCursos)).rows } catch (e) { console.error('[cola-regenerar] no se pudo revisar la cola: ' + ((e && e.message) || e)); return 0 }
+  let lanzados = 0
+  for (const { propietarioId, proyectoId } of cursos) {
+    try {
+      if ((await sinUsuario(Q.pipeEnCurso, [propietarioId, proyectoId, 'h5p'])).rows.length) continue
+      await drenarColaRegenerar({ propietarioId, proyectoId, publicarFn })
+      lanzados++
+    } catch (e) { console.error('[cola-regenerar] ' + proyectoId + ': ' + ((e && e.message) || e)) }
+  }
+  return lanzados
+}
+
 // Al terminar una corrida H5P (aviso h5p_fin): lanza una corrida nueva de «regenerar» con lo que esperaba en la cola (todos los códigos en cola; n8n decide su máximo y lo omitido por supera_maximo vuelve a la cola).
 // Nunca lanza errores: si falla, los códigos siguen en la cola y se registra.
 export async function drenarColaRegenerar({ propietarioId, proyectoId, publicarFn = publicar }) {

@@ -32,7 +32,7 @@ before(async () => {
   const dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '035_plantilla_pendiente.sql', '045_curso_disenadores.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '035_plantilla_pendiente.sql', '045_curso_disenadores.sql', '039_regenerando_partes.sql', '046_imagen_editada.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.end()
   n8n = http.createServer((req, res) => {
     const partes = []
@@ -76,7 +76,7 @@ async function entrar(correo) {
   const h = { cookie, 'x-ova': '1', 'content-type': 'application/json' }
   return (metodo, ruta, cuerpo) => fetch(base + '/api' + ruta, { method: metodo, headers: h, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
 }
-const curso = (id, aprobadas = [1, 2]) => ({
+const curso = (id, aprobadas = [1, 2, 3]) => ({ // los guiones (y la matriz) exigen todas las unidades aprobadas
   id, programa: 'P', curso: 'Curso ' + id, creado: Date.now(), syllabusUrl: 'https://docs.google.com/document/d/syllabusX1234', carpetaUrl: CARPETA,
   syllabus: { estado: 'listo', mensaje: '', documentos: [1, 2, 3].map((u) => ({ unidad: u, nombre: 'U' + u, url: 'https://docs.google.com/document/d/g' + u + 'abcdefghij', aprobado: aprobadas.includes(u), visto: true, temas: [] })) },
   recursos: [], guiones: [], info: { nivel: 'Profesional' },
@@ -98,6 +98,8 @@ let sec = 0
 // Prepara un curso con matriz lista y N recursos GENERADOS con plantilla; devuelve el trabajo de la corrida inicial.
 async function prepararCurso(ana, id, n) {
   assert.equal((await ana('PUT', '/proyectos/' + id, curso(id))).status, 200)
+  // La matriz exige que la preparación haya asignado variantes a la unidad.
+  await pool.query("INSERT INTO asignacion_variantes (propietario_id, proyecto_id, codigo, unidad, categoria, formacion, plantilla, estado) VALUES ($1, $2, 'U1-T1-R1', 1, 'TST-01', 'profesional', 'tst-01-v01', 'asignada') ON CONFLICT DO NOTHING", [ids.ana, id])
   const tm = (await (await ana('POST', '/proyectos/' + id + '/pipeline/matrices', { unidades: [1] })).json()).trabajo_id
   assert.equal((await firmado({ evento_id: id + '-m-fin', evento: 'matrices_fin', etapa: 'matrices', proyecto_id: id, ejecucion_id: 'ej-' + id + '-m', trabajo_id: tm, origen_trabajo_id: tm, secuencia: 1, fecha_evento: f(1),
     resultados: [{ unidad: 1, formacion: 'Tecnológico', resultado: 'creada', matriz: { id: 'M' + id, url: 'https://docs.google.com/spreadsheets/d/m1abcdefgh/edit', nombre: 'M' }, filas: [] }] })).status, 200)
@@ -162,6 +164,33 @@ test('cola: si el lanzamiento falla los códigos siguen en cola; lo que ya no si
   respuestaN8n = { estado: 200, cuerpo: { ok: true } }
 })
 
+test('revisión periódica: una cola sin corrida activa (el aviso de fin nunca llegó) se lanza sola; con corrida activa o n8n ocupado no', async () => {
+  const { revisarColasRegenerar } = await import('../src/pipeline/lanzar.js')
+  const ana = await entrar('ana@u.co')
+  const t = await prepararCurso(ana, 'curso-revision', 3)
+  assert.equal((await fin('curso-revision', t, 1)).status, 200)
+  assert.equal((await ana('POST', '/proyectos/curso-revision/pipeline/h5p', { regenerar: ['U1-T1-R1'] })).status, 202) // corrida en curso
+  assert.equal((await ana('POST', '/proyectos/curso-revision/pipeline/h5p', { regenerar: ['U1-T1-R2'] })).status, 202) // queda en cola
+  const deEste = () => recibidas.filter((o) => o.proyecto_id === 'curso-revision')
+  const antes = deEste().length
+  await revisarColasRegenerar()
+  assert.equal(deEste().length, antes) // la corrida sigue activa: no se toca la cola
+  assert.deepEqual(await colaDe('curso-revision'), ['U1-T1-R2'])
+  // La corrida se cortó: sin eventos hace más de 15 minutos y sin aviso de fin.
+  await pool.query("UPDATE pipeline_ejecuciones SET ultimo_evento_en = now() - interval '20 minutes' WHERE proyecto_id = 'curso-revision'")
+  await pool.query("UPDATE pipeline_origen SET creado = now() - interval '20 minutes' WHERE proyecto_id = 'curso-revision'")
+  respuestaN8n = { estado: 409, cuerpo: { ok: false, ya: true } } // n8n todavía con su bloqueo
+  await revisarColasRegenerar()
+  assert.equal(deEste().length, antes + 1)
+  assert.deepEqual(await colaDe('curso-revision'), ['U1-T1-R2']) // vuelve a la cola
+  await pool.query("UPDATE pipeline_origen SET creado = now() - interval '20 minutes' WHERE proyecto_id = 'curso-revision'")
+  respuestaN8n = { estado: 200, cuerpo: { ok: true } }
+  await revisarColasRegenerar()
+  assert.equal(deEste().length, antes + 2)
+  assert.deepEqual(deEste().at(-1).regenerar, ['U1-T1-R2'])
+  assert.deepEqual(await colaDe('curso-revision'), [])
+})
+
 test('consumo y costo estimado: solo los ve un administrador (GET pipeline y GET contenido)', async () => {
   const ana = await entrar('ana@u.co')
   const beto = await entrar('beto@u.co')
@@ -216,7 +245,7 @@ test('regenerar por partes: la orden lleva el ítem objeto con «actual» (conte
   // el aviso con partes_regeneradas se acepta, guarda todo y deja «Regenerado: …» en observaciones
   const t2 = (await ok.json()).trabajo_id
   sec++
-  assert.equal((await firmado({ evento_id: 'cp-fin-001', evento: 'h5p_recurso', etapa: 'h5p', trabajo_id: t2, proyecto_id: 'curso-partes', ejecucion_id: 'ej-p2', secuencia: sec, fecha_evento: new Date().toISOString(), unidad: 1, id: 'r1', codigo: 'U1-T1-R1',
+  assert.equal((await firmado({ evento_id: 'cp-fin-001', evento: 'h5p_recurso', etapa: 'h5p', trabajo_id: t2, proyecto_id: 'curso-partes', ejecucion_id: 'ej-p2', secuencia: sec, fecha_evento: new Date(Date.now() + 1000).toISOString() /* después de marcarlo EN_PROCESO (mismo milisegundo = se ignoraba a veces) */, unidad: 1, id: 'r1', codigo: 'U1-T1-R1',
     estado: 'POR_REVISAR', plantilla: 'quiz', contenido: { v: 1, nuevo: true }, imagen_url: img, partes_regeneradas: ['imagenes', 'actividad', 'basura'],
     actividad: { plantilla: 'quiz', contenido: { pregunta: 'B' } }, bibliografia: { plantilla: 'biblio', contenido: { refs: ['x'] } } })).status, 200)
   const fila = (await pool.query('SELECT estado, contenido, actividad, bibliografia, observaciones FROM pipeline_recursos WHERE proyecto_id = $1 AND id = $2', ['curso-partes', 'r1'])).rows[0]

@@ -650,6 +650,8 @@ export const Q = Object.freeze({
                       WHEN EXCLUDED.imagenes IS NULL THEN regenerar_cola.imagenes
                       ELSE (SELECT jsonb_agg(DISTINCT e) FROM jsonb_array_elements(regenerar_cola.imagenes || EXCLUDED.imagenes) e) END`,
   colaListar: `SELECT codigo, partes, imagenes FROM regenerar_cola WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY pedido_en, codigo`,
+  // Cursos con algo esperando en la cola (revisión periódica: ver revisarColasRegenerar).
+  colaCursos: `SELECT DISTINCT propietario_id AS "propietarioId", proyecto_id AS "proyectoId" FROM regenerar_cola`,
   // Lo vigente de los recursos que se regeneran por partes (contenido editado incluido).
   pipeRegenerarActual: `
     SELECT codigo, contenido, actividad, bibliografia, imagen_url AS "imagenUrl"
