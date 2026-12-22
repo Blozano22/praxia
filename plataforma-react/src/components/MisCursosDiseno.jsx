@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import DisenoCurso from './DisenoCurso.jsx'
-import { Avance, colorAv, iniciales } from './AsignacionDiseno.jsx'
+import { Avance, colorAv, iniciales, pasosDe } from './AsignacionDiseno.jsx'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import './asignacion-diseno.css'
 import './mis-cursos-diseno.css'
@@ -14,7 +14,12 @@ const ICO_ESTADO = {
   asignado: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
   en_revision_docente: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
 }
-const ICO_TOTAL = <path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM5 17a3 3 0 013-3h11" />
+const ICO_MAT = <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></>
+const ICO_H5P = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></>
+const ICO_APR = <><path d="M9 11l3 3 8-8" /><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9" /></>
+const ICO_LISTO = <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>
+// Paso en que va cada curso (el mismo de la columna «Avance»): 0 Matrices, 1 H5P, 2 Aprobación, 3 terminado (todo aprobado o con el docente).
+const pasoDe = (f) => pasosDe(f).actual
 const ICO_CORR = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>
 
 // Inicio del diseñador: los cursos que la coordinación le asignó; cada uno abre su vista de diseño (matrices y H5P).
@@ -38,9 +43,10 @@ export default function MisCursosDiseno() {
       {filas && filas.length > 0 && (
         <div className="asd-resumen mcd-resumen">
           {[
-            ['total', ICO_TOTAL, filas.length, filas.length === 1 ? 'curso' : 'cursos'],
-            ['ok', ICO_ESTADO.asignado, filas.filter((f) => f.estado === 'asignado').length, 'asignados'],
-            ['info', ICO_ESTADO.en_revision_docente, filas.filter((f) => f.estado === 'en_revision_docente').length, 'en revisión'],
+            ['total', ICO_MAT, filas.filter((f) => pasoDe(f) === 0).length, 'en matrices'],
+            ['warn', ICO_H5P, filas.filter((f) => pasoDe(f) === 1).length, 'en H5P'],
+            ['info', ICO_APR, filas.filter((f) => pasoDe(f) === 2).length, 'por aprobar'],
+            ['ok', ICO_LISTO, filas.filter((f) => pasoDe(f) === 3).length, 'terminados'],
             ['corr', ICO_CORR, filas.filter((f) => f.correcciones_listas > 0).length, 'con correcciones']
           ].map(([cls, dibujo, n, texto]) => {
             const pct = Math.round((n / filas.length) * 100)

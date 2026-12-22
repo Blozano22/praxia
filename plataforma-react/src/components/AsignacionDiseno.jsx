@@ -9,7 +9,7 @@ const ESTADOS = { en_diseno: ['warn', 'Sin asignar'], asignado: ['ok', 'Asignado
 const FILTROS = [['todos', 'Todos'], ['sin', 'Sin asignar'], ['asignados', 'Asignados'], ['revision', 'En revisión']]
 // Avance del curso en 4 pasos (Matrices → H5P → Aprobación → Revisión del docente) a partir de `f.avance` (bandeja).
 // Cada paso: hecho / actual (con % y cifra) / pendiente; error en rojo. El primero sin terminar es el actual.
-function pasosDe(f) {
+export function pasosDe(f) {
   const a = f.avance || {}; const m = a.matrices || {}; const h = a.h5p || {}
   const totMat = Math.max(a.unidades || 0, m.total || 0)
   const p = [

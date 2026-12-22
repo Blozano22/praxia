@@ -1,10 +1,11 @@
 /* «Cursos asignados a mí» (diseñador). Se apoya en asignacion-diseno.css (asd-*); aquí solo lo propio.
    Las clases dobles (.asd-fila.mcd-fila) ganan a las reglas de la bandeja sin depender del orden de carga. */
 
-.asd-resumen.mcd-resumen{grid-template-columns:repeat(4,minmax(0,1fr))}
+.asd-resumen.mcd-resumen{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:24px}
 .mcd-resumen .asd-cifra.total{--c:var(--nav);--cf:var(--tint)}
 .mcd-resumen .asd-cifra.corr{--c:#8a4500;--cf:#ffe9d1}
 .mcd-resumen .asd-cifra:nth-child(4){animation-delay:.15s}
+.mcd-resumen .asd-cifra:nth-child(5){animation-delay:.2s}
 
 .asd-fila.mcd-fila{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 190px 150px 270px;padding:16px 20px}
 .asd-fila.mcd-fila.asd-cab{padding-top:10px;padding-bottom:10px}
@@ -24,11 +25,12 @@
 .mcd-vacio p{margin:0;font-size:.9rem}
 
 @media(max-width:1100px){
+  .asd-resumen.mcd-resumen{grid-template-columns:repeat(3,minmax(0,1fr))}
   .asd-fila.mcd-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 180px 140px}
   .mcd-fila .mcd-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
 }
 @media(max-width:900px){
-  .asd-resumen.mcd-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .asd-resumen.mcd-resumen{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
   .asd-fila.mcd-fila{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px 16px 16px 18px}
   .asd-fila.mcd-fila.asd-cab{display:none}
   .mcd-fila .asd-nom{grid-column:1/-1;padding-right:0}
