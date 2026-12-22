@@ -39,13 +39,21 @@ export const bloqueoDiseno = (tipo = 'curso') => async (req, res, next) => {
   try { if (await exigirEditable(req, res, req.params.id, tipo)) next() } catch (e) { next(e) }
 }
 
+// ¿La persona dueña del curso es también su diseñadora? Necesita el rol y tener el curso asignado (`fila` = estadoDiseno de su propio curso).
+export const disenaSuCurso = (u, fila) => Boolean(fila && (u.roles || []).includes('disenador') && (fila.disenador_ids || []).includes(u.id) && ['asignado', 'en_revision_docente'].includes(fila.estado))
+
 // Fase 3: el diseñador asignado actúa en nombre del dueño del curso. La petición trae `propietario` (query o cabecera x-propietario).
 // Devuelve { error: {codigo, cuerpo} } o { propietarioId, usuario (efectivo, con id del dueño), delegado, estado }.
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function cursoPipeline(req, proyectoId, escritura) {
   const pedido = String((req.query && req.query.propietario) || req.get('x-propietario') || '').trim()
   const u = req.usuario
-  if (!pedido || pedido.toLowerCase() === u.id) return { propietarioId: u.id, usuario: u, delegado: false }
+  if (!pedido || pedido.toLowerCase() === u.id) {
+    // El docente que además es el diseñador asignado de su propio curso actúa como cualquier diseñador (con o sin `propietario`).
+    const propia = (u.roles || []).includes('disenador') && !esAdmin(u) ? await estadoDiseno(u.id, proyectoId) : null
+    if (disenaSuCurso(u, propia)) return { propietarioId: u.id, usuario: { id: u.id, permisos: new Set(['proyectos.ver_propios']), roles: [] }, delegado: true, estado: propia.estado }
+    return { propietarioId: u.id, usuario: u, delegado: false }
+  }
   if (!RE_UUID.test(pedido)) return { error: { codigo: 400, cuerpo: { error: 'Propietario no válido.' } } }
   const dueno = pedido.toLowerCase()
   const efectivo = { id: dueno, permisos: new Set(['proyectos.ver_propios']), roles: [] }

@@ -180,6 +180,42 @@ test('el administrador puede operar cualquier curso con propietario', async () =
   assert.equal((await admin('GET', '/diseno/cursos/' + ids.ana + '/c1')).status, 200)
 })
 
+test('docente y diseñador a la vez: opera su propio curso solo si se lo asignaron', async () => {
+  const { Q } = await import('../src/consultas.js'); const { hashClave } = await import('../src/seguridad.js')
+  ids.dora = (await pool.query(Q.usuarioCrear, ['Dora', 'dora@u.co', await hashClave(CLAVE), ['docente', 'disenador']])).rows[0].id
+  const dora = await entrar('dora@u.co'); const suyo = '?propietario=' + ids.dora
+  assert.equal((await dora('PUT', '/proyectos/c2', { ...curso('c2'), carpetaUrl: CARPETA + 'b' })).status, 200)
+  assert.equal((await dora('POST', '/proyectos/c2/enviar-diseno', {})).status, 200)
+  const propio = async () => (await (await dora('GET', '/proyectos/c2/diseno')).json()).disenadorPropio
+  // enviado sin asignar, o asignado a otra persona: sigue bloqueada
+  for (const [st, dis] of [['en_diseno', null], ['asignado', ids.dina]]) {
+    await estado('c2', st, dis)
+    for (const x of ['', suyo]) {
+      assert.equal((await dora('POST', '/proyectos/c2/pipeline/matrices' + x, { unidades: [1] })).status, 409)
+      assert.equal((await dora('POST', '/proyectos/c2/pipeline/h5p' + x, { unidades: [1] })).status, 409)
+    }
+    assert.equal(await propio(), null)
+  }
+  // asignado a ella misma: aparece en sus cursos asignados y puede generar, con y sin `propietario`
+  await estado('c2', 'asignado', ids.dora)
+  assert.equal(await propio(), ids.dora)
+  assert.deepEqual((await (await dora('GET', '/diseno/mios')).json()).map((x) => x.proyecto_id), ['c2'])
+  assert.equal((await dora('GET', '/diseno/cursos/' + ids.dora + '/c2')).status, 200)
+  let r = await dora('POST', '/proyectos/c2/pipeline/matrices' + suyo, { unidades: [1] }); assert.equal(r.status, 202)
+  const tr = (await r.json()).trabajo_id
+  assert.equal((await firmado({ evento_id: 'd-fin-00002', evento: 'matrices_fin', etapa: 'matrices', origen_trabajo_id: tr, trabajo_id: tr, proyecto_id: 'c2', ejecucion_id: 'ej-d2', secuencia: 1, fecha_evento: new Date(Date.now() - 1000).toISOString(),
+    resultados: [{ unidad: 1, formacion: 'Profesional', resultado: 'creada', matriz: { id: 'M2', url: 'https://docs.google.com/spreadsheets/d/m2abcdefgh/edit', nombre: 'Matriz U1' }, filas: [] }] })).status, 200)
+  r = await dora('POST', '/proyectos/c2/pipeline/h5p', { unidades: [1] }); assert.equal(r.status, 202, 'h5p: ' + await r.text())
+  assert.equal((await dora('GET', '/proyectos/c2/pipeline' + suyo)).status, 200)
+  // no le abre los cursos de otros
+  assert.equal((await dora('GET', '/proyectos/c1/pipeline' + q())).status, 403)
+  // tener el curso asignado sin el rol de diseñador no basta
+  await estado('c1', 'asignado', ids.ana)
+  const ana = await entrar('ana@u.co')
+  assert.equal((await ana('POST', '/proyectos/c1/pipeline/matrices', { unidades: [1] })).status, 409)
+  await estado('c1', 'asignado', ids.dina)
+})
+
 test('H5P: el docente recibe 403 (permiso recursos.generar); diseñador y administración no', async () => {
   const ana = await entrar('ana@u.co'); const dina = await entrar('dina@u.co'); const admin = await entrar('admin@u.co')
   const n = recibidas.length

@@ -57,6 +57,8 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   const revision = sup ? false : estadoDis === 'en_revision_docente'
   // El docente dueño genera sus matrices mientras tiene el curso (sin enviar o devuelto para revisión); igual que el servidor (docentePuedeMatrices).
   const matricesDocente = !sup && !esAdmin && (!estadoDis || estadoDis === 'en_revision_docente')
+  // El docente que además es el diseñador asignado de este curso (id propio o null): trabaja matrices y H5P aquí mismo, igual que en «Cursos asignados».
+  const disenaPropio = (!sup && !esAdmin && dis && dis.disenadorPropio) || null
   const ETIQUETA_DIS = { en_diseno: 'En diseño (sin asignar)', asignado: 'Asignado', en_revision_docente: 'Revisión solicitada' }
   const enviarADiseno = async () => {
     const ok = await confirmar({
@@ -280,10 +282,12 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
         <>
           {sup ? null : esAdmin
             ? <p className="help" style={{ margin: '0 0 8px' }}>Como administrador puede generar aquí (normalmente lo hace el diseñador).</p>
-            : <div className="msg info" style={{ marginBottom: 10 }}>{matricesDocente
+            : <div className="msg info" style={{ marginBottom: 10 }}>{disenaPropio
+              ? <><b>Usted es el diseñador asignado de este curso.</b> Puede generar aquí las matrices y los recursos H5P, revisarlos y publicarlos.</>
+              : matricesDocente
               ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados'}.</>
               : <><b>Mientras el curso está con el diseñador, él genera las matrices y los recursos H5P.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : 'en diseño, pendiente de asignar'}.</>}</div>}
-          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : undefined} />
+          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : disenaPropio || undefined} />
         </>
       )}
 

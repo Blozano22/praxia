@@ -21,7 +21,7 @@ import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
-import { bloqueoDiseno, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
+import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
 import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
 
@@ -509,6 +509,7 @@ rutas.get('/proyectos/:id/diseno', exigirSesion, exigirPermiso('proyectos.ver_pr
     const f = await estadoDiseno(req.usuario.id, req.paramsOk.id)
     const datos = f ? null : ((await conUsuario(req.usuario, (c) => c.query(Q.pipeProyectoDatos, [req.usuario.id, req.paramsOk.id]))).rows[0] || {}).datos
     res.json({ estado: f ? f.estado : null, disenador: f ? f.disenador || null : null, disenadores: f && f.disenador ? f.disenador.split(', ') : [], enviado_en: f ? f.enviado_en : null, asignado_en: f ? f.asignado_en : null, actualizado_en: f ? f.actualizado_en : null,
+      disenadorPropio: disenaSuCurso(req.usuario, f) ? req.usuario.id : null, // el dueño es también su diseñador: la pantalla le habilita matrices y H5P
       envio: f || !datos ? null : revisarEnvio(datos) })
   } catch (e) { next(e) }
 })
