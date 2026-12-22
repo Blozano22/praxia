@@ -200,13 +200,16 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   // cuyos guiones no pasaron por la preparación salía con la matriz incompleta y n8n no generaba ningún H5P). Con «conservar»
   // ya la corrió «Actualizar actividades asignadas».
   const alertas = [...alertasPrevias]
+  let repreparado = false
   if (!conservar) {
     for (const n of pedidas) {
       // Si hay recursos «con actividad» sin su actividad asignada, la preparación se vuelve a correr (sin forzar: lo asignado no se toca)
       // para que pida las que antes quedaron fuera; si no, solo corre cuando falta alguna plantilla.
+      // Una sola vez por pedido: la preparación cubre todas las unidades del curso.
       let siempre = false
-      try { siempre = actividadesSinAsignar((await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, n, null])).rows).length > 0 } catch { /* sin la tabla: como antes */ }
-      try { const a = await asegurarAsignacion({ usuario, proyectoId, unidad: n, siempre, publicarFn }); if (a && a.alertas) alertas.push(...a.alertas) } catch (e) {
+      if (!repreparado) try { siempre = actividadesSinAsignar((await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, n, null])).rows).length > 0 } catch { /* sin la tabla: como antes */ }
+      if (siempre) repreparado = true
+      try { const a = await asegurarAsignacion({ usuario, proyectoId, unidad: n, siempre, publicarFn }); if (a && a.alertas) alertas.push(...a.alertas); if (a && a.preparo) repreparado = true } catch (e) {
         if (e instanceof ErrorPropio) return falla(409, 'No se generó la matriz: ' + e.message, { preparacion: 'error' })
         throw e
       }

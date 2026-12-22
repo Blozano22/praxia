@@ -136,6 +136,7 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   const filas = async () => (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, unidad, null])).rows
   let rows = await filas()
   let alertas = []
+  let preparo = false // ¿se llamó al flujo en esta petición? (lanzarMatrices no lo vuelve a pedir para otra unidad)
   // Se prepara si se pidió volver a asignar, si la unidad aún no tiene nada, o si algo de la unidad quedó pendiente o inválido (el flujo lo vuelve a pedir y se resuelve).
   // «siempre»: llama al flujo aunque todo esté asignado (sin forzar: lo ya asignado no se toca) para que pida las actividades nuevas o corregidas de la estructura.
   if (reasignar || siempre || !rows.length || rows.some((f) => f.estado !== 'asignada')) {
@@ -146,6 +147,7 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
       enMarcha.set(clave, p)
     }
     const res = await p
+    preparo = true
     // Solo las de esta unidad (los avisos del flujo empiezan por «Unidad N …»); los que no dicen unidad se dejan.
     alertas = ((res && res.alertas) || []).filter((a) => { const m = /^Unidad (\d+)\b/.exec(a); return !m || Number(m[1]) === Number(unidad) })
     rows = await filas()
@@ -159,5 +161,5 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
     const lineas = [...porMotivo].map(([m, g]) => '• ' + m.charAt(0).toUpperCase() + m.slice(1) + ': ' + [...g].map(([c, n]) => c + (n > 1 ? ' ×' + n : '')).join(', '))
     throw new ErrorPropio(('Sin variante de plantilla en la unidad ' + unidad + ' (' + malas.length + (malas.length === 1 ? ' recurso' : ' recursos') + '):\n' + lineas.join('\n') + '\nApruebe o suba más variantes de esas categorías y vuelva a generar.').slice(0, 590))
   }
-  return { asignaciones: rows.map((f) => ({ codigo: f.codigo, id_catalogo: f.id_catalogo, id_base: f.id_base, categoria: f.categoria, formacion: f.formacion, plantilla: f.plantilla })), alertas }
+  return { asignaciones: rows.map((f) => ({ codigo: f.codigo, id_catalogo: f.id_catalogo, id_base: f.id_base, categoria: f.categoria, formacion: f.formacion, plantilla: f.plantilla })), alertas, preparo }
 }
