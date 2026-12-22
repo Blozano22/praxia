@@ -22,6 +22,7 @@ const CARPETA = 'https://drive.google.com/drive/folders/carpetaVariantes1'
 
 let servidor, base, pool, n8n, dueno, variantes
 const recibidas = []
+let n8nFalla = false // para simular que el envío a n8n no sale
 const ids = {}
 
 before(async () => {
@@ -38,8 +39,8 @@ before(async () => {
     req.on('data', (c) => partes.push(c))
     req.on('end', () => {
       recibidas.push(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'))
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      res.writeHead(n8nFalla ? 500 : 200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: !n8nFalla }))
     })
   }).listen(0)
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
@@ -55,11 +56,11 @@ before(async () => {
   const { Q } = await import('../src/consultas.js')
   variantes = await import('../src/pipeline/variantes.js')
   pool = db.pool
-  for (const [nombre, correo, rol] of [['Ana', 'ana@u.co', 'docente,admin'], ['Beto', 'beto@u.co', 'docente']]) ids[nombre.toLowerCase()] = (await pool.query(Q.usuarioCrear, [nombre, correo, await hashClave(CLAVE), rol.split(',')])).rows[0].id
+  for (const [nombre, correo, rol] of [['Ana', 'ana@u.co', 'docente,admin'], ['Beto', 'beto@u.co', 'docente'], ['Dani', 'dani@u.co', 'disenador']]) ids[nombre.toLowerCase()] = (await pool.query(Q.usuarioCrear, [nombre, correo, await hashClave(CLAVE), rol.split(',')])).rows[0].id
   servidor = crearApp().listen(0)
   base = 'http://127.0.0.1:' + servidor.address().port
   // catálogo: TST-01 (6 variantes, una sin aprobar) y TST-02
-  for (const c of ['TST-01', 'TST-02']) {
+  for (const c of ['TST-01', 'TST-02', 'TST-03']) {
     await dueno.query('INSERT INTO plantilla_categorias (id, nombre) VALUES ($1, $1)', [c])
     await dueno.query("INSERT INTO plantilla_categoria_formacion (categoria, formacion) VALUES ($1, 'profesional')", [c])
   }
@@ -71,6 +72,7 @@ before(async () => {
   for (const n of [1, 2, 3, 4, 6]) await variante('tst-01-v0' + n, 'TST-01', 'aprobada')
   await variante('tst-01-v05', 'TST-01', 'revision') // sin aprobar
   await variante('tst-02-v01', 'TST-02', 'aprobada')
+  for (const n of [1, 2]) await variante('tst-03-v0' + n, 'TST-03', 'aprobada') // para eliminar una
 })
 
 after(async () => {
@@ -105,7 +107,7 @@ const firmado = async (obj) => {
 }
 const f = (s) => new Date(Date.now() - 600 * 1000 + s * 1000).toISOString()
 let sec = 0
-// Curso con matriz lista, N recursos GENERADOS (plantilla 'quiz') y la corrida inicial terminada; las asignaciones se dan aparte.
+// Curso con matriz lista, N recursos GENERADOS (con una variante vigente, tst-01-v06) y la corrida inicial terminada; las asignaciones se dan aparte.
 async function prepararCurso(ana, id, n) {
   assert.equal((await ana('PUT', '/proyectos/' + id, curso(id))).status, 200)
   const tm = (await (await ana('POST', '/proyectos/' + id + '/pipeline/matrices', { unidades: [1] })).json()).trabajo_id
@@ -115,7 +117,7 @@ async function prepararCurso(ana, id, n) {
   for (let i = 1; i <= n; i++) {
     sec++
     assert.equal((await firmado({ evento_id: id + '-r-' + i, evento: 'h5p_recurso', etapa: 'h5p', trabajo_id: t, proyecto_id: id, ejecucion_id: 'ej-' + id, secuencia: sec, fecha_evento: f(sec), unidad: 1, id: 'r' + i, codigo: 'U1-T1-R' + i,
-      estado: 'GENERADO', plantilla: 'quiz', enlace_recurso: 'https://drive.google.com/file/d/arch' + i + 'abcdef/view', contenido: { v: i } })).status, 200)
+      estado: 'GENERADO', plantilla: 'tst-01-v06', enlace_recurso: 'https://drive.google.com/file/d/arch' + i + 'abcdef/view', contenido: { v: i } })).status, 200)
   }
   assert.equal((await fin(id, t, 1, 'ej-' + id)).status, 200)
   return t
@@ -249,4 +251,74 @@ test('la ruta desde-guiones valida el cuerpo y el permiso', async () => {
   assert.equal((await ana('POST', U + 'desde-guiones', { unidad: 0 })).status, 400)
   assert.equal((await ana('POST', U + 'desde-guiones', { unidad: 1, otro: 1 })).status, 400)
   assert.equal((await beto('POST', U + 'desde-guiones', { unidad: 1 })).status, 403)
+})
+
+test('plantilla eliminada: las opciones salen sin actual y con las restantes; elegir otra la asigna y manda {codigo, plantilla}', async () => {
+  const ana = await entrar('ana@u.co')
+  await prepararCurso(ana, 'curso-var3', 1)
+  await asignar('curso-var3', 'U1-T1-R1', 1, 'TST-03', 'tst-03-v01')
+  await pool.query("UPDATE pipeline_recursos SET plantilla = 'tst-03-v01' WHERE proyecto_id = 'curso-var3' AND id = 'r1'") // generado con la que se va a eliminar
+  const dani = await entrar('dani@u.co') // eliminar plantillas es de diseño
+  assert.equal((await dani('DELETE', '/plantillas/subidas/tst-03-v01')).status, 200)
+  const V = '/proyectos/curso-var3/pipeline/variantes/'
+  const o = await (await ana('GET', V + 'U1-T1-R1')).json()
+  assert.equal(o.plantillaActual, null)
+  assert.deepEqual(o.opciones.map((x) => [x.plantilla, x.actual, x.usadaPor]), [['tst-03-v02', false, null]])
+  const antes = recibidas.length
+  const r = await ana('POST', V + 'cambiar', { codigo: 'U1-T1-R1', plantilla: 'tst-03-v02' })
+  assert.equal(r.status, 200)
+  assert.equal((await r.json()).regeneracion.lanzada, true)
+  assert.equal(recibidas.length, antes + 1)
+  assert.deepEqual(recibidas.at(-1).regenerar, [{ codigo: 'U1-T1-R1', plantilla: 'tst-03-v02' }])
+  const a = await fila('curso-var3', 'U1-T1-R1')
+  assert.equal(a.estado, 'asignada'); assert.equal(a.plantilla, 'tst-03-v02'); assert.equal(a.plantilla_anterior, 'tst-03-v01')
+})
+
+test('si n8n falla, la variante elegida sale «por generar» y repetir el cambio la vuelve a lanzar; sin marca pendiente, «igual» no lanza nada', async () => {
+  const ana = await entrar('ana@u.co')
+  await prepararCurso(ana, 'curso-var4', 2)
+  await asignar('curso-var4', 'U1-T1-R1', 1, 'TST-01', 'tst-01-v01')
+  await asignar('curso-var4', 'U1-T1-R2', 1, 'TST-01', 'tst-01-v02')
+  const V = '/proyectos/curso-var4/pipeline/variantes/'
+  const cambiar = async (codigo, plantilla) => (await ana('POST', V + 'cambiar', { codigo, plantilla })).json()
+  const opcion = async () => (await (await ana('GET', V + 'U1-T1-R1')).json()).opciones.find((x) => x.plantilla === 'tst-01-v03')
+  n8nFalla = true
+  let j
+  try { j = await cambiar('U1-T1-R1', 'tst-01-v03') } finally { n8nFalla = false }
+  assert.equal(j.resultado, 'cambiada'); assert.equal(j.regeneracion.lanzada, false)
+  let o = await opcion()
+  assert.equal(o.porGenerar, true); assert.equal(o.actual, false); assert.equal(o.usadaPor, null)
+  const antes = recibidas.length
+  j = await cambiar('U1-T1-R1', 'tst-01-v03')
+  assert.equal(j.resultado, 'cambiada'); assert.equal(j.desde, 'tst-01-v01'); assert.equal(j.regeneracion.lanzada, true)
+  assert.equal(recibidas.length, antes + 1)
+  assert.deepEqual(recibidas.at(-1).regenerar, [{ codigo: 'U1-T1-R1', plantilla: 'tst-01-v03' }])
+  assert.equal((await fila('curso-var4', 'U1-T1-R1')).plantilla_anterior, 'tst-01-v01')
+  o = await opcion() // ya en proceso: vuelve a ser la actual
+  assert.equal(o.actual, true); assert.equal(o.porGenerar, undefined)
+  // sin marca pendiente
+  assert.equal((await cambiar('U1-T1-R2', 'tst-01-v02')).resultado, 'igual')
+  assert.equal(recibidas.length, antes + 1)
+})
+
+test('recurso generado con una plantilla que ya no existe y otra repartida sin marca: la asignada sale «por generar» y se lanza; con las dos vigentes sigue «igual»', async () => {
+  const ana = await entrar('ana@u.co')
+  await prepararCurso(ana, 'curso-var5', 2)
+  await asignar('curso-var5', 'U1-T1-R1', 1, 'TST-01', 'tst-01-v02')
+  await asignar('curso-var5', 'U1-T1-R2', 1, 'TST-01', 'tst-01-v03')
+  await pool.query("UPDATE pipeline_recursos SET plantilla = 'tst-01-v99' WHERE proyecto_id = 'curso-var5' AND id = 'r1'")
+  await pool.query("UPDATE pipeline_recursos SET plantilla = 'tst-01-v01' WHERE proyecto_id = 'curso-var5' AND id = 'r2'")
+  const V = '/proyectos/curso-var5/pipeline/variantes/'
+  const opcion = async (codigo, plantilla) => (await (await ana('GET', V + codigo)).json()).opciones.find((x) => x.plantilla === plantilla)
+  const cambiar = async (codigo, plantilla) => (await ana('POST', V + 'cambiar', { codigo, plantilla })).json()
+  const o = await opcion('U1-T1-R1', 'tst-01-v02')
+  assert.equal(o.porGenerar, true); assert.equal(o.actual, false)
+  assert.equal((await opcion('U1-T1-R2', 'tst-01-v03')).actual, true)
+  const antes = recibidas.length
+  assert.equal((await cambiar('U1-T1-R2', 'tst-01-v03')).resultado, 'igual')
+  assert.equal(recibidas.length, antes)
+  const j = await cambiar('U1-T1-R1', 'tst-01-v02')
+  assert.equal(j.resultado, 'cambiada'); assert.equal(j.regeneracion.lanzada, true)
+  assert.equal(recibidas.length, antes + 1)
+  assert.deepEqual(recibidas.at(-1).regenerar, [{ codigo: 'U1-T1-R1', plantilla: 'tst-01-v02' }])
 })

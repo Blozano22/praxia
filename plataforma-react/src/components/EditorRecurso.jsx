@@ -668,6 +668,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const actualRef = useRef(actual)
   actualRef.current = actual
   const publicandoAhora = !!actual.publicando && !actual.publicandoSinRespuesta
+  // Quién puede cambiar la variante de este recurso (sin mirar su estado): lo usan el menú y los avisos.
+  const puedeVariante = puedePublicar && puedeGenerar && !!onActualizar && !soloLectura && /-(PRES|T\d+-R\d+)$/.test(actual.codigo || '')
   // Mientras se regenera, espera en la cola o se publica, el contenido cambiará o ya está en manos de n8n: no se edita ni se guarda (el servidor también lo rechaza).
   const bloqueado = actual.estado === 'EN_PROCESO' || !!actual.enColaRegenerar || publicandoAhora
   const lecturaRef = useRef(false)
@@ -679,6 +681,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [activo, setActivo] = useState(!soloLectura)
   const [sucio, setSucio] = useState(false)
   const [msg, setMsg] = useState(null) // { tipo: 'ok' | 'bad' | 'warn', texto }
+  const textoMsg = msg ? (puedeVariante && msg.textoConPermiso) || msg.texto : '' // los permisos pueden llegar después del aviso
+  const [sinPlantilla, setSinPlantilla] = useState('') // nombre de la plantilla del recurso cuando no se pudo pintar nada porque ya no existe (404)
   useEffect(() => { // los avisos de éxito (flotantes) se cierran solos; los de alerta o error se quedan hasta cerrarlos
     if (!msg || msg.tipo !== 'ok') return undefined
     const t = setTimeout(() => setMsg((m) => (m === msg ? null : m)), 8000)
@@ -857,7 +861,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   useEffect(() => {
     let vivo = true
     if (!parteDeseada.current) parteDeseada.current = parteInicial // al elegir desde el hijo «Entregable» llega 'actividad'
-    setEstado('cargando'); setError(''); setSucio(false); setMsg(null); setPagina(null); setParte('recurso'); setPartesDisp(['recurso']); setPartesCargando([]); setHayNueva(false)
+    setEstado('cargando'); setError(''); setSucio(false); setMsg(null); setPagina(null); setParte('recurso'); setPartesDisp(['recurso']); setPartesCargando([]); setHayNueva(false); setSinPlantilla('')
     setMarcada(null); setCampos([]); setBorrador(false)
     clearTimeout(reloj.current); clearTimeout(relojMapa.current)
     ref.current = refVacio(soloLectura ? false : ref.current.activo) // nada del recurso anterior debe seguir vivo; conserva «Editar con clic»
@@ -866,7 +870,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     ;(async () => {
       try {
         const base = RUTA_API.replace(/\/api$/, '') + '/plantillas-html/'
-        const bajar = (nombre) => fetch(base + encodeURIComponent(nombre) + '.html').then((r) => (r.ok ? r.text() : null)).catch(() => null)
+        const noExiste = new Set() // plantillas que el servidor respondió 404
+        const bajar = (nombre) => fetch(base + encodeURIComponent(nombre) + '.html').then((r) => { if (r.status === 404) noExiste.add(nombre); return r.ok ? r.text() : null }).catch(() => null)
         const prevista = actualRef.current.plantilla
         const previa = prevista ? bajar(prevista) : null // la plantilla se pide a la vez que el contenido
         const c = await api('GET', ruta)
@@ -906,11 +911,13 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const principal = async () => (previa && c.plantilla === prevista ? await previa : null) ?? (await bajar(c.plantilla))
         await Promise.all(disp.map(async (k) => llego(k, await (k === 'recurso' ? principal() : bajar(fuentes[k].plantilla)))))
         if (!vivo) return
-        if (!pintado) throw new Error('No se encontró la plantilla ' + c.plantilla.toUpperCase() + '.')
-        if (faltan.length) setMsg({ tipo: 'warn', texto: 'No se encontró la plantilla ' + faltan.join(' ni ') + ': esa parte no se puede editar aquí.' })
+        if (!pintado) throw Object.assign(new Error('No se pudo cargar la plantilla ' + c.plantilla.toUpperCase() + '. Revise la conexión y vuelva a abrir el recurso.'), noExiste.has(c.plantilla) ? { sinPlantilla: c.plantilla } : {})
+        if (faltan.length) setMsg({ tipo: 'warn', texto: 'No se encontró la plantilla ' + faltan.join(' ni ') + ': esa parte no se puede editar aquí.',
+          ...(faltan.length === 1 && faltan[0] === 'del recurso' && noExiste.has(c.plantilla) ? { textoConPermiso: 'La plantilla del recurso (' + c.plantilla.toUpperCase() + ') ya no existe: esa parte no se puede ver aquí. Use «Más acciones › Cambiar variante» para elegir otra.' } : {}) })
       } catch (e) {
         if (!vivo) return
         if (e && e.estado === 404 && actualRef.current.estado === 'EN_PROCESO') { sinAntes.current = { id: recurso.id, valor: true }; setSinTick((n) => n + 1); return }
+        setSinPlantilla((e && e.sinPlantilla) || '')
         setError(textoError(e, 'No se pudo abrir el editor')); setEstado('error')
       }
     })()
@@ -1444,7 +1451,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     const g = r && r.regeneracion
     if (r && r.resultado === 'igual') setMsg({ tipo: 'warn', texto: 'El recurso ya tenía esa variante.' })
     else if (g && g.lanzada) setMsg({ tipo: g.encolado ? 'warn' : 'ok', texto: g.encolado ? 'Variante cambiada. El recurso quedó en cola para regenerarse apenas termine la corrida en curso.' : 'Variante cambiada. Regenerando el recurso con la plantilla nueva… aparecerá como «Por revisar».' })
-    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + (g.error || 'error') + '. Use «Regenerar» para reintentarlo; usará la plantilla nueva.' })
+    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + String(g.error || 'error').replace(/\.$/, '') + '. ' + (estado === 'error' ? 'Vuelva a intentarlo con «Cambiar variante».' : 'Use «Regenerar» para reintentarlo; usará la plantilla nueva.') })
     else setMsg({ tipo: 'ok', texto: 'Variante cambiada. El recurso aún no está generado: se usará la nueva al generarlo.' })
     if (onActualizar) onActualizar()
   }
@@ -1478,7 +1485,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const urlGuion = vistaGuion(actual.enlaceGuion, guionEdita)
   // Si el recurso se regeneró (la lista del curso trae una fecha nueva y ya no está en proceso): sin cambios sin guardar se recarga solo; con cambios se avisa.
   const vc = versionCargada.current
-  const mismaCargada = estado === 'listo' && !!vc && vc.id === recurso.id && actual.id === recurso.id
+  const mismaCargada = (estado === 'listo' || (estado === 'error' && !!sinPlantilla)) && !!vc && vc.id === recurso.id && actual.id === recurso.id
   const nuevaVersion = mismaCargada && actual.estado !== 'EN_PROCESO' && esMasNueva(actual.actualizadoEn, vc.fecha)
   const listaVieja = mismaCargada && esMasNueva(vc.fecha, actual.actualizadoEn)
   useEffect(() => { // la lista quedó atrás de lo cargado: se refresca una sola vez
@@ -1705,7 +1712,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
                 puedePublicar && puedeGenerar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
-                puedePublicar && puedeGenerar && onActualizar && !soloLectura && /-(PRES|T\d+-R\d+)$/.test(actual.codigo || '') && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'var', texto: 'Cambiar variante', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto(true), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante de plantilla de la misma categoría y regenerar el recurso completo con ella' },
+                puedeVariante && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'var', texto: 'Cambiar variante', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto(true), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante de plantilla de la misma categoría y regenerar el recurso completo con ella' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
                 plantillaVista && { k: 'plant', texto: parte === 'actividad' ? 'Abrir la plantilla de la actividad' : parte === 'bibliografia' ? 'Abrir la plantilla de la bibliografía' : 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => {
                   // La plantilla de la pestaña abierta (recurso, actividad o bibliografía). Categoría: en el recurso «g-08» del nombre; en actividad y bibliografía, el nombre sin la versión («act-g-01-v02» → «ACT-G-01»).
@@ -1735,7 +1742,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <i className="er-toast-ic" aria-hidden="true">{msg.tipo === 'ok'
                 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                 : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7v6M12 17h.01" /></svg>}</i>
-              <p className="er-toast-tx">{msg.texto}</p>
+              <p className="er-toast-tx">{textoMsg}</p>
               <button type="button" className="er-toast-x" aria-label="Cerrar aviso" onClick={() => setMsg(null)}>×</button>
             </div>
           )}
@@ -1813,17 +1820,23 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               <div className="er-vista">
                 {estado === 'listo' && marcada && <iframe key={marcada.token} ref={marcoMapa} title="Mapa de textos" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" srcDoc={marcada.html} style={{ position: 'absolute', left: -10000, top: 0, width: 1024, height: 768, border: 0, visibility: 'hidden', pointerEvents: 'none' }} />}
                 {estado === 'listo' && pagina && <iframe key={pagina.token} ref={marco} className="er-marco" title="Vista del recurso" sandbox="allow-scripts" srcDoc={pagina.html} />}
-                {estado === 'listo' && !(ladoVista === 'textos' && modo !== 'recurso') && <PanelTextos abierto={textosAbierto} onCerrar={() => abrirTextos(false)} campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} onBorrador={anotarBorrador} onEnfocar={alEnfocarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} />}
+                {estado === 'listo' && !(ladoVista === 'textos' && modo !== 'recurso') && <PanelTextos abierto={textosAbierto} onCerrar={() => abrirTextos(false)} campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} onBorrador={anotarBorrador} onEnfocar={alEnfocarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? textoMsg : null} estado={estadoTextos} />}
                 {estado === 'sinContenido' && <div className="er-estado">{actual.esperando || actual.estado === 'EN_PROCESO' || actual.publicando ? <CargaRecurso tam="grande" /> : <i className="er-estado-ic info" aria-hidden="true">{actual.estado === 'PENDIENTE' ? '…' : 'i'}</i>}<b>{actual.esperando ? 'Los recursos se están generando' : actual.publicando ? 'Este recurso se está publicando' : actual.estado === 'EN_PROCESO' ? 'Este recurso se está generando' : actual.estado === 'PENDIENTE' ? 'Este recurso todavía no se genera' : actual.estado === 'ERROR' ? 'La generación de este recurso falló' : 'Este recurso no se puede editar aquí'}</b><span>{actual.esperando ? 'Se irán habilitando en la lista a medida que se generen; el primero se abrirá solo.' : actual.publicando ? 'n8n está armando el H5P y subiéndolo a Drive. Cuando termine, el recurso aparecerá como «Generado».' : actual.estado === 'EN_PROCESO' || actual.estado === 'PENDIENTE' ? 'Cuando n8n termine, aparecerá en la lista como «Por revisar» y podrá abrirlo para corregir sus textos.' : actual.estado === 'ERROR' ? (actual.observaciones ? actual.observaciones + ' ' : '') + 'No hay contenido que mostrar. Si el error se repite con esta variante, use «Cambiar variante» para generarlo con otra.' : 'Se generó antes de que Praxia guardara su contenido, así que sus textos no se pueden corregir desde esta pantalla.'}</span>{actual.estado === 'ERROR' && !actual.esperando && !actual.publicando && puedePublicar && puedeGenerar && !soloLectura && (onActualizar || onRegenerar) && (() => {
                   // Recurso con error y sin contenido: la barra de acciones no se muestra (depende del contenido), así que las dos salidas van aquí.
                   const deshab = !!ocupado || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta')
                   return <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>
-                    {onActualizar && /-(PRES|T\d+-R\d+)$/.test(actual.codigo || '') && <button type="button" className="er-b pri" onClick={() => setVarAbierto(true)} disabled={deshab}>Cambiar variante</button>}
+                    {puedeVariante && <button type="button" className="er-b pri" onClick={() => setVarAbierto(true)} disabled={deshab}>Cambiar variante</button>}
                     {onRegenerar && <button type="button" className="er-b" onClick={regenerarEste} disabled={deshab}>{ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar con la misma variante'}</button>}
                   </div>
                 })()}</div>}
                 {estado === 'cargando' && <div className="er-estado"><CargaRecurso tam="grande" etiqueta="Abriendo el recurso" /><b>Abriendo el recurso…</b><span>Se está preparando la plantilla con su contenido.</span></div>}
-                {estado === 'error' && <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>No se pudo abrir el editor</b><span>{error}</span></div>}
+                {estado === 'error' && (sinPlantilla && (actual.enColaRegenerar || (actual.estado === 'EN_PROCESO' && !actual.sinRespuesta))
+                  ? <div className="er-estado" role="status"><CargaRecurso tam="grande" /><b>{actual.enColaRegenerar ? 'Este recurso está en cola para regenerarse' : 'Este recurso se está generando'}</b><span>Cuando termine, se abrirá aquí con la plantilla nueva.</span></div>
+                  : <div className="er-estado mal" role="alert"><i className="er-estado-ic" aria-hidden="true">!</i><b>{sinPlantilla ? 'La plantilla de este recurso ya no existe' : 'No se pudo abrir el editor'}</b>{sinPlantilla && actual.observaciones && (actual.estado === 'ERROR' || actual.observaciones.startsWith('No se regeneró')) && <span>{actual.observaciones}</span>}<span>{sinPlantilla
+                    ? 'Se generó con ' + sinPlantilla.toUpperCase() + ', que ya no está en Praxia. ' + (puedeVariante ? 'Elija otra de su categoría y el recurso se generará de nuevo con ella.' : 'Avise a diseño para que elija otra.')
+                    : error}</span>{sinPlantilla && puedeVariante && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>
+                      <button type="button" className="er-b pri" onClick={() => setVarAbierto(true)} disabled={!!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta')}>Cambiar variante</button>
+                    </div>}</div>)}
               </div>
               <div className={'er-asa' + (arrastre && arrastre.tipo === 'divisor' ? ' act' : '')} role="separator" aria-label="Repartir el espacio entre la vista y el guion" onPointerDown={(e) => empezar('divisor', e)} {...ptr}><i /></div>
               <aside className={'er-lado' + (flota.min && modo === 'flotante' ? ' min' : '')} style={estiloLado} aria-label="Guion del recurso">
@@ -1844,7 +1857,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                   {modo === 'flotante' && <button type="button" className="er-mini" aria-label={flota.min ? 'Expandir el panel' : 'Minimizar el panel'} onClick={() => setFlota((f) => ({ ...f, min: !f.min }))}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={flota.min ? 'M5 12h14M12 5v14' : 'M5 12h14'} /></svg></button>}
                 </div>
                 {ladoVista === 'guion' && urlGuion && guionEdita && <p className="er-guion-nota">Edita el documento original. Necesita sesión de Google con permiso de edición.</p>}
-                {ladoVista === 'textos' && <div className="er-lado-cuerpo er-lado-textos">{estado === 'listo' ? <CuerpoTextos campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} onBorrador={anotarBorrador} onEnfocar={alEnfocarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? msg.texto : null} estado={estadoTextos} /> : <p className="er-vacio">Los textos estarán disponibles cuando se abra el recurso.</p>}</div>}
+                {ladoVista === 'textos' && <div className="er-lado-cuerpo er-lado-textos">{estado === 'listo' ? <CuerpoTextos campos={campos} soloLectura={soloLectura || bloqueado} onGuardar={editarCampo} onVer={resaltarCampo} onBorrador={anotarBorrador} onEnfocar={alEnfocarCampo} listas={listasContenido} onAgregar={agregarEnLista} onQuitar={quitarDeLista} onMover={moverEnLista} aviso={msg && msg.tipo === 'warn' ? textoMsg : null} estado={estadoTextos} /> : <p className="er-vacio">Los textos estarán disponibles cuando se abra el recurso.</p>}</div>}
                 {ladoVista === 'guion' && <div className="er-lado-cuerpo guion">
                   {urlGuion
                     ? <iframe key={urlGuion} className="er-guion-marco" title="Guion del recurso" src={urlGuion} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />

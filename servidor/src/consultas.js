@@ -626,9 +626,10 @@ export const Q = Object.freeze({
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
   // «Cambiar variante» (sql/035): estado de los recursos que se van a cambiar, la marca de plantilla pendiente y su limpieza cuando n8n confirma la plantilla nueva.
   varRecursosDe: `
-    SELECT codigo, id, estado,
+    SELECT codigo, id, estado, plantilla,
            (estado = 'EN_PROCESO' AND actualizado_en > now() - interval '30 minutes') AS "enProceso",
-           COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz > now() - interval '15 minutes', false) AS publicando
+           COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz > now() - interval '15 minutes', false) AS publicando,
+           to_jsonb(r) ->> 'plantilla_pendiente' AS pendiente
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
   varMarcar: `UPDATE pipeline_recursos SET plantilla_pendiente = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3 RETURNING id`,
   varLimpiar: `UPDATE pipeline_recursos SET plantilla_pendiente = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND plantilla_pendiente = $4`,

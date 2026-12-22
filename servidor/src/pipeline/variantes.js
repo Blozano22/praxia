@@ -41,6 +41,10 @@ const ESTADO_HTTP = { no_existe: 404, actividad_no_soportada: 400, categoria_no_
 const mensajeDe = (motivo, extra = {}) => (MENSAJES[motivo] || (() => 'No se pudo cambiar la variante.'))(extra)
 const ESTADOS_REGENERABLES = ['POR_REVISAR', 'GENERADO', 'ERROR']
 const mismaUnidad = (a, b) => (a ?? -1) === (b ?? -1)
+// La variante asignada no es la que el recurso tiene generada y hay que poder pedirla: se eligió pero no salió (p. ej. falló el envío a n8n),
+// o el recurso sigue con una plantilla que ya no está entre las vigentes de la categoría (se eliminó y después se repartió otra).
+const faltaGenerar = (fila, plantilla, vars) => !!fila && ESTADOS_REGENERABLES.includes(fila.estado) &&
+  (fila.pendiente === plantilla || (!!fila.plantilla && fila.plantilla !== plantilla && !vars.some((v) => v.nombre === fila.plantilla)))
 
 // Qué impide tocar hoy cada recurso (se lee ANTES de la transacción: son otras tablas): en proceso, en la cola, publicándose o con corrección abierta.
 async function bloqueosDe(propietarioId, proyectoId, codigos) {
@@ -71,12 +75,13 @@ export async function opcionesVariante({ propietarioId, proyectoId, codigo }) {
   const { lista, motivo } = elegibles(vars, ex.formacion, formaciones, true, pruebas)
   const usadas = new Map() // plantilla → código que la tiene en esta unidad (solo las originales: las repetidas no bloquean)
   for (const f of todas) if (f.plantilla && !f.repetida && f.categoria === ex.categoria && mismaUnidad(f.unidad, ex.unidad)) usadas.set(f.plantilla, f.codigo)
-  const { bloqueos } = await bloqueosDe(propietarioId, proyectoId, [codigo])
+  const { bloqueos, filas } = await bloqueosDe(propietarioId, proyectoId, [codigo])
+  const porGenerar = (nombre) => nombre === ex.plantilla && faltaGenerar(filas.get(codigo), nombre, vars)
   const bloqueo = bloqueos.get(codigo) || null
   return { codigo: 200, cuerpo: {
     codigo, categoria: ex.categoria, unidad: ex.unidad, formacion: ex.formacion, plantillaActual: ex.plantilla || null, ...(pruebas ? { modoPruebas: true } : {}),
     ...(motivo ? { motivo } : {}), bloqueo: bloqueo ? { motivo: bloqueo, mensaje: mensajeDe(bloqueo) } : null,
-    opciones: lista.map((v) => ({ plantilla: v.nombre, formacion: v.formacion || null, actual: v.nombre === ex.plantilla, usadaPor: usadas.get(v.nombre) && usadas.get(v.nombre) !== codigo ? usadas.get(v.nombre) : null })) } }
+    opciones: lista.map((v) => ({ plantilla: v.nombre, formacion: v.formacion || null, actual: v.nombre === ex.plantilla && !porGenerar(v.nombre), ...(porGenerar(v.nombre) ? { porGenerar: true } : {}), usadaPor: usadas.get(v.nombre) && usadas.get(v.nombre) !== codigo ? usadas.get(v.nombre) : null })) } }
 }
 
 // Aplica varios cambios {codigo, plantilla} de un mismo curso a la vez. Devuelve { resultados (en el orden pedido), regeneracion, pendientes } o { error: {codigo, cuerpo} }.
@@ -100,6 +105,7 @@ export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedid
       const varsDe = new Map()
       const cargar = async (cat) => { if (!varsDe.has(cat)) varsDe.set(cat, (await c.query(Q.asignElegibles, [cat])).rows); return varsDe.get(cat) }
       const aceptados = new Map() // código → plantilla nueva
+      const reintentos = [] // misma variante, aún sin generar: la asignación no se toca, solo se marca y se vuelve a lanzar
       for (const p of unicos) {
         const f = ex.get(p.codigo)
         if (RE_ACTIVIDAD.test(p.codigo)) { omitir(p.codigo, 'actividad_no_soportada'); continue }
@@ -112,7 +118,11 @@ export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedid
         }
         const { lista } = elegibles(vars, f.formacion, formDe[f.categoria] || [], true, pruebas)
         if (!lista.some((v) => v.nombre === p.plantilla)) { omitir(p.codigo, 'no_elegible', { plantilla: p.plantilla }); continue }
-        if (f.estado === 'asignada' && f.plantilla === p.plantilla) { resultados.set(p.codigo, { codigo: p.codigo, resultado: 'igual', plantilla: p.plantilla }); continue }
+        if (f.estado === 'asignada' && f.plantilla === p.plantilla) {
+          if (faltaGenerar(filas.get(p.codigo), p.plantilla, vars) && !bloqueos.has(p.codigo)) reintentos.push({ codigo: p.codigo, desde: f.plantilla_anterior || null, hasta: p.plantilla })
+          else resultados.set(p.codigo, { codigo: p.codigo, resultado: 'igual', plantilla: p.plantilla })
+          continue
+        }
         if (bloqueos.has(p.codigo)) { omitir(p.codigo, bloqueos.get(p.codigo)); continue }
         aceptados.set(p.codigo, p.plantilla)
       }
@@ -143,9 +153,10 @@ export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedid
         // En dos pasos: la unicidad por unidad no es diferible, así que un intercambio exige liberar las variantes antes de asignarlas.
         await c.query(Q.varLiberar, [propietarioId, proyectoId, lista.map((x) => x.codigo)])
         for (const x of lista) await c.query(Q.varAsignar, [propietarioId, proyectoId, x.codigo, x.hasta])
-        for (const x of lista) if (filas.has(x.codigo)) await c.query(Q.varMarcar, [propietarioId, proyectoId, x.codigo, x.hasta])
       }
-      return lista
+      const todos = [...lista, ...reintentos]
+      for (const x of todos) if (filas.has(x.codigo)) await c.query(Q.varMarcar, [propietarioId, proyectoId, x.codigo, x.hasta])
+      return todos
     })
   } catch (e) {
     if (e && e.code === '23505') return { error: falla(409, 'Otra petición cambió variantes a la vez; repita la acción.', { motivo: 'conflicto_concurrente' }) }

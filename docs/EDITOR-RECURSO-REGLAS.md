@@ -27,6 +27,7 @@ Archivos: `plataforma-react/src/components/EditorRecurso.jsx` (comportamiento) y
 - Solo se cambian textos: no mostrar controles para iconos, encabezado, tipo ni estructura. El servidor rechaza cambios de estructura.
 - El mensaje `warn` de «sin campo» aparece cuando se hace clic en un texto que no se puede asociar: debe verse sin tapar el iframe.
 - La descarga muestra, si vienen, los íconos que el servicio no pudo resolver (`warn`).
+- Si la plantilla del recurso ya no existe (se eliminó en «Plantillas HTML»), la pantalla de error lo dice con su nombre y ofrece «Cambiar variante» a quien puede cambiarla. Mientras se regenera se ve «Este recurso se está generando» y al terminar se abre solo. Si solo falló la conexión, no se ofrece cambiarla: regenerar borraría lo editado.
 - Imágenes en la vista previa: las **mismas reglas que la librería del .h5p** (`src/lib/imagenes-h5p.js`, copia de `h5p.mjs`/`imagenes_rutas.mjs` del servicio; si cambian allá, cambiarlas aquí). En una plantilla con imágenes propias (campos `*_url`, `imagen.src`, ilustraciones) la imagen principal **no** rellena los campos vacíos: salen «Imagen pendiente», como en el H5P publicado; en una mixta la principal va solo en las figuras que la usan. Clic en una «Imagen pendiente» = elegir la imagen de ese campo (si hay varios vacíos, el diálogo pregunta cuál), no la principal.
 
 ## Estados a diseñar
