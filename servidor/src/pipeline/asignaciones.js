@@ -78,6 +78,14 @@ export function elegibles(variantes, formacion, formacionesCategoria, soloAproba
   return { lista: [...validas.filter((v) => v.formacion === formacion), ...validas.filter((v) => !v.formacion)], motivo: null }
 }
 
+const FORMACION_DEL_NOMBRE = { tec: 'tecnologico', pro: 'profesional', esp: 'especializacion', doc: 'doctorado' }
+export function completarDelNombre(v) {
+  const n = String(v.nombre || '')
+  const f = /-(tec|pro|esp|doc)-/.exec(n)
+  const t = /-(c|p)-v\d+$/.exec(n)
+  return { ...v, formacion: v.formacion || (f ? FORMACION_DEL_NOMBRE[f[1]] : null), calificable: typeof v.calificable === 'boolean' ? v.calificable : t ? t[1] === 'c' : v.calificable }
+}
+
 const azar = (l) => l[Math.floor(Math.random() * l.length)]
 const avisoRepetida = (categoria) => 'Variante repetida: ya se usaron todas las de ese tipo en ' + categoria + ' dentro de esta unidad.'
 // La calificable es una sola variante por categoría y formación: repetirla en un curso es lo normal y no lleva aviso (motivo «calificable_repetida»).
@@ -103,7 +111,9 @@ rutasAsignaciones.post('/asignaciones/pedir', limite, async (req, res, next) => 
       const porCategoria = {} // categoría → { variantes (elegibles), usadas }
       const cargar = async (cat) => {
         if (!porCategoria[cat]) {
-          const vars = (await c.query(Q.asignElegibles, [cat])).rows
+          // Si a una variante le falta guardada su formación o su tipo (subidas antiguas o hechas por otra vía), se toma de su nombre, que los lleva
+          // según el plan (act-g-09-esp-c-v1 → Especialización, calificable). Lo guardado manda; el nombre solo rellena lo que falta.
+          const vars = (await c.query(Q.asignElegibles, [cat])).rows.map(completarDelNombre)
           const us = (await c.query(Q.asignUsadas, [o.propietario_id, o.proyecto_id, cat])).rows
           // La unicidad es POR UNIDAD: por cada unidad, usadas = variantes ya dadas a un recurso de esa unidad (sin contar las repetidas); veces = cuántos recursos tienen cada una (para repartir las repeticiones)
           const porUnidad = new Map()

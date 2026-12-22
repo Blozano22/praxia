@@ -221,6 +221,12 @@ test('pedir un tipo que la categoría no tiene se dice con su motivo, y los recu
   await variante('asg-02-pro-c-v1', 'ASG-02', 'profesional', true)
   const p2 = porCodigo((await pedir([rec('U4-T3-R2', 'ASG-02', true)])).datos)['U4-T3-R2']
   assert.equal(p2.resultado, 'pendiente'); assert.equal(p2.motivo, 'sin_calificable_de_la_formacion')
+  // una variante sin formación ni tipo guardados (subida antigua) los toma de su nombre: asg-02-tec-c-v1 → Tecnológico, calificable
+  await dueno.query("INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre) VALUES ('asg-02-tec-c-v1', 'x', 'x', 'prueba')")
+  await dueno.query("INSERT INTO plantilla_categoria (plantilla, categoria) VALUES ('asg-02-tec-c-v1', 'ASG-02')")
+  await dueno.query("INSERT INTO plantilla_historial (plantilla, estado, observacion, usuario_nombre) VALUES ('pub-asg-02-tec-c-v1', 'aprobada', 'ok', 'Dani')")
+  const p3 = porCodigo((await pedir([rec('U4-T3-R2', 'ASG-02', true)])).datos)['U4-T3-R2']
+  assert.equal(p3.resultado, 'asignada'); assert.equal(p3.plantilla, 'asg-02-tec-c-v1')
   // un recurso (no actividad): si se agotan las variantes sigue siendo «variantes_agotadas», sin repetir
   await crear('ASG-03', 'recurso')
   await dueno.query("INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre, formacion) VALUES ('asg-03-v01', 'x', 'x', 'prueba', 'tecnologico')")
