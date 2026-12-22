@@ -10,5 +10,5 @@ export function ponerHash(cambios) {
   for (const [k, v] of Object.entries(cambios)) { if (v) q.set(k, String(v)); else q.delete(k) }
   const s = q.toString()
   const nuevo = ruta + (s ? '?' + s : '')
-  if (nuevo !== location.hash) history.replaceState(null, '', nuevo)
+  if (nuevo !== location.hash) history.replaceState(history.state, '', nuevo)
 }

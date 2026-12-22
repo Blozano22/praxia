@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useFocoDialogo } from '../lib/foco.js'
 
 // «Cambiar variante» de un recurso: lista las variantes de su categoría elegibles para la formación del curso (las que ya usa otro recurso de la unidad salen
 // deshabilitadas) y, tras confirmar, pide al servidor el cambio: el recurso se regenera COMPLETO con la plantilla nueva. Estilos mínimos con prefijo er-var- (el diseño fino queda para después).
@@ -7,6 +8,8 @@ export default function CambiarVariante({ proyecto, recurso, api, confirmar, onC
   const [error, setError] = useState('')
   const [sel, setSel] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const caja = useRef(null)
+  useFocoDialogo(caja)
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/variantes/'
   useEffect(() => {
     let vivo = true
@@ -24,8 +27,8 @@ export default function CambiarVariante({ proyecto, recurso, api, confirmar, onC
     try { onHecho(await api('POST', ruta + 'cambiar', { codigo: recurso.codigo, plantilla: sel })) } catch (e) { setError(e.message || 'No se pudo cambiar la variante.') } finally { setEnviando(false) }
   }
   return (
-    <div className="er-var-fondo" role="dialog" aria-modal="true" aria-label={'Cambiar la variante de ' + recurso.codigo} onMouseDown={(e) => { if (e.target === e.currentTarget && !enviando) onCerrar() }}>
-      <div className="er-var-caja">
+    <div className="er-var-fondo" role="dialog" aria-modal="true" aria-label={'Cambiar la variante de ' + recurso.codigo} onMouseDown={(e) => { if (e.target === e.currentTarget && !enviando) onCerrar() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!enviando) onCerrar() } }}>
+      <div className="er-var-caja" ref={caja}>
         <h3 className="er-var-tit">Cambiar variante · {recurso.codigo}</h3>
         {!d && !error && <p className="er-var-nota">Cargando variantes…</p>}
         {d && (

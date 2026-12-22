@@ -14,3 +14,7 @@
   .aviso-version{left:12px;right:12px;bottom:12px;width:auto}
   .aviso-version-acc .btn{flex:1 1 0;min-height:44px;justify-content:center}
 }
+/* Con el editor de recursos abierto (z-index 2000): encima de él y bajo las confirmaciones (3000); arriba, para no tapar su barra inferior ni sus avisos */
+body:has(.er-fondo) .aviso-version{z-index:2500;top:108px;bottom:auto}
+/* Con un diálogo propio del editor abierto, no lo tapa */
+body:has(.er-dlg-fondo,.er-var-fondo,.er-drw-fondo) .aviso-version{z-index:1250}

@@ -1,7 +1,7 @@
 /* Editor de textos por clic para las plantillas HTML de Praxia (módulo autónomo, sin dependencias).
  *
  * Se inyecta DENTRO de la página de la plantilla ya pintada (iframe srcdoc propio de Praxia). Con el modo de edición activo, al hacer clic en un texto
- * que viene del JSON de contenido se abre un cuadro para editarlo; al guardar avisa a la página padre por postMessage. No modifica la plantilla:
+ * que viene del JSON de contenido se abre un cuadro para editarlo; al aplicar avisa a la página padre por postMessage. No modifica la plantilla:
  * asocia lo que se ve con el campo del JSON de dos maneras: (1) MAPA EXACTO por marcas: la pantalla padre pinta una vez la plantilla en un iframe oculto con
  * el contenido «marcado» (cada texto editable lleva delante un centinela invisible de caracteres de ancho cero que codifica su índice; ver marcar y mapear),
  * recorre el DOM y envía el mapa { ruta, camino DOM, nodo de texto o atributo }; (2) respaldo: comparar textos (igualdad y contención, sin tildes ni
@@ -9,10 +9,15 @@
  *
  * Uso (dentro del iframe, después de pintar la plantilla):
  *   PraxiaEditor.iniciar({ contenido: <objeto JSON final>, activo: false });   // activo: modo de edición al arrancar
+ *     restaurar: { puntos, clics } | null   (lo que mandó «posicion»): vuelve a bajar hasta donde estaba y a abrir las pestañas/acordeones abiertos
+ *
+ * Salir del cuadro (otro clic, apagar el modo, confirmar_caja) APLICA lo escrito; solo Esc y «Cancelar» lo descartan.
+ * Los botones y pestañas de la plantilla funcionan con el modo encendido: su texto se edita con el lápiz que aparece al pasar por encima.
  *
  * Mensajes del iframe al padre (event.data), todos con fuente: 'praxia-editor':
  *   { tipo: 'listo', campos: [...] }                                   al iniciar (lista de respaldo, ver listaCampos)
- *   { tipo: 'campo', ruta, valor, anterior, parchado, ambiguo }        el usuario guardó un texto (parchado: ya se cambió en pantalla; si es false, recargar con el JSON nuevo)
+ *   { tipo: 'campo', ruta, valor, anterior, parchado, ambiguo, origen } cambió un texto (parchado: ya se cambió en pantalla; si es false, recargar con el JSON nuevo)
+ *        origen: 'caja' (se aplicó desde el cuadro) o 'panel' (respuesta a un 'actualizar' del padre)
  *   { tipo: 'sin_campo', texto }                                       clic en un texto que no se pudo asociar a un campo
  *   { tipo: 'lista', campos: [...] }                                   respuesta a { tipo: 'lista' } (y se reenvía sola cuando llega el mapa)
  *        cada campo: { ruta, etiqueta (legible), seccion (primer nivel de la ruta), valor, largo, enPantalla, mapeado }
@@ -21,13 +26,17 @@
  *   { tipo: 'mapa', entradas: [...], error }                           (solo del iframe oculto de marcas; el padre lo reenvía al visible)
  * Todos los mensajes del iframe llevan además `token`: el identificador de pintado que el padre puso en iniciar({ token }) o mapear({ token }); el padre
  * ignora los que no son del pintado vigente (un srcdoc anterior puede seguir enviando mensajes un instante).
- *   { tipo: 'edicion', abierta }                                       la caja de edición del iframe se abrió o se cerró
+ *   { tipo: 'edicion', abierta, ruta, valor, cambio }                  al abrir el cuadro y en cada tecla (cambio: difiere de lo que tenía al abrirse); al cerrarlo solo { abierta: false }
+ *   { tipo: 'posicion', puntos: [{ camino, x, y }], clics: [camino] }  hasta dónde bajó (camino null = el documento) y qué controles pulsó la persona
+ *   { tipo: 'deshacer' }                                               Ctrl/Cmd+Z en la vista con el cuadro cerrado
  * Mensajes del padre al iframe (event.source debe ser window.parent):
  *   { fuente: 'praxia-editor', tipo: 'modo', activo: true|false }
  *   { fuente: 'praxia-editor', tipo: 'actualizar', ruta, valor }       cambia un campo (por ejemplo desde un formulario de respaldo)
  *   { fuente: 'praxia-editor', tipo: 'lista' }                         pide la lista de campos
  *   { fuente: 'praxia-editor', tipo: 'resaltar', ruta }                hace scroll y resalta en la vista el elemento de ese campo si está visible
  *   { fuente: 'praxia-editor', tipo: 'mapa', entradas: [...] }         mapa exacto calculado por el iframe oculto (lo envía el padre)
+ *   { fuente: 'praxia-editor', tipo: 'confirmar_caja' }                aplica lo escrito en el cuadro (si cambió) y lo cierra
+ *   { fuente: 'praxia-editor', tipo: 'cancelar_caja' }                 cierra el cuadro sin aplicar
  * Iframe oculto de marcas: PraxiaEditor.marcar(contenido) → { contenido: copia marcada, rutas: [...] } (se usa en el padre) y
  *   PraxiaEditor.mapear({ rutas }) dentro de la página marcada (espera a que la plantilla termine de pintar y envía { tipo: 'mapa' }).
  * Panel «Todos los textos» (padre): usar 'lista' para pintar los campos, 'actualizar' para editar, 'resaltar' al pasar el cursor o enfocar un campo.
@@ -53,7 +62,12 @@
     if (SEGUN_CONTENIDO.test(clave)) return t.split(' ').length >= 2 && /\p{L}{2}/u.test(t);   // valor cerrado («tipo»: «reto») no; texto del guion (≥2 palabras) sí
     return true;
   }
-  var est = { mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '' };
+  var est = { mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '',
+    inicial: '', lapiz: null, lapizRes: null, imgCursor: null, puntos: [], clics: [], muchos: false, restaurando: false, ultimoLabel: null };
+  var PROPIO = '#praxia-editor-caja,#praxia-editor-lapiz';
+  var CONTROLES = 'button,summary,select,input,textarea,option,label,[role="tab"],[role="button"],[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-expanded],[aria-controls],[onclick]';
+  // Controles que no se repiten al restaurar: harían sonar, descargar o imprimir algo sin que nadie lo pida.
+  var RE_NO_REPETIR = /escuch|audio|voz|reproduc|sonido|play|descarg|imprim|print|pdf|compart|pantalla completa|fullscreen/i;
 
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function plano(s) { return norm(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -159,7 +173,7 @@
     if (!est.mapa.length) return null;
     est.mapa.forEach(enlazar);
     for (var a = target; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
-      if (a.closest && a.closest('#praxia-editor-caja')) return null;
+      if (a.closest && a.closest(PROPIO)) return null;
       var aqui = est.mapa.filter(function (en) { return en.ok && en.el === a; });
       if (!aqui.length) continue;
       aqui.sort(function (x, y) { return (x.attr ? 1 : 0) - (y.attr ? 1 : 0); });
@@ -200,7 +214,7 @@
     if (!cand.length) {
       var h = hojaDe(ruta), todos = document.body.querySelectorAll('*');
       for (var i = 0; h && i < todos.length; i++) {
-        var e = todos[i]; if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.closest('#praxia-editor-caja')) continue;
+        var e = todos[i]; if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.closest(PROPIO)) continue;
         var pr = textoPropio(e), r = pr ? buscarCampo(pr) : null;
         if (r && r.hoja.ruta === ruta) cand.push(e);
       }
@@ -217,7 +231,7 @@
   function resolver(el, ev) {
     var viaMapa = resolverMapa(el, ev); if (viaMapa) return viaMapa;
     for (var i = 0, a = el; a && a !== document.body && i < 6; i++, a = a.parentElement) {
-      if (a.closest && a.closest('#praxia-editor-caja')) return null;
+      if (a.closest && a.closest(PROPIO)) return null;
       var r = null, propio = textoPropio(a);
       if (propio) r = buscarCampo(propio);
       if (!r) r = buscarExacto(a.textContent);   // contenedor: solo si su texto completo ES el campo (nunca un grupo que contiene varios textos)
@@ -241,14 +255,18 @@
       '#praxia-editor-caja textarea:focus{outline:none;box-shadow:none;border-color:#00665F}' +
       '#praxia-editor-caja .acciones{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}' +
       '#praxia-editor-caja button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid #00665F;background:#fff;color:#00665F;cursor:pointer}' +
-      '#praxia-editor-caja button.guardar{background:#00665F;color:#fff}';
+      '#praxia-editor-caja button.guardar{background:#00665F;color:#fff}' +
+      '#praxia-editor-caja .ayuda{font-size:12px;color:#5b6b85;margin-top:4px}' +
+      '#praxia-editor-lapiz{position:fixed;z-index:2147483647;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #fff;border-radius:6px;background:#00665F;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}' +
+      '#praxia-editor-lapiz svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '#praxia-editor-caja button:focus-visible,#praxia-editor-lapiz:focus-visible{outline:3px solid #142749;outline-offset:2px}';
     document.head.appendChild(s);
   }
   function crearUI() {
     css();
     est.resalte = document.createElement('div'); est.resalte.id = 'praxia-editor-resalte'; document.body.appendChild(est.resalte);
     var c = document.createElement('div'); c.id = 'praxia-editor-caja'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Editar texto');
-    c.innerHTML = '<small></small><textarea aria-label="Texto"></textarea><div class="acciones"><button type="button" class="cancelar">Cancelar</button><button type="button" class="guardar">Guardar</button></div>';
+    c.innerHTML = '<small></small><textarea aria-label="Texto"></textarea><div class="ayuda">Ctrl + Enter aplica · Esc cancela</div><div class="acciones"><button type="button" class="cancelar">Cancelar</button><button type="button" class="guardar" title="Cambia el texto en la vista. Para conservarlo use «Guardar cambios»">Aplicar</button></div>';
     document.body.appendChild(c); est.caja = c;
     c.querySelector('.cancelar').addEventListener('click', cerrar);
     c.querySelector('.guardar').addEventListener('click', guardar);
@@ -256,8 +274,25 @@
       if (e.key === 'Escape') { e.preventDefault(); cerrar(); }
       else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardar(); }
     });
+    c.querySelector('textarea').addEventListener('input', avisarEdicion);
+    var l = document.createElement('button'); l.type = 'button'; l.id = 'praxia-editor-lapiz'; l.setAttribute('aria-label', 'Editar este texto'); l.title = 'Editar este texto';
+    l.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    document.body.appendChild(l); est.lapiz = l;
+    l.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var res = est.lapizRes; if (res && res.elemento.isConnected) abrir(res); else ocultarLapiz(); });
+  }
+  function mostrarLapiz(res) { est.lapizRes = res; colocarLapiz(); }
+  function ocultarLapiz() { est.lapizRes = null; if (est.lapiz) est.lapiz.style.display = 'none'; }
+  function colocarLapiz() {                       // montado en la esquina superior derecha del resalte, solapándolo para llegar a él sin salirse
+    var res = est.lapizRes; if (!res) return;
+    var r = res.elemento.getBoundingClientRect();
+    if (!res.elemento.isConnected || (!r.width && !r.height)) { ocultarLapiz(); return; }
+    var ancho = document.documentElement.clientWidth || window.innerWidth, alto = document.documentElement.clientHeight || window.innerHeight;
+    est.lapiz.style.left = Math.max(0, Math.min(r.right - 19, ancho - 28)) + 'px';
+    est.lapiz.style.top = Math.max(0, Math.min(r.top - 11, alto - 28)) + 'px';
+    est.lapiz.style.display = 'flex';
   }
   function resaltar(el) {
+    if (est.lapizRes && est.lapizRes.elemento !== el) ocultarLapiz();
     if (!el) { est.resalte.style.display = 'none'; est.resalteEl = null; return; }
     est.resalteEl = el;
     var r = el.getBoundingClientRect();
@@ -272,14 +307,22 @@
     c.style.top = top + 'px';
   }
   function abrir(res) {
+    if (est.elemento) guardar();
+    ocultarLapiz(); quitarCursorImagen();
     est.elemento = res.elemento; est.hoja = res; resaltar(res.elemento);
     var c = est.caja;
     c.querySelector('small').textContent = etiqueta(res.hoja.ruta) + (res.ambiguo ? ' (el mismo texto aparece en más de un campo)' : '');
     var ta = c.querySelector('textarea'); ta.value = leer(res.hoja.ruta);
+    est.inicial = ta.value;                      // ya normalizado por el navegador (\r\n → \n): así no cuenta como cambio
     c.style.display = 'block'; colocarCaja(); ta.focus(); ta.select();
-    emitir({ tipo: 'edicion', abierta: true });
+    avisarEdicion();
   }
-  function alDesplazar() { if (est.elemento) { resaltar(est.elemento); colocarCaja(); } else if (est.resalteEl) resaltar(est.resalteEl); }
+  function avisarEdicion() {
+    if (!est.hoja) return;
+    var v = est.caja.querySelector('textarea').value;
+    emitir({ tipo: 'edicion', abierta: true, ruta: est.hoja.hoja.ruta, valor: v, cambio: v !== est.inicial });
+  }
+  function alDesplazar() { if (est.elemento) { resaltar(est.elemento); colocarCaja(); } else if (est.resalteEl) { resaltar(est.resalteEl); colocarLapiz(); } }
   function cerrar() { var estaba = !!est.elemento; if (est.caja) est.caja.style.display = 'none'; est.elemento = null; est.hoja = null; if (est.resalte) resaltar(null); if (estaba) emitir({ tipo: 'edicion', abierta: false }); }
 
   // ---------- aplicar el cambio ----------
@@ -291,6 +334,13 @@
       return true;
     } catch (e) { return false; }
   }
+  function mostrarProvisional(el, viejo, nuevo) { // mientras Praxia vuelve a pintar: que no parezca que el cambio se perdió
+    try {
+      if (viejo === '' || Array.prototype.some.call(el.children, function (h) { return h.tagName !== 'BR'; })) return;
+      if (plano(el.textContent) !== plano(viejo)) return;
+      el.textContent = String(nuevo); el.style.whiteSpace = 'pre-line';
+    } catch (e) { /* sin vista provisional */ }
+  }
   function aplicar(ruta, valor, elemento, ambiguo) {
     var anterior = leer(ruta);
     if (typeof anterior !== 'string' || !poner(ruta, valor)) return false;
@@ -299,17 +349,18 @@
     var saltos = /\n/.test(String(valor).trim()) || /\n/.test(String(anterior).trim());
     if (ents.length && !saltos) { est.mapa.forEach(enlazar); parchado = ents.every(function (x) { return x.ok && parcharEntrada(x, anterior, valor); }); }
     if (!parchado && !saltos && elemento && !ents.length && anterior !== '') parchado = parchar(elemento, anterior, valor);
+    if (!parchado && elemento) mostrarProvisional(elemento, anterior, valor);
     var tag = document.getElementById('contenido'); if (tag) { try { tag.textContent = JSON.stringify(est.contenido); } catch (e) { /* sin etiqueta de contenido */ } }
     indexar();
-    emitir({ tipo: 'campo', ruta: ruta, valor: valor, anterior: anterior, parchado: parchado, ambiguo: !!ambiguo });
+    emitir({ tipo: 'campo', ruta: ruta, valor: valor, anterior: anterior, parchado: parchado, ambiguo: !!ambiguo, origen: elemento ? 'caja' : 'panel' });
     return true;
   }
   function guardar() {
     if (!est.hoja) return;
     var nuevo = est.caja.querySelector('textarea').value;
-    var el = est.elemento, h = est.hoja;
+    var el = est.elemento, h = est.hoja, cambio = nuevo !== est.inicial;
     cerrar();
-    if (nuevo !== leer(h.hoja.ruta)) aplicar(h.hoja.ruta, nuevo, el, h.ambiguo);
+    if (cambio && nuevo !== leer(h.hoja.ruta)) aplicar(h.hoja.ruta, nuevo, el, h.ambiguo);
   }
   function emitir(m) { try { global.parent.postMessage(Object.assign({ fuente: FUENTE, token: est.token }, m), '*'); } catch (e) { /* sin padre */ } }
 
@@ -328,7 +379,7 @@
   function coberturaDom() {                      // qué campos tienen un texto equivalente en algún lugar de la página (visible u oculto)
     var vistos = {}, w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, null);
     for (var el = w.nextNode(); el; el = w.nextNode()) {
-      if (el.closest('#praxia-editor-caja') || /^(SCRIPT|STYLE)$/.test(el.tagName)) continue;
+      if (el.closest(PROPIO) || /^(SCRIPT|STYLE)$/.test(el.tagName)) continue;
       var propio = textoPropio(el), r = propio ? buscarCampo(propio) : null;
       if (!r && el.children.length >= 2) r = buscarExacto(el.textContent);                       // campo de varios párrafos dentro de un contenedor
       if (r) vistos[r.hoja.ruta] = true;
@@ -379,7 +430,7 @@
   function imagenEn(e) {
     var pila = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target];
     for (var i = 0; i < pila.length; i++) {
-      if (pila[i].closest && pila[i].closest('#praxia-editor-caja')) return null;
+      if (pila[i].closest && pila[i].closest(PROPIO)) return null;
       if (pila[i] === document.body || pila[i] === document.documentElement) continue;
       var u = esImagen(pila[i]) || urlDeImagen(pila[i]), f = null;
       if (!u) { f = esFigura(pila[i]); if (f) { u = est.imagenes[0]; } }
@@ -447,20 +498,122 @@
       emitir({ tipo: 'imagenes_estado', items: items, hayNueva: !!est.imagenNueva });
     } catch (e) { emitir({ tipo: 'imagenes_estado', items: [] }); }
   }
+  function esPropio(el) { return !!(el && el.closest && el.closest(PROPIO)); }
+  // Control de la plantilla que debe recibir el clic (botón, pestaña, tarjeta que reacciona); null si es texto corriente.
+  function controlDe(el) {
+    if (!el || !el.closest) return null;
+    var enlace = el.closest('a[href]');          // un enlace hacia fuera se trata como texto, y así no navega
+    if (enlace && !/^\s*(#|javascript:)/i.test(enlace.getAttribute('href')) && !/^(button|tab)$/.test(enlace.getAttribute('role') || '')) return null;
+    var c = el.closest(CONTROLES);
+    if (c && c !== document.body && c !== document.documentElement) return c;
+    var alto = null;
+    for (var a = el; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      if (getComputedStyle(a).cursor !== 'pointer') break;
+      alto = a;
+    }
+    return alto || enlace;                      // los enlaces internos o «javascript:» son controles aunque no muestren la mano
+  }
+  // Un control encima de una imagen (flechas de un carrusel) manda sobre ella; con la imagen dentro del control (tarjeta con foto) manda la imagen.
+  function imagenBajo(e, c) { var im = imagenEn(e); return im && c && c !== im.el && !c.contains(im.el) ? null : im; }
+  // El cursor de «imagen» va en la propia imagen: en <html> se heredaría y todo parecería un control para controlDe.
+  function ponerCursorImagen(el) { quitarCursorImagen(); est.imgCursor = { el: el, antes: el.style.cursor }; el.style.cursor = 'pointer'; }
+  function quitarCursorImagen() { if (est.imgCursor) { est.imgCursor.el.style.cursor = est.imgCursor.antes; est.imgCursor = null; } }
   function alMover(e) {
-    if (!est.activo || est.elemento) return;
-    var im = imagenEn(e);
-    if (im) { resaltar(im.el); im.el.title = 'Clic para cambiar el enlace de la imagen'; document.documentElement.style.cursor = 'pointer'; return; }
+    if (!est.activo || est.elemento || (est.lapiz && est.lapiz.contains(e.target))) return;
+    clearTimeout(est.tResalte);
+    quitarCursorImagen();
     document.documentElement.style.cursor = 'text';
+    var c = controlDe(e.target), im = imagenBajo(e, c);
+    if (im) { ocultarLapiz(); resaltar(im.el); im.el.title = 'Clic para cambiar el enlace de la imagen'; ponerCursorImagen(im.el); return; }
     var r = resolver(e.target, e); resaltar(r ? r.elemento : null);
+    if (r && c) mostrarLapiz(r); else ocultarLapiz();
   }
   function alClic(e) {
-    if (!est.activo || (est.caja && est.caja.contains(e.target))) return;
-    var im = imagenEn(e);
+    if (!e.isTrusted || esPropio(e.target)) return;   // no confiables: los que hace la plantilla o la restauración
+    quitarCursorImagen();                        // se hereda: la imagen y lo que tiene dentro parecerían un control
+    var c = controlDe(e.target);
+    if (!est.activo) { if (c) anotarClic(c); return; }
+    if (!c && e.target.closest && e.target.closest('a[href]')) e.preventDefault();   // con el modo encendido un enlace nunca saca de la vista
+    var habia = !!est.elemento;
+    if (habia) guardar();
+    var im = e.detail === 0 ? null : imagenBajo(e, c);   // clic de teclado: llega en 0,0, no señala ninguna imagen
     if (im) { e.preventDefault(); e.stopPropagation(); emitir({ tipo: 'imagen_clic', url: im.url }); return; }
+    if (c) { anotarClic(c); return; }
     var r = resolver(e.target, e);
-    if (!r) { var t = norm(e.target && e.target.textContent).slice(0, 120); if (t) emitir({ tipo: 'sin_campo', texto: t }); return; }
+    if (!r) { var t = norm(e.target && e.target.textContent).slice(0, 120); if (t && !habia) emitir({ tipo: 'sin_campo', texto: t }); return; }
     e.preventDefault(); e.stopPropagation(); abrir(r);
+  }
+  function alTecla(e) {
+    if (!e.isTrusted || est.elemento || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'z') return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))) return;
+    e.preventDefault(); emitir({ tipo: 'deshacer' });
+  }
+
+  // ---------- posición (para dejar la vista igual después de repintar) ----------
+  function porCamino(camino) { var a = document.body; for (var i = 0; a && i < camino.length; i++) a = a.children[camino[i]]; return a || null; }
+  function anunciarPosicion() {
+    clearTimeout(est.tPos);
+    if (est.restaurando) return;
+    est.tPos = setTimeout(function () { if (!est.restaurando) emitir({ tipo: 'posicion', puntos: est.puntos, clics: est.muchos ? [] : est.clics }); }, 160);
+  }
+  function anotarScroll(e) {
+    var t = e.target;
+    if (est.restaurando || esPropio(t)) return;
+    var doc = t === document, camino = doc ? null : caminoDe(t);
+    if (!doc && !camino) return;
+    var clave = JSON.stringify(camino);
+    est.puntos = est.puntos.filter(function (p) { return JSON.stringify(p.camino) !== clave; });
+    est.puntos.push({ camino: camino, x: doc ? global.pageXOffset : t.scrollLeft, y: doc ? global.pageYOffset : t.scrollTop });
+    if (est.puntos.length > 6) est.puntos.shift();
+    anunciarPosicion();
+  }
+  function anotarClic(c) {
+    var ahora = Date.now(), previo = est.ultimoLabel;
+    est.ultimoLabel = c.tagName === 'LABEL' ? { control: c.control, t: ahora } : null;
+    if (previo && previo.control === c && ahora - previo.t < 60) return;   // el clic en un <label> dispara otro en su control: cuenta uno
+    if (RE_NO_REPETIR.test([c.textContent, c.getAttribute('aria-label'), c.getAttribute('title')].join(' '))) return;
+    var camino = caminoDe(c); if (!camino) return;
+    if (est.clics.length >= 60) est.muchos = true; else est.clics.push(camino);
+    anunciarPosicion();
+  }
+  function restaurar(op) {
+    var puntos = (op && Array.isArray(op.puntos) ? op.puntos : []).filter(function (p) { return p && (p.camino === null || Array.isArray(p.camino)); }).slice(-6);
+    var clics = (op && Array.isArray(op.clics) ? op.clics : []).filter(Array.isArray).slice(0, 60);
+    est.puntos = puntos.slice(); est.clics = clics.slice(); est.muchos = false;
+    if (!puntos.length && !clics.length) return;
+    var hechos = 0, esperas = [], fin = false, SUYOS = ['wheel', 'pointerdown', 'keydown'];
+    est.restaurando = true;
+    function luego(f, ms) { esperas.push(setTimeout(f, ms)); }
+    function colocar() {
+      puntos.forEach(function (p) {
+        try {
+          var donde = p.camino ? porCamino(p.camino) : global;
+          if (donde) donde.scrollTo({ left: Number(p.x) || 0, top: Number(p.y) || 0, behavior: 'instant' });
+        } catch (e) { /* ese elemento ya no se desplaza */ }
+      });
+    }
+    function terminar() {
+      if (fin) return; fin = true;
+      esperas.forEach(clearTimeout);
+      SUYOS.forEach(function (n) { global.removeEventListener(n, alTocar, true); });
+      global.removeEventListener('load', alCargar);
+      est.restaurando = false;
+      est.clics = clics.slice(0, hechos);         // si la persona lo interrumpió, solo cuentan los que alcanzaron a repetirse
+      if (hechos) emitir({ tipo: 'lista', campos: listaCampos() });
+      anunciarPosicion();
+    }
+    function alTocar(e) { if (e.isTrusted) terminar(); }
+    function repetir() {
+      if (hechos >= clics.length) { colocar(); luego(colocar, 250); luego(function () { colocar(); terminar(); }, 800); return; }
+      try { var el = porCamino(clics[hechos]); if (el && controlDe(el)) el.click(); } catch (e) { /* ese control ya no responde */ }
+      hechos++;
+      luego(repetir, 30);
+    }
+    function alCargar() { luego(repetir, 0); }
+    SUYOS.forEach(function (n) { global.addEventListener(n, alTocar, true); });
+    colocar();
+    if (document.readyState === 'complete') alCargar(); else global.addEventListener('load', alCargar);
   }
   function alMensaje(e) {
     if (e.source !== global.parent) return;     // la propia ventana no se envía mensajes: solo vale lo que viene del padre
@@ -470,8 +623,23 @@
     else if (d.tipo === 'mapa') { if (d.token === undefined || d.token === est.token) recibirMapa(d.entradas); }
     else if (d.tipo === 'resaltar') { if (typeof d.ruta === 'string') resaltarRuta(d.ruta); }
     else if (d.tipo === 'lista') emitir({ tipo: 'lista', campos: listaCampos() });
+    else if (d.tipo === 'confirmar_caja') guardar();
+    else if (d.tipo === 'cancelar_caja') cerrar();
   }
-  function modo(activo) { est.activo = !!activo; if (!est.activo) cerrar(); document.documentElement.style.cursor = est.activo ? 'text' : ''; }
+  function modo(activo) { est.activo = !!activo; if (!est.activo) { guardar(); cerrar(); ocultarLapiz(); quitarCursorImagen(); } document.documentElement.style.cursor = est.activo ? 'text' : ''; }
+
+  // En una vista srcdoc, un «#ancla» que la plantilla no intercepte reemplaza la vista por la página de Praxia: aquí solo se baja, sin navegar.
+  function alAncla(e) {
+    if (e.defaultPrevented) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    var href = a ? a.getAttribute('href') : '';
+    if (!href || href.charAt(0) !== '#') return;
+    e.preventDefault();
+    var id = href.slice(1);
+    try { id = decodeURIComponent(id); } catch (err) { /* se usa como viene */ }
+    var destino = id ? document.getElementById(id) || document.getElementsByName(id)[0] : null;
+    if (destino) destino.scrollIntoView(); else if (!id || id === 'top') global.scrollTo(0, 0);
+  }
 
   function iniciar(op) {
     op = op || {};
@@ -487,15 +655,19 @@
       vigilarMarcas();
       document.addEventListener('mousemove', alMover, true);
       document.addEventListener('click', alClic, true);
+      document.addEventListener('keydown', alTecla, true);
+      document.addEventListener('scroll', anotarScroll, true);
       global.addEventListener('scroll', alDesplazar, true);
       global.addEventListener('resize', alDesplazar);
       global.addEventListener('message', alMensaje);
+      global.addEventListener('click', alAncla);
       est.listo = true;
       var rep = function () { reportarImagenes(); setTimeout(reportarImagenes, 2000); setTimeout(reportarImagenes, 6000); };
       if (document.readyState === 'complete') rep(); else global.addEventListener('load', rep);
     }
     modo(op.activo === true);
     emitir({ tipo: 'listo', campos: listaCampos() });
+    restaurar(op.restaurar);
   }
 
   global.PraxiaEditor = {

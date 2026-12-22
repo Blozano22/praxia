@@ -10,11 +10,19 @@ Archivos: `plataforma-react/src/components/EditorRecurso.jsx` (comportamiento) y
 
 ## Reglas que no se pueden cambiar
 - El `<iframe>` lleva **`sandbox="allow-scripts"` y nada más** (sin `allow-same-origin`): aísla los scripts de la plantilla de la sesión de Praxia. No se estiliza desde fuera ni se le agregan permisos.
-- El iframe se pinta con `srcDoc`. **No se debe recargar** salvo que el contenido cambie: no poner en el iframe una `key` que cambie con el estado de la pantalla (se perdería el scroll y la edición abierta).
+- El iframe se pinta con `srcDoc`. **No se debe recargar** salvo que el contenido cambie: la `key` es el token del pintado: cambia solo cuando se arma una página nueva (así «Atrás» no recorre la vista por dentro); nunca debe depender del estado de la pantalla.
 - Dentro del iframe el módulo de edición pinta su propio cuadro de edición y el resalte (`#praxia-editor-caja`, `#praxia-editor-resalte`); su aspecto está en `src/lib/editor-campos.js` (viene del servicio de H5P; si se le cambia el estilo, avisar a esa sesión).
-- «Guardar cambios» solo se habilita si hay cambios (`sucio`). «Descargar .h5p» siempre se puede, y si hay cambios sin guardar **guarda primero**.
-- Cerrar con cambios sin guardar **pide confirmación**; Escape cierra solo si no hay cambios.
-- Los campos de la lista usan `defaultValue` + `key = ruta|valor` y guardan **al salir del campo** (`onBlur`), no en cada tecla: cada cambio vuelve a pintar el iframe.
+- **Nunca se pierde texto escrito.** Salir de la caja de la vista (otro clic, apagar «Editar con clic») **aplica**; solo Esc y «Cancelar» descartan. Antes de guardar, publicar, descargar, regenerar, cambiar de parte o de recurso, volver o deshacer se aplica lo que se esté escribiendo en la caja o en el panel (`confirmarBorradores`).
+- Botones y pestañas de la plantilla funcionan con «Editar con clic»: su texto se edita con el **lápiz** que aparece encima.
+- «Guardar cambios» aparece solo si hay cambios. «Descargar .h5p» siempre se puede, y si hay cambios sin guardar **guarda primero**.
+- Con cambios, la barra inferior tiene «Deshacer» (también Ctrl/Cmd + Z, por parte) y «Descartar cambios» (vuelve a lo último guardado).
+- Salir con cambios sin guardar **pregunta** (guardar, continuar sin guardar o cancelar). Escape cierra solo si no hay cambios ni ventanas encima. «Atrás» del navegador cierra el editor, no saca de Praxia.
+- Los campos del panel se aplican **al salir del campo** (`onBlur`), no en cada tecla; mientras tanto Praxia conserva el borrador.
+- La imagen principal elegida en un campo del contenido (`imagen_url`) **no cambia nada en el servidor hasta «Guardar cambios»**: la vista la muestra y al guardar se iguala la imagen del recurso. Sin campo, «Guardar» y «Quitar imagen» del diálogo guardan de una vez.
+- Los enlaces internos (`#ancla`) de la plantilla solo desplazan la vista, nunca navegan.
+- «Guardar y reemplazar» (sobre una versión nueva) manda los textos de la persona, pero las imágenes que ella no cambió son las de la versión nueva, también las que estaban vacías y ya se generaron (las anteriores ya se borraron del servidor).
+- Al repintar la vista se conserva la posición (scroll y pestañas o acordeones abiertos); no se repinta debajo de una caja abierta.
+- La distribución (modo, orientación, lado, proporción y panel flotante) se recuerda en el navegador.
 - Textos largos (`largo`) van en `textarea`; los demás en `input`.
 - Solo se cambian textos: no mostrar controles para iconos, encabezado, tipo ni estructura. El servidor rechaza cambios de estructura.
 - El mensaje `warn` de «sin campo» aparece cuando se hace clic en un texto que no se puede asociar: debe verse sin tapar el iframe.
@@ -26,3 +34,12 @@ Cargando · Error (mensaje) · Listo · Guardando · Armando el H5P (tarda unos 
 
 ## Responsive
 En ≤ 860 px la lista pasa debajo del iframe. El iframe nunca debe quedar con altura 0.
+
+## Distribución (cómo se ve)
+- Encabezado de una fila y alto fijo (56 px): Volver, Recursos, ‹ ›, código con etiquetas, título en una línea (completo en `title`) y acciones. En ≤ 1100 px Volver, Recursos y «Más acciones» quedan solo con icono; en ≤ 620 px las acciones pasan a una segunda fila.
+- Una sola barra de herramientas (`.er-herr`): partes, distribución, proporción (30 · 50 · 70), orientación, intercambiar, «Textos (n)» y «Editar con clic». El nombre de los modos aparece según el ancho (`@container`); en anchos chicos la barra puede partirse.
+- Barra inferior de 34 px con «Deshacer», «Descartar cambios» y la ayuda (se recorta con puntos suspensivos).
+- El rótulo «Guion del recurso» solo se ve en «Panel flotante» (de ahí se arrastra).
+- En ≤ 860 px el recurso va arriba y el panel debajo; quedan «Dividida» y «Solo recurso». Con poco alto (≤ 480 px) el cuerpo se desplaza y cada panel conserva 220 px.
+- Lista de recursos: código y estado en la primera línea; título en hasta 3 líneas.
+- El aviso de versión nueva de Praxia se ve sobre el editor (arriba a la derecha) y bajo sus diálogos.

@@ -42,3 +42,11 @@ var datos = JSON.parse('{}'); (datos.items || []).forEach(function (it) { docume
   assert.deepEqual(camposVacios(sinDibujo, contenido), [])
   assert.equal(modoPlantilla(propia.replace('<html>', '<html><head>' + ficha + '</head>'), contenido).propias, true)
 })
+
+test('modoPlantilla usa la caché: misma plantilla y misma forma, el mismo objeto', () => {
+  const otraURL = { titulo: 'Otro', items: [{ titulo: 'Tres', imagen: 'Mapa', imagen_url: 'https://x.com/tres.jpg' }] }
+  const a = modoPlantilla(propia, contenido)
+  assert.equal(modoPlantilla(propia, contenido), a)
+  assert.equal(modoPlantilla(propia, otraURL), a)
+  assert.notEqual(modoPlantilla(propia, { titulo: 'T', texto: 'x' }), a)
+})

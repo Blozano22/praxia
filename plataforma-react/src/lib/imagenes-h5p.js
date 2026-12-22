@@ -187,7 +187,7 @@ export function modoPlantilla(esqueleto, contenido) {
     }
   } catch { r = { propias: false, mixta: false, html: s, vivo: '', ilus: false } }
   if (cacheModo.size > 20) cacheModo.clear()
-  cacheModo.set(s, r)
+  cacheModo.set(clave, r)
   return r
 }
 
