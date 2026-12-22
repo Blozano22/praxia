@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import './solicitudes-diseno.css'
 
-// Fase 4 (docente): «Cursos aprobados» (los que envió a diseño) y «Solicitudes de revisión» (lo que el diseñador pide corregir en los guiones).
-const ESTADO_CURSO = { en_diseno: 'En diseño, sin asignar', asignado: 'Asignado' }
+// Fase 4 (docente): resumen «Enviados a diseño» (el detalle va en la tabla) y «Solicitudes de revisión» (lo que el diseñador pide corregir en los guiones).
 const ESTADO_CORR = { abierta: 'Pendiente', corregida: 'Corregida' }
 
 function Solicitud({ c, onCambio }) {
@@ -28,7 +27,7 @@ function Solicitud({ c, onCambio }) {
   )
 }
 
-export default function SolicitudesDiseno({ lista, diseno, onAbrir, onCambio }) {
+export default function SolicitudesDiseno({ lista, diseno, onAbrir, onCambio, onVerDiseno }) {
   const [corr, setCorr] = useState([])
   const [error, setError] = useState('')
   const cargar = useCallback(async () => {
@@ -41,16 +40,20 @@ export default function SolicitudesDiseno({ lista, diseno, onAbrir, onCambio }) 
   const aprobados = lista.filter((s) => diseno[s.id] && ['en_diseno', 'asignado'].includes(diseno[s.id].estado) && !conSolicitud(s))
   const revision = lista.filter(conSolicitud)
   if (!aprobados.length && !revision.length) return null
+  const sinAsignar = aprobados.filter((s) => diseno[s.id].estado === 'en_diseno').length
+  const asignados = aprobados.length - sinAsignar
   return (
     <>
       {aprobados.length > 0 && (
-        <section className="sd-sec" aria-label="Cursos aprobados">
-          <h2>Cursos aprobados</h2>
-          <ul className="sd-lista">
-            {aprobados.map((s) => (
-              <li key={s.id}><b>{s.curso}</b><span>{s.programa}</span><span className="pill">{ESTADO_CURSO[diseno[s.id].estado]}</span>{diseno[s.id].disenador && <small>{diseno[s.id].disenador.includes(', ') ? 'Diseñadores' : 'Diseñador'}: {diseno[s.id].disenador}</small>}</li>
-            ))}
-          </ul>
+        <section className="sd-res" aria-label="Cursos enviados a diseño">
+          <span className="sd-res-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
+          </span>
+          <div className="sd-res-txt">
+            <h2>Enviados a diseño</h2>
+            <p>{aprobados.length} {aprobados.length === 1 ? 'curso' : 'cursos'} · {sinAsignar} sin asignar · {asignados} {asignados === 1 ? 'asignado' : 'asignados'}</p>
+          </div>
+          <button type="button" className="btn sec sm sd-res-btn" onClick={onVerDiseno}>Ver en la tabla</button>
         </section>
       )}
       {revision.length > 0 && (

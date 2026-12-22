@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import SolicitudesDiseno from './SolicitudesDiseno.jsx'
+import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 
 const ESTADOS = {
   listo: ['ok', 'Documentos generados'],
@@ -15,6 +16,26 @@ const PASOS = ['Syllabus enviado', 'Documentos generados', 'Recursos creados']
 const avance = (s) => {
   const n = 1 + (s.syllabus.estado === 'listo' && s.syllabus.documentos.length ? 1 : 0) + (s.recursos.length ? 1 : 0)
   return n
+}
+
+// Pill corta del estado de diseño (sin nombres) y, si está asignado, pila de avatares de los diseñadores.
+const DISENO = { en_diseno: ['espera', 'En diseño'], asignado: ['asignado', 'Asignado'] }
+const MAX_CARAS = 3
+function EstadoDiseno({ d }) {
+  const [cls, txt] = DISENO[d.estado] || ['revision', 'Revisión solicitada']
+  const nombres = d.estado === 'asignado' && d.disenador ? d.disenador.split(', ') : []
+  const resto = nombres.slice(MAX_CARAS)
+  return (
+    <span className="db2-dis">
+      <span className={'pill db2-pd ' + cls}>{txt}</span>
+      {nombres.length > 0 && (
+        <span className="db2-avs" role="img" aria-label={(nombres.length === 1 ? 'Diseñador: ' : 'Diseñadores: ') + nombres.join(', ')}>
+          {nombres.slice(0, MAX_CARAS).map((n) => <span key={n} className="db2-cara" style={colorAv(n)} title={n}>{iniciales(n)}</span>)}
+          {resto.length > 0 && <span className="db2-cara db2-cara-mas" title={resto.join(', ')}>+{resto.length}</span>}
+        </span>
+      )}
+    </span>
+  )
 }
 
 // Esqueleto con la misma forma que el Dashboard mientras llega la lista de cursos.
@@ -72,8 +93,17 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
     lista.forEach((s) => m.set(s.programa, (m.get(s.programa) || 0) + 1))
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }, [lista])
+  const [soloDiseno, setSoloDiseno] = useState(false)
+  const chipsRef = useRef(null)
+  const nDiseno = lista.filter((s) => diseno[s.id]).length
+  const filtraDiseno = soloDiseno && nDiseno > 0
+  // «Ver en la tabla»: muestra todos los enviados a diseño (sin programa ni búsqueda) y lleva a la tabla.
+  const verDiseno = () => {
+    setSoloDiseno(true); setProg('todos'); setQ('')
+    chipsRef.current?.scrollIntoView({ block: 'start' })
+  }
   const busca = q.trim().toLowerCase()
-  const visibles = lista.filter((s) => (prog === 'todos' || s.programa === prog) && (!busca || (s.curso + ' ' + s.programa).toLowerCase().includes(busca)))
+  const visibles = lista.filter((s) => (!filtraDiseno || diseno[s.id]) && (prog === 'todos' || s.programa === prog) && (!busca || (s.curso + ' ' + s.programa).toLowerCase().includes(busca)))
   const porRevisar = lista.find((s) => s.syllabus.estado === 'error' || s.syllabus.estado === 'pendiente')
 
   const tot = (f) => visibles.reduce((a, s) => a + f(s), 0)
@@ -111,11 +141,12 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
         </div>
       )}
 
-      <SolicitudesDiseno lista={lista} diseno={diseno} onAbrir={onAbrir} onCambio={cargarDiseno} />
+      <SolicitudesDiseno lista={lista} diseno={diseno} onAbrir={onAbrir} onCambio={cargarDiseno} onVerDiseno={verDiseno} />
 
-      <div className="db2-progs">
-        <button className={prog === 'todos' ? 'on' : ''} onClick={() => setProg('todos')}>Todos <span>· {lista.length}</span></button>
+      <div className="db2-progs" ref={chipsRef}>
+        <button className={prog === 'todos' && !filtraDiseno ? 'on' : ''} onClick={() => { setProg('todos'); setSoloDiseno(false) }}>Todos <span>· {lista.length}</span></button>
         {programas.map(([p, n]) => <button key={p} className={prog === p ? 'on' : ''} onClick={() => setProg(p)}>{p} <span>· {n}</span></button>)}
+        {nDiseno > 0 && <button type="button" className={'db2-f-dis' + (filtraDiseno ? ' on' : '')} aria-pressed={filtraDiseno} onClick={() => setSoloDiseno(!filtraDiseno)}>En diseño <span>· {nDiseno}</span></button>}
       </div>
 
 
@@ -141,7 +172,7 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
                     <div className="db2-seg">{PASOS.map((p, i) => <i key={p} className={i < n ? 'on' : ''} />)}</div>
                     <small>{listo ? 'Todo listo' : `Paso ${n} de 3 · ${PASOS[n - 1]}`}{s.syllabus.documentos.length ? ` · ${s.syllabus.documentos.length} unidades` : ''}</small>
                   </div>
-                  <span><span className={'pill ' + cls}>{txt}</span>{diseno[s.id] && <span className="pill warn" style={{ marginLeft: 6 }}>{diseno[s.id].estado === 'en_diseno' ? 'En diseño' : diseno[s.id].estado === 'asignado' ? 'Asignado a ' + (diseno[s.id].disenador || 'un diseñador') : 'Revisión solicitada'}</span>}</span>
+                  <div className="db2-est"><span className={'pill ' + cls}>{txt}</span>{diseno[s.id] && <EstadoDiseno d={diseno[s.id]} />}</div>
                   <div className="db2-acc">
                     <button className="btn sm" onClick={() => onAbrir(s.id)}>{listo ? 'Abrir' : 'Continuar'}</button>
                     <button className={'btn danger sm' + (seguro === s.id ? ' sure' : '')} aria-label={'Eliminar ' + s.curso} onClick={() => eliminar(s)}>{seguro === s.id ? '¿Seguro?' : 'Eliminar'}</button>
