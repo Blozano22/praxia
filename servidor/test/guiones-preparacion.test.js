@@ -254,7 +254,7 @@ test('modo de pruebas de plantillas: se asignan las plantillas subidas aunque no
   assert.equal(t0.estado, 'error'); assert.match(t0.error, /no dice su formación/); await limpiar(ana, t0)
   assert.equal((await ana('POST', '/guiones/trabajos', pedido('curso-conf', bibCon, 1))).status, 202)
   const t1 = await terminado(ana, 'curso-conf', 1)
-  assert.equal(t1.estado, 'error'); assert.match(t1.error, /unidad 1 \(2 recursos\):\n• No hay variantes aprobadas: PRU-01 ×2\n/); await limpiar(ana, t1)
+  assert.equal(t1.estado, 'error'); assert.match(t1.error, /unidad 1 \(2 recursos\):\n• No hay variantes aprobadas: PRU-01 «Prueba» ×2\n/); await limpiar(ana, t1)
   // con el modo encendido (lo enciende la administración en «Conexión n8n»): se asigna lo subido sin aprobar, pero solo de la formación del curso (Tecnológico)
   await dueno.query("INSERT INTO configuracion (clave, valor) VALUES ('n8n.pruebas_plantillas', '1') ON CONFLICT (clave) DO UPDATE SET valor = '1'")
   const antesPrep = prep.length

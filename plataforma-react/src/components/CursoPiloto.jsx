@@ -8,7 +8,7 @@ import './curso-piloto.css'
 // No guarda nada ni cambia ningún curso. El servidor trabaja en segundo plano: POST /piloto/analisis → id; GET /piloto/analisis/:id cada 2 s hasta «listo» o «error».
 
 const MOTIVO = {
-  variantes_agotadas: 'ya no quedan variantes libres de su categoría en la unidad', sin_variantes_aprobadas: 'no hay variantes aprobadas', sin_variantes_de_la_formacion: 'no hay variantes de la formación del curso',
+  variantes_agotadas: 'ya no quedan variantes libres de su categoría en la unidad', sin_variantes_aprobadas: 'no hay variantes aprobadas', sin_variantes_de_la_formacion: 'no hay variantes de la formación del curso', sin_calificable_de_la_formacion: 'no hay variante calificable de la formación del curso', sin_practica_de_la_formacion: 'no hay variantes de práctica de la formación del curso',
   categoria_sin_variantes: 'la categoría no tiene variantes', categoria_no_es_de_la_formacion: 'la categoría no es de la formación del curso', categoria_inexistente: 'la categoría no existe en el catálogo de Praxia',
   categoria_sin_calificables: 'la categoría no tiene variante calificable', categoria_sin_practicas: 'la categoría no tiene variantes de práctica', falta_calificable: 'no se sabe si es la actividad calificable',
   calificable_repetida: 'variante calificable repetida (es lo normal)', variante_repetida: 'variante repetida',

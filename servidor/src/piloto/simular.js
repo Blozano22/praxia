@@ -37,6 +37,7 @@ export function simularUnidad(items, { formacion, pruebas = false, tipoDe, formD
     const delTipo = esAct ? todas.filter((v) => v.calificable === item.calificable) : todas
     let { lista, motivo } = elegibles(delTipo, formacion, (formDe && formDe[cat]) || [], true, pruebas)
     if (esAct && todas.length && !delTipo.length) motivo = item.calificable ? 'categoria_sin_calificables' : 'categoria_sin_practicas'
+    else if (esAct && motivo === 'sin_variantes_de_la_formacion') motivo = item.calificable ? 'sin_calificable_de_la_formacion' : 'sin_practica_de_la_formacion'
     const u = usoDe(cat)
     const libres = lista.filter((v) => !u.usadas.has(v.nombre))
     let elegida

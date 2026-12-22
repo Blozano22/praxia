@@ -143,6 +143,8 @@ rutasAsignaciones.post('/asignaciones/pedir', limite, async (req, res, next) => 
         const delTipo = esAct ? cat.vars.filter((v) => v.calificable === r.calificable) : cat.vars
         let { lista, motivo } = elegibles(delTipo, b.formacion, formDe[r.categoria] || [], b.solo_aprobadas, pruebas)
         if (esAct && cat.vars.length && !delTipo.length) motivo = r.calificable ? 'categoria_sin_calificables' : 'categoria_sin_practicas'
+        // hay variantes del tipo pedido, pero de otras formaciones: se dice si lo que falta es la calificable o la de práctica
+        else if (esAct && motivo === 'sin_variantes_de_la_formacion') motivo = r.calificable ? 'sin_calificable_de_la_formacion' : 'sin_practica_de_la_formacion'
         let libre, repetida = false
         if (esAct) {
           // al azar entre las libres; si ya se usaron todas, se REPITE una (la menos usada) y se avisa en vez de dejar el recurso sin variante

@@ -217,6 +217,10 @@ test('pedir un tipo que la categoría no tiene se dice con su motivo, y los recu
   await variante('asg-02-tec-p-v1', 'ASG-02', 'tecnologico', false) // solo práctica
   const p = porCodigo((await pedir([rec('U4-T3-R1', 'ASG-02', true)])).datos)['U4-T3-R1']
   assert.equal(p.resultado, 'pendiente'); assert.equal(p.motivo, 'categoria_sin_calificables')
+  // hay calificable, pero de otra formación: se dice que lo que falta es la calificable de la formación del curso
+  await variante('asg-02-pro-c-v1', 'ASG-02', 'profesional', true)
+  const p2 = porCodigo((await pedir([rec('U4-T3-R2', 'ASG-02', true)])).datos)['U4-T3-R2']
+  assert.equal(p2.resultado, 'pendiente'); assert.equal(p2.motivo, 'sin_calificable_de_la_formacion')
   // un recurso (no actividad): si se agotan las variantes sigue siendo «variantes_agotadas», sin repetir
   await crear('ASG-03', 'recurso')
   await dueno.query("INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre, formacion) VALUES ('asg-03-v01', 'x', 'x', 'prueba', 'tecnologico')")

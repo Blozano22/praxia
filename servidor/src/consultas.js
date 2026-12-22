@@ -806,6 +806,7 @@ export const Q = Object.freeze({
   asignExistentes: `
     SELECT codigo, unidad, id_catalogo, id_base, categoria, formacion, plantilla, plantilla_anterior, estado, motivo, repetida, asignada_en FROM asignacion_variantes
      WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+  categoriasNombres: `SELECT id, nombre FROM plantilla_categorias WHERE id = ANY($1::text[])`,
   asignConsultar: `
     SELECT codigo, unidad, id_catalogo, id_base, categoria, formacion, plantilla, plantilla_anterior, estado, motivo, repetida, asignada_en FROM asignacion_variantes
      WHERE propietario_id = $1 AND proyecto_id = $2 AND ($3::integer IS NULL OR unidad = $3) AND ($4::text[] IS NULL OR codigo = ANY($4::text[])) ORDER BY unidad, codigo`,

@@ -81,6 +81,8 @@ export async function exigirAprobadas(usuario, proyectoId) {
 
 const MOTIVOS = {
   variantes_agotadas: 'ya no quedan variantes libres en su categoría para esta unidad', sin_variantes_aprobadas: 'no hay variantes aprobadas', sin_variantes_de_la_formacion: 'no hay variantes de la formación del curso',
+  sin_calificable_de_la_formacion: 'no hay variante CALIFICABLE de la formación del curso (las de práctica no sirven para la actividad calificable)', sin_practica_de_la_formacion: 'no hay variantes de práctica de la formación del curso',
+  categoria_sin_calificables: 'la categoría no tiene variante calificable', categoria_sin_practicas: 'la categoría no tiene variantes de práctica', falta_calificable: 'no se sabe si es la actividad calificable',
   categoria_sin_variantes: 'la categoría no tiene variantes', categoria_no_es_de_la_formacion: 'la categoría no es de la formación del curso', categoria_inexistente: 'la categoría no existe',
   tipo_actividad_sin_categoria: 'el tipo de actividad del guion no coincide con ninguno de la tabla de tipos: corrija el guion o la tabla y regenere el recurso', plantilla_eliminada: 'su plantilla se eliminó', categoria_eliminada: 'su categoría se eliminó'
 }
@@ -156,8 +158,12 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   const malas = rows.filter((f) => f.estado !== 'asignada')
   if (malas.length) {
     // Agrupado por motivo y, dentro de cada uno, por categoría (con cuántos recursos): dice qué categorías hay que atender y cabe en el límite de 600 caracteres.
+    // Con su nombre («ACT-G-09 Taller aplicado»): solo el código se confundía con otra categoría parecida (G-09 Acordeón).
+    let nombres = new Map()
+    try { nombres = new Map((await sinUsuario(Q.categoriasNombres, [[...new Set(malas.map((f) => f.categoria))]])).rows.map((x) => [x.id, x.nombre])) } catch { /* sin nombres: solo el código */ }
+    const conNombre = (c) => (nombres.get(c) && nombres.get(c) !== c ? c + ' «' + nombres.get(c) + '»' : c)
     const porMotivo = new Map()
-    for (const f of malas) { const m = motivoTexto(f.motivo); const g = porMotivo.get(m) || new Map(); g.set(f.categoria, (g.get(f.categoria) || 0) + 1); porMotivo.set(m, g) }
+    for (const f of malas) { const m = motivoTexto(f.motivo); const g = porMotivo.get(m) || new Map(); const k = conNombre(f.categoria); g.set(k, (g.get(k) || 0) + 1); porMotivo.set(m, g) }
     const lineas = [...porMotivo].map(([m, g]) => '• ' + m.charAt(0).toUpperCase() + m.slice(1) + ': ' + [...g].map(([c, n]) => c + (n > 1 ? ' ×' + n : '')).join(', '))
     throw new ErrorPropio(('Sin variante de plantilla en la unidad ' + unidad + ' (' + malas.length + (malas.length === 1 ? ' recurso' : ' recursos') + '):\n' + lineas.join('\n') + '\nApruebe o suba más variantes de esas categorías y vuelva a generar.').slice(0, 590))
   }
