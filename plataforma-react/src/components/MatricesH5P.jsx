@@ -501,7 +501,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     const x = d && d.desactualizados
     if (!x || !x.total) return
     const costo = x.costoEstimadoUsd == null ? null : Number(x.costoEstimadoUsd) || 0 // el servidor solo lo envía a administradores
-    if (!(await confirmar({ titulo: '¿Regenerar todo el curso?', texto: 'Se regenerarán ' + x.total + (x.total === 1 ? ' recurso' : ' recursos') + ' con su actividad y su bibliografía (si la tienen).' + (costo == null ? '' : '\nCosto estimado: ≈ US$ ' + costo.toFixed(2) + ' (es una estimación).') + '\nSe perderán las ediciones hechas a mano; cada archivo .h5p publicado se reemplazará solo cuando usted vuelva a aprobarlo.', tono: 'peligro', textoConfirmar: 'Regenerar' }))) return
+    if (!(await confirmar({ titulo: x.total === 1 ? '¿Regenerar este recurso?' : '¿Regenerar estos ' + x.total + ' recursos?', texto: 'Se regenerarán ' + x.total + (x.total === 1 ? ' recurso' : ' recursos') + ' desde cero, con su actividad y su bibliografía (si la tienen). Los demás recursos del curso no se tocan.' + (costo == null ? '' : '\nCosto estimado: ≈ US$ ' + costo.toFixed(2) + ' (es una estimación).') + '\nSe perderán las ediciones hechas a mano; cada archivo .h5p publicado se reemplazará solo cuando usted vuelva a aprobarlo.', tono: 'peligro', textoConfirmar: 'Regenerar' }))) return
     try {
       const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: x.codigos })
       if (resp && resp.encolado) setAviso(x.total + ' recursos quedaron en cola para regenerar: empiezan apenas termine la corrida en curso.')
@@ -511,7 +511,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       }
       marcarRegenerando(x.codigos, !!(resp && resp.encolado))
       cargar()
-    } catch (e) { setError(e.message || 'No se pudo regenerar el curso.') }
+    } catch (e) { setError(e.message || 'No se pudieron regenerar los recursos.') }
   }
   // Completar actividades y bibliografías: regenera SOLO la parte que falta de cada recurso (el texto y las imágenes no se tocan).
   const completarFaltantes = async () => {
@@ -721,7 +721,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   useEffect(() => { if (yaEnCurso && (enCursoMat.length > 0 || (d && faltan.length === 0))) setYaEnCurso(0) }, [yaEnCurso, enCursoMat.length, d, faltan.length])
   const faseAuto = fase1Activa || listas === 0 ? 1 : 2
   const fase = listas === 0 ? 1 : (faseSel || faseAuto) // la fase 2 no se abre sin una matriz lista
-  const subFase2 = listas === 0 ? 'Se habilita cuando haya una matriz lista' : resumen && resumen.h5p ? resumen.generados + ' de ' + resumen.h5p + ' generados' : 'Aún sin recursos generados'
+  const subFase2 = listas === 0 ? 'Se habilita cuando haya una matriz lista' : resumen && resumen.h5p ? (porRevisarTotal > 0 ? porRevisarTotal + ' por revisar · ' + resumen.generados + ' de ' + resumen.h5p + ' aprobados' : resumen.generados + ' de ' + resumen.h5p + ' aprobados') : 'Aún sin recursos generados'
 
   return (
     <div className="mx">
@@ -859,7 +859,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         <section className="mx-nada" role="status" style={{ background: '#fff7e0', border: '1px solid #e0a800', padding: '10px 14px', borderRadius: 8, margin: '10px 0' }}>
           <p style={{ margin: 0 }}><b>La matriz se actualizó con actividades.</b> {d.desactualizados.total} {d.desactualizados.total === 1 ? 'recurso ya generado no incluye' : 'recursos ya generados no incluyen'} su actividad ni su bibliografía.</p>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn sm" disabled={h5pOcupado} onClick={regenerarDesactualizados}>Regenerar todo el curso</button>
+            <button type="button" className="btn sm" disabled={h5pOcupado} onClick={regenerarDesactualizados}>{d.desactualizados.total === 1 ? 'Regenerar este recurso' : 'Regenerar estos ' + d.desactualizados.total + ' recursos'}</button>
             <details><summary>Ver cuáles</summary><p style={{ margin: '6px 0 0' }}>{d.desactualizados.codigos.join(', ')}</p></details>
           </div>
           {todoAlDia && <AvisoTope e={ultimaH5P} />}
