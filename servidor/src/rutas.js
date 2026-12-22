@@ -549,7 +549,16 @@ rutas.post('/diseno/asignar', exigirSesion, exigirPermiso('diseno.asignar'), val
 rutas.post('/diseno/asignar-rapido', exigirSesion, exigirPermiso('diseno.asignar'), validar(PedidoAsignar, 'body'), async (req, res, next) => {
   try { const r = await asignarDiseno.asignar(req.usuario, { ...req.bodyOk, rapido: true }, auditarDiseno(req)); res.status(r.codigo).json(r.cuerpo) } catch (e) { next(e) }
 })
-rutas.post('/diseno/asignar-rapido-todos', exigirSesion, exigirPermiso('diseno.asignar'), async (req, res, next) => {
+// En masa sobre los cursos marcados en «Asignación a diseño»: agregar o quitar diseñadores, dejarlos sin diseñador o asignación rápida.
+const PedidoMasivo = z.object({
+  cursos: z.array(PedidoAsignar).min(1).max(200),
+  accion: z.enum(['agregar', 'quitar', 'vaciar', 'rapido']),
+  disenadorIds: z.array(IdUuid).max(10).optional().default([])
+}).strict().refine((p) => !['agregar', 'quitar'].includes(p.accion) || p.disenadorIds.length > 0, 'Elija al menos un diseñador.')
+rutas.post('/diseno/asignar-masivo', exigirSesion, exigirPermiso('diseno.asignar'), validar(PedidoMasivo, 'body'), async (req, res, next) => {
+  try { res.json(await asignarDiseno.asignarMasivo(req.usuario, req.bodyOk, auditarDiseno(req))) } catch (e) { next(e) }
+})
+rutas.post('/diseno/asignar-rapido-todos',exigirSesion, exigirPermiso('diseno.asignar'), async (req, res, next) => {
   try { res.json(await asignarDiseno.asignarTodos(req.usuario, auditarDiseno(req))) } catch (e) { next(e) }
 })
 

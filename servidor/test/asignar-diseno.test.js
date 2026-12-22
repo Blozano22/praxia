@@ -271,3 +271,37 @@ test('quitar a todos los diseñadores: el curso queda sin diseñador y vuelve a 
   const r2 = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c4', disenadorIds: [dinaId] })
   assert.equal((await r2.json()).estado, 'asignado')
 })
+
+test('en masa: agregar, quitar, dejar sin diseñador y asignación rápida sobre varios cursos; lo que no aplica no se toca', async () => {
+  const dinaId = await idUsuario('dina@u.co'); const darioId = await idUsuario('dario@u.co')
+  const cursos = ['c2', 'c4'].map((proyectoId) => ({ propietarioId: anaId, proyectoId }))
+  const masivo = async (cuerpo, quien = coord) => quien('POST', '/diseno/asignar-masivo', cuerpo)
+  for (const id of ['c2', 'c4']) assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: id, disenadorIds: [dinaId] })).status, 200)
+  // permisos y validación
+  assert.equal((await masivo({ cursos, accion: 'vaciar' }, ana)).status, 403)
+  assert.equal((await masivo({ cursos, accion: 'agregar' })).status, 400) // sin diseñadores
+  assert.equal((await masivo({ cursos: [], accion: 'vaciar' })).status, 400)
+  assert.equal((await masivo({ cursos, accion: 'borrar' })).status, 400)
+  // agregar a Darío: los dos cursos quedan con Dina y Darío; repetirlo no cambia nada
+  let d = await (await masivo({ cursos, accion: 'agregar', disenadorIds: [darioId] })).json()
+  assert.equal(d.cambiados, 2); assert.deepEqual(d.fallos, [])
+  for (const id of ['c2', 'c4']) assert.deepEqual(Object.keys(await disBd(id)), ['Darío', 'Dina'])
+  d = await (await masivo({ cursos, accion: 'agregar', disenadorIds: [darioId] })).json()
+  assert.equal(d.cambiados, 0); assert.deepEqual(d.sin_cambio, ['c2', 'c4'])
+  // quitar a Dina: queda Darío; como nadie la reemplaza, se avisa para quitarle Drive a mano en cada curso
+  d = await (await masivo({ cursos, accion: 'quitar', disenadorIds: [dinaId] })).json()
+  assert.equal(d.cambiados, 2)
+  for (const id of ['c2', 'c4']) assert.deepEqual(Object.keys(await disBd(id)), ['Darío'])
+  assert.deepEqual(d.drive_quitar_a_mano.map((x) => x.proyecto_id + ':' + x.nombre), ['c2:Dina', 'c4:Dina'])
+  // dejar sin diseñador: vuelven a «en_diseno» (pendientes de asignar)
+  d = await (await masivo({ cursos, accion: 'vaciar' })).json()
+  assert.equal(d.cambiados, 2); assert.ok(d.hechos.every((h) => h.estado === 'en_diseno' && h.disenadores.length === 0))
+  for (const id of ['c2', 'c4']) { assert.deepEqual(await disBd(id), {}); assert.equal((await filaBd(id)).estado, 'en_diseno') }
+  // rápida: uno de menor carga por curso; un curso no enviado falla solo él
+  d = await (await masivo({ cursos: [...cursos, { propietarioId: anaId, proyectoId: 'no-enviado' }], accion: 'rapido' })).json()
+  assert.equal(d.cambiados, 2); assert.equal(d.fallos.length, 1); assert.equal(d.fallos[0].proyecto_id, 'no-enviado')
+  for (const id of ['c2', 'c4']) assert.equal(Object.keys(await disBd(id)).length, 1)
+  // rápida sobre cursos que ya tienen diseñador: no los toca
+  d = await (await masivo({ cursos, accion: 'rapido' })).json()
+  assert.equal(d.cambiados, 0); assert.deepEqual(d.sin_cambio, ['c2', 'c4'])
+})

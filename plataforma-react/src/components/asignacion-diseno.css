@@ -11,10 +11,16 @@
 .asd-tabs button:focus-visible{outline:3px solid rgba(10,107,92,.35);outline-offset:2px}
 .asd-todos{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:40px}
 .asd-lista{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px rgba(var(--sombra),.06);overflow:hidden}
-.asd-fila{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 110px 150px minmax(0,2.4fr);align-items:center;gap:12px 20px;padding:16px 20px;border-top:1px solid var(--line)}
+.asd-fila{display:grid;grid-template-columns:32px minmax(0,1.5fr) minmax(0,1fr) 100px 150px minmax(0,2.4fr);align-items:center;gap:12px 16px;padding:16px 20px 16px 14px;border-top:1px solid var(--line)}
 .asd-fila:first-child{border-top:0}
-.asd-cab{background:color-mix(in srgb,var(--nav) 6%,#fff);font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 20px}
+.asd-cab{background:color-mix(in srgb,var(--nav) 6%,#fff);font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 20px 8px 14px}
 .asd-fila:not(.asd-cab):hover{background:color-mix(in srgb,var(--nav) 3%,#fff)}
+.asd-fila.marcada{background:color-mix(in srgb,var(--brand) 9%,#fff);box-shadow:inset 4px 0 0 var(--brand)}
+.asd-fila.marcada:hover{background:color-mix(in srgb,var(--brand) 12%,#fff)}
+.asd-sel{display:flex;align-items:center;justify-content:center;min-height:40px;margin:0;border-radius:10px;cursor:pointer}
+.asd-sel input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--brand);cursor:pointer}
+.asd-sel input:focus-visible{outline:3px solid rgba(10,107,92,.35);outline-offset:2px}
+.asd-sel-txt{display:none}
 .asd-nom{min-width:0}
 .asd-nom b{display:block;color:var(--ink)}
 .asd-nom small{display:block;margin-top:2px;font-size:.82rem;color:var(--muted)}
@@ -50,7 +56,40 @@
 .asd-menor{flex:none;padding:1px 8px;border-radius:99px;background:var(--okbg);color:#1b6a43;font-size:.68rem;font-weight:700}
 .asd-pop-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
 .asd-pop-pie .btn{min-height:36px;margin:0}
-@media(prefers-reduced-motion:reduce){.asd-pop{animation:none}}
+.asd-pop-pie{flex-wrap:wrap}
+.asd-pop-acc{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
+
+/* Barra de acciones en masa: pegada bajo el encabezado; z-index bajo .top (60) y .asd-pop (1000) */
+.asd-masivo{position:sticky;top:calc(var(--alto-top,68px) + 8px);z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 12px;padding:10px 14px;background:color-mix(in srgb,var(--brand) 8%,#fff);border:1.5px solid var(--brand);border-radius:14px;box-shadow:0 12px 28px rgba(var(--sombra),.16);animation:asd-masivo-in .18s ease-out}
+@keyframes asd-masivo-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.asd-masivo-cuenta{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600;color:var(--ink);white-space:nowrap}
+.asd-masivo-cuenta b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:var(--brand);color:#fff;font-size:.86rem}
+.asd-masivo-acc{display:flex;flex:1 1 420px;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.asd-masivo .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;white-space:nowrap}
+.asd-masivo .btn svg{flex:none}
+.asd-masivo .btn.sec.asd-peligro:not(:disabled){color:#a63a32;border-color:#e6c6c2}
+.asd-masivo .btn.sec.asd-peligro:hover:not(:disabled){background:#fbf1ef;border-color:#d9a8a4}
+.asd-confirmar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:#fbf1ef;border:1px solid #e6c6c2;border-radius:12px;font-size:.84rem;font-weight:600;color:#7d2a23}
+.asd-confirmar>span{min-width:0}
+.asd-masivo .asd-confirmar .btn.asd-peligro-si:not(.sec):not(:disabled){background:#a63a32;border-color:#a63a32;color:#fff;box-shadow:none}
+.asd-masivo .asd-confirmar .btn.asd-peligro-si:not(.sec):hover:not(:disabled){background:#8c2f28;border-color:#8c2f28}
+.asd-masivo .btn:disabled,.asd-masivo .btn.sec:disabled{opacity:1;background:var(--tint);color:#6b7480;border:1px solid var(--line);box-shadow:none;cursor:not-allowed}
+.asd-limpiar{min-height:40px;margin-left:auto;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--brand);font:inherit;font-size:.84rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.asd-limpiar:hover:not(:disabled){background:color-mix(in srgb,var(--brand) 10%,#fff)}
+.asd-limpiar:disabled{color:var(--muted);opacity:.6;cursor:not-allowed}
+.asd-masivo .btn:focus-visible,.asd-limpiar:focus-visible,.asd-aviso .asd-x:focus-visible,.asd-todos:focus-visible{outline:3px solid rgba(10,107,92,.35);outline-offset:2px}
+
+/* Aviso tras una acción en masa */
+.asd-aviso{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px}
+.asd-aviso-txt{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;font-size:.9rem;overflow-wrap:anywhere}
+.asd-aviso-txt ul{max-height:160px;margin:2px 0 0;padding:0 0 0 18px;overflow-y:auto;font-size:.84rem;line-height:1.5}
+.asd-aviso-txt li small{color:var(--muted)}
+.asd-aviso .asd-x{width:32px;height:32px}
+.asd-aviso .asd-x:hover:not(:disabled){background:var(--tint);color:var(--ink)}
+
+/* Sin altura suficiente la barra no se pega, para no tapar la lista */
+@media(max-height:560px){.asd-masivo{position:static}}
+@media(prefers-reduced-motion:reduce){.asd-pop,.asd-masivo{animation:none}}
 .asd-botones{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
 .asd-botones:empty{display:none}
 .asd-botones .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;white-space:nowrap}
@@ -60,20 +99,39 @@
 .asd-vacio-ico{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:16px;background:var(--okbg);color:var(--brand)}
 .asd-vacio b{color:var(--ink)}
 @media(max-width:1100px){
-  .asd-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 100px 140px}
-  .asd-acc{grid-column:1/-1}
-  .asd-cab span:last-child{display:none}
+  .asd-fila{grid-template-columns:32px minmax(0,1.4fr) minmax(0,1fr) 90px 140px}
+  .asd-acc{grid-column:2/-1}
+  .asd-cab>span:last-child{display:none}
 }
 @media(max-width:900px){
-  .asd-cab{display:none}
-  .asd-fila{grid-template-columns:1fr 1fr;padding:16px}
+  /* La cabecera queda solo con «Marcar todos»; en cada tarjeta la casilla va arriba a la derecha */
+  .asd-fila{position:relative;grid-template-columns:1fr 1fr;padding:16px}
+  .asd-fila.asd-cab{display:flex;padding:4px 16px}
+  .asd-cab>span{display:none}
+  .asd-cab .asd-sel{justify-content:flex-start;gap:10px;min-height:44px}
+  .asd-sel-txt{display:inline}
+  .asd-fila:not(.asd-cab) .asd-sel{position:absolute;top:8px;right:6px;width:44px;height:44px}
+  .asd-nom{padding-right:40px}
   .asd-nom,.asd-acc{grid-column:1/-1}
   .asd-lbl{display:block}
   .asd-botones .btn{flex:1 1 140px;justify-content:center}
   .asd-todos{margin-left:0;width:100%;justify-content:center}
+  .asd-masivo-acc .btn{flex:1 1 180px}
+  .asd-confirmar{flex:1 1 100%}
+  .asd-confirmar>span{flex:1 1 220px}
+  .asd-masivo-acc .asd-confirmar .btn{flex:0 0 auto}
 }
 @media(max-width:560px){
   .asd-fila{grid-template-columns:1fr}
   .asd-lista{border-radius:14px}
-  .asd-cifra{flex:1 1 100%}
+  .asd-resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .asd-cifra{flex-direction:column;align-items:center;gap:0;padding:8px 6px;text-align:center;font-size:.76rem}
+  .asd-masivo{padding:10px;gap:8px}
+  .asd-masivo-acc{display:grid;flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .asd-masivo-acc .btn{width:100%;padding-left:8px;padding-right:8px;white-space:normal;line-height:1.25}
+  .asd-confirmar{grid-column:1/-1}
+  .asd-confirmar>span{flex:1 1 100%}
+  .asd-masivo-acc .asd-confirmar .btn{flex:1 1 0;width:auto}
+  .asd-limpiar{grid-column:1/-1;justify-self:center;margin-left:0}
+  .asd-aviso .asd-x{width:40px;height:40px}
 }

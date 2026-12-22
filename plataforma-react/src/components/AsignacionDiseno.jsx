@@ -18,7 +18,9 @@ const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
 const MAX_CHIPS = 4
 
 // Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
-function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar }) {
+// `aplicar` ({ texto, onAplicar }): modo «en masa», el pie trae Cancelar + el botón que aplica a los cursos marcados.
+// `detalle(o)`: texto bajo el nombre en lugar de la carga (p. ej. «en 3 de 5 cursos»); `sinMenor` oculta «Menor carga».
+function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar, aplicar, detalle, sinMenor }) {
   const panel = useRef(null)
   const [q, setQ] = useState('')
   const [pos, setPos] = useState({ top: -9999, left: 0, width: 340 })
@@ -75,12 +77,14 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
           <label key={o.id} className={'asd-op' + (ids.includes(o.id) ? ' on' : '')}>
             <input type="checkbox" checked={ids.includes(o.id)} disabled={!!ocupado} onChange={() => onToggle(o.id)} />
             <span className="asd-av" aria-hidden="true">{iniciales(o.nombre)}</span>
-            <span className="asd-op-txt"><b>{o.nombre}</b><small>{o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
-            {!o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="asd-menor">Menor carga</span>}
+            <span className="asd-op-txt"><b>{o.nombre}</b><small>{detalle ? detalle(o) : o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
+            {!sinMenor && !o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="asd-menor">Menor carga</span>}
           </label>
         ))}
       </div>
-      <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>
+      {aplicar
+        ? <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><span className="asd-pop-acc"><button type="button" className="btn sm sec" onClick={() => onCerrar(true)}>Cancelar</button><button type="button" className="btn sm" disabled={!ids.length || !!ocupado} onClick={aplicar.onAplicar}>{aplicar.texto}</button></span></div>
+        : <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>}
     </div>, document.body)
 }
 
@@ -92,7 +96,14 @@ export default function AsignacionDiseno() {
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
   const [abierto, setAbierto] = useState(null) // clave del curso con el panel de diseñadores abierto
+  const [sel, setSel] = useState([]) // claves de los cursos marcados para la acción en masa
+  const [masivo, setMasivo] = useState(null) // panel en masa abierto: 'agregar' | 'quitar'
+  const [idsMasivo, setIdsMasivo] = useState([])
+  const [confirmarVaciar, setConfirmarVaciar] = useState(false)
+  const [aviso, setAviso] = useState(null) // { texto, drive: [{ curso, nombre, correo }] } tras una acción en masa
   const botones = useRef({})
+  const botonesMasivo = useRef({})
+  const casillaTodos = useRef(null)
 
   const cargar = () => Promise.all([api('GET', '/diseno/bandeja'), api('GET', '/diseno/disenadores')])
     .then(([b, d]) => { setFilas(b); setDisenadores(d) })
@@ -110,6 +121,42 @@ export default function AsignacionDiseno() {
   const descartar = (f) => setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
   const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro)), [filas, filtro])
   const sinAsignar = (filas || []).filter((f) => f.estado === 'en_diseno' && (f.disenadores || []).length === 0).length
+
+  // ---- selección y acciones en masa (solo sobre los cursos visibles con el filtro actual) ----
+  useEffect(() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }, [filtro])
+  useEffect(() => { if (filas) setSel((s) => s.filter((k) => filas.some((f) => clave(f) === k))) }, [filas])
+  const marcadosMasivo = visibles.filter((f) => sel.includes(clave(f)))
+  const todosMarcados = visibles.length > 0 && marcadosMasivo.length === visibles.length
+  useEffect(() => { if (casillaTodos.current) casillaTodos.current.indeterminate = marcadosMasivo.length > 0 && !todosMarcados }, [marcadosMasivo.length, todosMarcados])
+  const marcar = (f) => { const k = clave(f); setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k])); setConfirmarVaciar(false) }
+  const marcarTodos = () => { setSel(todosMarcados ? [] : visibles.map(clave)); setConfirmarVaciar(false) }
+  const conDisenador = marcadosMasivo.filter((f) => (f.disenadores || []).length > 0)
+  const sinDisenador = marcadosMasivo.length - conDisenador.length
+  // Diseñadores presentes en los cursos marcados (para «Quitar»), con cuántos de esos cursos tiene cada uno.
+  const presentes = useMemo(() => {
+    const m = new Map()
+    for (const f of marcadosMasivo) for (const d of f.disenadores || []) m.set(d.id, { ...d, ...(disenadores.find((x) => x.id === d.id) || {}), en: ((m.get(d.id) || {}).en || 0) + 1 })
+    return [...m.values()].sort((a, b) => b.en - a.en || String(a.nombre).localeCompare(String(b.nombre), 'es'))
+  }, [marcadosMasivo, disenadores])
+  const abrirMasivo = (accion) => { setAbierto(null); setConfirmarVaciar(false); setIdsMasivo([]); setMasivo(masivo === accion ? null : accion) }
+  const cerrarMasivo = (devolverFoco) => { const a = masivo; setMasivo(null); if (devolverFoco && a) botonesMasivo.current[a]?.focus() }
+  const nombreDe = (proyectoId) => { const f = (filas || []).find((x) => x.proyecto_id === proyectoId); return (f && f.curso) || proyectoId }
+  const aplicarMasivo = async (accion, disenadorIds = []) => {
+    const cursos = marcadosMasivo.map((f) => ({ propietarioId: f.propietario_id, proyectoId: f.proyecto_id }))
+    if (!cursos.length) return
+    setOcupado('masivo:' + accion); setError(''); setAviso(null)
+    try {
+      const r = await api('POST', '/diseno/asignar-masivo', { cursos, accion, ...(disenadorIds.length ? { disenadorIds } : {}) })
+      const partes = [cursosTxt(r.cambiados) + (r.cambiados === 1 ? ' actualizado' : ' actualizados')]
+      if (r.sin_cambio.length) partes.push(cursosTxt(r.sin_cambio.length) + ' sin cambios' + (accion === 'rapido' ? ' (ya tenían diseñador)' : ''))
+      setAviso({ texto: partes.join(' · '), drive: r.drive_quitar_a_mano.map((q) => ({ curso: nombreDe(q.proyecto_id), nombre: q.nombre, correo: q.correo })) })
+      if (r.fallos.length) setError(r.fallos.length + (r.fallos.length === 1 ? ' curso no se pudo actualizar' : ' cursos no se pudieron actualizar') + ': ' + r.fallos.map((x) => nombreDe(x.proyecto_id) + ' (' + x.error + ')').slice(0, 3).join('; '))
+      const tocados = marcadosMasivo.map(clave)
+      setMasivo(null); setConfirmarVaciar(false); setSel([]); setElegido((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !tocados.includes(k))))
+      await cargar()
+    } catch (e) { setError(e.message || 'No se pudo aplicar a los cursos marcados.') }
+    setOcupado('')
+  }
 
   const asignar = async (f, rapido) => {
     const ids = marcados(f)
@@ -140,6 +187,22 @@ export default function AsignacionDiseno() {
         <p className="lead">Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.</p>
       </Titulo>
       {error && <div className="msg err" role="alert">{error}</div>}
+      {aviso && (
+        <div className="msg ok asd-aviso" role="status">
+          <div className="asd-aviso-txt">
+            <b>Listo: {aviso.texto}.</b>
+            {aviso.drive.length > 0 && (
+              <>
+                <span>Quite a mano el acceso a la carpeta de Drive (nadie los reemplazó):</span>
+                <ul>{aviso.drive.map((d, i) => <li key={i}>{d.nombre} <small>({d.correo})</small> en «{d.curso}»</li>)}</ul>
+              </>
+            )}
+          </div>
+          <button type="button" className="asd-x" aria-label="Cerrar aviso" onClick={() => setAviso(null)}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+      )}
       {filas && (
         <div className="asd-resumen">
           <div className="asd-cifra warn"><b>{sinAsignar}</b> sin asignar</div>
@@ -161,9 +224,37 @@ export default function AsignacionDiseno() {
           <span>Cuando un docente envíe un curso a diseño aparecerá aquí.</span>
         </div>
       )}
+      {filas && visibles.length > 0 && marcadosMasivo.length > 0 && (
+        <div className="asd-masivo" role="region" aria-label="Acciones en masa">
+          <div className="asd-masivo-cuenta"><b>{marcadosMasivo.length}</b> {marcadosMasivo.length === 1 ? 'curso marcado' : 'cursos marcados'}</div>
+          <div className="asd-masivo-acc">
+            <button type="button" className="btn sm" ref={(el) => { botonesMasivo.current.agregar = el }} aria-haspopup="dialog" aria-expanded={masivo === 'agregar'} aria-controls="asd-pop-masivo-agregar" disabled={!!ocupado} onClick={() => abrirMasivo('agregar')}>Asignar diseñadores</button>
+            <button type="button" className="btn sm sec" ref={(el) => { botonesMasivo.current.quitar = el }} aria-haspopup="dialog" aria-expanded={masivo === 'quitar'} aria-controls="asd-pop-masivo-quitar" disabled={!!ocupado || presentes.length === 0} title={presentes.length === 0 ? 'Ningún curso marcado tiene diseñador' : undefined} onClick={() => abrirMasivo('quitar')}>Quitar diseñadores</button>
+            <button type="button" className="btn sm sec" disabled={!!ocupado || sinDisenador === 0} title={sinDisenador === 0 ? 'Todos los cursos marcados ya tienen diseñador' : 'El de menor carga, uno por curso, solo a los que no tienen diseñador'} onClick={() => aplicarMasivo('rapido')}>{RAYO}{ocupado === 'masivo:rapido' ? 'Asignando…' : 'Asignación rápida' + (sinDisenador ? ' (' + sinDisenador + ')' : '')}</button>
+            {!confirmarVaciar
+              ? <button type="button" className="btn sm sec asd-peligro" disabled={!!ocupado || conDisenador.length === 0} title={conDisenador.length === 0 ? 'Ningún curso marcado tiene diseñador' : undefined} onClick={() => setConfirmarVaciar(true)}>Dejar sin diseñador</button>
+              : <span className="asd-confirmar" role="group" aria-label="Confirmar dejar sin diseñador">
+                  <span>¿Quitar todos los diseñadores de {cursosTxt(conDisenador.length)}? Vuelven a «Sin asignar».</span>
+                  <button type="button" className="btn sm asd-peligro-si" disabled={!!ocupado} onClick={() => aplicarMasivo('vaciar')}>{ocupado === 'masivo:vaciar' ? 'Quitando…' : 'Sí, quitar'}</button>
+                  <button type="button" className="btn sm sec" disabled={!!ocupado} onClick={() => setConfirmarVaciar(false)}>No</button>
+                </span>}
+            <button type="button" className="asd-limpiar" disabled={!!ocupado} onClick={() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }}>Desmarcar</button>
+          </div>
+          {masivo === 'agregar' && <PanelDisenadores id="asd-pop-masivo-agregar" ancla={botonesMasivo.current.agregar} titulo={'Asignar diseñadores a ' + cursosTxt(marcadosMasivo.length)} opciones={[...disenadores].sort((a, b) => (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))} ids={idsMasivo} ocupado={ocupado}
+            onToggle={(id) => setIdsMasivo((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))} onCerrar={cerrarMasivo}
+            aplicar={{ texto: ocupado === 'masivo:agregar' ? 'Asignando…' : 'Asignar a ' + cursosTxt(marcadosMasivo.length), onAplicar: () => aplicarMasivo('agregar', idsMasivo) }} />}
+          {masivo === 'quitar' && <PanelDisenadores id="asd-pop-masivo-quitar" ancla={botonesMasivo.current.quitar} titulo={'Quitar diseñadores de ' + cursosTxt(marcadosMasivo.length)} opciones={presentes} ids={idsMasivo} ocupado={ocupado} sinMenor
+            detalle={(o) => 'en ' + o.en + ' de ' + cursosTxt(marcadosMasivo.length)}
+            onToggle={(id) => setIdsMasivo((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))} onCerrar={cerrarMasivo}
+            aplicar={{ texto: ocupado === 'masivo:quitar' ? 'Quitando…' : 'Quitar de ' + cursosTxt(marcadosMasivo.length), onAplicar: () => aplicarMasivo('quitar', idsMasivo) }} />}
+        </div>
+      )}
       {filas && visibles.length > 0 && (
         <div className="asd-lista">
-          <div className="asd-fila asd-cab"><span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span></div>
+          <div className="asd-fila asd-cab">
+            <label className="asd-sel"><input type="checkbox" ref={casillaTodos} checked={todosMarcados} onChange={marcarTodos} aria-label={todosMarcados ? 'Desmarcar todos los cursos' : 'Marcar todos los cursos de esta lista'} /><span className="asd-sel-txt" aria-hidden="true">Marcar todos</span></label>
+            <span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span>
+          </div>
           {visibles.map((f, idx) => {
             const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
             const k = clave(f)
@@ -177,7 +268,8 @@ export default function AsignacionDiseno() {
               .sort((a, b) => (a.inactivo ? 1 : 0) - (b.inactivo ? 1 : 0) || (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
             const nombreCurso = f.curso || f.proyecto_id
             return (
-              <div className="asd-fila" key={k}>
+              <div className={'asd-fila' + (sel.includes(k) ? ' marcada' : '')} key={k}>
+                <label className="asd-sel"><input type="checkbox" checked={sel.includes(k)} onChange={() => marcar(f)} aria-label={'Marcar ' + nombreCurso} /></label>
                 <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
                 <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span>{f.docente}</div>
                 <div className="asd-fecha"><span className="asd-lbl">Enviado</span>{fecha(f.enviado_en)}</div>

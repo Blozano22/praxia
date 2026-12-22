@@ -99,6 +99,32 @@ export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds
     agregados: r.agregados.map((a) => a.nombre), quitados: r.quitados.map((q) => q.nombre), drive_quitar_a_mano, carpeta } }
 }
 
+// En masa sobre los cursos elegidos (uno a uno, con la misma lógica de `asignar`; un fallo no detiene a los demás):
+//   agregar: suma `disenadorIds` a los que ya tenga cada curso · quitar: quita `disenadorIds` (si no queda nadie, vuelve a «en_diseno»)
+//   vaciar: deja cada curso sin diseñador · rapido: el de menor carga, solo a los cursos que aún no tienen diseñador.
+export async function asignarMasivo(usuario, { cursos, accion, disenadorIds = [] }, auditar) {
+  const hechos = []; const fallos = []; const sinCambio = []; const driveQuitar = []
+  for (const cur of cursos) {
+    const { propietarioId, proyectoId } = cur
+    let r
+    if (accion === 'rapido') {
+      const ya = (await sinUsuario(Q.disenoActuales, [propietarioId, proyectoId])).rows
+      if (ya.length) { sinCambio.push(proyectoId); continue }
+      r = await asignar(usuario, { propietarioId, proyectoId, rapido: true }, auditar)
+      if (r.codigo === 409 && /No hay diseñadores/.test(r.cuerpo.error)) { fallos.push({ proyecto_id: proyectoId, error: r.cuerpo.error }); break }
+    } else {
+      const actuales = (await sinUsuario(Q.disenoActuales, [propietarioId, proyectoId])).rows.map((a) => a.id)
+      const nuevos = accion === 'vaciar' ? [] : accion === 'quitar' ? actuales.filter((id) => !disenadorIds.includes(id)) : [...new Set([...actuales, ...disenadorIds])]
+      if (nuevos.length === actuales.length && nuevos.every((id) => actuales.includes(id))) { sinCambio.push(proyectoId); continue }
+      r = await asignar(usuario, { propietarioId, proyectoId, disenadorIds: nuevos }, auditar)
+    }
+    if (r.codigo !== 200) { fallos.push({ proyecto_id: proyectoId, error: r.cuerpo.error }); continue }
+    hechos.push({ proyecto_id: proyectoId, estado: r.cuerpo.estado, disenadores: r.cuerpo.disenadores.map((d) => d.nombre) })
+    for (const q of r.cuerpo.drive_quitar_a_mano) driveQuitar.push({ proyecto_id: proyectoId, ...q })
+  }
+  return { ok: true, cambiados: hechos.length, hechos, sin_cambio: sinCambio, fallos, drive_quitar_a_mano: driveQuitar }
+}
+
 export async function asignarTodos(usuario, auditar) {
   const pend = (await sinUsuario(Q.disenoPendientes, [])).rows
   const hechos = []; const fallos = []
