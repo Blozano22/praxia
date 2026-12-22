@@ -191,6 +191,11 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   if (!url) return falla(503, 'La generación de matrices no está configurada en el servidor.')
   const curso = await leerCurso(usuario, proyectoId)
   if (curso.codigo) return curso
+  // Reemplazar una matriz con H5P generándose (22-12-2026): la corrida sigue escribiendo en la hoja anterior (ya en la papelera) y la matriz nueva
+  // devuelve TODOS los recursos de la unidad a PENDIENTE, también los que esa corrida ya terminó. Se espera a que acabe.
+  if (forzar && (await sinUsuario(Q.pipeEnCurso, [usuario.id, proyectoId, 'h5p'])).rows.length) {
+    return falla(409, 'Se están generando los recursos H5P de este curso. Espere a que termine para volver a generar la matriz: si la reemplaza ahora, los recursos que se están generando quedan en la matriz anterior y vuelven a «Por generar».', { h5p_en_curso: true })
+  }
   const aprobadas = new Set(((curso.datos.syllabus && curso.datos.syllabus.documentos) || []).filter((d) => d && d.aprobado).map((d) => Number(d.unidad)))
   const pedidas = [...new Set(unidades)].sort((a, b) => a - b)
   const sin = pedidas.filter((u) => !aprobadas.has(u))

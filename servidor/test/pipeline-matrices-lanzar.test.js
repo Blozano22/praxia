@@ -387,3 +387,20 @@ test('actividades sin asignar: un recurso «con actividad» (…-A) sin su U#-T#
   assert.deepEqual(alertasDe(JSON.stringify({ ok: true, avisos: ['Unidad 1, U1-T4-A6: ALERTA la actividad «X» no coincide…', 'Unidad 1, U1-T3-A2: «Y» se tomó como ACT-E-11-DOC'] })), ['Unidad 1, U1-T4-A6: ALERTA la actividad «X» no coincide…'])
   assert.deepEqual(alertasDe('no es json'), [])
 })
+
+test('volver a generar una matriz (forzar) espera a que termine la corrida de H5P del curso; generar sin forzar no espera', async () => {
+  const ana = await entrar('ana@u.co')
+  respuestaN8n = { estado: 200, cuerpo: { ok: true } }
+  assert.equal((await ana('PUT', '/proyectos/curso-x', curso('curso-x'))).status, 200)
+  const { Q } = await import('../src/consultas.js')
+  await pool.query(Q.pipeOrigenGuardar, [crypto.randomUUID(), ids.ana, 'curso-x', CARPETA, 'h5p', null]) // una corrida de H5P recién lanzada
+  const antes = recibidas.length
+  const r = await ana('POST', '/proyectos/curso-x/pipeline/matrices', { unidades: [1], forzar: true })
+  assert.equal(r.status, 409)
+  const j = await r.json()
+  assert.equal(j.h5p_en_curso, true)
+  assert.match(j.error, /Espere a que termine/)
+  assert.equal(recibidas.length, antes) // no se molestó a n8n
+  const g = await ana('POST', '/proyectos/curso-x/pipeline/matrices', { unidades: [1] })
+  assert.equal(g.status, 202)
+})

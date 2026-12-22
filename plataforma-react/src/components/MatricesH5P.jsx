@@ -245,7 +245,10 @@ function Cronometro({ desde }) {
 
 // Unidades cuya lista de recursos H5P abrió la persona durante la sesión (la lista sale cerrada por defecto).
 const listasAbiertas = {}
-function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, puedePublicar, fase, soloLectura = false }) {
+// Id del Google Doc de un enlace (…/document/d/<id>/…), para comparar guiones sin importar el resto de la URL.
+const docDe = (u) => (/document\/d\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || ''
+
+function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, puedePublicar, fase, soloLectura = false }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -266,6 +269,11 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanza
   const chipU = matrizMal ? 'Matriz con error' : completa ? 'Completa' : conteo.total === 0 ? 'Sin recursos' : conteo.ERROR > 0 ? 'Con errores' : conteo.POR_REVISAR > 0 ? 'Por revisar' : conteo.GENERADO === 0 ? 'Por generar' : conteo.EN_PROCESO > 0 ? 'Generando' : 'En progreso'
   const resumenU = matrizMal ? 'Hay que reintentar la matriz' : completa ? 'Matriz y recursos listos' : conteo.total === 0 ? 'Matriz lista · sin recursos todavía' : nRev > 0 ? (nRev === 1 ? '1 recurso generado, listo para revisar' : nRev + ' recursos generados, listos para revisar') + (conteo.total - conteo.GENERADO - nRev > 0 ? ' · faltan ' + (conteo.total - conteo.GENERADO - nRev) + ' por generar' : '') : conteo.GENERADO === 0 ? 'Matriz lista · recursos H5P sin generar' : 'Matriz lista · faltan ' + (conteo.total - conteo.GENERADO) + ' recursos'
   const generandoMat = (!!matriz && matriz.estado === 'generando' && !matriz.sinRespuesta) || (!matriz && !!enviada)
+  // La matriz apunta a guiones que ya no son los de la unidad (se generaron de nuevo; o «Generar» encontró en Drive una matriz anterior y la dejó):
+  // los H5P saldrían del contenido viejo. Solo si se conocen los guiones actuales.
+  const actuales = new Set((Array.isArray(guiones) ? guiones : []).map((a) => docDe(a && a.url)).filter(Boolean))
+  const guionesViejos = actuales.size > 0 && recursos.some((r) => { const d = docDe(r.enlaceGuion); return !!d && !actuales.has(d) })
+  const yaGenerados = recursos.filter((r) => r.conContenido).length
   // Sin matriz (o generándose sin recursos aún): una fila simple, sin tarjeta con datos vacíos.
   if (!matriz || (generandoMat && conteo.total === 0)) {
     return (
@@ -316,7 +324,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanza
           </button>
         )}
         {fase === 1 && puede && !matrizMal && ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(matriz.estado) && !confirmar && (
-          <button type="button" className="mx4-q" disabled={ocupado} onClick={() => setConfirmar(true)} aria-label={'Volver a generar la matriz de la Unidad ' + unidad}>
+          <button type="button" className="mx4-q" disabled={ocupado || bloqueado} onClick={() => setConfirmar(true)} aria-label={'Volver a generar la matriz de la Unidad ' + unidad} title={bloqueado ? 'Espere a que termine la generación de los recursos H5P' : undefined}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
             Volver a generar
           </button>
@@ -324,10 +332,11 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, puede, ocupado, lanza
       </div>
       {matriz.sinRespuesta && <p className="mx-detalle mal">n8n empezó a generar esta matriz {hace(matriz.actualizadoEn)} y no ha vuelto a avisar. Puede haberse interrumpido.</p>}
       {matriz.detalle && matriz.estado === 'error' && <p className="mx-detalle mal">{matriz.detalle}</p>}
+      {guionesViejos && !generandoMat && <p className="mx-detalle mal">Esta matriz apunta a guiones que ya no son los de la unidad (los guiones se generaron de nuevo). Use «Volver a generar» para rehacerla con los actuales; si no, los recursos H5P saldrían del contenido anterior.</p>}
       {confirmar && (
         <div className="mx4-conf" role="alertdialog" aria-label="Confirmar nueva generación">
-          <p><b>¿Volver a generar la matriz de la Unidad {unidad}?</b> La actual irá a la papelera de Drive y se perderán los cambios hechos a mano en ella.</p>
-          <button type="button" className="btn sm danger" disabled={ocupado} onClick={() => { setConfirmar(false); lanzar([unidad], true) }}>Sí, volver a generar</button>
+          <p><b>¿Volver a generar la matriz de la Unidad {unidad}?</b> La actual irá a la papelera de Drive y se perderán los cambios hechos a mano en ella.{yaGenerados > 0 && (yaGenerados === 1 ? ' El recurso ya generado de esta unidad volverá a «Por generar» y habrá que generarlo de nuevo.' : ' Los ' + yaGenerados + ' recursos ya generados de esta unidad volverán a «Por generar» y habrá que generarlos de nuevo.')}</p>
+          <button type="button" className="btn sm danger" disabled={ocupado || bloqueado} onClick={() => { setConfirmar(false); lanzar([unidad], true) }}>Sí, volver a generar</button>
           <button type="button" className="btn sec sm" onClick={() => setConfirmar(false)}>Cancelar</button>
         </div>
       )}
@@ -613,7 +622,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       await cargar()
     } catch (e) {
       // 409 con «preparacion: error»: no se pudieron asignar las plantillas y la matriz no se generó (se explica cuáles faltan)
-      if (e && e.datos && e.datos.preparacion === 'error') setError(e.message)
+      if (e && e.datos && (e.datos.preparacion === 'error' || e.datos.h5p_en_curso)) setError(e.message)
       else if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { const us = (e.datos && e.datos.unidades) || nums; setPedidasU((p) => ({ ...p, ...Object.fromEntries(us.map((n) => [n, Date.now()])) })); setAviso(e.message) } // no es un fallo: esa unidad ya está en marcha (las demás se pueden pedir)
       else setError(e.message || 'No se pudo lanzar la generación')
     }
@@ -916,7 +925,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           <h4 className="mx2-h mx3-h">Unidades</h4>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
             ))}
           </div>
         </>
