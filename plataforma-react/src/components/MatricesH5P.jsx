@@ -248,7 +248,7 @@ const listasAbiertas = {}
 // Id del Google Doc de un enlace (…/document/d/<id>/…), para comparar guiones sin importar el resto de la URL.
 const docDe = (u) => (/document\/d\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || ''
 
-function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, puedePublicar, fase, soloLectura = false }) {
+function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -324,7 +324,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
           </button>
         )}
         {fase === 1 && puede && !matrizMal && ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(matriz.estado) && !confirmar && (
-          <button type="button" className="mx4-q" disabled={ocupado || bloqueado} onClick={() => setConfirmar(true)} aria-label={'Volver a generar la matriz de la Unidad ' + unidad} title={bloqueado ? 'Espere a que termine la generación de los recursos H5P' : undefined}>
+          <button type="button" className="mx4-q" disabled={ocupado || h5pCorriendo} onClick={() => setConfirmar(true)} aria-label={'Volver a generar la matriz de la Unidad ' + unidad} title={h5pCorriendo ? 'Espere a que termine la generación de los recursos H5P' : undefined}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
             Volver a generar
           </button>
@@ -336,7 +336,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
       {confirmar && (
         <div className="mx4-conf" role="alertdialog" aria-label="Confirmar nueva generación">
           <p><b>¿Volver a generar la matriz de la Unidad {unidad}?</b> La actual irá a la papelera de Drive y se perderán los cambios hechos a mano en ella.{yaGenerados > 0 && (yaGenerados === 1 ? ' El recurso ya generado de esta unidad volverá a «Por generar» y habrá que generarlo de nuevo.' : ' Los ' + yaGenerados + ' recursos ya generados de esta unidad volverán a «Por generar» y habrá que generarlos de nuevo.')}</p>
-          <button type="button" className="btn sm danger" disabled={ocupado || bloqueado} onClick={() => { setConfirmar(false); lanzar([unidad], true) }}>Sí, volver a generar</button>
+          <button type="button" className="btn sm danger" disabled={ocupado || h5pCorriendo} onClick={() => { setConfirmar(false); lanzar([unidad], true) }}>Sí, volver a generar</button>
           <button type="button" className="btn sec sm" onClick={() => setConfirmar(false)}>Cancelar</button>
         </div>
       )}
@@ -708,7 +708,9 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const puedeH5p = !soloLectura && !!(d && d.puedeGenerarH5p)
   const puedePublicar = !soloLectura && !!(d && d.puedePublicar)
   const listas = d ? d.matrices.filter((m) => ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(m.estado) && !m.sinRespuesta).length : 0
-  const h5pOcupado = lanzando || lanzandoU.length > 0 || (lanzadoReciente && !corridaNueva) || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
+  // Solo una corrida de H5P (pedida o en marcha): bloquea «Volver a generar» la matriz. Generar otra matriz no cuenta (h5pOcupado sí la incluye).
+  const h5pCorriendo = lanzando || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
+  const h5pOcupado = lanzando ||lanzandoU.length > 0 || (lanzadoReciente && !corridaNueva) || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
   const conError = d ? d.recursos.filter((r) => r.estado === 'ERROR').length : 0
   const porRevisarTotal = d ? d.recursos.filter((r) => r.estado === 'POR_REVISAR').length : 0
   // Recursos H5P con contenido que ya se puede abrir en el editor: primero los por revisar, luego los que dieron error y al final los publicados
@@ -925,7 +927,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           <h4 className="mx2-h mx3-h">Unidades</h4>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
             ))}
           </div>
         </>
