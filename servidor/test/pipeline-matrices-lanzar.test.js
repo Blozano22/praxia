@@ -377,3 +377,13 @@ test('conservar: la orden lleva conservar:true y forzar:false; la matriz «actua
   respuestaN8n = { estado: 200, cuerpo: { ok: true } }
   assert.equal((await ana('POST', '/proyectos/curso-cs/pipeline/h5p', {})).status, 202) // «actualizada» cuenta como lista para lanzar H5P
 })
+
+test('actividades sin asignar: un recurso «con actividad» (…-A) sin su U#-T#-A# se detecta; las alertas del flujo de preparación se leen de la respuesta', async () => {
+  const { actividadesSinAsignar } = await import('../src/pipeline/lanzar.js')
+  const { alertasDe } = await import('../src/pipeline/preparacion.js')
+  const filas = [{ codigo: 'U1-T1-R2', id_catalogo: 'G-09-A' }, { codigo: 'U1-T1-A2', id_catalogo: 'ACT-G-01' }, { codigo: 'U1-T1-R4', id_catalogo: 'G-09-A' }, { codigo: 'U1-T1-R1', id_catalogo: 'G-01-C' }, { codigo: 'U1-PRES', id_catalogo: 'G-13-C' }]
+  assert.deepEqual(actividadesSinAsignar(filas), ['U1-T1-R4'])
+  assert.deepEqual(actividadesSinAsignar([]), [])
+  assert.deepEqual(alertasDe(JSON.stringify({ ok: true, avisos: ['Unidad 1, U1-T4-A6: ALERTA la actividad «X» no coincide…', 'Unidad 1, U1-T3-A2: «Y» se tomó como ACT-E-11-DOC'] })), ['Unidad 1, U1-T4-A6: ALERTA la actividad «X» no coincide…'])
+  assert.deepEqual(alertasDe('no es json'), [])
+})

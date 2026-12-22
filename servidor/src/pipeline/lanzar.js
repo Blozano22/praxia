@@ -178,8 +178,14 @@ async function entregar({ url, cuerpo, minutos, trabajoId, publicarFn, nombre })
   }
 }
 
+// Recursos «con actividad» (id_catalogo …-A) cuya actividad U#-T#-A# no quedó asignada (la preparación la dejó fuera): la matriz saldría sin «Actividad usada».
+export function actividadesSinAsignar(filas) {
+  const codigos = new Set((filas || []).map((f) => f.codigo))
+  return (filas || []).filter((f) => /-R\d+$/.test(f.codigo || '') && /-A$/.test(f.id_catalogo || '') && !codigos.has(f.codigo.replace(/-R(\d+)$/, '-A$1'))).map((f) => f.codigo)
+}
+
 // Devuelve { codigo, cuerpo } listo para responder. «publicarFn» solo se cambia en las pruebas.
-export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, conservar = false, publicarFn = publicar }) {
+export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, conservar = false, alertas: alertasPrevias = [], publicarFn = publicar }) {
   if (conservar) forzar = false // conservar manda: n8n ignora forzar y no toca la matriz existente
   const url = await urlMatrices()
   if (!url) return falla(503, 'La generación de matrices no está configurada en el servidor.')
@@ -193,9 +199,10 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   // (la misma de «Crear los guiones»). Si no logra asignarlas, no se arma una matriz sin «Plantilla usada» (17-12-2026: un curso
   // cuyos guiones no pasaron por la preparación salía con la matriz incompleta y n8n no generaba ningún H5P). Con «conservar»
   // ya la corrió «Actualizar actividades asignadas».
+  const alertas = [...alertasPrevias]
   if (!conservar) {
     for (const n of pedidas) {
-      try { await asegurarAsignacion({ usuario, proyectoId, unidad: n, publicarFn }) } catch (e) {
+      try { const a = await asegurarAsignacion({ usuario, proyectoId, unidad: n, publicarFn }); if (a && a.alertas) alertas.push(...a.alertas) } catch (e) {
         if (e instanceof ErrorPropio) return falla(409, 'No se generó la matriz: ' + e.message, { preparacion: 'error' })
         throw e
       }
@@ -206,6 +213,8 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
     let filas = []
     try { filas = (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, n, null])).rows } catch { /* sin la tabla de asignaciones: la matriz se arma sin plantillas */ }
     detalle.push(detalleUnidad(curso.datos, n, filas))
+    const sinAct = actividadesSinAsignar(filas)
+    if (sinAct.length) alertas.unshift('Unidad ' + n + ': ' + sinAct.length + (sinAct.length === 1 ? ' recurso con actividad quedó' : ' recursos con actividad quedaron') + ' sin actividad asignada (' + sinAct.slice(0, 8).join(', ') + (sinAct.length > 8 ? '…' : '') + '). Revise el nombre de la actividad en la estructura de la unidad y en la hoja ACTIVIDADES_AUTOAPRENDIZAJE, y use «Actualizar actividades asignadas».')
   }
   const sinGuiones = detalle.filter((d) => !d.guiones.length).map((d) => d.numero)
   if (sinGuiones.length) return falla(400, 'Estas unidades todavía no tienen guiones generados, y la matriz se arma con ellos: ' + sinGuiones.join(', ') + '.')
@@ -218,7 +227,7 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
     cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, unidades: pedidas, unidades_detalle: detalle, forzar, ...(conservar ? { conservar: true } : {}), ...enlacePublico() } })
   if (r.codigo !== 202) return r
   const ejecucion = r.ack && typeof r.ack.ejecucion_id === 'string' ? r.ack.ejecucion_id.slice(0, 100) : undefined
-  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, unidades: pedidas, forzar, conservar, ...(ejecucion ? { ejecucion_id: ejecucion } : {}) } }
+  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, unidades: pedidas, forzar, conservar, ...(ejecucion ? { ejecucion_id: ejecucion } : {}), ...(alertas.length ? { avisos: [...new Set(alertas)].slice(0, 12) } : {}) } }
 }
 
 export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reintentarErrores, regenerar, encolar = false, pedidoPor = null, publicarFn = publicar }) {
@@ -437,7 +446,7 @@ export async function actualizarActividades({ usuario, proyectoId, unidad, publi
     throw e
   }
   const asignadas = prep ? prep.asignaciones.length : 0
-  const r = await lanzarMatrices({ usuario, proyectoId, unidades: [unidad], forzar: false, conservar: true, publicarFn })
+  const r = await lanzarMatrices({ usuario, proyectoId, unidades: [unidad], forzar: false, conservar: true, alertas: (prep && prep.alertas) || [], publicarFn })
   if (r.codigo !== 202) return { codigo: r.codigo, cuerpo: { ...r.cuerpo, preparacion: { asignadas } } }
   return { codigo: 202, cuerpo: { preparacion: { asignadas }, matrices: r.cuerpo } }
 }

@@ -108,6 +108,17 @@ async function llamarPreparacion({ usuario, proyectoId, url, datos, formacion, f
     try { const j = JSON.parse(r.texto); motivo = texto(j.error || j.motivo || j.message || j.mensaje, 300) } catch { motivo = texto(String(r.texto || '').replace(/\s+/g, ' '), 300) }
     throw new ErrorPropio(('La preparación del curso falló (HTTP ' + r.estado + ')' + (motivo ? ': ' + motivo : '.')).slice(0, 580))
   }
+  // Las ALERTAS del flujo (p. ej. una actividad de la estructura que no está en la hoja ACTIVIDADES_AUTOAPRENDIZAJE y quedó fuera) se devuelven
+  // para mostrarlas: antes se ignoraban y la matriz salía «creada» con actividades sin asignar.
+  return { alertas: alertasDe(r.texto) }
+}
+
+// Avisos del flujo de preparación que piden atención (contienen «ALERTA»), recortados. Nunca lanza.
+export function alertasDe(textoRespuesta) {
+  let j = null
+  try { j = JSON.parse(String(textoRespuesta || '')) } catch { return [] }
+  const avisos = Array.isArray(j && j.avisos) ? j.avisos : []
+  return avisos.filter((a) => typeof a === 'string' && /ALERTA/.test(a)).slice(0, 30).map((a) => a.replace(/\s+/g, ' ').trim().slice(0, 300))
 }
 
 // Devuelve null si la preparación no está configurada; si no, { asignaciones } con las variantes de la unidad. Lanza ErrorPropio si el curso no está listo.
@@ -124,6 +135,7 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   if (!formacion) throw new ErrorPropio('El curso no dice su formación (Tecnológico, Profesional, Especialización o Doctorado): elíjala en «Formación del curso», arriba del botón «Crear los guiones»; se necesita para elegir las variantes de las plantillas.')
   const filas = async () => (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, unidad, null])).rows
   let rows = await filas()
+  let alertas = []
   // Se prepara si se pidió volver a asignar, si la unidad aún no tiene nada, o si algo de la unidad quedó pendiente o inválido (el flujo lo vuelve a pedir y se resuelve).
   // «siempre»: llama al flujo aunque todo esté asignado (sin forzar: lo ya asignado no se toca) para que pida las actividades nuevas o corregidas de la estructura.
   if (reasignar || siempre || !rows.length || rows.some((f) => f.estado !== 'asignada')) {
@@ -133,7 +145,9 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
       p = llamarPreparacion({ usuario, proyectoId, url, datos, formacion, forzar: !!reasignar, pruebas, publicarFn }).finally(() => enMarcha.delete(clave))
       enMarcha.set(clave, p)
     }
-    await p
+    const res = await p
+    // Solo las de esta unidad (los avisos del flujo empiezan por «Unidad N …»); los que no dicen unidad se dejan.
+    alertas = ((res && res.alertas) || []).filter((a) => { const m = /^Unidad (\d+)\b/.exec(a); return !m || Number(m[1]) === Number(unidad) })
     rows = await filas()
   }
   if (!rows.length) throw new ErrorPropio('La preparación del curso terminó, pero no asignó variantes a la unidad ' + unidad + '.')
@@ -145,5 +159,5 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
     const lineas = [...porMotivo].map(([m, g]) => '• ' + m.charAt(0).toUpperCase() + m.slice(1) + ': ' + [...g].map(([c, n]) => c + (n > 1 ? ' ×' + n : '')).join(', '))
     throw new ErrorPropio(('Sin variante de plantilla en la unidad ' + unidad + ' (' + malas.length + (malas.length === 1 ? ' recurso' : ' recursos') + '):\n' + lineas.join('\n') + '\nApruebe o suba más variantes de esas categorías y vuelva a generar.').slice(0, 590))
   }
-  return { asignaciones: rows.map((f) => ({ codigo: f.codigo, id_catalogo: f.id_catalogo, id_base: f.id_base, categoria: f.categoria, formacion: f.formacion, plantilla: f.plantilla })) }
+  return { asignaciones: rows.map((f) => ({ codigo: f.codigo, id_catalogo: f.id_catalogo, id_base: f.id_base, categoria: f.categoria, formacion: f.formacion, plantilla: f.plantilla })), alertas }
 }

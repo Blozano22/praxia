@@ -600,13 +600,16 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     return () => { document.removeEventListener('visibilitychange', alVolver); clearInterval(i) }
   }, [cargar])
 
+  // Actividades que la preparación dejó sin asignar (la matriz se genera igual, pero sin «Actividad usada» en esas filas): se avisan.
+  const avisarFaltantes = (avisos) => { if (Array.isArray(avisos) && avisos.length) setError('La matriz se está generando, pero hay actividades sin asignar:\n' + avisos.map((a) => '• ' + a).join('\n')) }
   const lanzar = useCallback(async (nums, forzar, conservar) => {
     setLanzandoU((l) => [...new Set([...l, ...nums])]); setError(''); setAviso('')
     try {
-      await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/matrices', { unidades: nums, forzar, ...(conservar ? { conservar: true } : {}) })
+      const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/matrices', { unidades: nums, forzar, ...(conservar ? { conservar: true } : {}) })
       const ahora = Date.now()
       setLanzadoEn(ahora); setYaEnCurso(0); setEnviadas((e) => [...new Set([...e, ...nums])].sort((a, b) => a - b)); setPedidasU((p) => ({ ...p, ...Object.fromEntries(nums.map((n) => [n, ahora])) })); setFaseSel(1)
       setAviso((conservar ? 'Se pidió agregar las actividades a' : forzar ? 'Se pidió volver a generar' : 'Se pidió generar') + (nums.length === 1 ? ' la matriz de la Unidad ' + nums[0] : ' las matrices de las unidades ' + nums.join(', ')) + '. n8n la está preparando; esta pantalla se actualiza sola.')
+      avisarFaltantes(resp && resp.avisos)
       await cargar()
     } catch (e) {
       // 409 con «preparacion: error»: no se pudieron asignar las plantillas y la matriz no se generó (se explica cuáles faltan)
@@ -626,6 +629,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       const ahora = Date.now()
       setLanzadoEn(ahora); setYaEnCurso(0); setEnviadas((e) => [...new Set([...e, n])].sort((a, b) => a - b)); setPedidasU((p) => ({ ...p, [n]: ahora })); setFaseSel(1)
       setAviso('Actividades de la Unidad ' + n + ' actualizadas (' + ((r && r.preparacion && r.preparacion.asignadas) || 0) + ' recursos con variante asignada). n8n está escribiendo «Actividad usada» en la matriz; esta pantalla se actualiza sola. Después regenere los recursos afectados.')
+      avisarFaltantes(r && r.matrices && r.matrices.avisos)
       await cargar()
     } catch (e) {
       if (e && e.estado === 409 && e.datos && e.datos.ya) { setPedidasU((p) => ({ ...p, [n]: Date.now() })); setAviso(e.message) }
