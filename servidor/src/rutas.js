@@ -1136,6 +1136,7 @@ const soloLoPropio = async (req, res, next) => {
 // Devuelve { status, body } si no se puede, o { armada, fo, act, categoria } si sí.
 // La formación de una variante NO cambia al reemplazarla: manda la guardada (o, si no tiene, la que dice el código de su nombre); ni la ficha del archivo ni el filtro de pantalla la tocan.
 const formacionDelNombre = (n) => { const m = /-(tec|pro|esp|doc)-/.exec(String(n || '').toLowerCase()); return m ? FORMACION_DE_SUFIJO[m[1].toUpperCase()] : null }
+const tipoDelNombre = (n) => { const m = /^act-.*-(c|p)-v[0-9]+$/.exec(String(n || '').toLowerCase()); return m ? m[1] === 'c' : null }
 export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   const armada = armarSubida(html)
   if (!armada.ok) return { status: 400, body: { error: armada.error } }
@@ -1147,7 +1148,14 @@ export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   if (delArchivo && destino && delArchivo !== destino) return { status: 400, body: { error: 'El archivo ' + pedido.archivo + ' es de la formación ' + delArchivo + ' (lo dice su nombre) y la variante ' + nombre + ' es de ' + destino + '. Un reemplazo no cambia la formación: elija la variante de su misma formación.' } }
   const fo = await formacionDeSubida(enCat && enCat.categoria, destino || pedido.formacion || armada.ficha.formacion || null)
   if (fo.falta || fo.invalida) return { status: 400, body: errorFormacion(enCat.categoria, fo) }
-  const act = await contextoActividad(enCat && enCat.categoria, pedido.calificable, armada.ficha.calificable, actual && actual.calificable)
+  // El TIPO de una actividad (calificable o práctica) tampoco cambia al reemplazarla: lo lleva su nombre (act-g-09-esp-c-v1) y, si no, manda el guardado.
+  // Antes mandaba la ficha del archivo: un HTML copiado de una práctica («Uso: Práctica») dejaba la calificable guardada como práctica sin cambiar su nombre,
+  // y la actividad calificable del curso se quedaba sin variante.
+  const tipoFijo = [tipoDelNombre(nombre), actual && actual.calificable].find((x) => typeof x === 'boolean')
+  if (typeof tipoFijo === 'boolean' && typeof pedido.calificable === 'boolean' && pedido.calificable !== tipoFijo) {
+    return { status: 400, body: { error: 'La variante ' + nombre + ' es ' + (tipoFijo ? 'calificable' : 'de práctica') + '. Un reemplazo no cambia el tipo: elija una variante ' + (pedido.calificable ? 'calificable' : 'de práctica') + ' o súbala como nueva.' } }
+  }
+  const act = await contextoActividad(enCat && enCat.categoria, typeof tipoFijo === 'boolean' ? tipoFijo : pedido.calificable, typeof tipoFijo === 'boolean' ? null : armada.ficha.calificable, null)
   if (act.falta) return { status: 400, body: errorTipo(enCat.categoria) }
   return { armada, fo, act, categoria: enCat ? enCat.categoria : null }
 }

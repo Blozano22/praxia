@@ -156,6 +156,19 @@ test('reemplazar y mover una actividad conservan o piden su tipo', async () => {
   assert.equal(r.status, 200)
   const mover = await dani('POST', '/plantillas/subidas/act-g-01-tec-p-v2/mover', { categoria: 'ACT-G-03' })
   assert.equal(mover.status, 200); assert.equal((await mover.json()).nombre, 'act-g-03-tec-p-v1') // conserva su tipo; en la categoría nueva numera el suyo
+  // reemplazar la calificable con un archivo cuya ficha dice «práctica» (copiado de una práctica) NO la vuelve práctica: el tipo lo lleva su nombre
+  const fichaPractica = '  Tipo de actividad: práctica'
+  const rc = await dani('PUT', '/plantillas/subidas/act-g-01-tec-c-v1', { html: html({ titulo: 't', texto: 'z', nota: 4 }, fichaPractica) })
+  assert.equal(rc.status, 200)
+  assert.equal((await dueno.query("SELECT calificable FROM plantilla_subidas WHERE nombre = 'act-g-01-tec-c-v1'")).rows[0].calificable, true)
+  // pedirlo explícitamente con el otro tipo se rechaza con un mensaje claro
+  const otroTipo = await dani('PUT', '/plantillas/subidas/act-g-01-tec-c-v1', { html: html({ titulo: 't', texto: 'z', nota: 4 }), calificable: false })
+  assert.equal(otroTipo.status, 400); assert.match((await otroTipo.json()).error, /no cambia el tipo/)
+  // la migración 057 corrige las que ya quedaron con el tipo cambiado
+  await dueno.query("UPDATE plantilla_subidas SET calificable = false WHERE nombre = 'act-g-01-tec-c-v1'")
+  await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '057_tipo_actividad_del_nombre.sql'), 'utf8'))
+  assert.equal((await dueno.query("SELECT calificable FROM plantilla_subidas WHERE nombre = 'act-g-01-tec-c-v1'")).rows[0].calificable, true)
+  assert.equal((await dueno.query("SELECT calificable FROM plantilla_subidas WHERE nombre = 'act-g-01-tec-p-v1'")).rows[0].calificable, false)
 })
 
 // ---------------------------------------------------------------- asignación al curso
