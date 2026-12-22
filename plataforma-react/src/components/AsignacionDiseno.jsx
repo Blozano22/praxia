@@ -92,6 +92,7 @@ export default function AsignacionDiseno() {
   const [filas, setFilas] = useState(null)
   const [disenadores, setDisenadores] = useState([])
   const [filtro, setFiltro] = useState('sin')
+  const [filtroDis, setFiltroDis] = useState('') // '' todos · '-' sin diseñador · id de un diseñador
   const [elegido, setElegido] = useState({}) // clave del curso → ids marcados (sin clave: los actuales)
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
@@ -119,11 +120,20 @@ export default function AsignacionDiseno() {
   }
   const cerrarPanel = (devolverFoco) => { const k = abierto; setAbierto(null); if (devolverFoco && k) botones.current[k]?.focus() }
   const descartar = (f) => setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
-  const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro)), [filas, filtro])
+  const deDisenador = (f, d) => !d || (d === '-' ? (f.disenadores || []).length === 0 : (f.disenadores || []).some((x) => x.id === d))
+  const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro) && deDisenador(f, filtroDis)), [filas, filtro, filtroDis])
+  // Diseñadores para el filtro: los activos y los inactivos que aún figuran en algún curso; la cifra cuenta los cursos de la pestaña actual.
+  const opcionesDis = useMemo(() => {
+    const m = new Map(disenadores.map((d) => [d.id, { id: d.id, nombre: d.nombre, inactivo: false }]))
+    for (const f of filas || []) for (const d of f.disenadores || []) if (!m.has(d.id)) m.set(d.id, { id: d.id, nombre: d.nombre, inactivo: true })
+    const enPestana = (filas || []).filter((f) => coincide(f, filtro))
+    return [...m.values()].map((d) => ({ ...d, n: enPestana.filter((f) => deDisenador(f, d.id)).length })).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'))
+  }, [disenadores, filas, filtro])
+  const sinDisEnPestana = (filas || []).filter((f) => coincide(f, filtro) && deDisenador(f, '-')).length
   const sinAsignar = (filas || []).filter((f) => f.estado === 'en_diseno' && (f.disenadores || []).length === 0).length
 
   // ---- selección y acciones en masa (solo sobre los cursos visibles con el filtro actual) ----
-  useEffect(() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }, [filtro])
+  useEffect(() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }, [filtro, filtroDis])
   useEffect(() => { if (filas) setSel((s) => s.filter((k) => filas.some((f) => clave(f) === k))) }, [filas])
   const marcadosMasivo = visibles.filter((f) => sel.includes(clave(f)))
   const todosMarcados = visibles.length > 0 && marcadosMasivo.length === visibles.length
@@ -212,8 +222,19 @@ export default function AsignacionDiseno() {
       )}
       <div className="asd-barra">
         <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
-          {FILTROS.map(([k, t]) => <button key={k} className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k)).length}</span></button>)}
+          {FILTROS.map(([k, t]) => <button key={k} className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
         </div>
+        <label className={'asd-fdis' + (filtroDis ? ' on' : '')}>
+          <span className="asd-fdis-lbl">Diseñador</span>
+          <select value={filtroDis} onChange={(e) => setFiltroDis(e.target.value)}>
+            <option value="">Todos</option>
+            <option value="-">Sin diseñador ({sinDisEnPestana})</option>
+            {opcionesDis.map((d) => <option key={d.id} value={d.id}>{d.nombre}{d.inactivo ? ' (inactivo)' : ''} ({d.n})</option>)}
+          </select>
+          {filtroDis && <button type="button" className="asd-x" aria-label="Quitar el filtro de diseñador" onClick={() => setFiltroDis('')}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>}
+        </label>
         {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
       {filas === null && !error && <p className="lead">Cargando…</p>}
@@ -221,7 +242,7 @@ export default function AsignacionDiseno() {
         <div className="asd-vacio">
           <span className="asd-vacio-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
           <b>No hay cursos en esta lista</b>
-          <span>Cuando un docente envíe un curso a diseño aparecerá aquí.</span>
+          <span>{filtroDis ? 'Ningún curso de esta pestaña coincide con el diseñador elegido.' : 'Cuando un docente envíe un curso a diseño aparecerá aquí.'}</span>
         </div>
       )}
       {filas && visibles.length > 0 && marcadosMasivo.length > 0 && (
