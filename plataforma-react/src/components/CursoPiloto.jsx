@@ -26,6 +26,10 @@ const CLAVE = 'cp-ultimo'
 
 const Enlace = ({ d, children }) => (d && d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer">{children || d.nombre}</a> : <span>{children || (d && d.nombre)}</span>)
 
+const Chevron = () => <svg className="cp-chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const IcoCarpeta = () => <svg className="cp-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+const IcoDoc = () => <svg className="cp-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6v-17ZM14 3.5v4h4M9 12h6M9 16h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
 function Problema({ p }) {
   return (
     <div className={'msg ' + (GRAVES.has(p.tipo) ? 'bad' : 'warn') + ' cp-prob'}>
@@ -41,19 +45,19 @@ function Fila({ it, sangria }) {
   const titulo = it.clase === 'actividad' ? it.nombre : it.clase === 'presentacion' ? 'Presentación de la unidad' + (it.formato ? ': ' + it.formato : '') : (it.formato || '—') + (it.titulo ? ' · ' + it.titulo : '')
   return (
     <tr className={sangria ? 'cp-act' : ''}>
-      <td className="cp-cod">{it.codigo}</td>
-      <td>
+      <td className="cp-cod" data-l="Código">{it.codigo}</td>
+      <td className="cp-c-rec" data-l="Recurso / actividad">
         <span className={sangria ? 'cp-sang' : ''}>{titulo}</span>
         {it.calificable === true && <span className="cp-etq">Calificable</span>}
         {it.detectado_en === 'guion' && <span className="cp-etq">Solo en el guion</span>}
       </td>
-      <td>{it.categoria ? <><b>{it.categoria}</b>{it.id_catalogo && it.id_catalogo !== it.categoria ? <small className="cp-id"> {it.id_catalogo}</small> : null}</> : <small className="cp-id">{it.id_en_guion ? 'guion: ' + it.id_en_guion : '—'}</small>}
+      <td className="cp-c-cat" data-l="Categoría (ID)">{it.categoria ? <><b>{it.categoria}</b>{it.id_catalogo && it.id_catalogo !== it.categoria ? <small className="cp-id"> {it.id_catalogo}</small> : null}</> : <small className="cp-id">{it.id_en_guion ? 'guion: ' + it.id_en_guion : '—'}</small>}
         {it.fuente_categoria === 'respaldo_palabras' && <small className="cp-id"> (respaldo)</small>}</td>
-      <td>{v ? (v.url_ver ? <a href={RUTA_API.replace(/\/api$/, '') + v.url_ver} target="_blank" rel="noopener noreferrer">{v.plantilla}</a> : <b>{v.plantilla}</b>) : <span className="cp-nada">—</span>}
-        {v && v.en_catalogo === false && <small className="cp-id"> (la indica el guion; no está en esta base)</small>}
-        {v && v.revision && v.revision !== 'aprobada' && <small className="cp-id"> ({v.revision})</small>}
-        {v && v.candidatas > 1 && <small className="cp-id"> {v.candidatas} candidatas</small>}</td>
-      <td><span className={'cp-estado ' + estado[0]}>{estado[1]}</span>
+      <td className="cp-c-var" data-l="Variante">{v ? (v.url_ver ? <a className="cp-var" href={RUTA_API.replace(/\/api$/, '') + v.url_ver} target="_blank" rel="noopener noreferrer">{v.plantilla}</a> : <b className="cp-var">{v.plantilla}</b>) : <span className="cp-nada">—</span>}
+        {v && v.en_catalogo === false && <small className="cp-mot">(la indica el guion; no está en esta base)</small>}
+        {v && v.revision && v.revision !== 'aprobada' && <small className="cp-mot">({v.revision})</small>}
+        {v && v.candidatas > 1 && <small className="cp-mot">{v.candidatas} candidatas</small>}</td>
+      <td className="cp-c-est" data-l="Estado"><span className={'cp-estado ' + estado[0]}>{estado[1]}</span>
         {it.estado === 'sin_asignar' && <small className="cp-mot">{motivoTexto(it.motivo)}{it.candidatos ? ': ' + it.candidatos.join(', ') : ''}</small>}
         {it.aviso && <small className="cp-mot">{it.aviso}</small>}</td>
     </tr>
@@ -75,25 +79,32 @@ function Unidad({ u }) {
     <details className="cp-unidad" open={u.problemas.length > 0}>
       <summary>
         <span className="cp-n">{u.numero}</span>
-        <span className="cp-tit"><b>{u.nombre || 'Unidad ' + u.numero}</b>{!u.en_syllabus && <small> · no está en el Syllabus</small>}</span>
+        <span className="cp-tit">
+          <span className="cp-nom"><b>{u.nombre || 'Unidad ' + u.numero}</b>{!u.en_syllabus && <small> · no está en el Syllabus</small>}</span>
+          {c && <span className="cp-cuenta"><span>{c.recursos} recursos</span><span>{c.actividades} actividades</span><span className="ok">{c.asignadas + c.repetidas} con variante</span></span>}
+        </span>
         <span className={'cp-estado ' + clase}>{etiqueta}</span>
-        {c && <small className="cp-cuenta">{c.recursos} recursos · {c.actividades} actividades · {c.asignadas + c.repetidas} con variante</small>}
+        <Chevron />
       </summary>
-      <div className="cp-enlaces">
-        {u.carpeta && <span>Carpeta: <Enlace d={u.carpeta} /></span>}
-        {u.documento_unidad && <span>Documento de unidad: <Enlace d={u.documento_unidad} />{u.documento_unidad.origen === 'raiz' ? ' (en la raíz)' : ''}</span>}
+      <div className="cp-cuerpo">
+        {(u.carpeta || u.documento_unidad) && (
+          <div className="cp-enlaces">
+            {u.carpeta && <span className="cp-doc"><IcoCarpeta /><span>Carpeta: <Enlace d={u.carpeta} /></span></span>}
+            {u.documento_unidad && <span className="cp-doc"><IcoDoc /><span>Documento de unidad: <Enlace d={u.documento_unidad} />{u.documento_unidad.origen === 'raiz' ? ' (en la raíz)' : ''}</span></span>}
+          </div>
+        )}
+        {u.guiones.length > 0 && <ul className="cp-guiones">{u.guiones.map((g) => <li className="cp-doc" key={g.id}><IcoDoc /><span>Tema {g.tema}: <Enlace d={g} /></span></li>)}</ul>}
+        {u.problemas.map((p, i) => <Problema key={i} p={p} />)}
+        {u.avisos && u.avisos.map((a, i) => <div key={i} className="msg info cp-prob">{a}</div>)}
+        {items.length > 0 && (
+          <div className="cp-tabla">
+            <table>
+              <thead><tr><th>Código</th><th>Recurso / actividad</th><th>Categoría (ID)</th><th>Variante</th><th>Estado</th></tr></thead>
+              <tbody>{items}</tbody>
+            </table>
+          </div>
+        )}
       </div>
-      {u.guiones.length > 0 && <ul className="cp-guiones">{u.guiones.map((g) => <li key={g.id}>Tema {g.tema}: <Enlace d={g} /></li>)}</ul>}
-      {u.problemas.map((p, i) => <Problema key={i} p={p} />)}
-      {u.avisos && u.avisos.map((a, i) => <div key={i} className="msg info cp-prob">{a}</div>)}
-      {items.length > 0 && (
-        <div className="cp-tabla">
-          <table>
-            <thead><tr><th>Código</th><th>Recurso / actividad</th><th>Categoría (ID)</th><th>Variante</th><th>Estado</th></tr></thead>
-            <tbody>{items}</tbody>
-          </table>
-        </div>
-      )}
     </details>
   )
 }
@@ -270,9 +281,14 @@ export default function CursoPiloto({ onInicio, onMontar }) {
                     )
                   })}
                 </div>
-                <details className="cp-dif cp-sim"><summary>Ver cómo se asignarían las variantes (simulación · {conVariante} con variante, {r.resumen.sin_asignar} sin asignar)</summary>
+                <details className="cp-dif cp-sim">
+                  <summary>
+                    <Chevron />
+                    <span className="cp-sim-tx"><b>Ver cómo se asignarían las variantes</b><small>Simulación</small></span>
+                    <span className="cp-sim-num"><span className="cp-estado ok">{conVariante} con variante</span><span className="cp-estado warn">{r.resumen.sin_asignar} sin asignar</span></span>
+                  </summary>
                   <div className="cp-unidades">{r.unidades.map((u) => <Unidad key={u.numero} u={u} />)}</div>
-                  <ul>{r.diferencias_con_sistema_real.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                  <ul className="cp-notas">{r.diferencias_con_sistema_real.map((d, i) => <li key={i}>{d}</li>)}</ul>
                   <div className="row cp-pie"><button className="btn sec sm" type="button" onClick={descargar}>Descargar resumen (JSON)</button></div>
                 </details>
               </>
