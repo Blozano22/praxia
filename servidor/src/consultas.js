@@ -169,10 +169,11 @@ export const Q = Object.freeze({
   disenoQuitar: `DELETE FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 AND disenador_id = ANY($3::uuid[])`,
   disenoAgregar: `
     INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING`,
-  // $3 = true si cambió el conjunto de diseñadores (entonces se renueva asignado_en)
+  // $3 = true si cambió el conjunto de diseñadores (entonces se renueva asignado_en); $4 = true si el curso queda con al menos un diseñador.
+  // Sin diseñadores, un curso «asignado» vuelve a «en_diseno» (pendiente de asignar).
   disenoAsignar: `
-    UPDATE curso_diseno SET estado = CASE WHEN estado = 'en_diseno' THEN 'asignado' ELSE estado END,
-           asignado_en = CASE WHEN $3::boolean THEN now() ELSE asignado_en END, actualizado_en = now()
+    UPDATE curso_diseno SET estado = CASE WHEN $4::boolean AND estado = 'en_diseno' THEN 'asignado' WHEN NOT $4::boolean AND estado = 'asignado' THEN 'en_diseno' ELSE estado END,
+           asignado_en = CASE WHEN NOT $4::boolean THEN NULL WHEN $3::boolean THEN now() ELSE asignado_en END, actualizado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 RETURNING estado, asignado_en`,
   disenoDriveGuardar: `UPDATE curso_disenadores SET drive_compartido = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND disenador_id = $3`,
   disenoPendientes: `

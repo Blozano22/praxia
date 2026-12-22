@@ -115,7 +115,7 @@ test('asignar a quien no es diseñador o un curso no enviado falla', async () =>
   assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId, anaId] })).status, 400)
   assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: ['no-uuid'] })).status, 400)
   const vacio = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [] })
-  assert.equal(vacio.status, 400); assert.match((await vacio.json()).error, /Elige al menos un diseñador/)
+  assert.equal(vacio.status, 200); assert.equal((await vacio.json()).estado, 'en_diseno') // sin diseñadores antes ni ahora: no cambia nada
   assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorIds: [dinaId, dinaId] })).status, 400) // repetidos
   assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c1', disenadorId: dinaId })).status, 400) // el contrato viejo ya no existe
   assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'no-enviado', disenadorIds: [dinaId] })).status, 409)
@@ -254,4 +254,20 @@ test('reejecutar la migración 045 no resucita a un diseñador quitado', async (
     await duenio.query(sql)
     assert.deepEqual(Object.keys(await disBd('c4')), ['Dina'])
   } finally { await duenio.end() }
+})
+
+test('quitar a todos los diseñadores: el curso queda sin diseñador y vuelve a pendiente de asignar', async () => {
+  const dinaId = await idUsuario('dina@u.co')
+  // c4 quedó con Dina (prueba anterior)
+  assert.deepEqual(Object.keys(await disBd('c4')), ['Dina'])
+  const r = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c4', disenadorIds: [] })
+  assert.equal(r.status, 200)
+  const d = await r.json()
+  assert.equal(d.estado, 'en_diseno'); assert.deepEqual(d.disenadores, []); assert.deepEqual(d.quitados, ['Dina'])
+  assert.deepEqual(d.drive_quitar_a_mano.map((x) => x.nombre), ['Dina']) // Drive no se le quita solo: queda para hacerlo a mano
+  assert.deepEqual(await disBd('c4'), {})
+  const f = await filaBd('c4'); assert.equal(f.estado, 'en_diseno'); assert.equal(f.asignado_en, null)
+  // se puede volver a asignar
+  const r2 = await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c4', disenadorIds: [dinaId] })
+  assert.equal((await r2.json()).estado, 'asignado')
 })

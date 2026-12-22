@@ -71,7 +71,9 @@ export async function devolverADiseno(usuario, proyecto, auditar) {
   if (!curso) return falla(404, 'El curso no fue enviado a diseño.')
   if (curso.estado !== 'en_revision_docente') return falla(409, 'El curso no está en revisión del docente.')
   if ((await sinUsuario(Q.corrAbiertas, [usuario.id, proyecto])).rows[0].n > 0) return falla(409, 'Aún hay solicitudes sin marcar como corregidas.')
-  if (!(await sinUsuario(Q.corrCursoEstado, [usuario.id, proyecto, 'asignado', ['en_revision_docente']])).rowCount) return falla(409, 'El curso no está en revisión del docente.')
+  // Vuelve al diseñador; si en la revisión lo dejaron sin diseñadores, queda pendiente de asignar.
+  const conDisenador = (await sinUsuario(Q.disenoActuales, [usuario.id, proyecto])).rows.length > 0
+  if (!(await sinUsuario(Q.corrCursoEstado, [usuario.id, proyecto, conDisenador ? 'asignado' : 'en_diseno', ['en_revision_docente']])).rowCount) return falla(409, 'El curso no está en revisión del docente.')
   if (auditar) await auditar('correccion.devolver', 'curso_diseno', String(proyecto).slice(0, 80))
   return { codigo: 200, cuerpo: { ok: true, estado: 'asignado' } }
 }

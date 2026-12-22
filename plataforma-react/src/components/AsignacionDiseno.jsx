@@ -113,7 +113,7 @@ export default function AsignacionDiseno() {
 
   const asignar = async (f, rapido) => {
     const ids = marcados(f)
-    if (!rapido && ids.length === 0) return
+    if (!rapido && ids.length === 0 && actuales(f).length === 0) return // sin diseñadores antes ni ahora: nada que guardar
     setOcupado(clave(f) + (rapido ? '/r' : '')); setError('')
     try {
       rapido ? await api('POST', '/diseno/asignar-rapido', { propietarioId: f.propietario_id, proyectoId: f.proyecto_id })
@@ -169,7 +169,7 @@ export default function AsignacionDiseno() {
             const k = clave(f)
             const ids = marcados(f)
             const ya = f.disenadores || []
-            const cambio = !mismos(ids, actuales(f)) && ids.length > 0
+            const cambio = !mismos(ids, actuales(f)) // también quitarlos todos: el curso queda sin diseñador (pendiente de asignar)
             const asignado = ya.length > 0
             const hayCambio = !mismos(ids, actuales(f))
             const conocidos = [...disenadores, ...ya]
@@ -206,7 +206,7 @@ export default function AsignacionDiseno() {
                   </div>
                   {abierto === k && <PanelDisenadores id={'asd-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} />}
                   <div className="asd-botones">
-                    {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={cambio ? undefined : 'Elija al menos un diseñador'} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : asignado ? 'Guardar' : 'Asignar'}</button>}
+                    {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={ids.length === 0 ? 'El curso queda sin diseñador y vuelve a «pendiente de asignar»' : undefined} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : ids.length === 0 ? 'Dejar sin diseñador' : asignado ? 'Guardar' : 'Asignar'}</button>}
                     {hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => descartar(f)}>Descartar</button>}
                     {!asignado && !hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => asignar(f, true)}>{RAYO}Asignación rápida</button>}
                   </div>

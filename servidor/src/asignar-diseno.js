@@ -55,7 +55,7 @@ export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds
     destinos = [dest]
   } else {
     const ids = [...new Set(disenadorIds)]
-    if (!ids.length) return { codigo: 400, cuerpo: { error: 'Elige al menos un diseñador.' } }
+    // Sin ninguno: el curso queda sin diseñador (si estaba «asignado» vuelve a «en_diseno», pendiente de asignar).
     // Quien ya está asignado puede conservarse aunque hoy esté inactivo (si no, no se podría guardar ningún otro cambio del curso); lo nuevo sí debe ser diseñador activo.
     const ya = (await sinUsuario(Q.disenoActuales, [propietarioId, proyectoId])).rows
     for (const id of ids) {
@@ -76,7 +76,7 @@ export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds
     if (quitados.length) await c.query(Q.disenoQuitar, [propietarioId, proyectoId, quitados.map((q) => q.id)])
     if (agregados.length) await c.query(Q.disenoAgregar, [propietarioId, proyectoId, agregados.map((a) => a.id)])
     const cambio = quitados.length > 0 || agregados.length > 0
-    const despues = (await c.query(Q.disenoAsignar, [propietarioId, proyectoId, cambio])).rows[0]
+    const despues = (await c.query(Q.disenoAsignar, [propietarioId, proyectoId, cambio, destinos.length > 0])).rows[0]
     return { antes, despues, actuales, quitados, agregados, cambio }
   })
   if (r.sinCurso) return { codigo: 409, cuerpo: { error: 'El curso no fue enviado a diseño.' } }
