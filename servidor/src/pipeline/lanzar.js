@@ -202,7 +202,11 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   const alertas = [...alertasPrevias]
   if (!conservar) {
     for (const n of pedidas) {
-      try { const a = await asegurarAsignacion({ usuario, proyectoId, unidad: n, publicarFn }); if (a && a.alertas) alertas.push(...a.alertas) } catch (e) {
+      // Si hay recursos «con actividad» sin su actividad asignada, la preparación se vuelve a correr (sin forzar: lo asignado no se toca)
+      // para que pida las que antes quedaron fuera; si no, solo corre cuando falta alguna plantilla.
+      let siempre = false
+      try { siempre = actividadesSinAsignar((await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, n, null])).rows).length > 0 } catch { /* sin la tabla: como antes */ }
+      try { const a = await asegurarAsignacion({ usuario, proyectoId, unidad: n, siempre, publicarFn }); if (a && a.alertas) alertas.push(...a.alertas) } catch (e) {
         if (e instanceof ErrorPropio) return falla(409, 'No se generó la matriz: ' + e.message, { preparacion: 'error' })
         throw e
       }
