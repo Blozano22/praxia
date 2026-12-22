@@ -10,7 +10,22 @@ const FILTROS = [['todos', 'Todos'], ['sin', 'Sin asignar'], ['asignados', 'Asig
 const coincide = (f, filtro) => filtro === 'todos' || (filtro === 'sin' && f.estado === 'en_diseno') || (filtro === 'asignados' && f.estado === 'asignado') || (filtro === 'revision' && f.estado === 'en_revision_docente')
 const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
 const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
-const RAYO = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+const RAYO = <svg className="asd-rayo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+
+// Solo presentación: iconos en línea y color estable del avatar según el nombre.
+const ico = (d, t = 14) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+const ICO_ESTADO = {
+  en_diseno: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  asignado: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+  en_revision_docente: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
+}
+const ICO_FECHA = <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></>
+// Fondos suaves con texto oscuro (contraste AA).
+const PALETA = [['#dcefe9', '#0a5c4e'], ['#e3eafc', '#27408f'], ['#f6e8cf', '#6d4a05'], ['#f8e1e4', '#8c2740'], ['#ece4f8', '#563189'], ['#dceef6', '#135a75'], ['#e8f1d3', '#47600f'], ['#fbe5d6', '#8a3d0e']]
+const colorAv = (n) => {
+  const [background, color] = PALETA[[...norm(n)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETA.length]
+  return { background, color }
+}
 
 const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -76,7 +91,7 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
         {lista.map((o) => (
           <label key={o.id} className={'asd-op' + (ids.includes(o.id) ? ' on' : '')}>
             <input type="checkbox" checked={ids.includes(o.id)} disabled={!!ocupado} onChange={() => onToggle(o.id)} />
-            <span className="asd-av" aria-hidden="true">{iniciales(o.nombre)}</span>
+            <span className="asd-av" style={colorAv(o.nombre)} aria-hidden="true">{iniciales(o.nombre)}</span>
             <span className="asd-op-txt"><b>{o.nombre}</b><small>{detalle ? detalle(o) : o.inactivo ? '(inactivo)' : cursosTxt(o.carga ?? 0)}</small></span>
             {!sinMenor && !o.inactivo && nMenor <= 3 && (o.carga ?? 0) === menor && <span className="asd-menor">Menor carga</span>}
           </label>
@@ -199,6 +214,7 @@ export default function AsignacionDiseno() {
       {error && <div className="msg err" role="alert">{error}</div>}
       {aviso && (
         <div className="msg ok asd-aviso" role="status">
+          <span className="asd-aviso-ico" aria-hidden="true">{ico(<path d="M20 6 9 17l-5-5" />, 16)}</span>
           <div className="asd-aviso-txt">
             <b>Listo: {aviso.texto}.</b>
             {aviso.drive.length > 0 && (
@@ -215,14 +231,26 @@ export default function AsignacionDiseno() {
       )}
       {filas && (
         <div className="asd-resumen">
-          <div className="asd-cifra warn"><b>{sinAsignar}</b> sin asignar</div>
-          <div className="asd-cifra ok"><b>{filas.filter((f) => f.estado === 'asignado').length}</b> asignados</div>
-          <div className="asd-cifra"><b>{filas.filter((f) => f.estado === 'en_revision_docente').length}</b> en revisión</div>
+          {[
+            ['warn', 'en_diseno', sinAsignar, 'sin asignar'],
+            ['ok', 'asignado', filas.filter((f) => f.estado === 'asignado').length, 'asignados'],
+            ['info', 'en_revision_docente', filas.filter((f) => f.estado === 'en_revision_docente').length, 'en revisión']
+          ].map(([cls, estado, n, texto]) => {
+            const pct = filas.length ? Math.round((n / filas.length) * 100) : 0
+            return (
+              <div className={'asd-cifra ' + cls} key={estado}>
+                <span className="asd-cifra-ico" aria-hidden="true">{ico(ICO_ESTADO[estado], 22)}</span>
+                <div className="asd-cifra-txt"><b>{n}</b> <span>{texto}</span></div>
+                <small className="asd-cifra-pct">{pct}% del total</small>
+                <span className="asd-cifra-barra" aria-hidden="true"><i style={{ width: pct + '%' }} /></span>
+              </div>
+            )
+          })}
         </div>
       )}
       <div className="asd-barra">
         <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
-          {FILTROS.map(([k, t]) => <button key={k} className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
+          {FILTROS.map(([k, t]) => <button key={k} className={'asd-t-' + k + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
         </div>
         <label className={'asd-fdis' + (filtroDis ? ' on' : '')}>
           <span className="asd-fdis-lbl">Diseñador</span>
@@ -237,10 +265,30 @@ export default function AsignacionDiseno() {
         </label>
         {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
-      {filas === null && !error && <p className="lead">Cargando…</p>}
+      {filas === null && !error && (
+        <div className="asd-sk" role="status">
+          <span className="asd-sk-voz">Cargando…</span>
+          {[0, 1, 2, 3].map((i) => (
+            <div className="asd-sk-fila" key={i} aria-hidden="true">
+              <span className="pl-sk asd-sk-av" />
+              <span className="asd-sk-col"><span className="pl-sk asd-sk-nom" /><span className="pl-sk asd-sk-sub" /></span>
+              <span className="pl-sk asd-sk-pill" />
+              <span className="pl-sk asd-sk-btn" />
+            </div>
+          ))}
+        </div>
+      )}
       {filas && visibles.length === 0 && (
         <div className="asd-vacio">
-          <span className="asd-vacio-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
+          <svg className="asd-vacio-arte" width="160" height="112" viewBox="0 0 160 112" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <ellipse className="asd-arte-fondo" cx="80" cy="60" rx="72" ry="48" />
+            <rect className="asd-arte-hoja atras" x="46" y="18" width="62" height="74" rx="9" transform="rotate(-8 77 55)" />
+            <rect className="asd-arte-hoja" x="52" y="20" width="62" height="74" rx="9" />
+            <path className="asd-arte-linea" d="M64 38h38M64 50h38M64 62h22" />
+            <circle className="asd-arte-sello" cx="112" cy="80" r="17" />
+            <path className="asd-arte-check" d="m104 80 6 6 11-12" />
+            <path className="asd-arte-chispa" d="M28 30v10M23 35h10M136 30v8M132 34h8" />
+          </svg>
           <b>No hay cursos en esta lista</b>
           <span>{filtroDis ? 'Ningún curso de esta pestaña coincide con el diseñador elegido.' : 'Cuando un docente envíe un curso a diseño aparecerá aquí.'}</span>
         </div>
@@ -289,12 +337,12 @@ export default function AsignacionDiseno() {
               .sort((a, b) => (a.inactivo ? 1 : 0) - (b.inactivo ? 1 : 0) || (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
             const nombreCurso = f.curso || f.proyecto_id
             return (
-              <div className={'asd-fila' + (sel.includes(k) ? ' marcada' : '')} key={k}>
+              <div className={'asd-fila asd-e-' + f.estado + (sel.includes(k) ? ' marcada' : '') + (hayCambio ? ' asd-cambio' : '')} style={{ '--i': Math.min(idx, 10) }} key={k}>
                 <label className="asd-sel"><input type="checkbox" checked={sel.includes(k)} onChange={() => marcar(f)} aria-label={'Marcar ' + nombreCurso} /></label>
                 <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
-                <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span>{f.docente}</div>
-                <div className="asd-fecha"><span className="asd-lbl">Enviado</span>{fecha(f.enviado_en)}</div>
-                <div className="asd-est"><span className="asd-lbl">Estado</span><span className={'pill ' + cls}>{txt}</span></div>
+                <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
+                <div className="asd-fecha"><span className="asd-lbl">Enviado</span><span className="asd-fecha-in">{ico(ICO_FECHA)}{fecha(f.enviado_en)}</span></div>
+                <div className="asd-est"><span className="asd-lbl">Estado</span><span className={'pill ' + cls}>{ICO_ESTADO[f.estado] && ico(ICO_ESTADO[f.estado], 13)}{txt}</span></div>
                 <div className="asd-acc">
                   <span className="asd-lbl">Diseñadores</span>
                   <div className="asd-chips">
@@ -302,8 +350,8 @@ export default function AsignacionDiseno() {
                     {(ids.length > MAX_CHIPS ? ids.slice(0, 3) : ids).map((id) => {
                       const d = conocidos.find((x) => x.id === id) || { id, nombre: id }
                       return (
-                        <span className="asd-chip" key={id}>
-                          <span className="asd-av" aria-hidden="true">{iniciales(d.nombre)}</span>
+                        <span className={'asd-chip' + (actuales(f).includes(id) ? '' : ' nuevo')} key={id}>
+                          <span className="asd-av" style={colorAv(d.nombre)} aria-hidden="true">{iniciales(d.nombre)}</span>
                           <span className="asd-chip-nom">{d.nombre}{!disenadores.some((x) => x.id === id) && ' (inactivo)'}</span>
                           <button type="button" className="asd-x" aria-label={'Quitar a ' + d.nombre} disabled={!!ocupado} onClick={() => alternar(f, id)}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
