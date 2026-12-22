@@ -102,9 +102,9 @@ test('la bandeja y los diseñadores solo los ve quien tiene diseno.asignar', asy
   // avance (columna «Avance»): sin matrices ni recursos todavía
   assert.deepEqual(b[0].avance, { unidades: 1, matrices: { total: 0, listas: 0, generando: 0, error: 0 }, h5p: { total: 0, generados: 0, en_proceso: 0, error: 0, aprobados: 0 }, correcciones: 0 })
   await pool.query("INSERT INTO pipeline_matrices (propietario_id, proyecto_id, unidad, estado, actualizado_en) VALUES ($1, 'c1', 1, 'creada', now())", [anaId])
-  await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, generador, estado, actualizado_en, aprobado_en) VALUES ($1, 'c1', 'r1', 1, 'H5P', 'GENERADO', now(), now()), ($1, 'c1', 'r2', 1, 'H5P', 'PENDIENTE', now(), null), ($1, 'c1', 'v1', 1, 'Videos', 'PENDIENTE', now(), null)", [anaId])
+  await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, generador, estado, actualizado_en, aprobado_en) VALUES ($1, 'c1', 'r1', 1, 'H5P', 'GENERADO', now(), now()), ($1, 'c1', 'r2', 1, 'H5P', 'PENDIENTE', now(), null), ($1, 'c1', 'r3', 1, 'H5P', 'POR_REVISAR', now(), null), ($1, 'c1', 'v1', 1, 'Videos', 'PENDIENTE', now(), null)", [anaId])
   const av = (await (await coord('GET', '/diseno/bandeja')).json()).find((x) => x.proyecto_id === 'c1').avance
-  assert.deepEqual(av.matrices, { total: 1, listas: 1, generando: 0, error: 0 }); assert.deepEqual(av.h5p, { total: 2, generados: 1, en_proceso: 0, error: 0, aprobados: 1 }) // los videos no cuentan
+  assert.deepEqual(av.matrices, { total: 1, listas: 1, generando: 0, error: 0 }); assert.deepEqual(av.h5p, { total: 3, generados: 2, en_proceso: 0, error: 0, aprobados: 1 }) // los videos no cuentan; «por revisar» ya está generado
   await pool.query("DELETE FROM pipeline_recursos WHERE proyecto_id = 'c1'"); await pool.query("DELETE FROM pipeline_matrices WHERE proyecto_id = 'c1'")
   const bAdmin = await (await admin('GET', '/diseno/bandeja')).json()
   assert.equal(bAdmin[0].curso, 'Curso c1') // la administración también ve el nombre del curso
@@ -162,7 +162,7 @@ test('asignar sin dirección de Drive: queda asignado, auditado y sin_configurar
   const l = await (await coord('GET', '/diseno/disenadores')).json()
   assert.deepEqual(l.map((x) => [x.nombre, x.carga]), [['Darío', 1], ['Dina', 0]])
   const mios = await (await dario('GET', '/diseno/mios')).json()
-  assert.equal(mios.length, 1); assert.equal(mios[0].curso, 'Curso c1'); assert.equal(mios[0].docente, 'Ana'); assert.equal(mios[0].estado, 'en_revision_docente')
+  assert.equal(mios.length, 1); assert.equal(mios[0].curso, 'Curso c1'); assert.equal(typeof mios[0].avance.h5p.total, 'number'); assert.equal(mios[0].docente, 'Ana'); assert.equal(mios[0].estado, 'en_revision_docente')
   assert.equal((await (await dina('GET', '/diseno/mios')).json()).length, 0)
   assert.equal((await ana('GET', '/diseno/mios')).status, 403)
 })

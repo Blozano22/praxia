@@ -5,6 +5,20 @@
 //  - Las consultas de proyectos y enlaces filtran por propietario Y además la base de datos
 //    aplica su política de seguridad por fila.
 
+// Fragmento FIJO (sin datos del usuario) que comparten la bandeja de diseño y «Cursos asignados a mí»: avance del curso por pasos.
+// «generados» = ya generados (por revisar o aprobados); «aprobados» = con aprobado_en.
+const AVANCE_CURSO = `-- Avance del curso para la columna «Avance»: unidades del syllabus, matrices por estado, recursos H5P (generados / aprobados) y correcciones abiertas.
+           json_build_object(
+             'unidades', CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END,
+             'matrices', (SELECT json_build_object('total', count(*), 'listas', count(*) FILTER (WHERE m.estado IN ('creada', 'reemplazada', 'omitida')),
+                                                   'generando', count(*) FILTER (WHERE m.estado = 'generando'), 'error', count(*) FILTER (WHERE m.estado = 'error'))
+                            FROM pipeline_matrices m WHERE m.propietario_id = d.propietario_id AND m.proyecto_id = d.proyecto_id),
+             'h5p', (SELECT json_build_object('total', count(*), 'generados', count(*) FILTER (WHERE r.estado IN ('GENERADO', 'POR_REVISAR')), 'en_proceso', count(*) FILTER (WHERE r.estado = 'EN_PROCESO'),
+                                              'error', count(*) FILTER (WHERE r.estado = 'ERROR'), 'aprobados', count(*) FILTER (WHERE r.aprobado_en IS NOT NULL))
+                       FROM pipeline_recursos r WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND upper(coalesce(r.generador, '')) = 'H5P'),
+             'correcciones', (SELECT count(*) FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'abierta')
+           ) AS avance`
+
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -143,17 +157,7 @@ export const Q = Object.freeze({
     SELECT d.propietario_id, d.proyecto_id, d.estado, d.enviado_en, d.asignado_en,
            coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo, 'drive_compartido', x.drive_compartido, 'asignado_en', x.asignado_en) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador_correo,
            p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo, p.datos->>'carpetaUrl' AS carpeta,
-           -- Avance del curso para la columna «Avance»: unidades del syllabus, matrices por estado, recursos H5P (generados / aprobados) y correcciones abiertas.
-           json_build_object(
-             'unidades', CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END,
-             'matrices', (SELECT json_build_object('total', count(*), 'listas', count(*) FILTER (WHERE m.estado IN ('creada', 'reemplazada', 'omitida')),
-                                                   'generando', count(*) FILTER (WHERE m.estado = 'generando'), 'error', count(*) FILTER (WHERE m.estado = 'error'))
-                            FROM pipeline_matrices m WHERE m.propietario_id = d.propietario_id AND m.proyecto_id = d.proyecto_id),
-             'h5p', (SELECT json_build_object('total', count(*), 'generados', count(*) FILTER (WHERE r.estado = 'GENERADO'), 'en_proceso', count(*) FILTER (WHERE r.estado = 'EN_PROCESO'),
-                                              'error', count(*) FILTER (WHERE r.estado = 'ERROR'), 'aprobados', count(*) FILTER (WHERE r.aprobado_en IS NOT NULL))
-                       FROM pipeline_recursos r WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND upper(coalesce(r.generador, '')) = 'H5P'),
-             'correcciones', (SELECT count(*) FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'abierta')
-           ) AS avance
+           ${AVANCE_CURSO}
       FROM curso_diseno d
       JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
@@ -193,7 +197,8 @@ export const Q = Object.freeze({
      ORDER BY d.enviado_en`,
   disenoMios: `
     SELECT d.propietario_id, d.proyecto_id, d.estado, cd.asignado_en, p.curso, p.programa, up.nombre AS docente, p.datos->>'carpetaUrl' AS carpeta,
-           (SELECT count(*)::int FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'corregida') AS correcciones_listas
+           (SELECT count(*)::int FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'corregida') AS correcciones_listas,
+           ${AVANCE_CURSO}
       FROM curso_disenadores cd
       JOIN curso_diseno d ON d.propietario_id = cd.propietario_id AND d.proyecto_id = cd.proyecto_id
       JOIN usuarios up ON up.id = d.propietario_id

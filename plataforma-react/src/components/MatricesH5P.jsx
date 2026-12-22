@@ -856,23 +856,33 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       )}
 
       {d && fase === 2 && puedeH5p && puedePublicar && d.desactualizados && d.desactualizados.total > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
-        <section className="mx-nada" role="status" style={{ background: '#fff7e0', border: '1px solid #e0a800', padding: '10px 14px', borderRadius: 8, margin: '10px 0' }}>
-          <p style={{ margin: 0 }}><b>La matriz se actualizó con actividades.</b> {d.desactualizados.total} {d.desactualizados.total === 1 ? 'recurso ya generado no incluye' : 'recursos ya generados no incluyen'} su actividad ni su bibliografía.</p>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn sm" disabled={h5pOcupado} onClick={regenerarDesactualizados}>{d.desactualizados.total === 1 ? 'Regenerar este recurso' : 'Regenerar estos ' + d.desactualizados.total + ' recursos'}</button>
-            <details><summary>Ver cuáles</summary><p style={{ margin: '6px 0 0' }}>{d.desactualizados.codigos.join(', ')}</p></details>
+        <section className="mx8-aviso adv" role="status">
+          <span className="mx8-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01" /></svg></span>
+          <div className="mx8-tx">
+            <b>La matriz se actualizó con actividades.</b>
+            <p>{d.desactualizados.total} {d.desactualizados.total === 1 ? 'recurso ya generado no incluye' : 'recursos ya generados no incluyen'} su actividad ni su bibliografía.</p>
           </div>
+          <button type="button" className="mx8-btn sec" disabled={h5pOcupado} onClick={regenerarDesactualizados}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v4h-4" /></svg>{d.desactualizados.total === 1 ? 'Regenerar este recurso' : 'Regenerar estos ' + d.desactualizados.total + ' recursos'}</button>
+          <details className="mx8-det">
+            <summary>Ver cuáles</summary>
+            <ul className="mx8-chips">{d.desactualizados.codigos.map((c, i) => <li key={c + i}><b>{c}</b></li>)}</ul>
+          </details>
           {todoAlDia && <AvisoTope e={ultimaH5P} />}
         </section>
       )}
 
       {d && fase === 2 && puedeH5p && puedePublicar && d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
-        <section className="mx-nada" role="status" style={{ background: '#fff7e0', border: '1px solid #e0a800', padding: '10px 14px', borderRadius: 8, margin: '10px 0' }}>
-          <p style={{ margin: 0 }}><b>Faltan actividades o bibliografías.</b> {d.completar.length} {d.completar.length === 1 ? 'recurso no tiene' : 'recursos no tienen'} alguna de esas partes. Se genera solo lo que falta, sin tocar el texto ni las imágenes.</p>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn sm" disabled={h5pOcupado} onClick={completarFaltantes}>Completar actividades y bibliografías ({d.completar.length})</button>
-            <details><summary>Ver cuáles</summary><p style={{ margin: '6px 0 0' }}>{d.completar.map((x) => x.codigo + ' (' + x.falta.map((p) => (p === 'bibliografia' ? 'bibliografía' : p)).join(' + ') + ')').join(', ')}</p></details>
+        <section className="mx8-aviso" role="status">
+          <span className="mx8-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M12 11v6M9 14h6" /></svg></span>
+          <div className="mx8-tx">
+            <b>Faltan actividades o bibliografías.</b>
+            <p>{d.completar.length} {d.completar.length === 1 ? 'recurso no tiene' : 'recursos no tienen'} alguna de esas partes. Se genera solo lo que falta, sin tocar el texto ni las imágenes.</p>
           </div>
+          <button type="button" className="mx8-btn" disabled={h5pOcupado} onClick={completarFaltantes}>Completar actividades y bibliografías ({d.completar.length})</button>
+          <details className="mx8-det">
+            <summary>Ver cuáles</summary>
+            <ul className="mx8-chips">{d.completar.map((x, i) => <li key={x.codigo + i}><b>{x.codigo}</b><span>{x.falta.map((p) => (p === 'bibliografia' ? 'bibliografía' : p)).join(' + ')}</span></li>)}</ul>
+          </details>
         </section>
       )}
 

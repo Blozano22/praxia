@@ -359,6 +359,37 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx7-ed-b:hover{background:color-mix(in srgb,var(--brand) 86%,#000)}
 .mx7-ed.prev{background:#fff8e1;border-color:#f0dfa8}.mx7-ed.prev .mx7-ed-ic{background:#e0a100;color:#fff}.mx7-ed.prev .mx7-ed-tx b{color:#6b4a00}.mx7-ed.prev .mx7-ed-tx span{color:#7a5d1a}
 
+/* Avisos de la fase H5P: completar (acción recomendada) y regenerar (.adv, tono de advertencia) */
+.mx8-aviso{--c:var(--brand);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:18px 0 0;padding:14px 18px;border-radius:16px;background:color-mix(in srgb,var(--brand) 6%,#fff);border:1.5px solid color-mix(in srgb,var(--brand) 28%,#fff)}
+.mx8-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--c);color:#fff}
+.mx8-tx{flex:1 1 260px;min-width:0}
+.mx8-tx b{display:block;font-size:.95rem;color:var(--nav)}
+.mx8-tx p{margin:2px 0 0;font-size:.82rem;line-height:1.5;color:var(--muted)}
+.mx8-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;max-width:100%;padding:8px 20px;border:1.5px solid var(--brand);border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:800;font-size:.88rem;text-align:center;cursor:pointer}
+.mx8-btn svg{flex:none}
+.mx8-btn:hover:not(:disabled){background:color-mix(in srgb,var(--brand) 86%,#000)}
+.mx8-btn.sec{background:#fff;border-color:#b98500;color:#6b4a00}
+.mx8-btn.sec:hover:not(:disabled){background:#fff1c9}
+.mx8-btn:disabled,.mx8-btn.sec:disabled{background:#e6e9f0;border-color:#d3dae8;color:#5b6783;cursor:not-allowed}
+.mx8-btn:focus-visible,.mx8-det summary:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.mx8-det{flex:1 1 100%;min-width:0;padding-left:58px}
+.mx8-det summary{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;margin-left:-10px;border-radius:8px;list-style:none;color:var(--nav);font-size:.82rem;font-weight:700;cursor:pointer}
+.mx8-det summary::-webkit-details-marker{display:none}
+.mx8-det summary::before{content:"";width:6px;height:6px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg);transition:transform .18s}
+.mx8-det[open] summary::before{transform:rotate(45deg)}
+.mx8-det summary:hover{background:rgba(19,35,91,.06)}
+.mx8-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:168px;margin:6px 0 0;padding:2px 0;overflow-y:auto;list-style:none}
+.mx8-chips li{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:6px;max-width:100%;padding:4px 10px;border-radius:8px;background:#fff;border:1px solid #d3dae8;font-size:.74rem;overflow-wrap:anywhere}
+.mx8-chips b{color:var(--nav);letter-spacing:.02em}
+.mx8-chips span{color:var(--muted)}
+.mx8-aviso.adv{--c:#9a6a00;background:#fff8e1;border-color:#f0dfa8}
+.mx8-aviso.adv .mx8-tx b{color:#6b4a00}
+.mx8-aviso.adv .mx8-tx p{color:#705316}
+.mx8-aviso.adv .mx8-chips li{border-color:#e8d49a}
+.mx8-aviso>.mx-nada{flex:1 1 100%;margin:0;background:#fff}
+@media(max-width:560px){.mx8-aviso{padding:14px}.mx8-btn{flex:1 1 100%}.mx8-tx{flex-basis:calc(100% - 58px)}.mx8-det{padding-left:0}.mx8-det summary{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.mx8-det summary::before{transition:none}}
+
 .mx4-lista>.mx4-tema{list-style:none;margin:10px 0 2px;padding:0 4px;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.mx4-lista>.mx4-tema:first-child{margin-top:0}
 
 /* Actividad colgada de su recurso (estilo árbol) */

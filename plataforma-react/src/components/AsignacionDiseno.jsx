@@ -38,12 +38,12 @@ const ICO_ESTADO = {
 const ICO_FECHA = <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></>
 // Fondos suaves con texto oscuro (contraste AA).
 const PALETA = [['#dcefe9', '#0a5c4e'], ['#e3eafc', '#27408f'], ['#f6e8cf', '#6d4a05'], ['#f8e1e4', '#8c2740'], ['#ece4f8', '#563189'], ['#dceef6', '#135a75'], ['#e8f1d3', '#47600f'], ['#fbe5d6', '#8a3d0e']]
-const colorAv = (n) => {
+export const colorAv = (n) => {
   const [background, color] = PALETA[[...norm(n)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETA.length]
   return { background, color }
 }
 
-const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+export const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
 const MAX_CHIPS = 4
@@ -120,7 +120,7 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
 }
 
 // Columna «Avance»: 4 segmentos (uno por paso) y debajo el paso actual con su cifra. El detalle completo va en el título y para lectores de pantalla.
-function Avance({ f }) {
+export function Avance({ f }) {
   const { pasos, actual, correcciones } = pasosDe(f)
   const a = pasos[actual]
   const sinEmpezar = actual === 0 && a.hechos === 0 && !a.enCurso && !a.error
