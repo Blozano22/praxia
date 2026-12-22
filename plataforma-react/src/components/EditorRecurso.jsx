@@ -339,7 +339,7 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
                           <span className="er-rec-l" aria-hidden="true" />
                           <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
                             {(() => { const vz = r.voz && r.voz.aplica && kE !== 'en', rv = revisandoVoz === r.id; return <span className={'er-rec-ic ' + kE + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv || kE === 'en' ? <i className="er-gira" /> : vz ? <IconoVoz /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span> })()}
-                            <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1 · Entregable'}</b><small title={(r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje'}>{(r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje'}</small></span>
+                            <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1'}</b><small title={'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}>{'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}</small></span>
                             <span className={'er-rec-et ' + kE}>{etE}</span>
                           </button>
                         </li>

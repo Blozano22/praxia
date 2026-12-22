@@ -41,5 +41,5 @@ En ≤ 860 px la lista pasa debajo del iframe. El iframe nunca debe quedar con a
 - Barra inferior de 34 px con «Deshacer», «Descartar cambios» y la ayuda (se recorta con puntos suspensivos).
 - El rótulo «Guion del recurso» solo se ve en «Panel flotante» (de ahí se arrastra).
 - En ≤ 860 px el recurso va arriba y el panel debajo; quedan «Dividida» y «Solo recurso». Con poco alto (≤ 480 px) el cuerpo se desplaza y cada panel conserva 220 px.
-- Lista de recursos: código y estado en la primera línea; título en hasta 3 líneas.
+- Lista de recursos: código y estado en la primera línea; título en **una sola línea** (completo en `title`; pedido por Roger). El entregable lleva su código arriba y «Entregable · nombre» debajo. El elegido se marca con fondo suave y una marca a la izquierda, sin borde alrededor; en el entregable el fondo cubre solo su tarjeta y la línea que lo une queda por fuera.
 - El aviso de versión nueva de Praxia se ve sobre el editor (arriba a la derecha) y bajo sus diálogos.
