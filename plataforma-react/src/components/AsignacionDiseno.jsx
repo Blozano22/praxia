@@ -103,6 +103,68 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
     </div>, document.body)
 }
 
+// Filtro por diseñador: una sola caja donde se escribe para buscar o se elige de la lista (combobox accesible).
+// valor: '' todos · '-' sin diseñador · id. opciones: [{ id, nombre, inactivo, n }].
+function FiltroDisenador({ valor, opciones, sinN, onCambiar }) {
+  const [q, setQ] = useState(null) // null: no se está escribiendo (la caja muestra lo elegido)
+  const [abierto, setAbierto] = useState(false)
+  const [activo, setActivo] = useState(0)
+  const caja = useRef(null)
+  const entrada = useRef(null)
+  const todas = useMemo(() => [{ id: '', nombre: 'Todos los diseñadores', fijo: true }, { id: '-', nombre: 'Sin diseñador', n: sinN, fijo: true }, ...opciones], [opciones, sinN])
+  const elegida = todas.find((o) => o.id === valor)
+  const lista = q ? todas.filter((o) => !o.fijo && norm(o.nombre).includes(norm(q))) : todas
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e) => { if (!caja.current?.contains(e.target)) { setAbierto(false); setQ(null) } }
+    document.addEventListener('mousedown', fuera)
+    return () => document.removeEventListener('mousedown', fuera)
+  }, [abierto])
+  useEffect(() => { document.getElementById('asd-fdis-op-' + activo)?.scrollIntoView({ block: 'nearest' }) }, [activo])
+  const elegir = (o) => { onCambiar(o.id); setQ(null); setAbierto(false) }
+  const tecla = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!abierto) { setAbierto(true); setActivo(0); return }
+      setActivo((i) => Math.max(0, Math.min(lista.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
+    } else if (e.key === 'Enter' && abierto) {
+      e.preventDefault(); if (lista[activo]) elegir(lista[activo])
+    } else if (e.key === 'Escape') {
+      if (abierto || q !== null) { e.preventDefault(); setAbierto(false); setQ(null) }
+    }
+  }
+  return (
+    <div className={'asd-fdis' + (valor ? ' on' : '') + (abierto ? ' abierto' : '')} ref={caja}>
+      <svg className="asd-fdis-lupa" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input ref={entrada} type="text" role="combobox" aria-label="Filtrar por diseñador" aria-expanded={abierto} aria-controls="asd-fdis-lista" aria-autocomplete="list"
+        aria-activedescendant={abierto && lista[activo] ? 'asd-fdis-op-' + activo : undefined}
+        placeholder="Filtrar por diseñador" value={q !== null ? q : valor ? elegida?.nombre || '' : ''}
+        onChange={(e) => { setQ(e.target.value); setAbierto(true); setActivo(0) }}
+        onFocus={(e) => { e.target.select(); setAbierto(true); setActivo(Math.max(0, todas.findIndex((o) => o.id === valor))) }}
+        onClick={() => setAbierto(true)} onKeyDown={tecla} />
+      {valor
+        ? <button type="button" className="asd-x" aria-label="Quitar el filtro de diseñador" onClick={() => { onCambiar(''); setQ(null); entrada.current?.focus() }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        : <svg className="asd-fdis-flecha" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>}
+      {abierto && (
+        <ul className="asd-fdis-lista" id="asd-fdis-lista" role="listbox" aria-label="Diseñadores">
+          {lista.length === 0 && <li className="asd-fdis-vacio">Nadie coincide con «{q}».</li>}
+          {lista.map((o, i) => (
+            <li key={o.id || 'todos'} id={'asd-fdis-op-' + i} role="option" aria-selected={o.id === valor}
+              className={'asd-fdis-op' + (i === activo ? ' activo' : '') + (o.id === valor ? ' elegido' : '') + (o.fijo ? ' fijo' : '')}
+              onMouseDown={(e) => { e.preventDefault(); elegir(o) }} onMouseEnter={() => setActivo(i)}>
+              {o.fijo ? <span className="asd-av asd-fdis-av-fijo" aria-hidden="true">{o.id === '' ? '∗' : '–'}</span> : <span className="asd-av" style={colorAv(o.nombre)} aria-hidden="true">{iniciales(o.nombre)}</span>}
+              <span className="asd-fdis-nom">{o.nombre}{o.inactivo && <small> (inactivo)</small>}</span>
+              {o.n !== undefined && <span className="asd-fdis-n">{o.n}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export default function AsignacionDiseno() {
   const [filas, setFilas] = useState(null)
   const [disenadores, setDisenadores] = useState([])
@@ -252,17 +314,7 @@ export default function AsignacionDiseno() {
         <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
           {FILTROS.map(([k, t]) => <button key={k} className={'asd-t-' + k + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
         </div>
-        <label className={'asd-fdis' + (filtroDis ? ' on' : '')}>
-          <span className="asd-fdis-lbl">Diseñador</span>
-          <select value={filtroDis} onChange={(e) => setFiltroDis(e.target.value)}>
-            <option value="">Todos</option>
-            <option value="-">Sin diseñador ({sinDisEnPestana})</option>
-            {opcionesDis.map((d) => <option key={d.id} value={d.id}>{d.nombre}{d.inactivo ? ' (inactivo)' : ''} ({d.n})</option>)}
-          </select>
-          {filtroDis && <button type="button" className="asd-x" aria-label="Quitar el filtro de diseñador" onClick={() => setFiltroDis('')}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-          </button>}
-        </label>
+        <FiltroDisenador valor={filtroDis} opciones={opcionesDis} sinN={sinDisEnPestana} onCambiar={setFiltroDis} />
         {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
       {filas === null && !error && (
