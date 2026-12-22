@@ -99,6 +99,13 @@ test('la bandeja y los diseñadores solo los ve quien tiene diseno.asignar', asy
   const b = await (await coord('GET', '/diseno/bandeja')).json()
   assert.equal(b.length, 4)
   assert.equal(b[0].curso, 'Curso c1'); assert.equal(b[0].docente, 'Ana'); assert.equal(b[0].docente_correo, 'ana@u.co'); assert.equal(b[0].estado, 'en_diseno'); assert.equal(b[0].disenador, null)
+  // avance (columna «Avance»): sin matrices ni recursos todavía
+  assert.deepEqual(b[0].avance, { unidades: 1, matrices: { total: 0, listas: 0, generando: 0, error: 0 }, h5p: { total: 0, generados: 0, en_proceso: 0, error: 0, aprobados: 0 }, correcciones: 0 })
+  await pool.query("INSERT INTO pipeline_matrices (propietario_id, proyecto_id, unidad, estado, actualizado_en) VALUES ($1, 'c1', 1, 'creada', now())", [anaId])
+  await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, generador, estado, actualizado_en, aprobado_en) VALUES ($1, 'c1', 'r1', 1, 'H5P', 'GENERADO', now(), now()), ($1, 'c1', 'r2', 1, 'H5P', 'PENDIENTE', now(), null), ($1, 'c1', 'v1', 1, 'Videos', 'PENDIENTE', now(), null)", [anaId])
+  const av = (await (await coord('GET', '/diseno/bandeja')).json()).find((x) => x.proyecto_id === 'c1').avance
+  assert.deepEqual(av.matrices, { total: 1, listas: 1, generando: 0, error: 0 }); assert.deepEqual(av.h5p, { total: 2, generados: 1, en_proceso: 0, error: 0, aprobados: 1 }) // los videos no cuentan
+  await pool.query("DELETE FROM pipeline_recursos WHERE proyecto_id = 'c1'"); await pool.query("DELETE FROM pipeline_matrices WHERE proyecto_id = 'c1'")
   const bAdmin = await (await admin('GET', '/diseno/bandeja')).json()
   assert.equal(bAdmin[0].curso, 'Curso c1') // la administración también ve el nombre del curso
 })

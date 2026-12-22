@@ -7,6 +7,22 @@ import './asignacion-diseno.css'
 // «Asignación a diseño» (coordinación): cursos que los docentes enviaron a diseño; se asignan a uno o varios diseñadores (chips + panel de búsqueda), a mano o con «Asignación rápida» (el de menor carga).
 const ESTADOS = { en_diseno: ['warn', 'Sin asignar'], asignado: ['ok', 'Asignado'], en_revision_docente: ['info', 'En revisión del docente'] }
 const FILTROS = [['todos', 'Todos'], ['sin', 'Sin asignar'], ['asignados', 'Asignados'], ['revision', 'En revisión']]
+// Avance del curso en 4 pasos (Matrices → H5P → Aprobación → Revisión del docente) a partir de `f.avance` (bandeja).
+// Cada paso: hecho / actual (con % y cifra) / pendiente; error en rojo. El primero sin terminar es el actual.
+function pasosDe(f) {
+  const a = f.avance || {}; const m = a.matrices || {}; const h = a.h5p || {}
+  const totMat = Math.max(a.unidades || 0, m.total || 0)
+  const p = [
+    { k: 'mat', t: 'Matrices', corto: 'Mat', hechos: m.listas || 0, total: totMat, error: (m.error || 0) > 0, enCurso: (m.generando || 0) > 0, de: 'unidades' },
+    { k: 'h5p', t: 'H5P', corto: 'H5P', hechos: h.generados || 0, total: h.total || 0, error: (h.error || 0) > 0, enCurso: (h.en_proceso || 0) > 0, de: 'recursos' },
+    { k: 'apr', t: 'Aprobación', corto: 'Apr', hechos: h.aprobados || 0, total: h.total || 0, de: 'aprobados' },
+    { k: 'rev', t: 'Revisión docente', corto: 'Rev', hechos: 0, total: 0 }
+  ]
+  const hecho = (x) => x.total > 0 && x.hechos >= x.total
+  let actual = f.estado === 'en_revision_docente' ? 3 : p.findIndex((x, i) => i < 3 && !hecho(x))
+  if (actual < 0) actual = 3
+  return { pasos: p.map((x, i) => ({ ...x, estado: i < actual ? 'hecho' : i === actual ? 'actual' : 'pendiente' })), actual, correcciones: a.correcciones || 0 }
+}
 const coincide = (f, filtro) => filtro === 'todos' || (filtro === 'sin' && f.estado === 'en_diseno') || (filtro === 'asignados' && f.estado === 'asignado') || (filtro === 'revision' && f.estado === 'en_revision_docente')
 const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
 const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
@@ -101,6 +117,35 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
         ? <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><span className="asd-pop-acc"><button type="button" className="btn sm sec" onClick={() => onCerrar(true)}>Cancelar</button><button type="button" className="btn sm" disabled={!ids.length || !!ocupado} onClick={aplicar.onAplicar}>{aplicar.texto}</button></span></div>
         : <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>}
     </div>, document.body)
+}
+
+// Columna «Avance»: 4 segmentos (uno por paso) y debajo el paso actual con su cifra. El detalle completo va en el título y para lectores de pantalla.
+function Avance({ f }) {
+  const { pasos, actual, correcciones } = pasosDe(f)
+  const a = pasos[actual]
+  const sinEmpezar = actual === 0 && a.hechos === 0 && !a.enCurso && !a.error
+  const cifra = (x) => (x.total ? x.hechos + '/' + x.total : '')
+  const detalle = pasos.map((x) => x.t + ': ' + (x.estado === 'hecho' ? 'listo' : x.estado === 'pendiente' ? 'pendiente' : x.error ? 'con errores' + (x.total ? ' (' + cifra(x) + ')' : '') : x.total ? cifra(x) + ' ' + x.de : 'en curso')).join(' · ') + (correcciones ? ' · ' + correcciones + (correcciones === 1 ? ' corrección abierta' : ' correcciones abiertas') : '')
+  return (
+    <div className="asd-avance" title={detalle}>
+      <span className="asd-lbl">Avance</span>
+      <span className="asd-sr">{'Avance: ' + detalle}</span>
+      <div className="asd-pasos" aria-hidden="true">
+        {pasos.map((x) => (
+          <span key={x.k} className={'asd-paso ' + x.estado + (x.estado === 'actual' && x.error ? ' error' : '') + (x.estado === 'actual' && x.enCurso ? ' encurso' : '')}
+            style={x.estado === 'actual' ? { '--p': (x.total ? Math.round((x.hechos / x.total) * 100) : 0) + '%' } : undefined}>
+            <i />
+          </span>
+        ))}
+      </div>
+      <div className="asd-paso-txt" aria-hidden="true">
+        <b className={a.error ? 'error' : ''}>{sinEmpezar ? 'Sin empezar' : a.t}</b>
+        {!sinEmpezar && a.total > 0 && <span>{cifra(a)}</span>}
+        {a.enCurso && !a.error && <span className="asd-paso-vivo" title="Generando">●</span>}
+        {correcciones > 0 && <span className="asd-paso-corr" title={correcciones + ' correcciones abiertas'}>{correcciones} corr.</span>}
+      </div>
+    </div>
+  )
 }
 
 // Filtro por diseñador: una sola caja donde se escribe para buscar o se elige de la lista (combobox accesible).
@@ -374,7 +419,7 @@ export default function AsignacionDiseno() {
         <div className="asd-lista">
           <div className="asd-fila asd-cab">
             <label className="asd-sel"><input type="checkbox" ref={casillaTodos} checked={todosMarcados} onChange={marcarTodos} aria-label={todosMarcados ? 'Desmarcar todos los cursos' : 'Marcar todos los cursos de esta lista'} /><span className="asd-sel-txt" aria-hidden="true">Marcar todos</span></label>
-            <span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Diseñadores</span>
+            <span>Curso</span><span>Docente</span><span>Enviado</span><span>Estado</span><span>Avance</span><span>Diseñadores</span>
           </div>
           {visibles.map((f, idx) => {
             const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
@@ -395,6 +440,7 @@ export default function AsignacionDiseno() {
                 <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
                 <div className="asd-fecha"><span className="asd-lbl">Enviado</span><span className="asd-fecha-in">{ico(ICO_FECHA)}{fecha(f.enviado_en)}</span></div>
                 <div className="asd-est"><span className="asd-lbl">Estado</span><span className={'pill ' + cls}>{ICO_ESTADO[f.estado] && ico(ICO_ESTADO[f.estado], 13)}{txt}</span></div>
+                <Avance f={f} />
                 <div className="asd-acc">
                   <span className="asd-lbl">Diseñadores</span>
                   <div className="asd-chips">
