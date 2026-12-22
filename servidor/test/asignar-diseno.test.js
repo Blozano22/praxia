@@ -26,7 +26,7 @@ before(async () => {
   const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await duenio.connect()
   await duenio.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '007_pipeline_plantilla.sql', '008_pipeline_contenido.sql', '009_pipeline_contenido_editado.sql', '010_pipeline_aprobacion.sql', '011_plantilla_archivo.sql', '012_banco_iconos.sql', '013_asignacion_por_unidad.sql', '014_tipo_bibliografia.sql', '015_imagen_consumo_recurso.sql', '017_partes_recurso.sql', '018_estado_previo.sql', '019_actividad_tipos.sql', '020_alerta_actividad.sql', '021_matriz_actualizada.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '027_cola_regenerar.sql', '028_cola_partes.sql', '029_permiso_h5p.sql', '030_plantilla_reemplazada.sql', '031_disenador_sin_categorias.sql', '040_formato_archivo.sql', '041_imagenes_publicadas.sql', '042_entregable_formato_archivo.sql', '045_curso_disenadores.sql', '056_curso_sin_disenador.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '025_asignar_diseno.sql'), 'utf8')) // idempotente
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '045_curso_disenadores.sql'), 'utf8')) // idempotente
   await duenio.end()
@@ -311,4 +311,26 @@ test('en masa: agregar, quitar, dejar sin diseñador y asignación rápida sobre
   // rápida sobre cursos que ya tienen diseñador: no los toca
   d = await (await masivo({ cursos, accion: 'rapido' })).json()
   assert.equal(d.cambiados, 0); assert.deepEqual(d.sin_cambio, ['c2', 'c4'])
+})
+
+test('un curso «asignado» que se queda sin diseñadores (p. ej. se elimina el usuario del diseñador) vuelve a «en_diseno»; la migración repara los que ya están así', async () => {
+  const { Q } = await import('../src/consultas.js')
+  const { hashClave } = await import('../src/seguridad.js')
+  await pool.query(Q.usuarioCrear, ['Temporal', 'temporal@u.co', await hashClave(CLAVE), ['disenador']])
+  const tempId = await idUsuario('temporal@u.co'); const dinaId = await idUsuario('dina@u.co')
+  assert.equal((await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [tempId] })).json()).estado, 'asignado')
+  // reemplazar (borra y vuelve a insertar en la misma transacción) lo deja «asignado»
+  assert.equal((await (await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [dinaId] })).json()).estado, 'asignado')
+  assert.equal((await coord('POST', '/diseno/asignar', { propietarioId: anaId, proyectoId: 'c2', disenadorIds: [tempId] })).status, 200)
+  const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await duenio.connect()
+  try {
+    await duenio.query('DELETE FROM usuarios WHERE id = $1', [tempId]) // cascada: curso_disenadores pierde su única fila
+    let f = await filaBd('c2'); assert.equal(f.estado, 'en_diseno'); assert.equal(f.asignado_en, null)
+    assert.ok((await (await coord('GET', '/diseno/bandeja')).json()).some((x) => x.proyecto_id === 'c2' && x.estado === 'en_diseno' && x.disenadores.length === 0))
+    // datos viejos: «asignado» sin diseñadores; la migración los repara
+    await duenio.query("UPDATE curso_diseno SET estado = 'asignado', asignado_en = now() WHERE proyecto_id = 'c2'")
+    await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '056_curso_sin_disenador.sql'), 'utf8'))
+    f = await filaBd('c2'); assert.equal(f.estado, 'en_diseno'); assert.equal(f.asignado_en, null)
+  } finally { await duenio.end() }
 })
