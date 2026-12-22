@@ -590,10 +590,14 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
 
   // Las unidades pedidas ya tienen su resultado (matriz lista o con error, avisado DESPUÉS de pedirla): no hay nada más que esperar,
   // aunque no hayan pasado los 2 minutos de margen que se dan para que n8n avise del inicio.
-  const pedidasTerminadas = !!d && enviadas.length > 0 && lanzadoEn > 0 && enviadas.every((n) => {
-    const m = d.matrices.find((x) => x.unidad === n)
-    return !!m && m.estado !== 'generando' && new Date(m.actualizadoEn).getTime() >= lanzadoEn - 15000
-  })
+  // Cada unidad se compara con SU propio pedido (pedidasU): antes se usaba el último pedido para todas y una unidad pedida antes
+  // y ya terminada seguía contando, así que al pedir la 3 el aviso decía «Generando las matrices de las unidades 1, 2, 3».
+  const terminadaU = (n) => {
+    const m = d && d.matrices.find((x) => x.unidad === n)
+    return !!m && m.estado !== 'generando' && new Date(m.actualizadoEn).getTime() >= (pedidasU[n] || lanzadoEn) - 15000
+  }
+  const enviadasVivas = enviadas.filter((n) => !terminadaU(n))
+  const pedidasTerminadas = !!d && enviadas.length > 0 && lanzadoEn > 0 && enviadasVivas.length === 0
   const lanzadoReciente = !pedidasTerminadas && ((lanzadoEn > 0 && Date.now() - lanzadoEn < 120000) || (yaEnCurso > 0 && Date.now() - yaEnCurso < 600000))
   const enProgreso = lanzadoReciente || !!d && (d.matrices.some((m) => m.estado === 'generando' && !m.sinRespuesta) || d.ejecuciones.some((e) => e.estado === 'en_curso' && !e.sinRespuesta) || d.republicandoPendientes > 0 || d.recursos.some((r) => (r.publicando && !r.publicandoSinRespuesta) || r.enColaPublicar || r.estado === 'EN_PROCESO' && !r.sinRespuesta || r.enColaRegenerar))
   // Mientras algo esté en proceso se refresca solo (consulta a Praxia, no a n8n); además, al volver a la pestaña.
@@ -728,7 +732,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const nombres = (l) => (l.length === 1 ? 'la matriz de la Unidad ' + l[0].unidad : 'las matrices de las unidades ' + l.map((m) => m.unidad).join(', '))
   const desdeMat = enCursoMat.map((m) => new Date(m.actualizadoEn).getTime()).filter(Boolean).sort((a, b) => a - b)[0]
   const todoAlDia = !!d && unidades.length > 0 && listas === unidades.length && resumen && resumen.h5p > 0 && pendientes === 0 && conError === 0
-  const fase1Activa = enCursoMat.length > 0 || faltan.length > 0 || (soloEnviado && enviadas.length > 0)
+  const fase1Activa = enCursoMat.length > 0 || faltan.length > 0 || (soloEnviado && enviadasVivas.length > 0)
   useEffect(() => { if (yaEnCurso && (enCursoMat.length > 0 || (d && faltan.length === 0))) setYaEnCurso(0) }, [yaEnCurso, enCursoMat.length, d, faltan.length])
   const faseAuto = fase1Activa || listas === 0 ? 1 : 2
   const fase = listas === 0 ? 1 : (faseSel || faseAuto) // la fase 2 no se abre sin una matriz lista
@@ -772,7 +776,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
             <span className="mx3-anillo" aria-hidden="true"><CargaRecurso tam="medio" /></span>
             <div className="mx3-ahora-tx">
               <span className="mx3-etq">EN PROCESO</span>
-              <h3>{enCursoMat.length ? 'Generando ' + nombres(enCursoMat) : corridaH5p ? 'Generando los recursos H5P' : yaEnCurso ? 'Ya se están generando las matrices de este curso' : enviadas.length ? 'Generando ' + (enviadas.length === 1 ? 'la matriz de la Unidad ' + enviadas[0] : 'las matrices de las unidades ' + enviadas.join(', ')) : 'Orden enviada a n8n'}</h3>
+              <h3>{enCursoMat.length ? 'Generando ' + nombres(enCursoMat) : corridaH5p ? 'Generando los recursos H5P' : yaEnCurso ? 'Ya se están generando las matrices de este curso' : enviadasVivas.length ? 'Generando ' + (enviadasVivas.length === 1 ? 'la matriz de la Unidad ' + enviadasVivas[0] : 'las matrices de las unidades ' + enviadasVivas.join(', ')) : 'Orden enviada a n8n'}</h3>
               <p>{enCursoMat.length ? 'n8n la está preparando. Puede tardar unos minutos: deje esta pantalla abierta, el resultado aparece aquí solo.' : corridaH5p ? (corridaH5p.plan ? corridaH5p.resumen ? (corridaH5p.resumen.generados ?? 0) + ' de ' + corridaH5p.plan.aGenerar + ' recursos listos. ' : corridaH5p.plan.aGenerar + ' recursos por generar. ' : 'n8n está planificando la corrida. ') + 'El avance se actualiza solo.' : yaEnCurso ? 'Ya se pidió: no hace falta repetirlo. Espere a que termine; el resultado aparece aquí solo.' : 'n8n está empezando a trabajar. Puede tardar unos minutos: deje esta pantalla abierta, el resultado aparece aquí solo.'}</p>
             </div>
             {(desdeMat || (soloEnviado && !yaEnCurso)) && <div className="mx3-tiempo"><Cronometro desde={desdeMat || lanzadoEn} /><span>desde que se pidió</span></div>}
@@ -927,7 +931,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           <h4 className="mx2-h mx3-h">Unidades</h4>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
             ))}
           </div>
         </>
