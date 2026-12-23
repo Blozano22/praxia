@@ -1,0 +1,15 @@
+/* Buscador de cursos: usa la caja .asd-fdis de asignacion-diseno.css; aquí solo el ancho y la fila donde va. */
+.asd-fdis.asd-fcur{flex:1 1 320px;width:auto;max-width:460px}
+.asd-fcur .asd-fdis-n{background:color-mix(in srgb,var(--brand) 16%,#fff);color:var(--brand)}
+.asd-buscar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:0 0 20px}
+.asd-buscar.db2-buscar{margin:22px 0 16px;scroll-margin-top:80px}
+.db2-buscar .db2-sk-busca{flex:1 1 320px;max-width:460px;min-height:48px;border-radius:14px}
+/* «Asignación a diseño»: buscador y filtro por diseñador en una fila; pestañas y «Asignar todos» en la siguiente */
+.asd-barra>.asd-buscar{flex:1 1 100%;margin:0 0 4px}
+.asd-pag .asd-barra .asd-fdis.asd-fcur{flex:1 1 320px;max-width:460px}
+.asd-vacio .btn{margin-top:8px;min-height:44px}
+.db2-vacio .btn{margin-top:14px;min-height:44px}
+@media(max-width:900px){
+  .asd-fdis.asd-fcur,.asd-pag .asd-barra .asd-fdis.asd-fcur{flex:1 1 100%;max-width:none}
+  .asd-fcur .asd-x{width:40px;height:40px}
+}

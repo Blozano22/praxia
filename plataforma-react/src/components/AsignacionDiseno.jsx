@@ -4,6 +4,7 @@ import { api } from '../lib/api.js'
 import { useSinGuardar } from '../lib/sin-guardar.js'
 import { useConfirmar } from './Confirmar.jsx'
 import Titulo from './Titulo.jsx'
+import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import './asignacion-diseno.css'
 
 // «Asignación a diseño» (coordinación): cursos que los docentes enviaron a diseño; se asignan a uno o varios diseñadores (chips + panel de búsqueda), a mano o con «Asignación rápida» (el de menor carga).
@@ -219,6 +220,7 @@ export default function AsignacionDiseno() {
   const [disenadores, setDisenadores] = useState([])
   const [filtro, setFiltro] = useState('sin')
   const [filtroDis, setFiltroDis] = useState('') // '' todos · '-' sin diseñador · id de un diseñador
+  const [q, setQ] = useState('') // búsqueda por nombre del curso
   const [elegido, setElegido] = useState({}) // clave del curso → ids marcados (sin clave: los actuales)
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
@@ -249,19 +251,20 @@ export default function AsignacionDiseno() {
   const descartar = (f) => setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
   useSinGuardar((filas || []).some((f) => elegido[clave(f)] && !mismos(elegido[clave(f)], actuales(f))), 'Eligió diseñadores y aún no los ha asignado.')
   const deDisenador = (f, d) => !d || (d === '-' ? (f.disenadores || []).length === 0 : (f.disenadores || []).some((x) => x.id === d))
-  const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro) && deDisenador(f, filtroDis)), [filas, filtro, filtroDis])
+  const buscados = useMemo(() => (filas || []).filter((f) => coincideCurso(f, q)), [filas, q]) // pestañas y filtro por diseñador cuentan sobre estos
+  const visibles = useMemo(() => buscados.filter((f) => coincide(f, filtro) && deDisenador(f, filtroDis)), [buscados, filtro, filtroDis])
   // Diseñadores para el filtro: los activos y los inactivos que aún figuran en algún curso; la cifra cuenta los cursos de la pestaña actual.
   const opcionesDis = useMemo(() => {
     const m = new Map(disenadores.map((d) => [d.id, { id: d.id, nombre: d.nombre, inactivo: false }]))
     for (const f of filas || []) for (const d of f.disenadores || []) if (!m.has(d.id)) m.set(d.id, { id: d.id, nombre: d.nombre, inactivo: true })
-    const enPestana = (filas || []).filter((f) => coincide(f, filtro))
+    const enPestana = buscados.filter((f) => coincide(f, filtro))
     return [...m.values()].map((d) => ({ ...d, n: enPestana.filter((f) => deDisenador(f, d.id)).length })).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'))
-  }, [disenadores, filas, filtro])
-  const sinDisEnPestana = (filas || []).filter((f) => coincide(f, filtro) && deDisenador(f, '-')).length
+  }, [disenadores, filas, buscados, filtro])
+  const sinDisEnPestana = buscados.filter((f) => coincide(f, filtro) && deDisenador(f, '-')).length
   const sinAsignar = (filas || []).filter((f) => f.estado === 'en_diseno' && (f.disenadores || []).length === 0).length
 
   // ---- selección y acciones en masa (solo sobre los cursos visibles con el filtro actual) ----
-  useEffect(() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }, [filtro, filtroDis])
+  useEffect(() => { setSel([]); setMasivo(null); setConfirmarVaciar(false) }, [filtro, filtroDis, q])
   useEffect(() => { if (filas) setSel((s) => s.filter((k) => filas.some((f) => clave(f) === k))) }, [filas])
   const marcadosMasivo = visibles.filter((f) => sel.includes(clave(f)))
   const todosMarcados = visibles.length > 0 && marcadosMasivo.length === visibles.length
@@ -368,10 +371,13 @@ export default function AsignacionDiseno() {
         </div>
       )}
       <div className="asd-barra">
-        <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
-          {FILTROS.map(([k, t]) => <button key={k} className={'asd-t-' + k + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{(filas || []).filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
+        <div className="asd-buscar">
+          <BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} />
+          <FiltroDisenador valor={filtroDis} opciones={opcionesDis} sinN={sinDisEnPestana} onCambiar={setFiltroDis} />
         </div>
-        <FiltroDisenador valor={filtroDis} opciones={opcionesDis} sinN={sinDisEnPestana} onCambiar={setFiltroDis} />
+        <div className="asd-tabs" role="group" aria-label="Filtrar cursos">
+          {FILTROS.map(([k, t]) => <button key={k} className={'asd-t-' + k + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span>{buscados.filter((f) => coincide(f, k) && deDisenador(f, filtroDis)).length}</span></button>)}
+        </div>
         {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
       {filas === null && !error && (
@@ -398,8 +404,11 @@ export default function AsignacionDiseno() {
             <path className="asd-arte-check" d="m104 80 6 6 11-12" />
             <path className="asd-arte-chispa" d="M28 30v10M23 35h10M136 30v8M132 34h8" />
           </svg>
-          <b>No hay cursos en esta lista</b>
-          <span>{filtroDis ? 'Ningún curso de esta pestaña coincide con el diseñador elegido.' : 'Cuando un docente envíe un curso a diseño aparecerá aquí.'}</span>
+          <b>{q.trim() ? 'Ningún curso de esta lista coincide con «' + q.trim() + '»' : 'No hay cursos en esta lista'}</b>
+          <span>{q.trim() ? (buscados.length === 1 ? 'Hay 1 curso con ese nombre fuera de esta lista.' : buscados.length ? 'Hay ' + buscados.length + ' cursos con ese nombre fuera de esta lista.' : 'Pruebe con otra palabra del nombre.') : filtroDis ? 'Ningún curso de esta pestaña coincide con el diseñador elegido.' : 'Cuando un docente envíe un curso a diseño aparecerá aquí.'}</span>
+          {q.trim() && (buscados.length > 0
+            ? <button type="button" className="btn sm" onClick={() => { setFiltro('todos'); setFiltroDis('') }}>{buscados.length === 1 ? 'Ver ese curso' : 'Ver esos cursos'}</button>
+            : <button type="button" className="btn sec sm" onClick={() => setQ('')}>Borrar la búsqueda</button>)}
         </div>
       )}
       {filas && visibles.length > 0 && marcadosMasivo.length > 0 && (

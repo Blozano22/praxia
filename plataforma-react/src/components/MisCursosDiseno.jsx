@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import DisenoCurso from './DisenoCurso.jsx'
+import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import { Avance, colorAv, iniciales, pasosDe } from './AsignacionDiseno.jsx'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import './asignacion-diseno.css'
@@ -28,12 +29,14 @@ const ESTADOS = { asignado: ['ok', 'Asignado'], en_revision_docente: ['info', 'E
 export default function MisCursosDiseno() {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
+  const [q, setQ] = useState('')
   // El curso abierto queda en la dirección (?p=<dueño>&c=<curso>): al recargar la página se vuelve a abrir (y DisenoCurso/MatricesH5P restauran el editor).
   const [abierto, setAbierto] = useState(() => (leerHash('p') && leerHash('c') ? { propietario_id: leerHash('p'), proyecto_id: leerHash('c') } : null))
   // Solo con esta pantalla en la dirección: al recargar «Generación de videos» se monta un instante y borraba su ?p=.
   useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
   useEffect(() => { api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.')) }, [])
   if (abierto) return <DisenoCurso propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
+  const visibles = (filas || []).filter((f) => coincideCurso(f, q))
   return (
     <div className="wrapx fade">
       <Titulo icono="inicio">
@@ -90,10 +93,18 @@ export default function MisCursosDiseno() {
           <p>Cuando la coordinación le asigne un curso, aparecerá aquí.</p>
         </div>
       )}
-      {filas && filas.length > 0 && (
+      {filas && filas.length > 0 && <div className="asd-buscar"><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} /></div>}
+      {filas && filas.length > 0 && visibles.length === 0 && (
+        <div className="asd-vacio">
+          <b>Ningún curso coincide con «{q.trim()}»</b>
+          <span>Pruebe con otra palabra del nombre.</span>
+          <button type="button" className="btn sec sm" onClick={() => setQ('')}>Ver todos los cursos</button>
+        </div>
+      )}
+      {visibles.length > 0 && (
         <div className="asd-lista" role="list">
           <div className="asd-fila mcd-fila asd-cab" aria-hidden="true"><span>Curso</span><span>Docente</span><span>Estado</span><span>Avance</span><span>Acciones</span></div>
-          {filas.map((f, idx) => {
+          {visibles.map((f, idx) => {
             const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
             const nombreCurso = f.curso || f.proyecto_id
             return (

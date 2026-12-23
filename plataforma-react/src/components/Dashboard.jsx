@@ -4,6 +4,7 @@ import Titulo from './Titulo.jsx'
 import SolicitudesDiseno from './SolicitudesDiseno.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { useConfirmar } from './Confirmar.jsx'
+import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import './dashboard.css'
 
 const ESTADOS = {
@@ -62,9 +63,9 @@ export function DashboardEsqueleto({ filas = 5 }) {
           <div className="pl-sk pl-sk-txt db2-sk-h1" />
           <div className="pl-sk pl-sk-txt db2-sk-lead" />
         </Titulo>
-        <div className="pl-sk db2-sk-busca" />
         <div className="pl-sk db2-sk-nuevo" />
       </div>
+      <div className="asd-buscar db2-buscar" aria-hidden="true"><div className="pl-sk db2-sk-busca" /></div>
       <div className="db2-progs" aria-hidden="true">
         {[84, 110, 96].map((w, i) => <span key={i} className="pl-sk pl-sk-pill" style={{ width: w, height: 42 }} />)}
       </div>
@@ -118,8 +119,7 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
     setSoloDiseno(true); setProg('todos'); setQ('')
     chipsRef.current?.scrollIntoView({ block: 'start' })
   }
-  const busca = q.trim().toLowerCase()
-  const visibles = lista.filter((s) => (!filtraDiseno || diseno[s.id]) && (prog === 'todos' || s.programa === prog) && (!busca || (s.curso + ' ' + s.programa).toLowerCase().includes(busca)))
+  const visibles = lista.filter((s) => (!filtraDiseno || diseno[s.id]) && (prog === 'todos' || s.programa === prog) && coincideCurso(s, q))
   const porRevisar = lista.find((s) => s.syllabus.estado === 'error' || s.syllabus.estado === 'pendiente')
 
   const tot = (f) => visibles.reduce((a, s) => a + f(s), 0)
@@ -152,10 +152,6 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
           <h1>{prog === 'todos' ? 'Mis syllabus' : prog}</h1>
           <p className="lead">{resumen}</p>
         </Titulo>
-        <label className="pl2-busca">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-          <input aria-label="Buscar un syllabus" placeholder="Buscar un syllabus" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
         <button className="btn gold db2-nuevo" onClick={onNuevo}>＋ Nuevo curso</button>
       </div>
 
@@ -168,7 +164,8 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
 
       <SolicitudesDiseno lista={lista} diseno={diseno} onAbrir={onAbrir} onCambio={cargarDiseno} onVerDiseno={verDiseno} />
 
-      <div className="db2-progs" ref={chipsRef}>
+      {lista.length > 0 && <div className="asd-buscar db2-buscar" ref={chipsRef}><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} /></div>}
+      <div className="db2-progs">
         <button className={prog === 'todos' && !filtraDiseno ? 'on' : ''} onClick={() => { setProg('todos'); setSoloDiseno(false) }}>Todos <span>· {lista.length}</span></button>
         {programas.map(([p, n]) => <button key={p} className={prog === p ? 'on' : ''} onClick={() => setProg(p)}>{p} <span>· {n}</span></button>)}
         {nDiseno > 0 && <button type="button" className={'db2-f-dis' + (filtraDiseno ? ' on' : '')} aria-pressed={filtraDiseno} onClick={() => setSoloDiseno(!filtraDiseno)}>En diseño <span>· {nDiseno}</span></button>}
@@ -206,7 +203,12 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
                 </div>
               )
             })}
-            {visibles.length === 0 && <div className="db2-vacio">No hay syllabus con esa búsqueda. Pruebe con otra palabra o elija «Todos».</div>}
+            {visibles.length === 0 && (
+              <div className="db2-vacio">
+                <div>{q.trim() ? 'Ningún curso' + (prog !== 'todos' || filtraDiseno ? ' de este filtro' : '') + ' coincide con «' + q.trim() + '».' : 'No hay cursos con estos filtros.'}</div>
+                <button type="button" className="btn sec sm" onClick={() => { setQ(''); setProg('todos'); setSoloDiseno(false) }}>Ver todos los cursos</button>
+              </div>
+            )}
           </div></div>
         </div>
       )}
