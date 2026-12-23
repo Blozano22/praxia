@@ -102,6 +102,7 @@ export function detalleDe(lote, p) {
     delante: Number.isInteger(p.delante) ? p.delante : null, // cuántos pedidos hay antes en la fila
     aprobado: !!p.aprobado, nivel: p.nivel || null, formato_video: p.formato_video || null, origen: p.origen || null,
     tiempo_s: Number.isFinite(Number(p.tiempo_s)) ? Number(p.tiempo_s) : null,
+    reintenta: !!p.reintenta_subida, // el video está hecho y el servicio vuelve a intentar la subida solo, sin que nadie la pida
     videos: Array.isArray(p.videos) ? p.videos.slice(0, 20).map((v) => ({ n: v.n, nombre: v.nombre, duracion_s: v.duracion_s })) : [],
   }
 }
@@ -139,19 +140,24 @@ export const tienePreparando = (archivos) => Array.isArray(archivos) && archivos
 // Lo que quedó del video para la página (avisos, tiempo): el detalle vivo se pierde en la consulta siguiente, así que al entregarse se guarda
 // junto a los archivos, en una entrada de tipo «resumen» que no sale como archivo.
 export const RESUMEN = 'resumen'
-const resumenDe = (d) => (d ? { tipo: RESUMEN, avisos: d.avisos || [], tiempo_s: d.tiempo_s ?? null, nivel: d.nivel || null, formato_video: d.formato_video || null } : null)
-export const soloArchivos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object' && a.tipo !== RESUMEN)
+const resumenDe = (d) => (d ? { tipo: RESUMEN, avisos: d.avisos || [], tiempo_s: d.tiempo_s ?? null, nivel: d.nivel || null, formato_video: d.formato_video || null, fin: d.fin || null, reintenta: !!d.reintenta } : null)
+// Lo que hace falta para enviar un pedido (guion, carpeta, opciones), guardado con él hasta que se envía: si Praxia se reinicia a mitad de una
+// tanda, se sigue enviando desde aquí. Tampoco sale como archivo.
+export const ENVIO = 'envio'
+export const soloArchivos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object' && a.tipo !== RESUMEN && a.tipo !== ENVIO)
 export function resumenGuardado(l) {
   const r = (Array.isArray(l) ? l : []).find((a) => a && a.tipo === RESUMEN)
-  return r ? { avisos: r.avisos || [], tiempo_s: r.tiempo_s ?? null, nivel: r.nivel || null, formato_video: r.formato_video || null } : null
+  return r ? { avisos: r.avisos || [], tiempo_s: r.tiempo_s ?? null, nivel: r.nivel || null, formato_video: r.formato_video || null, fin: r.fin || null, reintenta: !!r.reintenta } : null
 }
+export const seReintenta = (l) => !!(resumenGuardado(l) || {}).reintenta
 // Une lo que dice el servicio con lo que ya estaba guardado. Un video entregado no se pierde porque el servicio olvide el pedido (lo borra a
 // los días): sigue publicado, con sus enlaces; solo sus editables a medias pasan a «no se generaron».
 export function unir(previo, nuevo) {
   const antes = Array.isArray(previo.archivos) ? previo.archivos : []
-  if (nuevo.estado === 'borrada' && ENTREGADO.has(previo.estado) && soloArchivos(antes).some((a) => a.enlace || a.videoUrl || a.paginaUrl)) {
+  if (nuevo.estado === 'borrada') {
+    if (!ENTREGADO.has(previo.estado) || !soloArchivos(antes).some((a) => a.enlace || a.videoUrl || a.paginaUrl)) return { ...nuevo, archivos: [] }
     return { ...nuevo, estado: previo.estado, progreso: previo.progreso ?? null, paso: previo.paso ?? null, mensaje: previo.mensaje ?? null, error: previo.error ?? null,
-      archivos: antes.map((a) => (esPreparando(a) ? { ...a, estado: 'error', error: 'El servicio de videos ya no tiene los archivos de este video.' } : a)) }
+      archivos: antes.map((a) => (esPreparando(a) ? { ...a, estado: 'error', error: 'El servicio de videos ya no tiene los archivos de este video.' } : a && a.reintenta ? { ...a, reintenta: false } : a)) }
   }
   const resumen = ENTREGADO.has(nuevo.estado) ? resumenDe(nuevo.detalle) || antes.find((a) => a && a.tipo === RESUMEN) : null
   return resumen ? { ...nuevo, archivos: [...(nuevo.archivos || []), resumen] } : nuevo
@@ -161,6 +167,7 @@ export function unir(previo, nuevo) {
 function mensajeError(status, cuerpo) {
   if (status === 401 || status === 403) { console.error('[videos] el servicio rechazó SERVICIO_VIDEOS_CLAVE'); return 'El servicio de videos no aceptó el acceso de esta plataforma: avise a la administración de la plataforma.' }
   const d = cuerpo && cuerpo.detail
+  if (status === 404 && d === 'Not Found') return 'El servicio de videos no reconoce esta acción: hay que actualizarlo.'
   if (typeof d === 'string') return d.slice(0, 600)
   if (d && typeof d === 'object' && !Array.isArray(d) && d.mensaje) return String(d.mensaje).slice(0, 600)
   if (Array.isArray(d)) return 'El servicio de videos rechazó el pedido (datos no válidos).'
@@ -173,7 +180,8 @@ export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl
   try {
     r = await fetchImpl(config.servicioVideosUrl + ruta, { method: metodo, headers: { 'x-api-key': config.servicioVideosClave, accept: 'application/json', ...(json !== undefined ? { 'content-type': 'application/json' } : {}) }, body: json !== undefined ? JSON.stringify(json) : cuerpo, signal: AbortSignal.timeout(tiempoMs), redirect: 'error' })
   } catch (e) {
-    throw Object.assign(new Error('No se pudo conectar con el servicio de videos' + (e && e.name === 'TimeoutError' ? ' (tardó demasiado).' : '.')), { status: 502, pasajero: true })
+    const tarde = !!(e && e.name === 'TimeoutError')
+    throw Object.assign(new Error('No se pudo conectar con el servicio de videos' + (tarde ? ' (tardó demasiado).' : '.')), { status: 502, pasajero: true, caido: !tarde })
   }
   let datos = null
   try { datos = await r.json() } catch { datos = null }
@@ -181,9 +189,12 @@ export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl
     throw Object.assign(new Error(mensajeError(r.status, datos)), {
       status: r.status === 401 || r.status === 403 ? 502 : r.status >= 500 ? 502 : 422,
       pasajero: r.status === 429 || r.status >= 500, // vale la pena repetirlo (p. ej. el servicio se está reiniciando)
+      caido: [502, 503, 504].includes(r.status) && !(datos && datos.detail), // contesta el servidor web: el servicio no está
       noExiste: r.status === 404 && /no existe/i.test(String((datos && datos.detail) || '')), // lo dice el servicio, no un 404 del servidor web
     })
   }
+  // El servicio siempre responde JSON: una página web o una respuesta cortada es un tropiezo del camino, no lo que él dice de sus videos.
+  if (!datos || typeof datos !== 'object') throw Object.assign(new Error('El servicio de videos dio una respuesta que no se entiende.'), { status: 502, pasajero: true })
   return datos
 }
 

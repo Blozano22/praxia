@@ -22,7 +22,10 @@ const DURACION = 'de 10 a 50 minutos, según lo que dure' // medido en el servid
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const humano = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s' }
 const sinPrefijo = (m) => String(m || '').replace(/^Video \d+ de \d+ \(.*?\): /, '')
-const claveVideo = (v) => !v.noSePuede && (!v.trabajo || REPETIBLES.has(v.trabajo.estado))
+const seReintenta = (t) => t.estado === 'error_drive' && !!(t.detalle && t.detalle.reintenta) // hecho, y el servicio vuelve a intentar la subida solo
+const claveVideo = (v) => !v.noSePuede && (!v.trabajo || (REPETIBLES.has(v.trabajo.estado) && !seReintenta(v.trabajo)))
+// «Marcar los pendientes» deja fuera el que ya está hecho y solo le falta subir: generarlo otra vez se cobra de nuevo (se puede marcar aparte).
+const esPendiente = (v) => claveVideo(v) && !(v.trabajo && (!v.trabajo.final || v.trabajo.estado === 'error_drive'))
 
 // Las fases y los iconos son los de la pantalla «Avance» del servicio de videos.
 const ICO = {
@@ -355,7 +358,7 @@ function Avance({ t, nombre, sesgo }) {
       </ol>
       <div className={'pv-vivo' + (enCola ? ' espera' : '') + (pausa ? ' pausa' : '')} role="status" title={historia}>
         <span className="orbe" aria-hidden="true" />
-        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : enCola ? (d.aprobado ? 'Aprobado: ' : 'En la cola: ') + (d.delante > 0 ? antesEnFila(d.delante) : 'empieza en cuanto se libere el turno') : msg || 'Preparando'}</span>
+        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : t.estado === 'enviando' ? msg || 'Enviando el pedido al servicio de videos' : enCola ? (d.aprobado ? 'Aprobado: ' : 'En la cola: ') + (d.delante > 0 ? antesEnFila(d.delante) : 'empieza en cuanto se libere el turno') : msg || 'Preparando'}</span>
       </div>
     </div>
   )
@@ -382,12 +385,13 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
           {d.nivel && <span className="pv-etiqueta nivel">{NIVELES[d.nivel] || d.nivel}</span>}
           {(d.formato_video || (v && v.formato)) && <span className="pv-etiqueta">{FORMATOS[d.formato_video] || (v && v.formato)}</span>}
           <span className={'pv-pill ' + pill[0]}>{pill[1]}{t.estado === 'procesando' && t.progreso != null ? ' · ' + Math.round(t.progreso) + ' %' : ''}</span>
-          {puede && activo && t.estado !== 'enviando' && <button type="button" className="pv-boton sec chico peligro" disabled={ocupado} onClick={() => accion(t, 'cancelar')}>Cancelar</button>}
+          {puede && activo && <button type="button" className="pv-boton sec chico peligro" disabled={ocupado} onClick={() => accion(t, 'cancelar')}>Cancelar</button>}
         </div>
       </div>
       {activo ? <Avance t={t} nombre={nombre || titulo} sesgo={sesgo} /> : <div className="pv-progreso"><i style={{ width: (t.estado === 'subido' || t.estado === 'error_drive' ? 100 : t.progreso || 0) + '%' }} /></div>}
       {t.estado === 'subido' && total > 0 && <div className="pv-hecho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>Generado en {humano(total)}</div>}
       {!activo && t.error && <div className="pv-msg mal">{t.error}</div>}
+      {seReintenta(t) && <div className="pv-msg">El video está hecho y no hace falta generarlo otra vez: la subida se vuelve a intentar sola en las próximas horas. También puede reintentarla ahora.</div>}
       {!activo && !t.error && t.mensaje && t.estado !== 'subido' && <div className="pv-msg">{sinPrefijo(t.mensaje)}</div>}
       {avisos.length > 0 && <div className="pv-avisos"><b>Revise el video antes de usarlo:</b><ul>{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
       <div className="pv-archivos">
@@ -713,7 +717,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/eliminar'); setAviso({ tipo: 'ok', texto: 'Video eliminado: ' + (v.codigo || v.titulo) + ' quedó pendiente.' }) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo eliminar.' }) } finally { setOcupado(false); cargar() }
   }
   const alternar = (v) => setSel((s) => { const n = new Set(s); if (n.has(v.id)) n.delete(v.id); else n.add(v.id); return n })
-  const marcarPendientes = (u) => setSel((s) => { const n = new Set(s); videos.filter((v) => (v.unidad ?? 0) === u && claveVideo(v) && !(v.trabajo && !v.trabajo.final)).forEach((v) => n.add(v.id)); return n })
+  const marcarPendientes = (u) => setSel((s) => { const n = new Set(s); videos.filter((v) => (v.unidad ?? 0) === u && esPendiente(v)).forEach((v) => n.add(v.id)); return n })
 
   // ---------- revisión dentro de Praxia ----------
   const abrirRevision = (t, titulo) => setRevisando({ url: t.revisionUrl, titulo, t })
@@ -779,7 +783,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                 <div className="pv-curso" aria-label="Videos del curso">
                   {unidades.map((u) => {
                     const vs = videos.filter((v) => (v.unidad ?? 0) === u)
-                    const libres = vs.filter((v) => claveVideo(v) && !(v.trabajo && !v.trabajo.final)).length
+                    const libres = vs.filter(esPendiente).length
                     return (
                       <div key={u} className="pv-unidad">
                         <div className="pv-u-cab">

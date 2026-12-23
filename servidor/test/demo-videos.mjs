@@ -30,11 +30,13 @@ try {
 // Servicio de videos simulado: cada consulta avanza el estado del lote.
 const lotes = new Map()
 const enFinal = new Map() // lote → cuántas consultas van con el video ya entregado (para simular el paquete «preparando»)
-// Lotes que no avanzan solos, para ver cómo se muestran: g2 con sus editables armándose, g5 con los suyos fallidos (se pueden pedir otra vez) y uno esperando en la fila
+// Lotes que no avanzan solos, para ver cómo se muestran: g2 con sus editables armándose, g5 con los suyos fallidos (se pueden pedir otra vez), uno esperando
+// en la fila y otro ya hecho cuya subida falló y el servicio repite solo
 const fijos = {
   'lote-g2': { estado: 'subido', editables_estado: 'preparando', editables: [] },
   'lote-g5': { estado: 'subido', editables_estado: 'error', editables: [], editables_error: 'se cerró un navegador del render' },
   'lote-fila': { estado: 'en_cola', delante: 7, progreso: 0 },
+  'lote-sube': { estado: 'error_drive', reintenta_subida: true, progreso: 100, error: 'No se pudo subir a Drive: el servicio no respondió', archivos_drive: [] },
 }
 const PASOS = ['en_cola', 'procesando', 'procesando', 'en_revision', 'en_revision', 'procesando', 'subido']
 const FASE = ['', 'guion', 'dibujos', '', '', 'render', 'drive']
@@ -126,6 +128,7 @@ for (const [id, tema, cod, formato, tit, quien, hace, clip] of [
   ['g5', 3, 'U3-T3-R2', 'Podcast', 'Cuando el barrio conversa', yo, 60 * 24 * 6, 1],
   ['g6', 3, 'U3-T3-R6', 'Video académico', 'Justicia restaurativa', dis, 60 * 24 * 14, 2],
   ['fila', 3, 'U3-T3-R7', 'Podcast', 'Mediación comunitaria', yo, 2, 0],
+  ['sube', 3, 'U3-T3-R8', 'Podcast', 'Justicia y comunidad', yo, 12, 0],
 ]) {
   await dueno.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'c1', $2, 3, $3, $4, $5, $6, 'Videos', 'PENDIENTE', $7, now())`, [yo, id, tema, cod, formato, tit, G])
   const url = clip ? urlClip(clip) : ''
@@ -134,7 +137,7 @@ for (const [id, tema, cod, formato, tit, quien, hace, clip] of [
       // g1 y g4 se pidieron con «Incluir editables»: el paquete va como una entrada más de los archivos
       ...(id === 'g2' ? [{ tipo: 'editables', estado: 'preparando', editablesUrl: '' }] : id === 'g5' ? [{ tipo: 'editables', estado: 'error', editablesUrl: '', error: 'se cerró un navegador del render' }] : []),
       ...(['g1', 'g4'].includes(id) ? [{ tipo: 'editables', nombre: tit + ' - editables', enlace: '', editablesUrl: 'https://diepo.sfo3.digitaloceanspaces.com/Demo/Curso/Videos/Unidad%203/' + tema + '/Editables/' + id + '-0123456789.zip', mb: 41.5 }] : [])]
-  await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, $7, 'lote-' || $2, 'trab-' || $2, $5::jsonb, $6, ${HORA(hace + 6)}, ${HORA(hace)})`, [yo, id, cod, tit, JSON.stringify(id === 'fila' ? [] : arch), quien, id === 'fila' ? 'en_cola' : 'subido'])
+  await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', $2, $3, $4, $7, 'lote-' || $2, 'trab-' || $2, $5::jsonb, $6, ${HORA(hace + 6)}, ${HORA(hace)})`, [yo, id, cod, tit, JSON.stringify(['fila', 'sube'].includes(id) ? [] : arch), quien, ['fila', 'sube'].includes(id) ? 'en_cola' : 'subido'])
 }
 crearApp().listen(PUERTO, () => console.log('Demo en http://127.0.0.1:' + PUERTO + ' (admi@u.co / ClaveSegura123)'))
 const salir = async () => { try { await db.pool.end(); await dueno.end(); await servidorPg.stop() } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(clips, { recursive: true, force: true }); process.exit(0) } }

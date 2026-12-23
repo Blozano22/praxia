@@ -23,7 +23,7 @@ before(async () => {
   const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await duenio.connect()
   await duenio.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const m of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '010_pipeline_aprobacion.sql', '027_cola_regenerar.sql', '048_videos_trabajos.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', m), 'utf8'))
+  for (const m of ['001_esquema.sql', '002_bibliografia.sql', '005_asignacion_variantes.sql', '010_pipeline_aprobacion.sql', '027_cola_regenerar.sql']) await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', m), 'utf8'))
   dueno = duenio
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = 'x'.repeat(96)
@@ -115,20 +115,4 @@ test('solo avisos o solo colgados no bloquean', async () => {
   assert.equal(r.total, 0)
   assert.ok(r.avisos.length > 0 && r.colgados.length > 0)
   assert.match(textoTrabajos(r), /^Se puede reiniciar/)
-})
-
-test('un pedido de video que se está enviando bloquea; los que ya están en el servicio de videos no; sin la tabla no falla', async () => {
-  const q = (t, v) => dueno.query(t, v)
-  const antes = (await trabajosEnCurso(q)).total
-  const ins = (estado, hace) => q("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, estado, pedido_en) VALUES ($1, 'c1', 'r', $2, now() - $3::interval)", [ids['ana@u.co'], estado, hace])
-  await ins('enviando', '1 minute')
-  await ins('procesando', '1 minute')
-  await ins('en_cola', '1 minute')
-  await ins('enviando', '3 hours')
-  const r = await trabajosEnCurso(q)
-  assert.equal(r.total, antes + 1, 'solo el que se está enviando')
-  assert.equal(r.colgados.filter((x) => x.tipo === 'videos').length, 1)
-  assert.match(textoTrabajos(r), /Pedidos de video enviándose/)
-  await q('DROP TABLE videos_trabajos')
-  assert.equal((await trabajosEnCurso(q)).total, antes)
 })

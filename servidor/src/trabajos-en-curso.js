@@ -1,6 +1,5 @@
 // Lo que un reinicio del servidor cortaría o afectaría ahora. `consulta(texto, valores)` es sinUsuario (ruta) o el query de un cliente de pg (script).
-//  - BLOQUEAN: viven en el proceso de Praxia o Praxia espera a n8n con una petición abierta (guiones, unidades, bibliografía, «Preparar el curso»), o Praxia
-//    los está mandando al servicio de videos (los que ya se enviaron no cuentan: siguen allá aunque Praxia se reinicie).
+//  - BLOQUEAN: viven en el proceso de Praxia o Praxia espera a n8n con una petición abierta (guiones, unidades, bibliografía, «Preparar el curso»).
 //  - AVISAN: n8n sigue trabajando y avisará a Praxia después (matrices, H5P, publicación, cola de regenerar): durante el reinicio se pueden perder avisos.
 //  - COLGADOS: llevan demasiado sin respuesta (mismos plazos que usa el código para darlos por vencidos): se muestran aparte y no bloquean.
 // No se detectan (solo viven en memoria, sin rastro en la base): las rúbricas, el auditor de guiones y la compartición de carpeta con el diseñador.
@@ -10,7 +9,6 @@ const VENCE_PREPARACION = Math.min(20, N8N_MIN) // minutos: la espera máxima de
 const VENCE_BIB = N8N_MIN // minutos sin actualizar una lectura de bibliografía
 const VENCE_CORRIDA = 15 // minutos sin avisos de una corrida de n8n (pipeEnCurso)
 const VENCE_PUBLICAR = 30 // minutos de un recurso EN_PROCESO (aprobar/publicar)
-const VENCE_ENVIO = 60 // minutos de un pedido de video «enviando» (van de a dos: con muchos, los últimos esperan)
 
 const mins = (n) => `now() - (${Number(n)} * interval '1 minute')`
 // Cada consulta devuelve: id, proyecto, unidad, desde, vencido (boolean).
@@ -25,8 +23,6 @@ const SQL = {
   // Pasado ese plazo ya no cuenta (terminó o falló): no se muestra como colgado porque no hay forma de distinguirlo.
   preparacion: `SELECT trabajo_id::text AS id, proyecto_id AS proyecto, unidad::text AS unidad, creado AS desde, false AS vencido
               FROM pipeline_origen WHERE etapa = 'preparacion' AND creado >= ${mins(VENCE_PREPARACION)} ORDER BY creado`,
-  videos: `SELECT id::text, proyecto_id AS proyecto, NULL::text AS unidad, pedido_en AS desde, pedido_en < ${mins(VENCE_ENVIO)} AS vencido
-              FROM videos_trabajos WHERE estado = 'enviando' ORDER BY pedido_en`,
   corridas: `SELECT ejecucion_id AS id, proyecto_id AS proyecto, etapa AS unidad, coalesce(iniciado_en, ultimo_evento_en) AS desde, ultimo_evento_en < ${mins(VENCE_CORRIDA)} AS vencido
               FROM pipeline_ejecuciones WHERE estado = 'en_curso' ORDER BY 4`,
   matrices: `SELECT proyecto_id || ':' || unidad AS id, proyecto_id AS proyecto, unidad::text AS unidad, actualizado_en AS desde, actualizado_en < ${mins(VENCE_CORRIDA)} AS vencido
@@ -38,20 +34,15 @@ const SQL = {
 }
 export const ROTULOS = {
   guiones: 'Generaciones de guiones', unidades: 'Creación de unidades', bibliografia: 'Lecturas de bibliografía', preparacion: 'Preparar el curso (variantes)',
-  videos: 'Pedidos de video enviándose',
   corridas: 'Corridas de matrices/H5P en n8n', matrices: 'Matrices generándose', recursos: 'Recursos H5P en proceso o publicándose', cola: 'Cola de regenerar pendiente',
 }
-const BLOQUEAN = ['guiones', 'unidades', 'bibliografia', 'preparacion', 'videos']
+const BLOQUEAN = ['guiones', 'unidades', 'bibliografia', 'preparacion']
 const AVISAN = ['corridas', 'matrices', 'recursos', 'cola']
 
 export async function trabajosEnCurso(consulta) {
   const trabajos = [], avisos = [], colgados = []
   for (const tipo of [...BLOQUEAN, ...AVISAN]) {
-    let filas
-    try { filas = (await consulta(SQL[tipo])).rows } catch (e) {
-      if (tipo !== 'videos' || e.code !== '42P01') throw e
-      filas = [] // sin la tabla de videos (migración 048 pendiente)
-    }
+    const filas = (await consulta(SQL[tipo])).rows
     for (const f of filas) {
       const t = { id: f.id, tipo, proyecto: f.proyecto, unidad: f.unidad, desde: f.desde }
       if (f.vencido) colgados.push(t)

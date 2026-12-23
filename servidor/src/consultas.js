@@ -259,7 +259,7 @@ export const Q = Object.freeze({
            error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   videosCrear: `
-    INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por, archivos) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING id`,
   // Lo que se sabe del pedido en el servicio. $3 = estado; los NULL no borran lo que ya había salvo error/revisión (se fijan tal cual).
   videosActualizar: `
     UPDATE videos_trabajos SET lote_id = coalesce($4, lote_id), trabajo_id = coalesce($5, trabajo_id), estado = $3, progreso = $6, paso = $7, mensaje = $8,
@@ -268,17 +268,27 @@ export const Q = Object.freeze({
   // Quita de la lista de videos del recurso lo ya terminado (el video eliminado y sus intentos anteriores): vuelve a «Sin generar». Los que están en curso no se tocan.
   videosEliminarTerminados: `DELETE FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = ANY($4::text[])`,
   videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
-  // Seguimiento de fondo: los pedidos de TODOS los cursos que siguen en marcha (o con sus editables preparándose), primero el que más lleva sin consultar.
+  // Seguimiento de fondo: los pedidos de TODOS los cursos que siguen en marcha (o con sus editables preparándose, o con una subida que el servicio va a
+  // repetir solo), primero el que más lleva sin consultar.
   // $1 = estados finales, $2 = segundos desde la última consulta, $3 = cuántos.
   videosPendientes: `
     SELECT id, proyecto_id AS "proyectoId", recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
            error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos
      WHERE lote_id IS NOT NULL
-       AND (estado <> ALL($1::text[]) OR (archivos @> '[{"tipo":"editables","estado":"preparando"}]'::jsonb AND pedido_en > now() - interval '30 days'))
+       AND (estado <> ALL($1::text[]) OR (pedido_en > now() - interval '30 days'
+            AND (archivos @> '[{"tipo":"editables","estado":"preparando"}]'::jsonb OR archivos @> '[{"tipo":"resumen","reintenta":true}]'::jsonb)))
        AND (consultado_en IS NULL OR consultado_en < now() - ($2::int * interval '1 second'))
      ORDER BY consultado_en ASC NULLS FIRST LIMIT $3`,
-  // Un pedido «enviando» que ya nadie envía (Praxia se reinició a mitad): $1 = los que este servidor está enviando ahora, $2 = el motivo, $3 = minutos.
+  // Los pedidos «enviando» que ya nadie envía (Praxia se reinició a mitad de la tanda) y se pueden retomar: $1 = los que este servidor está enviando
+  // ahora, $2 = horas. El minuto de gracia es para los que se están creando en este momento.
+  videosPorRetomar: `
+    SELECT id, proyecto_id AS "proyectoId", archivos FROM videos_trabajos
+     WHERE estado = 'enviando' AND id <> ALL($1::uuid[]) AND archivos @> '[{"tipo":"envio"}]'::jsonb
+       AND pedido_en < now() - interval '1 minute' AND pedido_en > now() - ($2::int * interval '1 hour') ORDER BY pedido_en`,
+  videosSigueEnviando: `SELECT 1 FROM videos_trabajos WHERE id = $1 AND estado = 'enviando'`,
+  videosCancelarEnvio: `UPDATE videos_trabajos SET estado = 'cancelado', mensaje = NULL, archivos = '[]'::jsonb, actualizado_en = now() WHERE id = $1 AND proyecto_id = $2 AND estado = 'enviando'`,
+  // Los que no se pueden retomar: $1 = los que este servidor está enviando ahora, $2 = el motivo, $3 = minutos.
   videosEnvioPerdido: `
     UPDATE videos_trabajos SET estado = 'fallo_envio', error = $2, actualizado_en = now()
      WHERE estado = 'enviando' AND pedido_en < now() - ($3::int * interval '1 minute') AND id <> ALL($1::uuid[]) RETURNING id`,
