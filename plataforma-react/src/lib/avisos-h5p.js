@@ -1,0 +1,43 @@
+// Qué dicen los avisos de la pantalla de H5P. Sin React: se prueba con node --test.
+
+// Recursos que de verdad quedaron sin generar por el tope de la corrida. El resumen final manda: el plan guardado es el del primer lote
+// y n8n sigue solo con los demás, así que contar lo omitido en el plan decía «Quedan 18» con todo ya generado.
+export function pendientesPorTope(e) {
+  if (!e || e.estado === 'en_curso') return 0
+  if (e.resumen && e.resumen.pendientes_restantes != null) return Number(e.resumen.pendientes_restantes) || 0
+  return ((e.plan && e.plan.omitidas) || []).filter((o) => o.motivo === 'supera_maximo').length
+}
+
+// Desactualizados que NO se resuelven con «Completar actividades y bibliografías» (esa tarjeta rehace solo lo que falta).
+export function soloDesactualizados(d) {
+  const x = d && d.desactualizados
+  if (!x || !x.total) return null
+  const otra = new Set(((d && d.completar) || []).map((c) => c.codigo))
+  const codigos = (x.codigos || []).filter((c) => !otra.has(c))
+  // El costo que envía el servidor es el de todos: solo se muestra si siguen siendo todos.
+  return codigos.length ? { ...x, codigos, total: codigos.length, costoEstimadoUsd: codigos.length === x.total ? x.costoEstimadoUsd : undefined } : null
+}
+
+// Por qué falta la actividad, si el generador lo dijo. Las alertas viejas traen términos técnicos: se resumen.
+export function motivoAlerta(alerta) {
+  const t = String(alerta || '').replace(/^ALERTA\s+actividad no generada:\s*/i, '').replace(/;\s*regenere el recurso\s*$/i, '').trim()
+  if (!t) return ''
+  return /render/i.test(t) ? 'se creó, pero no se entregó: al abrirla se veía incompleta' : t
+}
+
+// Una línea por recurso: qué falta y qué revisar.
+export function detalleFaltantes(completar, recursos) {
+  const porCodigo = new Map((recursos || []).map((r) => [r.codigo, r]))
+  return (completar || []).map((x) => {
+    const falta = x.falta.map((p) => (p === 'bibliografia' ? 'la bibliografía' : p === 'actividad' ? 'la actividad' : p)).join(' y ')
+    const motivo = x.falta.includes('actividad') ? motivoAlerta((porCodigo.get(x.codigo) || {}).alertaActividad) : ''
+    return { codigo: x.codigo, falta: 'Falta ' + falta, motivo: motivo && 'Actividad: ' + motivo }
+  })
+}
+
+// Lo omitido en la corrida. Lo que pasó del tope en el primer lote no cuenta si el resumen dice que ya no queda nada pendiente.
+export function omitidasDe(e) {
+  const lista = (e && e.plan && e.plan.omitidas) || []
+  const sinPendientes = e && e.estado !== 'en_curso' && e.resumen && e.resumen.pendientes_restantes != null && !Number(e.resumen.pendientes_restantes)
+  return sinPendientes ? lista.filter((o) => o.motivo !== 'supera_maximo') : lista
+}

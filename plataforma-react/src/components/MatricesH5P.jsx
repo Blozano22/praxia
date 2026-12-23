@@ -11,6 +11,7 @@ import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
 import { mensajeDeError } from '../lib/syllabus.js'
+import { pendientesPorTope, omitidasDe, soloDesactualizados, detalleFaltantes } from '../lib/avisos-h5p.js'
 import './matrices.css'
 
 // Paso «Matrices y H5P» del curso: muestra lo que n8n AVISÓ a Praxia (la matriz de cada unidad, sus recursos y las corridas de H5P).
@@ -53,13 +54,6 @@ const hace = (c) => {
 // «Unidad 1: 5 · Unidad 2: 7»: quien trabaja una unidad ve que la acción también alcanza las de su compañero.
 const porUnidad = (lista) => Object.entries(lista.reduce((a, r) => { const n = Number(r.unidad != null ? r.unidad : (/^U(\d+)-/i.exec(r.codigo || '') || [])[1]) || 0; a[n] = (a[n] || 0) + 1; return a }, {})).sort((a, b) => a[0] - b[0]).map(([n, c]) => (Number(n) ? 'Unidad ' + n : 'Sin unidad') + ': ' + c).join(' · ')
 
-// Recursos que quedaron sin generar por el tope de la corrida (0 si no aplica).
-function pendientesPorTope(e) {
-  if (!e || e.estado === 'en_curso') return 0
-  const rest = e.resumen && e.resumen.pendientes_restantes != null ? Number(e.resumen.pendientes_restantes) || 0 : 0
-  const om = (e.plan && e.plan.omitidas ? e.plan.omitidas : []).filter((o) => o.motivo === 'supera_maximo').length
-  return Math.max(rest, om)
-}
 function AvisoTope({ e }) {
   const n = pendientesPorTope(e)
   if (!n) return null
@@ -77,7 +71,7 @@ function Pill({ par }) { return <span className={'pill ' + par[0]}>{par[1]}</spa
 
 function CorridaFranja({ e }) {
   const [abierto, setAbierto] = useState(false)
-  const omitidas = e.plan ? e.plan.omitidas : []
+  const omitidas = omitidasDe(e)
   const r = e.resumen
   const porMotivo = Object.entries(omitidas.reduce((a, o) => { a[o.motivo] = (a[o.motivo] || 0) + 1; return a }, {})).sort((x, y) => y[1] - x[1])
   const nOmit = omitidas.length || (r ? r.omitidos ?? 0 : 0)
@@ -123,7 +117,7 @@ function CorridaFranja({ e }) {
 }
 
 function Corrida({ e }) {
-  const omitidas = e.plan ? e.plan.omitidas : []
+  const omitidas = omitidasDe(e)
   const r = e.resumen
   const porMotivo = Object.entries(omitidas.reduce((a, o) => { a[o.motivo] = (a[o.motivo] || 0) + 1; return a }, {})).sort((x, y) => y[1] - x[1])
   const nadaQueGenerar = e.estado !== 'en_curso' && !!e.plan && e.plan.aGenerar === 0 && porMotivo.length > 0
@@ -507,7 +501,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   }
   // Regenerar todo el curso: manda los códigos desactualizados; n8n omite lo que pase de su máximo por corrida y Praxia restaura esos (AvisoTope avisa cuántos quedan).
   const regenerarDesactualizados = async () => {
-    const x = d && d.desactualizados
+    const x = soloDesactualizados(d)
     if (!x || !x.total) return
     const costo = x.costoEstimadoUsd == null ? null : Number(x.costoEstimadoUsd) || 0 // el servidor solo lo envía a administradores
     if (!(await confirmar({ titulo: x.total === 1 ? '¿Regenerar este recurso?' : '¿Regenerar estos ' + x.total + ' recursos?', texto: 'Se regenerarán ' + x.total + (x.total === 1 ? ' recurso' : ' recursos') + ' desde cero, con su actividad y su bibliografía (si la tienen). Los demás recursos del curso no se tocan.' + (costo == null ? '' : '\nCosto estimado: ≈ US$ ' + costo.toFixed(2) + ' (es una estimación).') + '\nSe perderán las ediciones hechas a mano; cada archivo .h5p publicado se reemplazará solo cuando usted vuelva a aprobarlo.', tono: 'peligro', textoConfirmar: 'Regenerar' }))) return
@@ -739,11 +733,13 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const soloEnviado = lanzadoReciente && !corridaNueva && !enCursoMat.length && !corridaH5p
   const nombres = (l) => (l.length === 1 ? 'la matriz de la Unidad ' + l[0].unidad : 'las matrices de las unidades ' + l.map((m) => m.unidad).join(', '))
   const desdeMat = enCursoMat.map((m) => new Date(m.actualizadoEn).getTime()).filter(Boolean).sort((a, b) => a - b)[0]
+  const desact = soloDesactualizados(d) // lo que «Completar» no resuelve
   const todoAlDia = !!d && unidades.length > 0 && listas === unidades.length && resumen && resumen.h5p > 0 && pendientes === 0 && conError === 0
   const fase1Activa = enCursoMat.length > 0 || faltan.length > 0 || (soloEnviado && enviadasVivas.length > 0)
   useEffect(() => { if (yaEnCurso && (enCursoMat.length > 0 || (d && faltan.length === 0))) setYaEnCurso(0) }, [yaEnCurso, enCursoMat.length, d, faltan.length])
   const faseAuto = fase1Activa || listas === 0 ? 1 : 2
   const fase = listas === 0 ? 1 : (faseSel || faseAuto) // la fase 2 no se abre sin una matriz lista
+  const conCompletar = !!d && fase === 2 && puedeH5p && puedePublicar && !!d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado)
   const subFase2 = listas === 0 ? 'Se habilita cuando haya una matriz lista' : resumen && resumen.h5p ? (porRevisarTotal > 0 ? porRevisarTotal + ' por revisar · ' + resumen.generados + ' de ' + resumen.h5p + ' aprobados' : resumen.generados + ' de ' + resumen.h5p + ' aprobados') : 'Aún sin recursos generados'
 
   const conEditor = !!d && fase === 2 && (editables.length > 0 || h5pActivo)
@@ -863,7 +859,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       )}
       {d && d.rolH5p && !puedeH5p && !soloLectura && listas > 0 && <p className="help" style={{ marginTop: 10 }}>La generación de H5P desde Praxia todavía no está activada en este servidor.</p>}
 
-      {d && fase === 2 && todoAlDia && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+      {d && fase === 2 && todoAlDia && !conCompletar && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
         <section className="mx3-ahora listo">
           <div className="mx3-ahora-fila">
             <span className="mx3-ico ok" aria-hidden="true">{I_CHECK}</span>
@@ -872,33 +868,33 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         </section>
       )}
 
-      {d && fase === 2 && puedeH5p && puedePublicar && d.desactualizados && d.desactualizados.total > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+      {d && fase === 2 && puedeH5p && puedePublicar && desact && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
         <section className="mx8-aviso adv" role="status">
           <span className="mx8-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01" /></svg></span>
           <div className="mx8-tx">
             <b>La matriz se actualizó con actividades.</b>
-            <p>{d.desactualizados.total} {d.desactualizados.total === 1 ? 'recurso ya generado no incluye' : 'recursos ya generados no incluyen'} su actividad ni su bibliografía.</p>
+            <p>{desact.total} {desact.total === 1 ? 'recurso ya generado no incluye' : 'recursos ya generados no incluyen'} su actividad ni su bibliografía.</p>
           </div>
-          <button type="button" className="mx8-btn sec" disabled={h5pOcupado} onClick={regenerarDesactualizados}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v4h-4" /></svg>{d.desactualizados.total === 1 ? 'Regenerar este recurso' : 'Regenerar estos ' + d.desactualizados.total + ' recursos'}</button>
+          <button type="button" className="mx8-btn sec" disabled={h5pOcupado} onClick={regenerarDesactualizados}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v4h-4" /></svg>{desact.total === 1 ? 'Regenerar este recurso' : 'Regenerar estos ' + desact.total + ' recursos'}</button>
           <details className="mx8-det">
             <summary>Ver cuáles</summary>
-            <ul className="mx8-chips">{d.desactualizados.codigos.map((c, i) => <li key={c + i}><b>{c}</b></li>)}</ul>
+            <ul className="mx8-chips">{desact.codigos.map((c, i) => <li key={c + i}><b>{c}</b></li>)}</ul>
           </details>
-          {todoAlDia && <AvisoTope e={ultimaH5P} />}
         </section>
       )}
 
-      {d && fase === 2 && puedeH5p && puedePublicar && d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+      {conCompletar && (
         <section className="mx8-aviso" role="status">
           <span className="mx8-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M12 11v6M9 14h6" /></svg></span>
           <div className="mx8-tx">
             <b>Faltan actividades o bibliografías.</b>
-            <p>{d.completar.length} {d.completar.length === 1 ? 'recurso no tiene' : 'recursos no tienen'} alguna de esas partes. Se genera solo lo que falta, sin tocar el texto ni las imágenes.</p>
+            <p>{d.completar.length} {d.completar.length === 1 ? 'recurso no tiene' : 'recursos no tienen'} alguna de esas partes. Pulse el botón y se genera solo lo que falta, sin tocar el texto ni las imágenes.</p>
           </div>
           <button type="button" className="mx8-btn" disabled={h5pOcupado} onClick={completarFaltantes}>Completar actividades y bibliografías ({d.completar.length})</button>
-          <details className="mx8-det">
-            <summary>Ver cuáles</summary>
-            <ul className="mx8-chips">{d.completar.map((x, i) => <li key={x.codigo + i}><b>{x.codigo}</b><span>{x.falta.map((p) => (p === 'bibliografia' ? 'bibliografía' : p)).join(' + ')}</span></li>)}</ul>
+          <details className="mx8-det" open={d.completar.length <= 6}>
+            <summary>Qué falta en cada uno</summary>
+            <ul className="mx8-faltan">{detalleFaltantes(d.completar, d.recursos).map((x, i) => <li key={x.codigo + i}><b>{x.codigo}</b><span>{x.falta}{x.motivo && <small>{x.motivo}</small>}</span></li>)}</ul>
+            <p className="mx8-nota">Si después de completar sigue faltando, revise en el guion de ese recurso que la bibliografía esté en «Fuentes bibliográficas» o «Fuentes aplicables» y que la actividad esté en «Actividad de autoaprendizaje».</p>
           </details>
         </section>
       )}

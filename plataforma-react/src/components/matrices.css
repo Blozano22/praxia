@@ -368,6 +368,12 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx8-chips li{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:6px;max-width:100%;padding:4px 10px;border-radius:8px;background:#fff;border:1px solid #d3dae8;font-size:.75rem;overflow-wrap:anywhere}
 .mx8-chips b{color:var(--nav);letter-spacing:.02em}
 .mx8-chips span{color:var(--muted)}
+.mx8-faltan{display:grid;gap:12px;max-height:320px;margin:12px 0 0;padding:0;overflow-y:auto;list-style:none}
+.mx8-faltan li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid #d3dae8;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+.mx8-faltan b{flex:none;min-width:88px;color:var(--nav)}
+.mx8-faltan span{flex:1 1 220px;min-width:0;color:var(--nav)}
+.mx8-faltan small{display:block;margin-top:4px;font-size:.78rem;color:var(--muted)}
+.mx8-nota{margin:14px 0 0;font-size:.8rem;line-height:1.5;color:var(--muted)}
 .mx8-aviso.adv{--c:#9a6a00;background:#fff8e1;border-color:#f0dfa8}
 .mx8-aviso.adv .mx8-tx b{color:#6b4a00}
 .mx8-aviso.adv .mx8-tx p{color:#705316}
