@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import SolicitudesDiseno from './SolicitudesDiseno.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
+import { useConfirmar } from './Confirmar.jsx'
+import './dashboard.css'
 
 const ESTADOS = {
   listo: ['ok', 'Documentos generados'],
@@ -11,12 +13,24 @@ const ESTADOS = {
   sin: ['', 'Sin syllabus generado']
 }
 
-// Avance de un syllabus en tres pasos: enviado, documentos por unidad generados, recursos creados.
-const PASOS = ['Syllabus enviado', 'Documentos generados', 'Recursos creados']
-const avance = (s) => {
-  const n = 1 + (s.syllabus.estado === 'listo' && s.syllabus.documentos.length ? 1 : 0) + (s.recursos.length ? 1 : 0)
-  return n
+// Avance real de un curso en cuatro pasos. «hechos» = pasos seguidos ya cumplidos; «paso» es la pestaña del curso donde está lo pendiente.
+const PASOS = ['Syllabus', 'Unidades', 'Guiones', 'Recursos H5P']
+const archivosDe = (s, d) => ((s.guionesUnidad || {})[d.unidad] || {}).archivos || []
+function avance(s) {
+  const docs = s.syllabus.documentos
+  const falta = (hechos, paso, detalle) => ({ hechos, paso, texto: 'Paso ' + (hechos + 1) + ' de 4 · ' + PASOS[hechos] + ': ' + detalle })
+  if (!s.syllabusUrl) return falta(0, 'syllabus', 'falta el enlace')
+  const aprobados = docs.filter((d) => d.aprobado).length
+  if (!docs.length || aprobados < docs.length) return falta(1, 'docs', docs.length ? aprobados + ' de ' + docs.length + ' aprobadas' : 'sin documentos')
+  const archivos = docs.flatMap((d) => archivosDe(s, d))
+  const listos = archivos.filter((a) => a.aprobado).length
+  const sin = docs.filter((d) => !archivosDe(s, d).length).length
+  if (sin || listos < archivos.length) return falta(2, 'unidades', !archivos.length ? 'sin generar' : listos < archivos.length ? listos + ' de ' + archivos.length + ' aprobados' : sin === 1 ? 'falta 1 unidad' : 'faltan ' + sin + ' unidades')
+  const h = s._avance || {}
+  if (!(h.total > 0 && h.listos === h.total)) return falta(3, 'matrices', h.total ? h.listos + ' de ' + h.total : 'sin generar')
+  return { hechos: 4, paso: 'matrices', texto: 'Todo listo' }
 }
+const pasoPendiente = (s) => avance(s).paso
 
 // Pill corta del estado de diseño (sin nombres) y, si está asignado, pila de avatares de los diseñadores.
 const DISENO = { en_diseno: ['espera', 'En diseño'], asignado: ['asignado', 'Asignado'] }
@@ -64,7 +78,7 @@ export function DashboardEsqueleto({ filas = 5 }) {
                 <div className="pl-sk pl-sk-txt db2-sk-sub" />
               </div>
               <div className="db2-av">
-                <div className="db2-seg">{[0, 1, 2].map((k) => <i key={k} className="pl-sk" />)}</div>
+                <div className="db2-seg">{[0, 1, 2, 3].map((k) => <i key={k} className="pl-sk" />)}</div>
                 <div className="pl-sk pl-sk-txt db2-sk-sub" style={{ width: '80%' }} />
               </div>
               <span><span className="pl-sk pl-sk-pill db2-sk-estado" /></span>
@@ -84,9 +98,11 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
   const [prog, setProg] = useState('todos')
   const [q, setQ] = useState('')
   const [diseno, setDiseno] = useState({}) // estado de diseño por curso: sin entrada = lo tiene el docente
+  // La primera carga la pide «SolicitudesDiseno» (con onCambio) al entrar y cada vez que cambia la lista: aquí no se repite.
   const cargarDiseno = useCallback(() => api('GET', '/diseno').then((f) => setDiseno(Object.fromEntries(f.map((x) => [x.proyecto_id, x])))).catch(() => {}), [])
-  useEffect(() => { cargarDiseno() }, [lista.length, cargarDiseno])
-  const [seguro, setSeguro] = useState('') // id del syllabus que espera la segunda pulsación para eliminarse
+  const [confirmar, dialogo] = useConfirmar()
+  const [borrando, setBorrando] = useState('') // id del curso que se está eliminando
+  const [falloBorrar, setFalloBorrar] = useState(null) // { id, texto }
 
   const programas = useMemo(() => {
     const m = new Map()
@@ -111,17 +127,26 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
     visibles.length + (visibles.length === 1 ? ' syllabus' : ' syllabus'),
     new Set(visibles.map((s) => s.programa)).size + ' programas',
     tot((s) => s.syllabus.documentos.length) + ' documentos por unidad',
-    tot((s) => s.recursos.length) + ' recursos creados'
+    tot((s) => (s._avance || {}).listos || 0) + ' recursos H5P listos'
   ].join(' · ')
 
-  const eliminar = (s) => {
-    if (seguro !== s.id) { setSeguro(s.id); setTimeout(() => setSeguro((v) => (v === s.id ? '' : v)), 3000); return }
-    setSeguro('')
-    onEliminar(s)
+  const eliminar = async (s) => {
+    const unidades = s.syllabus.documentos.length
+    const guiones = Object.values(s.guionesUnidad || {}).reduce((n, u) => n + ((u && u.archivos) || []).length, 0)
+    const recursos = ((s._avance || {}).total || 0) + s.recursos.length
+    if (!(await confirmar({
+      titulo: '¿Eliminar «' + s.curso + '»?',
+      texto: 'Se borra el curso completo de Praxia y no se puede deshacer. Se pierden:',
+      items: [unidades + (unidades === 1 ? ' unidad' : ' unidades'), guiones + (guiones === 1 ? ' guion' : ' guiones'), recursos + (recursos === 1 ? ' recurso' : ' recursos')],
+      tono: 'peligro', textoConfirmar: 'Eliminar curso'
+    }))) return
+    setBorrando(s.id); setFalloBorrar(null)
+    try { await onEliminar(s) } catch (e) { setFalloBorrar({ id: s.id, texto: (e && e.message) || 'inténtelo de nuevo.' }) } finally { setBorrando('') }
   }
 
   return (
     <div className="wrapx fade">
+      {dialogo}
       <div className="db2-cab">
         <Titulo icono="inicio">
           <h1>{prog === 'todos' ? 'Mis syllabus' : prog}</h1>
@@ -137,7 +162,7 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
       {porRevisar && (
         <div className="db2-aviso">
           <span><b>Le falta un paso:</b> «{porRevisar.curso}» {porRevisar.syllabus.estado === 'error' ? 'terminó con error al generar.' : 'está pendiente de generar.'}</span>
-          <button className="btn sm" onClick={() => onAbrir(porRevisar.id)}>Continuar donde quedó</button>
+          <button className="btn sm" onClick={() => onAbrir(porRevisar.id, pasoPendiente(porRevisar))}>Continuar donde quedó</button>
         </div>
       )}
 
@@ -163,20 +188,21 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
             <div className="db2-fila db2-cabt"><span>Syllabus</span><span>Avance</span><span>Estado</span><span>Acciones</span></div>
             {visibles.map((s) => {
               const [cls, txt] = ESTADOS[s.syllabus.estado] || ESTADOS.sin
-              const n = avance(s)
-              const listo = n === 3
+              const av = avance(s)
+              const listo = av.hechos === 4
               return (
                 <div className="db2-fila" key={s.id}>
                   <div className="db2-nom"><b>{s.curso}</b><small>{s.programa} · {new Date(s.creado).toLocaleDateString()}</small></div>
                   <div className="db2-av">
-                    <div className="db2-seg">{PASOS.map((p, i) => <i key={p} className={i < n ? 'on' : ''} />)}</div>
-                    <small>{listo ? 'Todo listo' : `Paso ${n} de 3 · ${PASOS[n - 1]}`}{s.syllabus.documentos.length ? ` · ${s.syllabus.documentos.length} unidades` : ''}</small>
+                    <div className="db2-seg">{PASOS.map((p, i) => <i key={p} className={i < av.hechos ? 'on' : ''} />)}</div>
+                    <small>{av.texto}</small>
                   </div>
                   <div className="db2-est"><span className={'pill ' + cls}>{txt}</span>{diseno[s.id] && <EstadoDiseno d={diseno[s.id]} />}</div>
                   <div className="db2-acc">
-                    <button className="btn sm" onClick={() => onAbrir(s.id)}>{listo ? 'Abrir' : 'Continuar'}</button>
-                    <button className={'btn danger sm' + (seguro === s.id ? ' sure' : '')} aria-label={'Eliminar ' + s.curso} onClick={() => eliminar(s)}>{seguro === s.id ? '¿Seguro?' : 'Eliminar'}</button>
+                    <button className="btn sm" onClick={() => onAbrir(s.id, av.paso)}>{listo ? 'Abrir' : 'Continuar'}</button>
+                    <button className="btn danger sm" aria-label={'Eliminar ' + s.curso} disabled={borrando === s.id} onClick={() => eliminar(s)}>{borrando === s.id ? 'Eliminando…' : 'Eliminar'}</button>
                   </div>
+                  {falloBorrar && falloBorrar.id === s.id && <div className="msg bad" role="alert" style={{ gridColumn: '1 / -1', margin: 0 }}>No se pudo eliminar este curso: {falloBorrar.texto}</div>}
                 </div>
               )
             })}

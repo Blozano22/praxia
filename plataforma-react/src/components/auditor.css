@@ -6,7 +6,7 @@
 .au-grupo[disabled]{opacity:.7}
 .au-doc{border:1.5px solid var(--line2);border-radius:14px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .au-doc-cab{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--nav)}
-.au-req,.au-opc{font-style:normal;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:99px}
+.au-req,.au-opc{font-style:normal;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px}
 .au-req{color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,#fff)}
 .au-opc{color:var(--muted);background:var(--tint)}
 .au-ayuda{color:var(--muted);font-size:.8rem}
@@ -36,7 +36,7 @@
 .au-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line2);border-top-color:var(--brand);animation:au-gira .8s linear infinite}
 @keyframes au-gira{to{transform:rotate(360deg)}}
 .au-pasos{padding:18px}
-.au-pasos h4{margin:0 0 10px;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.au-pasos h4{margin:0 0 10px;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .au-pasos ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .au-pasos li{display:flex;gap:12px;align-items:flex-start}
 .au-pasos li>span:last-child{display:flex;flex-direction:column;gap:2px}
@@ -46,7 +46,7 @@
 .au-res.ok{border-left-color:#1f7a4d;background:color-mix(in srgb,#1f7a4d 6%,#fff)}
 .au-res.warn{border-left-color:#b7791f;background:color-mix(in srgb,#b7791f 7%,#fff)}
 .au-res.bad{border-left-color:#a63a32;background:color-mix(in srgb,#a63a32 6%,#fff)}
-.au-res h4{margin:0;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.au-res h4{margin:0;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .au-res h2{margin:0;font-size:1.3rem}
 .au-rotulo{font-weight:600;color:var(--muted)}
 .au-resumen a{font-weight:600}

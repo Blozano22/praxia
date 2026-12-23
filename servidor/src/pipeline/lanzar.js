@@ -408,27 +408,32 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   // La fila quedó con la plantilla de su actividad/bibliografía (aviso del entregable mal aplicado): se busca la del recurso en su asignación.
   if (/^(act|bib)-/.test(previo.plantilla)) {
     const asig = previo.codigo ? (await sinUsuario(Q.pipePlantillaAsignada, [usuario.id, proyectoId, previo.codigo])).rows[0] : null
-    if (!asig) return falla(409, `La plantilla guardada de este recurso es la de su actividad (${previo.plantilla}) y no se encontró la del recurso. Regenera el recurso o reasigna su variante.`)
+    if (!asig) return falla(409, `La plantilla guardada de este recurso es la de su actividad (${previo.plantilla}) y no se encontró la del recurso. Regenere el recurso o reasigne su variante.`)
     await sinUsuario(Q.pipePlantillaCorregir, [usuario.id, proyectoId, recursoId, asig.plantilla])
   }
   const marcado = (await sinUsuario(Q.pipeAprobar, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!marcado) return falla(409, 'Este recurso ya se está publicando. Espere a que termine.', { ya: true })
+  // Si la orden no sale (n8n no la acepta o algo falla antes), vuelve la aprobación que tenía: sin ella, todo lo editado alguna vez quedaría «sin aprobar».
+  const revertir = () => sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId, marcado.aprobadoAntes]).catch(() => {})
   const trabajoId = randomUUID()
-  await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoId, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
-  const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
-  // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
   const act = marcado.actividad
-  if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
-  const entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
-  // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
-  try { await prepararVoces({ fila: marcado, curso: programaCurso(curso.datos), usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
-  const cuerpoRecurso = cuerpoServicioH5p(marcado)
-  if (entregable) delete cuerpoRecurso.actividad
-  const r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
-    cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null,
-      ...cuerpoRecurso, enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar,
-      ...(reemplazar && marcado.formatoArchivo === 'html' ? { enlace_es_html: true } : {}) } }) // solo cuando el enlace enviado apunta a un .html
-  if (r.codigo !== 202) { await sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId]).catch(() => {}); return r }
+  const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
+  let entregable, r
+  try {
+    await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoId, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
+    // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
+    if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
+    entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
+    // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
+    try { await prepararVoces({ fila: marcado, curso: programaCurso(curso.datos), usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
+    const cuerpoRecurso = cuerpoServicioH5p(marcado)
+    if (entregable) delete cuerpoRecurso.actividad
+    r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
+      cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null,
+        ...cuerpoRecurso, enlace_recurso: reemplazar ? marcado.enlaceRecurso : null, reemplazar,
+        ...(reemplazar && marcado.formatoArchivo === 'html' ? { enlace_es_html: true } : {}) } }) // solo cuando el enlace enviado apunta a un .html
+  } catch (e) { await revertir(); throw e }
+  if (r.codigo !== 202) { await revertir(); return r }
   let entregableEnviado = false
   if (entregable) {
     let enlaceEnt = null, formatoEnt = null

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { normalizar } from '../lib/store.js'
 import Titulo from './Titulo.jsx'
@@ -23,7 +23,7 @@ const ETAPAS = [
   ['guiones', 'Hasta guiones'],
   ['recursos', 'Con recursos']
 ]
-const etapaDe = (f) => (f.recursos > 0 ? 'recursos' : (f.unidades_con_guion > 0 || f.guiones_cargados > 0) ? 'guiones' : f.unidades > 0 ? 'unidades' : 'syllabus')
+const etapaDe = (f) => (f.recursos_listos > 0 ? 'recursos' : (f.unidades_con_guion > 0 || f.guiones_cargados > 0) ? 'guiones' : f.unidades > 0 ? 'unidades' : 'syllabus')
 
 const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
 // «hoy», «ayer», «hace 3 días»… y la fecha completa al pasar el cursor.
@@ -111,17 +111,37 @@ function EsqueletoCurso({ onVolver }) {
   )
 }
 
+// Al volver de un curso la lista queda como estaba: búsqueda, filtros, orden, filas abiertas y posición (solo en esta pestaña).
+const MEMORIA = 'praxia:seguimiento'
+const recordado = (k) => { try { return JSON.parse(sessionStorage.getItem(k)) } catch { return null } }
+const recordar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
+const TANDA = 25
+
 // Vista de la coordinación: en qué va cada curso, de todas las personas. Solo lectura y solo cifras.
 export default function Seguimiento({ onAbrir }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
-  const [etapa, setEtapa] = useState('todas')
-  const [responsable, setResponsable] = useState('todos')
-  const [programa, setPrograma] = useState('todos')
-  const [disenador, setDisenador] = useState('todos')
-  const [estadoDis, setEstadoDis] = useState('todos')
-  const [buscar, setBuscar] = useState('')
-  const [orden, setOrden] = useState({ k: 'actualizado', d: -1 })
+  const [g] = useState(() => recordado(MEMORIA) || {})
+  const [etapa, setEtapa] = useState(g.etapa || 'todas')
+  const [responsable, setResponsable] = useState(g.responsable || 'todos')
+  const [programa, setPrograma] = useState(g.programa || 'todos')
+  const [disenador, setDisenador] = useState(g.disenador || 'todos')
+  const [estadoDis, setEstadoDis] = useState(g.estadoDis || 'todos')
+  const [buscar, setBuscar] = useState(g.buscar || '')
+  const [orden, setOrden] = useState(g.orden || { k: 'actualizado', d: -1 })
+  // Las filas abiertas valen mientras no cambien los filtros ni el orden.
+  const firma = JSON.stringify([etapa, responsable, programa, disenador, estadoDis, buscar, orden])
+  const [pag, setPag] = useState(g.pag || { firma: '', n: TANDA })
+  const tope = pag.firma === firma ? pag.n : TANDA
+  useEffect(() => { recordar(MEMORIA, { etapa, responsable, programa, disenador, estadoDis, buscar, orden, pag }) }, [etapa, responsable, programa, disenador, estadoDis, buscar, orden, pag])
+  // La posición se repone cuando ya están las filas.
+  useLayoutEffect(() => {
+    if (!filas) return
+    const y = recordado(MEMORIA + ':y')
+    if (y) window.scrollTo(0, y)
+    try { sessionStorage.removeItem(MEMORIA + ':y') } catch { /* sin almacenamiento */ }
+  }, [filas])
+  const abrir = (f) => { recordar(MEMORIA + ':y', window.scrollY); onAbrir(f.propietario_id, f.id) }
 
   useEffect(() => {
     api('GET', '/seguimiento').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar el seguimiento.'))
@@ -153,7 +173,7 @@ export default function Seguimiento({ onAbrir }) {
   )
 
   return (
-    <div className="wrapx fade">
+    <div className="wrapx fade sg-pag">
       <Titulo icono="seguimiento">
         <h1>Seguimiento de cursos</h1>
         <p className="lead">En qué etapa va cada curso de la facultad. Abra cualquier curso para revisarlo completo; es solo de consulta.</p>
@@ -209,30 +229,43 @@ export default function Seguimiento({ onAbrir }) {
           ) : (
             <div className="card sg2-caja">
               <table className="sg-tabla sg2-tabla">
-                <thead><tr><Th k="curso">Curso</Th><th>Responsable</th><Th k="etapa">Etapa</Th><th>Unidades</th><th>Guiones</th><th>Recursos</th><th>Diseñadores</th><th>Estado de diseño</th><th>Correcciones abiertas</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
+                <colgroup><col className="sg2-c-curso" /><col className="sg2-c-doc" /><col className="sg2-c-etapa" /><col className="sg2-c-avance" /><col className="sg2-c-diseno" /><col className="sg2-c-fecha" /><col className="sg2-c-ver" /></colgroup>
+                <thead><tr><Th k="curso">Curso</Th><th>Docente</th><Th k="etapa">Etapa</Th><th>Avance</th><th>Diseño</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
                 <tbody>
-                  {visibles.map((f) => {
+                  {visibles.slice(0, tope).map((f) => {
                     const i = ETAPAS.findIndex(([k]) => k === f.etapa)
+                    const dis = f.disenadores || []
                     return (
-                      <tr key={f.propietario_id + f.id} className="sup-fila" onClick={() => onAbrir(f.propietario_id, f.id)}>
-                        <td><b>{f.curso}</b><small>{f.programa}</small></td>
-                        <td><div className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(f.responsable)}</span><div><span>{f.responsable}</span><small>{f.correo}</small></div></div></td>
-                        <td><span className={'sg2-etapa e' + i}><Pasos etapa={f.etapa} />{ETAPAS[i][1]}</span></td>
-                        <td>{f.unidades ? <div className="sg2-prog"><span>{f.unidades_aprobadas} de {f.unidades} aprobadas</span><i><b style={{ width: (f.unidades_aprobadas / f.unidades * 100) + '%' }} /></i></div> : <span className="sg2-no">—</span>}</td>
-                        <td>{f.unidades_con_guion ? f.unidades_con_guion + (f.unidades ? ' de ' + f.unidades : '') + ' unidades' : f.guiones_cargados ? f.guiones_cargados + ' cargados' : <span className="sg2-no">—</span>}</td>
-                        <td>{f.recursos ? <b>{f.recursos}</b> : <span className="sg2-no">—</span>}</td>
-                        <td>{(f.disenadores || []).length
-                          ? (f.disenadores || []).map((d) => <div key={d.id} className="sg2-resp"><span className="sg2-av" aria-hidden="true">{iniciales(d.nombre)}</span><div><span>{d.nombre}</span><small>{d.correo}</small></div></div>)
-                          : <span className="sg2-no">Sin asignar</span>}</td>
-                        <td><span className={'pill ' + (f.estado_diseno ? 'warn' : 'ok')}>{textoEstado(claveEstado(f))}</span></td>
-                        <td>{f.correcciones_abiertas ? <span className="pill warn">{f.correcciones_abiertas}</span> : <span className="sg2-no">—</span>}</td>
-                        <td title={fecha(f.actualizado)}>{relativa(f.actualizado)}</td>
-                        <td><button className="btn sec sm" aria-label={'Ver curso ' + f.curso} onClick={(e) => { e.stopPropagation(); onAbrir(f.propietario_id, f.id) }}>Ver curso</button></td>
+                      <tr key={f.propietario_id + f.id} className="sup-fila" onClick={() => abrir(f)}>
+                        <td className="sg2-d-curso"><b title={f.curso}>{f.curso}</b><small title={f.programa}>{f.programa}</small></td>
+                        <td data-l="Docente"><div className="sg2-resp" title={f.responsable + ' · ' + f.correo}><span className="sg2-av" aria-hidden="true">{iniciales(f.responsable)}</span><div><span>{f.responsable}</span><small>{f.correo}</small></div></div></td>
+                        <td data-l="Etapa"><span className={'sg2-etapa e' + i}><Pasos etapa={f.etapa} />{ETAPAS[i][1]}</span></td>
+                        <td data-l="Avance">
+                          <dl className="sg2-avance">
+                            <div><dt>Unidades</dt><dd>{f.unidades ? f.unidades_aprobadas + ' de ' + f.unidades + ' aprobadas' : <span className="sg2-no">—</span>}</dd></div>
+                            <div><dt>Guiones</dt><dd>{f.unidades_con_guion ? f.unidades_con_guion + (f.unidades ? ' de ' + f.unidades : '') + ' unidades' : f.guiones_cargados ? f.guiones_cargados + ' cargados' : <span className="sg2-no">—</span>}</dd></div>
+                            <div><dt>Recursos</dt><dd>{f.recursos_total ? <b>{f.recursos_listos || 0} de {f.recursos_total}</b> : <span className="sg2-no">—</span>}</dd></div>
+                          </dl>
+                        </td>
+                        <td data-l="Diseño">
+                          <div className="sg2-diseno">
+                            <div className="sg2-estado">
+                              <span className={'pill ' + (f.estado_diseno ? 'warn' : 'ok')}>{textoEstado(claveEstado(f))}</span>
+                              {f.correcciones_abiertas > 0 && <span className="pill warn" title="Correcciones abiertas">{f.correcciones_abiertas} {f.correcciones_abiertas === 1 ? 'corrección' : 'correcciones'}</span>}
+                            </div>
+                            {dis.length
+                              ? <ul className="sg2-dis">{dis.map((d) => <li key={d.id} title={d.nombre + ' · ' + d.correo}><span className="sg2-av" aria-hidden="true">{iniciales(d.nombre)}</span><span>{d.nombre}</span><small>{d.correo}</small></li>)}</ul>
+                              : <span className="sg2-no">Sin asignar</span>}
+                          </div>
+                        </td>
+                        <td data-l="Actualizado" title={fecha(f.actualizado)}>{relativa(f.actualizado)}</td>
+                        <td className="sg2-d-ver"><button className="btn sec sm" aria-label={'Ver curso ' + f.curso} onClick={(e) => { e.stopPropagation(); abrir(f) }}>Ver curso</button></td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
+              {visibles.length > tope && <div className="sg2-mas"><button type="button" className="btn sec sm" onClick={() => setPag({ firma, n: tope + TANDA })}>Ver más ({visibles.length - tope})</button></div>}
             </div>
           )}
         </>

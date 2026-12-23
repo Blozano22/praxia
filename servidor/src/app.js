@@ -25,6 +25,8 @@ import { rutasPresentacionesMoodle } from './presentaciones-moodle/rutas.js'
 import { rutasVideos } from './videos/rutas.js'
 import { rutasSustento } from './sustento/rutas.js'
 import { rutasGuia } from './guia/rutas.js'
+import { rutasResultados } from './resultados/rutas.js'
+import { comprimirJson } from './comprimir.js'
 import { rutasTaller } from './plantillas/taller.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
@@ -55,6 +57,7 @@ const app = express()
       }
     }
   }))
+  app.use(comprimirJson) // nginx solo comprime HTML: las listas en JSON pesan megas
   // Avisos de n8n: sin sesión ni cabecera x-ova, con firma HMAC sobre el cuerpo tal como llegó (por eso se guarda crudo) y un tope de
   // tamaño propio, más pequeño; va ANTES del analizador general para que nadie sin firma haga trabajar al de 25 MB.
   app.use('/api/n8n', analizarCuerpoEventos, rutasEventosN8n, rutasAsignaciones) // avisos y asignación de variantes: misma firma
@@ -84,6 +87,7 @@ const app = express()
   app.use('/api/presentaciones-moodle', exigirCabecera, rutasPresentacionesMoodle) // «Presentación de tema para Moodle» (permiso presentaciones.crear, migración 047; no guarda datos)
   app.use('/api/sustento', exigirCabecera, rutasSustento) // «Sustento epistemológico» (permiso sustento.generar, migraciones 049 y 050)
   app.use('/api/guia', exigirCabecera, rutasGuia) // «Guía de la asignatura» (permiso guia.generar, migración 051)
+  app.use('/api/resultados', exigirCabecera, rutasResultados) // rúbricas y guías ya generadas, por persona (migración 058)
   app.use('/api/taller-plantillas', exigirCabecera, rutasTaller) // «Taller de plantillas»: borradores que se ajustan con Claude (tabla propia, migración 045)
   app.use('/api', exigirCabecera, rutas)
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }))

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFocoDialogo } from '../lib/foco.js'
 
 // Botón «Revisión» de la galería + ventana con el conteo de plantillas revisadas y la lista para navegar entre ellas.
 // «Mis plantillas» = las que subió la persona; «General» = todas (para que quien revisa vea qué falta).
@@ -28,6 +29,13 @@ function contar(items) {
   c.faltan = c.total - c.rev
   c.falta = c.nada + c.corregida
   return c
+}
+
+// La ventana es un componente aparte para que el foco entre al montarse y vuelva al botón al cerrarse.
+function Ventana(props) {
+  const ref = useRef(null)
+  useFocoDialogo(ref)
+  return <div ref={ref} {...props} />
 }
 
 export default function RevisionResumen({ items, clase = '', puedeRevisar, onIr, enHeader = false }) {
@@ -84,7 +92,7 @@ export default function RevisionResumen({ items, clase = '', puedeRevisar, onIr,
   // Quien revisa: si hay corregidas que esperan SU nueva revisión, el botón avisa de eso (en azul); si no, de lo que falta por revisar en general.
   const personal = puedeRevisar && nEspera > 0
   const alerta = personal ? nEspera : puedeRevisar ? cGeneral.faltan : cMias.revision
-  const textoAlerta = personal ? (nEspera === 1 ? 'corregida espera tu revisión' : 'corregidas esperan tu revisión') : puedeRevisar ? 'faltan por revisar' : 'piden cambios'
+  const textoAlerta = personal ? (nEspera === 1 ? 'corregida espera su revisión' : 'corregidas esperan su revisión') : puedeRevisar ? 'faltan por revisar' : 'piden cambios'
   const cambiar = (v) => { setVista(v); setFiltro(v === 'general' ? 'falta' : v === 'revisadas' ? (nEspera > 0 ? 'espera' : 'revision') : 'revision'); setCat('') }
   const ir = (i) => { setAbierto(false); onIr(i) }
   const primeraEspera = revisadas.filter((i) => i.espera).sort(porEstadoYFecha)[0]
@@ -96,11 +104,11 @@ export default function RevisionResumen({ items, clase = '', puedeRevisar, onIr,
     if (i.estado === 'aprobada') return 'Aprobada por ' + (r.usuario || 'quien revisa') + ' ' + hace(r.creado) + quien
     if (i.estado === 'rechazada') return 'Rechazada por ' + (r.usuario || 'quien revisa') + (r.observacion ? ': ' + corta(r.observacion) : '') + ' · ' + hace(r.creado) + quien
     if (i.estado === 'revision') return (vista === 'mias' ? 'Pide cambios' : 'Se pidieron cambios') + (r.observacion ? ': «' + corta(r.observacion) + '»' : '') + ' · ' + hace(r.creado) + quien
-    if (i.estado === 'corregida') return (vista === 'general' && i.por ? i.por : r.usuario || 'Se') + ' marcó como corregida ' + hace(r.creado) + (i.espera ? ': atiende tu solicitud, falta que la revises de nuevo' : ': falta revisarla de nuevo')
+    if (i.estado === 'corregida') return (vista === 'general' && i.por ? i.por : r.usuario || 'Se') + ' marcó como corregida ' + hace(r.creado) + (i.espera ? ': atiende su solicitud, falta que la revise de nuevo' : ': falta revisarla de nuevo')
     return 'Aún nadie la ha revisado' + quien
   }
   const filtros = vista === 'revisadas'
-    ? [['espera', 'Esperan tu revisión', nEspera, nEspera > 0], ['corregida', 'Corregidas', cRev.corregida], ['revision', 'Piden cambios', cRev.revision], ['rechazada', 'Rechazadas', cRev.rechazada], ['aprobada', 'Aprobadas', cRev.aprobada]]
+    ? [['espera', 'Esperan su revisión', nEspera, nEspera > 0], ['corregida', 'Corregidas', cRev.corregida], ['revision', 'Piden cambios', cRev.revision], ['rechazada', 'Rechazadas', cRev.rechazada], ['aprobada', 'Aprobadas', cRev.aprobada]]
     : vista === 'general'
     ? [['falta', 'Faltan por revisar', c.falta, true], ['revision', 'Piden cambios', c.revision], ['corregida', 'Corregidas', c.corregida], ['rechazada', 'Rechazadas', c.rechazada], ['aprobada', 'Aprobadas', c.aprobada]]
     : [['revision', 'Piden cambios', c.revision, true], ['nada', 'Sin revisar', c.nada], ['corregida', 'Corregidas', c.corregida], ['rechazada', 'Rechazadas', c.rechazada], ['aprobada', 'Aprobadas', c.aprobada]]
@@ -116,14 +124,14 @@ export default function RevisionResumen({ items, clase = '', puedeRevisar, onIr,
       </button>
 
       {abierto && (
-        <div className="rv2-pop" role="dialog" aria-label="Revisión de plantillas" style={{ top: pos.top, right: pos.right, maxHeight: 'calc(100vh - ' + (pos.top + 16) + 'px)' }}>
+        <Ventana className="rv2-pop" role="dialog" aria-label="Revisión de plantillas" style={{ top: pos.top, right: pos.right, maxHeight: 'calc(100vh - ' + (pos.top + 16) + 'px)' }}>
           <div className="rv2-cab">
-            <div><b>Revisión de plantillas</b><small>{vista === 'revisadas' ? 'Las ' + cRev.total + ' de ' + deQue + ' que revisaste y cómo van: si fueron corregidas, te toca revisarlas de nuevo' : vista === 'general' ? 'Todas las ' + (clase ? 'plantillas de ' + deQue : 'plantillas de la plataforma') + ': qué falta por revisar' : 'Las ' + cMias.total + ' de ' + deQue + ' que subiste y cómo van en la revisión'}</small></div>
+            <div><b>Revisión de plantillas</b><small>{vista === 'revisadas' ? 'Las ' + cRev.total + ' de ' + deQue + ' que revisó y cómo van: si fueron corregidas, le toca revisarlas de nuevo' : vista === 'general' ? 'Todas las ' + (clase ? 'plantillas de ' + deQue : 'plantillas de la plataforma') + ': qué falta por revisar' : 'Las ' + cMias.total + ' de ' + deQue + ' que subió y cómo van en la revisión'}</small></div>
             <button type="button" className="rv2-x" aria-label="Cerrar" onClick={() => setAbierto(false)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
           </div>
 
           <div className="rv2-vista" role="tablist" aria-label="Qué ver">
-            {puedeRevisar && <button type="button" role="tab" aria-selected={vista === 'revisadas'} className={vista === 'revisadas' ? 'on' : ''} onClick={() => cambiar('revisadas')}>Mis revisiones <small>{cRev.total}</small>{nEspera > 0 && <small className="al" title={nEspera + ' esperan tu revisión'}>{nEspera}</small>}</button>}
+            {puedeRevisar && <button type="button" role="tab" aria-selected={vista === 'revisadas'} className={vista === 'revisadas' ? 'on' : ''} onClick={() => cambiar('revisadas')}>Mis revisiones <small>{cRev.total}</small>{nEspera > 0 && <small className="al" title={nEspera + ' esperan su revisión'}>{nEspera}</small>}</button>}
             <button type="button" role="tab" aria-selected={vista === 'mias'} className={vista === 'mias' ? 'on' : ''} onClick={() => cambiar('mias')}>Mis plantillas <small>{cMias.total}</small></button>
             <button type="button" role="tab" aria-selected={vista === 'general'} className={vista === 'general' ? 'on' : ''} onClick={() => cambiar('general')}>General <small>{cGeneral.total}</small></button>
           </div>
@@ -175,11 +183,11 @@ export default function RevisionResumen({ items, clase = '', puedeRevisar, onIr,
           </div>
 
           <div className="rv2-pie">
-            <span>{vista === 'general' ? 'Las corregidas esperan una nueva revisión.' : vista === 'revisadas' ? 'Las corregidas que atienden tus solicitudes van primero.' : 'Al elegir una, la galería la abre.'}</span>
+            <span>{vista === 'general' ? 'Las corregidas esperan una nueva revisión.' : vista === 'revisadas' ? 'Las corregidas que atienden sus solicitudes van primero.' : 'Al elegir una, la galería la abre.'}</span>
             {vista === 'revisadas' && primeraEspera && <button type="button" className="btn" onClick={() => ir(primeraEspera)}>Revisar la primera corregida</button>}
             {vista === 'general' && primeraPorRevisar && <button type="button" className="btn" onClick={() => ir(primeraPorRevisar)}>Ir a la primera por revisar</button>}
           </div>
-        </div>
+        </Ventana>
       )}
     </div>
   )

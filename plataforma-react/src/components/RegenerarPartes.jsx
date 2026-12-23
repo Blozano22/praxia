@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { esUrlImagen } from '../lib/consumo.js'
 import { esFotoBanco } from '../lib/fotosBanco.js'
-import { IconoAviso } from './Confirmar.jsx'
+import { IconoAviso, sinSegundoClic } from './Confirmar.jsx'
 import './confirmar.css'
 import './regenerar-partes.css'
 
@@ -119,7 +119,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
   const marca = (k) => (e) => setPartes((p) => ({ ...p, [k]: e.target.checked }))
 
   return createPortal(
-    <div className="cf-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancelar() }}>
+    <div className="cf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget) onCancelar() }}>
       <div className="cf-caja cf-peligro rg-caja" ref={caja} role="dialog" aria-modal="true" aria-labelledby="rg-titulo">
         <div className="cf-icono">{IconoAviso}</div>
         <h2 id="rg-titulo" className="cf-titulo">¿Qué desea regenerar?</h2>

@@ -39,9 +39,9 @@ export function resumirDetalle(detalle, guion) {
 }
 
 const CONSEJO = {
-  vacios: 'El modelo dejó campos obligatorios sin escribir. Dale «Reintentar»: suele salir bien en otro intento. Si se repite, avísanos.',
-  enlace: 'Revisa que el documento de la unidad declare el formato de esa parte y vuelve a intentar.',
-  otro: 'Revisa lo indicado y vuelve a intentar. Si se repite, avísanos.'
+  vacios: 'El modelo dejó campos obligatorios sin escribir. Pulse «Reintentar»: suele salir bien en otro intento. Si se repite, avísenos.',
+  enlace: 'Revise que el documento de la unidad declare el formato de esa parte y vuelva a intentar.',
+  otro: 'Revise lo indicado y vuelva a intentar. Si se repite, avísenos.'
 }
 
 export function textoEntregaDetenida(texto, max = MAX_ERROR) {

@@ -1,6 +1,7 @@
 // «Generar rúbrica»: API bajo /api/rubricas (montada en app.js con exigirCabecera). Permiso propio: «rubricas.generar» (rol «generador_rubricas»).
 //   GET  /estado     → { configurada }  (hay una dirección de n8n guardada en «Conexión con n8n» o en N8N_RUBRICAS_URL)
 //   POST /           { unidades: [url de Google Doc…], carpeta_url }  → 202 { id }  (el servidor llama al flujo de n8n en segundo plano: tarda de 30 s a 2 min)
+//   GET  /mias       → { enCurso: { id, segundos } | null }  (para seguirla si la persona recarga o vuelve)
 //   GET  /:id        → { estado: en_curso | listo | error, segundos, url, log, avisos, error }   (solo quien lo pidió)
 // El navegador nunca llama a n8n: lo hace el servidor con la dirección que guardó la administración, con tope de tiempo y sin dejar pasar nada más que esos dos datos.
 import { Router } from 'express'
@@ -10,6 +11,7 @@ import { z } from 'zod'
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
+import { guardarResultado } from '../resultados/guardar.js'
 
 export const PERMISO_RUBRICAS = 'rubricas.generar'
 export const CLAVE_RUBRICAS = 'n8n.rubricas'
@@ -31,7 +33,7 @@ export async function urlRubricas() {
   return (f && f.valor) || process.env.N8N_RUBRICAS_URL || ''
 }
 
-export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMISO_RUBRICAS)], direccion = urlRubricas, llamar = fetch, auditar = (usuarioId, id, ip) => sinUsuario(Q.auditoriaRegistrar, [usuarioId, 'rubrica_generar', 'rubrica', id, ip]).catch(() => {}) } = {}) {
+export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMISO_RUBRICAS)], direccion = urlRubricas, llamar = fetch, guardar = guardarResultado, auditar = (usuarioId, id, ip) => sinUsuario(Q.auditoriaRegistrar, [usuarioId, 'rubrica_generar', 'rubrica', id, ip]).catch(() => {}) } = {}) {
   const r = Router()
   r.use(...antes)
   const trabajos = new Map() // id → { usuarioId, estado, inicio, fin, url, log, avisos, error }
@@ -50,10 +52,13 @@ export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMIS
         t.estado = 'error'
         t.error = String(datos.message || datos.error || 'El flujo respondió con el código ' + resp.status + '.').slice(0, 400)
       } else {
-        t.estado = 'listo'
         t.url = enlace
         t.log = (Array.isArray(datos.log) ? datos.log : []).map((l) => String(l).slice(0, 300)).slice(0, 100)
         t.avisos = t.log.filter((l) => /revisar|no tiene|sin las|no es json/i.test(l)).length
+        // Queda guardada (antes solo vivía en la memoria una hora); «listo» se anuncia cuando ya está en la lista.
+        const unidades = cuerpo.unidad_url.split('\n')
+        await guardar(t.usuarioId, 'rubrica', 'Rúbrica de ' + unidades.length + (unidades.length === 1 ? ' unidad' : ' unidades'), { url: enlace, unidades, carpeta: cuerpo.carpeta_url, log: t.log, avisos: t.avisos })
+        t.estado = 'listo'
       }
     } catch (e) {
       t.estado = 'error'
@@ -83,6 +88,11 @@ export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMIS
       auditar(req.usuario.id, id, String(req.ip || '').slice(0, 64))
       res.status(202).json({ id })
     } catch (e) { next(e) }
+  })
+
+  r.get('/mias', limite(240), (req, res) => {
+    const t = [...trabajos].find(([, v]) => v.usuarioId === req.usuario.id && v.estado === 'en_curso')
+    res.set('Cache-Control', 'no-store').json({ enCurso: t ? { id: t[0], segundos: Math.round((Date.now() - t[1].inicio) / 1000) } : null })
   })
 
   r.get('/:id', limite(240), (req, res) => {

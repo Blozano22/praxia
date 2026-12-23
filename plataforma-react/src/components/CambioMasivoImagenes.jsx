@@ -3,6 +3,8 @@ import { api } from '../lib/api.js'
 import { marcoPlantilla } from '../lib/vista.js'
 import { verNombre } from '../lib/nombres.js'
 import Titulo from './Titulo.jsx'
+import { useFocoDialogo } from '../lib/foco.js'
+import { useSinGuardar } from '../lib/sin-guardar.js'
 import './plantillas-imagenes.css'
 
 // «Cambio masivo» de «Plantillas con imágenes»: a un lado las plantillas; al otro, las imágenes (URL únicas) con las plantillas que las usan. Se escribe una URL nueva
@@ -24,7 +26,24 @@ function Mini({ url, grande }) {
   return <a className={cl} href={url} target="_blank" rel="noopener noreferrer" title="Abrir la imagen en otra pestaña"><img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFalla(true)} /></a>
 }
 
-export default function CambioMasivoImagenes({ aviso, pestanas }) {
+// Ventana de confirmación: el foco entra y no se sale; Escape la cierra.
+function Ventana({ onCerrar, children }) {
+  const caja = useRef(null)
+  useFocoDialogo(caja)
+  // en window: si el control con el foco desaparece, Escape debe seguir sirviendo (una pregunta encima lo detiene antes de llegar aquí)
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape') setTimeout(onCerrar) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  })
+  return (
+    <div className="pi-modal" role="dialog" aria-modal="true" aria-label="Confirmar cambio masivo">
+      <div className="pi-modal-caja" ref={caja}>{children}</div>
+    </div>
+  )
+}
+
+export default function CambioMasivoImagenes({ aviso, pestanas, onSucio }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [selPlantilla, setSelPlantilla] = useState('')
@@ -93,7 +112,7 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
         Object.assign(out, d.resultados)
         if (vivo.current) setRes((r) => ({ ...r, ...d.resultados }))
       }
-    } catch (e) { if (aviso) aviso(e.message || 'No se pudo validar.') } finally {
+    } catch (e) { if (aviso) aviso(e.message || 'No se pudo validar.'); return null } finally {
       if (vivo.current) setValidando((s) => { const n = new Set(s); buenas.forEach((u) => n.delete(u)); return n })
     }
     return out
@@ -112,6 +131,8 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
   }, [datos, edicUso])
   const nCambios = editadas.length + sueltas.length
   const hayMala = editadas.some(([, n]) => !RE_HTTP.test(n)) || sueltas.some((x) => !RE_HTTP.test(x.nueva))
+  useSinGuardar(nCambios > 0, 'Escribió direcciones de imágenes que aún no aplica.')
+  useEffect(() => { if (onSucio) onSucio(nCambios > 0) }, [nCambios, onSucio])
   const alternarAbierta = (url) => setAbiertas((a) => { const n = new Set(a); if (n.has(url)) n.delete(url); else n.add(url); return n })
   const escribirUso = (plantilla, indice, v) => setEdicUso((x) => { const n = { ...x }; const k = claveUso(plantilla, indice); if (v) n[k] = v; else delete n[k]; return n })
   const nUsa = (u) => ((datos.urls.find((x) => x.url === u) || { plantillas: [] }).plantillas.length)
@@ -120,8 +141,14 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
   const abrirConfirmacion = async (lista, usosSueltos = []) => {
     const filas = lista.map(([url, nueva]) => ({ url, nueva }))
     setConfirmar({ filas, sueltas: usosSueltos, excluidas: new Set(), forzar: false, aplicando: false, error: '', resultado: null })
-    await validar([...filas.map((f) => f.nueva), ...usosSueltos.map((x) => x.nueva)])
+    await validarNuevas([...filas.map((f) => f.nueva), ...usosSueltos.map((x) => x.nueva)])
   }
+  // Si la validación falla se dice y se puede repetir: antes quedaba «Validando…» para siempre.
+  const validarNuevas = async (lista) => {
+    setConfirmar((c) => c && { ...c, sinValidar: false })
+    if ((await validar(lista)) === null) setConfirmar((c) => c && { ...c, sinValidar: true })
+  }
+  const cerrarConfirmacion = () => { if (!confirmar.aplicando) setConfirmar(null) }
   const alternarExcluida = (nombre) => setConfirmar((c) => { const e = new Set(c.excluidas); if (e.has(nombre)) e.delete(nombre); else e.add(nombre); return { ...c, excluidas: e } })
   // lo que se va a cambiar, plantilla por plantilla y posición por posición (antes → después); el uso suelto manda sobre la regla de su URL
   const cambiosDe = (c) => {
@@ -158,7 +185,9 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
   const nuevasConf = conf ? [...new Set([...conf.filas.map((f) => f.nueva), ...conf.sueltas.map((x) => x.nueva)])] : []
   const hayBloqueada = estadoNuevas.includes('bloqueada')
   const hayInvalida = estadoNuevas.some((e) => ['no_responde', 'no_es_imagen'].includes(e))
-  const cargandoVal = estadoNuevas.includes('validando') || estadoNuevas.includes('sin_validar')
+  const sinVal = estadoNuevas.includes('validando') || estadoNuevas.includes('sin_validar')
+  const falloVal = !!(conf && conf.sinValidar && sinVal && !estadoNuevas.includes('validando'))
+  const cargandoVal = sinVal && !falloVal
   const totalAplicar = conf ? porPlantillaConf.filter((x) => !conf.excluidas.has(x.nombre)).length : 0
   const totalImagenes = conf ? porPlantillaConf.filter((x) => !conf.excluidas.has(x.nombre)).reduce((n, x) => n + x.cambios.length, 0) : 0
 
@@ -305,8 +334,7 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
       )}
 
       {conf && (
-        <div className="pi-modal" role="dialog" aria-modal="true" aria-label="Confirmar cambio masivo">
-          <div className="pi-modal-caja">
+        <Ventana onCerrar={cerrarConfirmacion}>
             {conf.resultado ? (
               <>
                 <h3>Listo</h3>
@@ -354,17 +382,17 @@ export default function CambioMasivoImagenes({ aviso, pestanas }) {
                 {hayInvalida && !hayBloqueada && (
                   <label className="msg warn pi-forzar"><input type="checkbox" checked={conf.forzar} onChange={(e) => setConfirmar((c) => ({ ...c, forzar: e.target.checked }))} /> La URL nueva no responde o no es una imagen. Quiero aplicarla de todos modos.</label>
                 )}
+                {falloVal && <div className="msg bad" role="alert">No se pudieron validar las direcciones nuevas. <button type="button" className="btn sec sm" onClick={() => validarNuevas(nuevasConf)}>Reintentar</button></div>}
                 {conf.error && <div className="msg bad" role="alert">{conf.error}</div>}
                 <div className="pi-modal-pie">
-                  <button type="button" className="btn sec" disabled={conf.aplicando} onClick={() => setConfirmar(null)}>Cancelar</button>
-                  <button type="button" className="btn" disabled={conf.aplicando || cargandoVal || hayBloqueada || (hayInvalida && !conf.forzar) || totalAplicar === 0} onClick={aplicar}>
+                  <button type="button" className="btn sec" autoFocus disabled={conf.aplicando} onClick={() => setConfirmar(null)}>Cancelar</button>
+                  <button type="button" className="btn" disabled={conf.aplicando || sinVal || hayBloqueada || (hayInvalida && !conf.forzar) || totalAplicar === 0} onClick={aplicar}>
                     {conf.aplicando ? 'Aplicando…' : cargandoVal ? 'Validando la URL nueva…' : 'Aplicar ' + totalImagenes + (totalImagenes === 1 ? ' cambio' : ' cambios') + ' en ' + totalAplicar + (totalAplicar === 1 ? ' plantilla' : ' plantillas')}
                   </button>
                 </div>
               </>
             )}
-          </div>
-        </div>
+        </Ventana>
       )}
     </div>
   )

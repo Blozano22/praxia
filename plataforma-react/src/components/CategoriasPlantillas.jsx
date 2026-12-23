@@ -3,6 +3,8 @@ import { verNombre } from '../lib/nombres.js'
 import { api } from '../lib/api.js'
 import { FORMACIONES, NOMBRE_FORMACION, PRIORIDAD } from '../lib/formaciones.js'
 import VistaPlantilla from './VistaPlantilla.jsx'
+import ErrorCarga from './ErrorCarga.jsx'
+import { useConfirmar, usePedirTexto } from './Confirmar.jsx'
 import './categorias.css'
 
 // Categorías de las plantillas publicadas (las que n8n descarga). Cada categoría es un tipo de HTML del catálogo (ID + nombre) y es un
@@ -32,6 +34,17 @@ export const ordenarCategorias = (lista) => [...lista].sort((a, b) => grupoDe(a)
 export const MAX_BYTES = 1536 * 1024
 const TIPOS = { recurso: ['Recursos', 'Recurso'], actividad: ['Actividades', 'Actividad de autoaprendizaje'], bibliografia: ['Bibliografía', 'Bibliografía'] }
 export const kb = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1) + ' MB')
+
+// Textos que comparten las pantallas que reemplazan o eliminan una plantilla subida.
+export const fechaHora = (t) => (t ? new Date(t).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : '')
+export const cambioDe = (d) => ((d && d.por) || 'Otra persona') + ' cambió esta plantilla' + (d && d.en ? ' el ' + fechaHora(d.en) : '')
+// uso: null = comprobando | { cursos, recursos } | false (no se pudo saber)
+export const textoUso = (u) => {
+  if (u === null) return 'Comprobando cuántos cursos la usan…'
+  if (!u) return 'No se pudo comprobar cuántos cursos la usan.'
+  if (!u.cursos && !u.recursos) return 'Ningún curso la usa.'
+  return 'La usan ' + u.cursos + (u.cursos === 1 ? ' curso' : ' cursos') + ' y ' + u.recursos + (u.recursos === 1 ? ' recurso.' : ' recursos.')
+}
 
 // Etiquetas de las formaciones a las que sirve una categoría (con P / C: prioritaria o complementaria).
 export function EtiquetasFormacion({ lista, vacio = true }) {
@@ -169,7 +182,7 @@ function SelectCategoria({ valor, categorias, ocupado, onChange, etiqueta, vacio
   )
 }
 
-function FilaSin({ resaltada, nombre, actual = '', compacta, categorias, puedeCambiar, ocupado, onAsignar, subida, oculta, onReemplazar, onEliminar, onOcultar, onVer, confirmando, setConfirmando }) {
+function FilaSin({ elegidos, onElegido, onQuitarElegido, resaltada, nombre, actual = '', compacta, categorias, puedeCambiar, ocupado, onAsignar, subida, oculta, onReemplazar, onEliminar, onOcultar, onVer, confirmando, setConfirmando, fallo }) {
   const archivo = useRef(null)
   return (
     <li id={'var-' + nombre} style={resaltada ? { outline: '2px solid #2563eb', outlineOffset: 2, background: '#eff6ff' } : undefined} className={'cs-fila' + (compacta ? ' compacta' : '') + (oculta ? ' oculta' : '') + (puedeCambiar ? '' : ' sin-sel')}>
@@ -182,9 +195,7 @@ function FilaSin({ resaltada, nombre, actual = '', compacta, categorias, puedeCa
           <span className="cs-acc">
             <input ref={archivo} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onReemplazar(nombre, f) }} />
             <button type="button" className="cs-oc" disabled={ocupado} aria-label={'Reemplazar el archivo de ' + nombre} title="Reemplazar el archivo" onClick={() => archivo.current.click()}>{I_SUBIR}</button>
-            {confirmando === nombre
-              ? <><button type="button" className="cs-oc confirma" disabled={ocupado} aria-label={'Sí, eliminar ' + nombre} title="Sí, eliminar" onClick={() => onEliminar(nombre)}>{I_OK}</button><button type="button" className="cs-oc" aria-label="No eliminar" title="No eliminar" onClick={() => setConfirmando('')}>{I_X}</button></>
-              : <button type="button" className="cs-oc peligro" aria-label={'Eliminar ' + nombre} title="Eliminar" onClick={() => setConfirmando(nombre)}>{I_BASURA}</button>}
+            <button type="button" className="cs-oc peligro" disabled={ocupado} aria-label={'Eliminar ' + nombre} title="Eliminar" onClick={() => onEliminar(nombre)}>{I_BASURA}</button>
           </span>
         ) : (
           <span className="cs-acc">
@@ -199,13 +210,27 @@ function FilaSin({ resaltada, nombre, actual = '', compacta, categorias, puedeCa
           </span>
         )
       )}
+      {elegidos[nombre] && (
+        <div className="cat-elegido">
+          <span>Archivo elegido: <b>{elegidos[nombre].archivo}</b></span>
+          <button type="button" className="btn sm" disabled={ocupado} onClick={() => onElegido(nombre)}>Reemplazar con el archivo elegido</button>
+          <button type="button" className="btn sec sm" disabled={ocupado} onClick={() => onQuitarElegido(nombre)}>Quitar</button>
+        </div>
+      )}
+      {fallo && <div className="msg bad cat-fallo" role="alert">{fallo}</div>}
     </li>
   )
 }
 
 export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = false, aviso, enlace = null }) {
   const [d, setD] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null) // { en, texto }: el mensaje sale junto a lo que se pulsó, no arriba fuera de la vista
+  const [falloCarga, setFalloCarga] = useState('')
+  const [confirmar, dialogo] = useConfirmar()
+  const [pedirTexto, dialogoTexto] = usePedirTexto()
+  const [deshacer, setDeshacer] = useState(null) // { nombres, categoria } de la última asignación en bloque, por unos segundos
+  const turno = useRef(0) // solo vale la respuesta del último pedido de la lista
+  const falla = (en) => (error && error.en === en ? <div className="msg bad cat-fallo" role="alert">{error.texto}</div> : null)
   const [ocupado, setOcupado] = useState(false)
   const [ver, setVer] = useState('recurso') // qué tipo de categorías se ven: recurso | actividad
   const [grupo, setGrupo] = useState('') // filtro por grupo (generales, tecnológico…): '' = todos
@@ -221,7 +246,8 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
   const [viendo, setViendo] = useState('') // nombre de la plantilla cuya vista previa está abierta
 
   const cargar = useCallback(async () => {
-    try { setD(await api('GET', '/plantillas/categorias')); setError('') } catch (e) { setError(e.message || 'No se pudieron cargar las categorías.') }
+    const t = ++turno.current
+    try { const r = await api('GET', '/plantillas/categorias'); if (t === turno.current) { setD(r); setFalloCarga('') } } catch (e) { if (t === turno.current) setFalloCarga(e.message || 'No se pudieron cargar las categorías.') }
   }, [])
   useEffect(() => { cargar() }, [cargar])
 
@@ -253,21 +279,50 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
     return () => clearTimeout(t)
   }, [intentos, resaltada, gestionando, d, ver])
 
-  const hacer = async (fn, ok) => {
-    setOcupado(true); setError('')
-    try { await fn(); await cargar(); if (ok && aviso) aviso(ok) } catch (e) { setError(e.message || 'No se pudo guardar.') }
+  const hacer = async (fn, ok, en) => {
+    setOcupado(true); setError(null)
+    try { await fn(); await cargar(); if (ok && aviso) aviso(ok) } catch (e) { setError({ en, texto: e.message || 'No se pudo guardar.' }) }
     setOcupado(false)
   }
-  const asignar = (plantilla, categoria) => hacer(() => api('PUT', '/plantillas/asignacion/' + encodeURIComponent(plantilla), { categoria }))
-  const asignarTodas = () => hacer(async () => { for (const n of sin) await api('PUT', '/plantillas/asignacion/' + encodeURIComponent(n), { categoria: paraTodas }); setParaTodas('') }, 'Categoría asignada a ' + sin.length + (sin.length === 1 ? ' plantilla' : ' plantillas'))
-  const crear = () => hacer(async () => { await api('POST', '/plantillas/categorias', { id: nueva.id.trim().toUpperCase(), nombre: nueva.nombre.trim(), tipo: nueva.tipo, formaciones: listaFormaciones(nueva.formaciones) }); setVer(nueva.tipo); setNueva(null) }, 'Categoría creada')
+  // Asignar se ve al instante en pantalla; la lista completa se vuelve a pedir en segundo plano.
+  const ponerCategoria = async (n, categoria) => {
+    await api('PUT', '/plantillas/asignacion/' + encodeURIComponent(n), { categoria })
+    turno.current++
+    setD((x) => { const asignaciones = { ...x.asignaciones }; if (categoria) asignaciones[n] = categoria; else delete asignaciones[n]; return { ...x, asignaciones } })
+  }
+  const asignar = async (plantilla, categoria) => {
+    setOcupado(true); setError(null)
+    try { await ponerCategoria(plantilla, categoria) } catch (e) { setError({ en: 'var-' + plantilla, texto: e.message || 'No se pudo guardar.' }) }
+    setOcupado(false); cargar()
+  }
+  const variasAsignar = async (nombres, categoria, ok) => {
+    const hechas = []
+    setOcupado(true); setError(null); setDeshacer(null)
+    try { for (const n of nombres) { await ponerCategoria(n, categoria); hechas.push(n) } if (aviso) aviso(ok) } catch (e) { setError({ en: 'masiva', texto: e.message || 'No se pudo guardar.' }) }
+    setOcupado(false); cargar()
+    return hechas
+  }
+  const asignarTodas = async () => {
+    const nombres = [...sin], c = d.categorias.find((x) => x.id === paraTodas)
+    const cuantasSon = nombres.length === 1 ? '1 plantilla' : nombres.length + ' plantillas'
+    if (!(await confirmar({ titulo: '¿Asignar ' + paraTodas + ' a ' + cuantasSon + '?', texto: 'Todas las de «Sin categoría» pasarán a ' + paraTodas + (c ? ' · ' + c.nombre : '') + '.', items: nombres.map(verNombre), tono: 'aviso', textoConfirmar: 'Asignar' }))) return
+    const hechas = await variasAsignar(nombres, paraTodas, 'Categoría asignada a ' + cuantasSon)
+    if (hechas.length) { setDeshacer({ nombres: hechas, categoria: paraTodas }); setParaTodas('') }
+  }
+  const deshacerTodas = () => variasAsignar(deshacer.nombres, null, 'Volvieron a «Sin categoría»')
+  useEffect(() => {
+    if (!deshacer) return undefined
+    const t = setTimeout(() => setDeshacer(null), 15000)
+    return () => clearTimeout(t)
+  }, [deshacer])
+  const crear = () => hacer(async () => { await api('POST', '/plantillas/categorias', { id: nueva.id.trim().toUpperCase(), nombre: nueva.nombre.trim(), tipo: nueva.tipo, formaciones: listaFormaciones(nueva.formaciones) }); setVer(nueva.tipo); setNueva(null) }, 'Categoría creada', 'nueva')
   const guardarEdicion = () => hacer(async () => {
     await api('PUT', '/plantillas/categorias/' + edit.id, { nombre: edit.nombre.trim(), tipo: edit.tipo })
     await api('PUT', '/plantillas/categorias/' + edit.id + '/formaciones', { formaciones: listaFormaciones(edit.formaciones) })
     if (edit.tipo !== ver) setVer(edit.tipo)
     setEdit(null)
-  }, 'Cambios guardados')
-  const quitar = (id) => hacer(async () => { await api('DELETE', '/plantillas/categorias/' + id); setBorrar('') }, 'Categoría eliminada')
+  }, 'Cambios guardados', edit.id)
+  const quitar = (id) => hacer(async () => { await api('DELETE', '/plantillas/categorias/' + id); setBorrar('') }, 'Categoría eliminada', id)
 
   const ocultas = useMemo(() => new Set(d ? d.ocultas || [] : []), [d])
   // todasPorCategoria: todas las variantes de cada categoría (para gestionarlas y para proponer el nombre siguiente);
@@ -288,49 +343,95 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
   const conTitulos = !grupo && !texto && grupos.length > 1 // sin filtro: cada grupo con su título
 
   // ---- subir una plantilla (HTML)
-  const leerArchivo = async (f) => {
+  const leerArchivo = async (f, en) => {
     if (!f) return null
-    if (f.size > MAX_BYTES) { setError('El archivo pesa ' + kb(f.size) + ' y el máximo es 1,5 MB.'); return null }
-    try { return await f.text() } catch { setError('No se pudo leer el archivo.'); return null }
+    if (f.size > MAX_BYTES) { setError({ en, texto: 'El archivo pesa ' + kb(f.size) + ' y el máximo es 1,5 MB.' }); return null }
+    try { return await f.text() } catch { setError({ en, texto: 'No se pudo leer el archivo.' }); return null }
   }
+  const [elegidos, setElegidos] = useState({}) // archivo ya elegido que no se ha podido poner: { nombre: { archivo, html, vista } }
+  const quitarElegido = (nombre) => setElegidos((x) => { const y = { ...x }; delete y[nombre]; return y })
   const reemplazar = async (nombre, f) => {
-    const html = await leerArchivo(f)
-    if (html !== null) hacer(() => api('PUT', '/plantillas/subidas/' + encodeURIComponent(nombre), { html }), 'Plantilla reemplazada')
+    const html = await leerArchivo(f, 'var-' + nombre)
+    if (html !== null) await ponerArchivo(nombre, { archivo: f.name, html, vista: d.subidas[nombre].actualizado })
+  }
+  const ponerArchivo = async (nombre, elegido) => {
+    const enviar = (vista) => api('PUT', '/plantillas/subidas/' + encodeURIComponent(nombre), { html: elegido.html, ...(vista ? { vista } : {}) })
+    setOcupado(true); setError(null)
+    try {
+      try { await enviar(elegido.vista) } catch (e) {
+        if (!(e.estado === 409 && e.datos && e.datos.conflicto)) throw e
+        const r = await confirmar({ titulo: 'Alguien la cambió mientras tanto', texto: cambioDe(e.datos), tono: 'aviso', textoConfirmar: 'Ver la nueva', textoSecundario: 'Reemplazar de todos modos', textoCancelar: 'Cerrar' })
+        if (r !== 'otro') { // el archivo queda ofrecido en la fila; quien ya vio la nueva no vuelve a recibir el mismo aviso
+          setElegidos((x) => ({ ...x, [nombre]: { ...elegido, vista: r ? e.datos.en : elegido.vista } }))
+          if (r) { await cargar(); setViendo(nombre) }
+          setOcupado(false); return
+        }
+        await enviar(e.datos.en)
+      }
+      quitarElegido(nombre)
+      await cargar()
+      if (aviso) aviso('Plantilla reemplazada. Si estaba aprobada, queda por revisar de nuevo.')
+    } catch (e) { setError({ en: 'var-' + nombre, texto: e.message || 'No se pudo reemplazar la plantilla.' }) }
+    setOcupado(false)
   }
   // Archivar: no se borran; salen de las categorías, del índice de n8n y del reparto de variantes (los recursos ya generados siguen pudiéndose editar). Se pueden restaurar.
   const subidasActivas = d ? d.plantillas.filter((n) => d.subidas && d.subidas[n]) : []
-  const archivarTodas = () => {
-    if (!window.confirm('Se archivarán las ' + subidasActivas.length + ' plantillas subidas: salen de todas las categorías y dejan de ofrecerse a n8n (no se borran y se pueden restaurar). Lo asignado con ellas en los cursos quedará sin plantilla hasta volver a prepararlo. ¿Continuar?')) return
-    hacer(async () => { const r = await api('POST', '/plantillas/subidas/archivar-todas', {}); setError(''); return r }, 'Plantillas archivadas: las categorías quedaron limpias')
+  const archivarTodas = async () => {
+    const uso = await usoDeGrupo('?solo=activas')
+    if (!(await confirmar({ titulo: '¿Archivar las ' + subidasActivas.length + ' plantillas subidas?', texto: uso + '\nSalen de todas las categorías y dejan de ofrecerse a n8n (no se borran y se pueden restaurar). Lo asignado con ellas en los cursos quedará sin plantilla hasta volver a prepararlo.', tono: 'aviso', textoConfirmar: 'Archivar todas' }))) return
+    hacer(() => api('POST', '/plantillas/subidas/archivar-todas', {}), 'Plantillas archivadas: las categorías quedaron limpias', 'todas')
   }
-  const archivarCategoria = (c) => {
+  // Cuántas plantillas de un grupo están puestas en cursos (lo cuenta el servidor).
+  const usoDeGrupo = async (filtro) => {
+    setOcupado(true)
+    const u = await api('GET', '/plantillas/subidas-uso' + filtro).catch(() => null)
+    setOcupado(false)
+    if (!u || typeof u.enUso !== 'number') return 'No se pudo comprobar cuántas están puestas en cursos.'
+    if (!u.enUso) return 'Ninguna está puesta en un curso.'
+    return u.enUso + ' de ellas ' + (u.enUso === 1 ? 'está puesta' : 'están puestas') + ' en ' + u.cursos + (u.cursos === 1 ? ' curso' : ' cursos') + ' (' + u.recursos + (u.recursos === 1 ? ' recurso' : ' recursos') + ').'
+  }
+  const archivarCategoria = async (c) => {
     const n = (todasPorCategoria[c.id] || []).filter((x) => d.subidas && d.subidas[x]).length
-    if (!window.confirm('Se archivarán las ' + n + ' plantillas subidas de ' + c.id + ' · ' + c.nombre + ': salen de la categoría y dejan de ofrecerse a n8n (no se borran, quedan en «Archivadas» agrupadas por categoría y se pueden restaurar). ¿Continuar?')) return
-    hacer(() => api('POST', '/plantillas/subidas/archivar-todas', { categoria: c.id }), 'Plantillas de ' + c.id + ' archivadas')
+    const uso = await usoDeGrupo('?categoria=' + encodeURIComponent(c.id) + '&solo=activas')
+    if (!(await confirmar({ titulo: '¿Archivar las plantillas de ' + c.id + '?', texto: uso + '\nSe archivarán las ' + n + ' plantillas subidas de ' + c.id + ' · ' + c.nombre + ': salen de la categoría y dejan de ofrecerse a n8n (no se borran, quedan en «Archivadas» agrupadas por categoría y se pueden restaurar).', tono: 'aviso', textoConfirmar: 'Archivar' }))) return
+    hacer(() => api('POST', '/plantillas/subidas/archivar-todas', { categoria: c.id }), 'Plantillas de ' + c.id + ' archivadas', c.id)
   }
   // ELIMINAR en bloque (sin vuelta atrás): hay que escribir ELIMINAR. Los recursos ya generados con esas plantillas ya no se podrán abrir en el editor.
-  const eliminarEnBloque = (solo) => {
+  const eliminarEnBloque = async (solo) => {
     const nArch = d && d.archivadas ? d.archivadas.length : 0
     const n = solo === 'archivadas' ? nArch : subidasActivas.length + nArch
-    const r = window.prompt('Se ELIMINARÁN ' + n + (solo === 'archivadas' ? ' plantillas archivadas' : ' plantillas subidas (las de las categorías y las archivadas)') + '.\n\nNo se puede deshacer: se borran de Praxia y los recursos que ya se generaron con ellas ya no se podrán abrir en el editor. Las categorías no se borran y su numeración vuelve a empezar en v01.\n\nEscribe ELIMINAR para confirmar.')
+    const uso = await usoDeGrupo('?solo=' + (solo === 'archivadas' ? 'archivadas' : 'todas'))
+    const r = await pedirTexto({
+      titulo: '¿Eliminar ' + n + (solo === 'archivadas' ? ' plantillas archivadas?' : ' plantillas subidas?'),
+      texto: uso + '\n' + (solo === 'archivadas' ? '' : 'Son las de las categorías y las archivadas. ') + 'No se puede deshacer: se borran de Praxia y los recursos que ya se generaron con ellas ya no se podrán abrir en el editor. Las categorías no se borran y su numeración vuelve a empezar en v01.',
+      etiqueta: 'Escriba ELIMINAR para confirmar', validar: (v) => (v.trim().toUpperCase() === 'ELIMINAR' ? '' : 'Escriba ELIMINAR para confirmar.'), textoConfirmar: 'Eliminar'
+    })
     if (r === null) return
-    if (r.trim().toUpperCase() !== 'ELIMINAR') { setError('No se eliminó nada: había que escribir ELIMINAR para confirmar.'); return }
-    hacer(() => api('POST', '/plantillas/subidas/eliminar-todas', { confirmar: true, solo }), 'Plantillas eliminadas')
+    hacer(() => api('POST', '/plantillas/subidas/eliminar-todas', { confirmar: true, solo }), 'Plantillas eliminadas', solo === 'archivadas' ? 'arch' : 'todas')
   }
-  const restaurar = (nombre) => hacer(() => api('PUT', '/plantillas/subidas/' + encodeURIComponent(nombre) + '/archivo', { archivada: false }), 'Plantilla restaurada')
-  const ocultar = (nombre, oculta) => hacer(() => api('PUT', '/plantillas/ocultas/' + encodeURIComponent(nombre), { oculta }), oculta ? 'Quitada de n8n' : 'Vuelve a ofrecerse a n8n')
-  const eliminar = (nombre, delSistema = false) => hacer(async () => { await api('DELETE', (delSistema ? '/plantillas/sistema/' : '/plantillas/subidas/') + encodeURIComponent(nombre)); setBorrarSub('') }, 'Plantilla eliminada')
+  const restaurar = (nombre) => hacer(() => api('PUT', '/plantillas/subidas/' + encodeURIComponent(nombre) + '/archivo', { archivada: false }), 'Plantilla restaurada', 'arch')
+  const ocultar = (nombre, oculta) => hacer(() => api('PUT', '/plantillas/ocultas/' + encodeURIComponent(nombre), { oculta }), oculta ? 'Quitada de n8n' : 'Vuelve a ofrecerse a n8n', 'var-' + nombre)
+  const eliminar = async (nombre, delSistema = false) => {
+    if (!delSistema) {
+      setOcupado(true)
+      const uso = await api('GET', '/plantillas/subidas/' + encodeURIComponent(nombre) + '/uso').catch(() => false)
+      setOcupado(false)
+      if (!(await confirmar({ titulo: '¿Eliminar ' + verNombre(nombre) + '?', texto: textoUso(uso) + '\nSe borra la plantilla y deja de ofrecerse a n8n; no se puede deshacer.', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
+    }
+    hacer(async () => { await api('DELETE', (delSistema ? '/plantillas/sistema/' : '/plantillas/subidas/') + encodeURIComponent(nombre)); setBorrarSub('') }, 'Plantilla eliminada', 'var-' + nombre)
+  }
 
   const idValido = nueva ? RE_ID.test(nueva.id.trim().toUpperCase()) : false
   const idRepetido = nueva && d ? d.categorias.some((c) => c.id === nueva.id.trim().toUpperCase()) : false
-  const propsFila = { categorias: d ? d.categorias : [], puedeCambiar, ocupado, onAsignar: asignar, onReemplazar: reemplazar, onEliminar: eliminar, onOcultar: ocultar, onVer: setViendo, confirmando: borrarSub, setConfirmando: setBorrarSub }
+  const propsFila = { categorias: d ? d.categorias : [], puedeCambiar, ocupado, onAsignar: asignar, onReemplazar: reemplazar, elegidos, onElegido: (n) => ponerArchivo(n, elegidos[n]), onQuitarElegido: quitarElegido, onEliminar: eliminar, onOcultar: ocultar, onVer: setViendo, confirmando: borrarSub, setConfirmando: setBorrarSub }
+  const falloDe = (n) => (error && error.en === 'var-' + n ? error.texto : '')
   const OPC_TIPO = [['recurso', 'Recurso'], ['actividad', 'Actividad'], ['bibliografia', 'Bibliografía']]
 
   return (
     <div className="cat">
       <p className="lead cat-lead">Cada categoría es un tipo de HTML del catálogo, con su ID, y puede ser un <b>recurso</b> o una <b>actividad de autoaprendizaje</b> (como un crucigrama). Reúne las variantes que n8n puede elegir al generar. {puedeCambiar ? 'Cree categorías y suba variantes nuevas.' : 'Solo quien revisa las plantillas puede cambiarlas.'}</p>
-      {error && <div className="msg bad" role="alert">{error}</div>}
-      {!d && !error && <p className="help">Cargando…</p>}
+      {falloCarga && <ErrorCarga texto={falloCarga} onReintentar={cargar} />}
+      {!d && !falloCarga && <p className="help">Cargando…</p>}
 
       {d && (
         <>
@@ -345,6 +446,7 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
               <span><b>{subidasActivas.length}</b> {subidasActivas.length === 1 ? 'plantilla subida' : 'plantillas subidas'} en las categorías</span>
               <button type="button" className="btn sm" disabled={ocupado} onClick={archivarTodas} title="Las deja guardadas pero fuera de las categorías y de n8n, para volver a subirlas limpias">Archivar todas</button>
               {esAdmin && <button type="button" className="btn danger sm" disabled={ocupado} onClick={() => eliminarEnBloque('todas')} title="Las borra de Praxia (no se puede deshacer) y la numeración vuelve a empezar">Eliminar todas…</button>}
+              {falla('todas')}
             </div>
           )}
 
@@ -388,6 +490,7 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
                     <button className="btn" type="submit" disabled={ocupado || !idValido || idRepetido || !nueva.nombre.trim()}>Crear</button>
                     <button className="btn sec" type="button" onClick={() => setNueva(null)}>Cancelar</button>
                   </div>
+                  {falla('nueva')}
                 </form>
               )}
             </div>
@@ -430,12 +533,13 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
                         : <button className="btn danger sm" onClick={() => setBorrar(c.id)}>Eliminar</button>}
                     </div>
                   )}
+                  {falla(c.id)}
                   {borrar === c.id && <p className="help cat-aviso">Sus {(todasPorCategoria[c.id] || []).length} plantillas quedarán «sin categoría». Las plantillas no se borran.</p>}
                   {puedeCambiar && gestionando === c.id && (
                     <div className="cat-gestion">
                       <p className="cs-info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg><span><b>Subidas por una persona:</b> se reemplazan o se eliminan. <b>Del sistema:</b> no se borran; se pueden ocultar de n8n y volver a mostrar.</span></p>
                       {(todasPorCategoria[c.id] || []).length
-                        ? <ul className="cs-lista una">{todasPorCategoria[c.id].map((nom) => <FilaSin resaltada={nom === resaltada} compacta key={nom} nombre={nom} actual={c.id} subida={d.subidas && d.subidas[nom]} oculta={ocultas.has(nom)} {...propsFila} />)}</ul>
+                        ? <ul className="cs-lista una">{todasPorCategoria[c.id].map((nom) => <FilaSin resaltada={nom === resaltada} compacta key={nom} nombre={nom} actual={c.id} subida={d.subidas && d.subidas[nom]} oculta={ocultas.has(nom)} fallo={falloDe(nom)} {...propsFila} />)}</ul>
                         : <p className="help cat-vacia">Esta categoría todavía no tiene variantes.</p>}
                     </div>
                   )}
@@ -446,6 +550,13 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
             {visibles.length === 0 && <div className="cat-ninguna">{delTipo.length ? 'Ninguna categoría coincide con el filtro.' : 'No hay categorías de ' + TIPOS[ver][0].toLowerCase() + '. ' + (puedeCambiar ? 'Cree la primera con «+ Nueva categoría».' : '')}</div>}
           </div>
 
+          {deshacer && (
+            <div className="msg ok cat-deshacer" role="status">
+              <span>{deshacer.nombres.length === 1 ? '1 plantilla quedó' : deshacer.nombres.length + ' plantillas quedaron'} en {deshacer.categoria}.</span>
+              <button type="button" className="btn sec sm" disabled={ocupado} onClick={deshacerTodas}>Deshacer</button>
+            </div>
+          )}
+          {!sin.length && falla('masiva')}
           {sin.length > 0 && (
             <section className="card cat-card cat-sin hay cs-card">
               <button type="button" className="cs-tog" aria-expanded={sinAbierta} onClick={() => setSinAbierta(!sinAbierta)}>
@@ -465,7 +576,8 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
                       <button type="button" className="btn sm" disabled={ocupado || !paraTodas} onClick={asignarTodas}>Aplicar a {sin.length === 2 ? 'las 2' : 'las ' + sin.length}</button>
                     </div>
                   )}
-                  <ul className="cs-lista">{sin.map((n) => <FilaSin key={n} nombre={n} subida={d.subidas && d.subidas[n]} oculta={ocultas.has(n)} {...propsFila} />)}</ul>
+                  {falla('masiva')}
+                  <ul className="cs-lista">{sin.map((n) => <FilaSin key={n} nombre={n} subida={d.subidas && d.subidas[n]} oculta={ocultas.has(n)} fallo={falloDe(n)} {...propsFila} />)}</ul>
                 </>
               )}
             </section>
@@ -485,6 +597,7 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
             <p className="help">No se ven en las categorías ni las recibe n8n, pero siguen guardadas (y se siguen entregando por su dirección para editar los recursos que ya se generaron con ellas). Aquí quedan agrupadas por la categoría de la que salieron.</p>
             {esAdmin && <p className="cat-arch-elim"><button type="button" className="btn danger sm" disabled={ocupado} onClick={() => eliminarEnBloque('archivadas')}>Eliminar las {d.archivadas.length} archivadas…</button></p>}
             <input type="search" className="cat-arch-buscar" placeholder="Buscar una archivada por nombre o categoría…" aria-label="Buscar entre las archivadas" value={buscarArch} onChange={(e) => setBuscarArch(e.target.value)} />
+            {falla('arch')}
             {claves.length === 0 && <p className="help">No hay archivadas que coincidan con la búsqueda.</p>}
             {claves.map((k) => (
               <details key={k || 'sin'} className="cat-arch-g" open={!!q}>
@@ -505,6 +618,8 @@ export default function CategoriasPlantillas({ puedeCambiar = false, esAdmin = f
         )
       })()}
       {viendo && <VistaPlantilla nombre={viendo} subida={!!(d && ((d.subidas && d.subidas[viendo]) || (d.archivadas || []).some((x) => x.nombre === viendo)))} categoria={d ? (d.categorias.find((c) => c.id === d.asignaciones[viendo]) || null) : null} onCerrar={() => setViendo('')} />}
+      {dialogo}
+      {dialogoTexto}
     </div>
   )
 }

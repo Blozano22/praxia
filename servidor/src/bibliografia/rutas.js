@@ -43,7 +43,7 @@ const conAutores = (fuentes, autores) => fuentes.map((f) => ({ ...f, autores: au
 async function textoDeGoogleDoc(url) {
   const id = url.match(/\/document\/d\/([A-Za-z0-9_-]+)/)[1]
   const r = await fetch('https://docs.google.com/document/d/' + id + '/export?format=txt', { redirect: 'follow', signal: AbortSignal.timeout(20000) })
-  if (!r.ok || !/text\/plain/i.test(r.headers.get('content-type') || '')) throw Object.assign(new Error('No se pudo leer el documento. Revisa que permita la lectura a cualquier persona con el enlace.'), { estado: 422 })
+  if (!r.ok || !/text\/plain/i.test(r.headers.get('content-type') || '')) throw Object.assign(new Error('No se pudo leer el documento. Revise que permita la lectura a cualquier persona con el enlace.'), { estado: 422 })
   const t = await r.text()
   if (t.length > 2 * 1024 * 1024) throw Object.assign(new Error('El documento es demasiado grande'), { estado: 413 })
   return t
@@ -78,7 +78,7 @@ rutasBibliografia.post('/trabajos', exigirPermiso('proyectos.crear'), limiteCrea
     if (d.entradas) entradas = d.entradas.map(parseEntrada)
     else entradas = extraerEntradas(d.texto !== undefined ? d.texto : await textoDeGoogleDoc(d.syllabusUrl))
     entradas = entradas.slice(0, MAX_ENTRADAS)
-    if (!entradas.length) return res.status(422).json({ error: 'No encontré referencias en el texto. Revisa que el syllabus tenga una sección de bibliografía.' })
+    if (!entradas.length) return res.status(422).json({ error: 'No encontré referencias en el texto. Revise que el syllabus tenga una sección de bibliografía.' })
     const uid = req.usuario.id
     const titulo = d.syllabusUrl ? await nombreDeGoogleDoc(d.syllabusUrl).catch(() => '') : ''   // si no se puede leer el nombre, la lectura se crea igual
     const id = await conUsuario(req.usuario, async (cx) => {
@@ -299,7 +299,7 @@ const limiteSubir = rateLimit({ windowMs: 60 * 1000, limit: 20, keyGenerator: po
 const cuerpoArchivo = express.raw({ type: () => true, limit: '40mb' })
 rutasBibliografia.post('/fuentes/:id/archivo', exigirPermiso('proyectos.crear'), limiteSubir, validar(z.object({ id: Id }), 'params'), cuerpoArchivo, async (req, res, next) => {
   try {
-    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Sube un archivo' })
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Suba un archivo' })
     const mia = await conUsuario(req.usuario, (cx) => cx.query(Q.bibFuenteMia, [req.paramsOk.id, req.usuario.id]))
     if (!mia.rows[0]) return res.status(404).json({ error: 'No encontrado' })
     let nombre = 'documento'

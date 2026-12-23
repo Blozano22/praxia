@@ -128,7 +128,7 @@ export function estadoDeLote(lote) {
 
 // Mensaje legible de un error del servicio (FastAPI: { detail: "…" | { codigo, mensaje } | [...] }).
 function mensajeError(status, cuerpo) {
-  if (status === 401 || status === 403) return 'El servicio de videos no aceptó la clave de Praxia (SERVICIO_VIDEOS_CLAVE).'
+  if (status === 401 || status === 403) { console.error('[videos] el servicio rechazó SERVICIO_VIDEOS_CLAVE'); return 'El servicio de videos no aceptó el acceso de esta plataforma: avise a la administración de la plataforma.' }
   const d = cuerpo && cuerpo.detail
   if (typeof d === 'string') return d.slice(0, 600)
   if (d && typeof d === 'object' && !Array.isArray(d) && d.mensaje) return String(d.mensaje).slice(0, 600)
@@ -137,7 +137,7 @@ function mensajeError(status, cuerpo) {
 }
 
 export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl = fetch, json } = {}) {
-  if (!configurado()) throw Object.assign(new Error('La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).'), { status: 503 })
+  if (!configurado()) { console.error('[videos] falta SERVICIO_VIDEOS_CLAVE'); throw Object.assign(new Error('La generación de videos no está activa en este servidor: avise a la administración de la plataforma.'), { status: 503 }) }
   let r
   try {
     r = await fetchImpl(config.servicioVideosUrl + ruta, { method: metodo, headers: { 'x-api-key': config.servicioVideosClave, accept: 'application/json', ...(json !== undefined ? { 'content-type': 'application/json' } : {}) }, body: json !== undefined ? JSON.stringify(json) : cuerpo, signal: AbortSignal.timeout(tiempoMs), redirect: 'error' })

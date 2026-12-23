@@ -5,21 +5,42 @@ export const RUTA_API = location.pathname.replace(/\/[^/]*$/, '') + '/api'
 export class ErrorApi extends Error {
   constructor(estado, mensaje, datos = null) {
     super(mensaje)
-    this.estado = estado
+    this.estado = estado // 0: no hubo respuesta (sin red o límite de tiempo)
     this.datos = datos // cuerpo de la respuesta de error, por si trae más datos (p. ej. el id de un trabajo ya en curso)
   }
 }
 
-export async function api(metodo, ruta, cuerpo) {
-  const r = await fetch(RUTA_API + ruta, {
-    method: metodo,
-    credentials: 'same-origin',
-    headers: { 'x-ova': '1', ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}) },
-    body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined
-  })
+const SIN_RED = 'No hay conexión con Praxia. Revise su internet e inténtelo de nuevo.'
+const CAIDO = 'Praxia no está disponible en este momento. Espere un minuto e inténtelo de nuevo.'
+const TARDO = 'Praxia tardó demasiado en responder. Inténtelo de nuevo.'
+const TARDO_AL_ESCRIBIR = 'Praxia tardó demasiado en responder y no se sabe si el cambio quedó hecho. Recargue la página para comprobarlo.'
+
+const sinRespuesta = (e, escribe) => new ErrorApi(0, e && e.name === 'TimeoutError' ? (escribe ? TARDO_AL_ESCRIBIR : TARDO) : SIN_RED)
+
+// Error de una respuesta que no fue bien. El 401 fuera del ingreso avisa a App para que pida entrar sin perder la pantalla.
+function falla(ruta, estado, datos) {
+  if (estado === 401 && !ruta.startsWith('/auth/')) window.dispatchEvent(new Event('praxia:sesion-vencida'))
+  const mensaje = (datos && datos.error) // los 502/503 propios del servidor explican qué falta: se respeta su mensaje
+    || (estado >= 500 ? CAIDO : estado === 429 ? 'Demasiadas peticiones seguidas: espere un minuto y vuelva a intentarlo.' : 'No se pudo completar la petición (código ' + estado + ').')
+  return new ErrorApi(estado, mensaje, datos)
+}
+
+export async function api(metodo, ruta, cuerpo, { espera } = {}) {
+  const escribe = metodo !== 'GET'
+  let r, texto
+  try {
+    r = await fetch(RUTA_API + ruta, {
+      method: metodo,
+      credentials: 'same-origin',
+      headers: { 'x-ova': '1', ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}) },
+      body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+      signal: AbortSignal.timeout(espera || (escribe ? 5 * 60000 : 60000))
+    })
+    texto = await r.text()
+  } catch (e) { throw sinRespuesta(e, escribe) }
   let datos = null
-  try { datos = await r.json() } catch { /* sin cuerpo */ }
-  if (!r.ok) throw new ErrorApi(r.status, (datos && datos.error) || (r.status === 429 ? 'Demasiadas peticiones seguidas: espere un minuto y vuelva a intentarlo.' : 'Error ' + r.status), datos)
+  try { datos = JSON.parse(texto) } catch { /* sin cuerpo */ }
+  if (!r.ok) throw falla(ruta, r.status, datos)
   return datos
 }
 
@@ -27,16 +48,23 @@ export async function api(metodo, ruta, cuerpo) {
 export const conPropietario = (ruta, propietario) => (propietario ? ruta + (ruta.includes('?') ? '&' : '?') + 'propietario=' + encodeURIComponent(propietario) : ruta)
 
 // Descarga un archivo (p. ej. un Google Doc convertido a Word por el servidor) y devuelve su contenido binario.
-export async function apiArchivo(ruta, cuerpo) {
-  const r = await fetch(RUTA_API + ruta, {
-    method: 'POST', credentials: 'same-origin',
-    headers: { 'x-ova': '1', 'content-type': 'application/json' },
-    body: JSON.stringify(cuerpo)
-  })
+export async function apiArchivo(ruta, cuerpo, { espera = 5 * 60000 } = {}) {
+  let r, contenido
+  try {
+    r = await fetch(RUTA_API + ruta, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'x-ova': '1', 'content-type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+      signal: AbortSignal.timeout(espera)
+    })
+    contenido = await r.arrayBuffer()
+  } catch (e) { throw sinRespuesta(e, false) }
   if (!r.ok) {
     let d = null
-    try { d = await r.json() } catch { /* sin cuerpo */ }
-    throw new ErrorApi(r.status, r.status === 400 ? 'Pegue un enlace válido de Google Docs.' : (d && d.error) || 'Error ' + r.status)
+    try { d = JSON.parse(new TextDecoder().decode(contenido)) } catch { /* sin cuerpo */ }
+    const error = falla(ruta, r.status, d)
+    if (r.status === 400) error.message = 'Pegue un enlace válido de Google Docs.'
+    throw error
   }
-  return r.arrayBuffer()
+  return contenido
 }

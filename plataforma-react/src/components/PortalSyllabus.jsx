@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Bibliografia from './Bibliografia.jsx'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
 import { bibliografiaDeSyllabus, mensajeDeError, RE_CARPETA, RE_DOC } from '../lib/syllabus.js'
 import { iniciarUnidades, olvidarTerminado, useTrabajoUnidades } from '../lib/trabajosUnidades.js'
 import './portal.css'
@@ -20,7 +21,7 @@ function Resultado({ doc }) {
         if (!ok) throw new Error('No se pudo copiar')
       }
       setCopiado('Ruta copiada'); setTimeout(() => setCopiado(''), 1800)
-    } catch (e) { setCopiado('Selecciona y copia la ruta') }
+    } catch (e) { setCopiado('Seleccione y copie la ruta') }
   }
   return (
     <article className="result-card">
@@ -33,25 +34,27 @@ function Resultado({ doc }) {
             <button className="result-action" type="button" onClick={copiar}>{copiado || 'Copiar ruta'}</button>
           </div>
         </>
-      ) : <div className="result-url">n8n no devolvió la URL de este documento.</div>}
+      ) : <div className="result-url">No llegó el enlace de este documento.</div>}
     </article>
   )
 }
 
 // Mensaje según lo que devolvió n8n (la plataforma ya guardó el syllabus con ese resultado).
 function estadoDeResultado(t, modo) {
-  if (t.sinLista) return { state: 'success', title: 'El flujo terminó', message: 'Revisa tu carpeta.' }
+  if (t.sinLista) return { state: 'success', title: 'Proceso terminado', message: 'Revise su carpeta.' }
   const conEnlace = t.documentos.filter((d) => d.url).length
-  if (!conEnlace) return { state: 'error', title: 'n8n terminó, pero no devolvió enlaces', message: 'Se recibieron datos de las unidades, pero no una URL válida para abrir los documentos. Revisa el campo documento_generado.url en el nodo “Responder enlaces de plantillas”.' }
-  if (conEnlace < t.documentos.length) return { state: 'error', title: 'Faltan algunos enlaces', message: `${conEnlace} de ${t.documentos.length} unidades recibieron una URL válida. Las unidades sin enlace aparecen en la lista.` }
-  return { state: 'success', title: '¡Documentos listos!', message: `${conEnlace} documento${conEnlace === 1 ? '' : 's'} generado${conEnlace === 1 ? '' : 's'}, uno por unidad. ${modo === 'nuevo' ? 'Abriendo el syllabus…' : 'Selecciona una unidad para abrir su documento.'}` }
+  if (!conEnlace) return { state: 'error', title: 'Terminó, pero no llegaron los enlaces', message: 'Se recibieron datos de las unidades, pero ningún enlace para abrir los documentos. Revise su carpeta o avise a la administración.' }
+  if (conEnlace < t.documentos.length) return { state: 'error', title: 'Faltan algunos enlaces', message: `${conEnlace} de ${t.documentos.length} unidades recibieron su enlace. Las unidades sin enlace aparecen en la lista.` }
+  return { state: 'success', title: '¡Documentos listos!', message: `${conEnlace} documento${conEnlace === 1 ? '' : 's'} generado${conEnlace === 1 ? '' : 's'}, uno por unidad. ${modo === 'nuevo' ? 'Abriendo el syllabus…' : 'Elija una unidad para abrir su documento.'}` }
 }
 
 // Igual que el portal «syllabus-portal.html»: dos enlaces, «Generar documentos» y el resultado por unidad.
 // El servidor crea las unidades con n8n; la plataforma guarda el resultado en el syllabus y permite verlo después.
 export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = null, onAbrir }) {
-  const [url, setUrl] = useState((inicial && inicial.syllabusUrl) || '')
-  const [carpeta, setCarpeta] = useState((inicial && inicial.carpetaUrl) || '')
+  // Lo escrito sobrevive a cambiar de pantalla y recargar; se limpia al enviar a crear las unidades.
+  const clave = 'syllabus:' + (proyectoId || 'nuevo')
+  const [url, setUrl, limpiarUrl] = useBorrador(clave + ':url', (inicial && inicial.syllabusUrl) || '')
+  const [carpeta, setCarpeta, limpiarCarpeta] = useBorrador(clave + ':carpeta', (inicial && inicial.carpetaUrl) || '')
   const [lanzando, setLanzando] = useState(false) // enviando la orden al servidor
   const [local, setLocal] = useState(null) // aviso propio de este formulario {state,title,message} (p. ej. falta leer la bibliografía)
   const nombreDoc = useRef('') // nombre del documento de Google: es el nombre del syllabus
@@ -64,8 +67,8 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
     const syllabusUrl = url.trim()
     const folderUrl = carpeta.trim()
     const a = { doc: '', carpeta: '' }
-    if (!RE_DOC.test(syllabusUrl)) a.doc = 'Pega un enlace válido de Google Docs.'
-    if (!RE_CARPETA.test(folderUrl)) a.carpeta = 'Pega el enlace de una carpeta de Google Drive.'
+    if (!RE_DOC.test(syllabusUrl)) a.doc = 'Pegue un enlace válido de Google Docs.'
+    if (!RE_CARPETA.test(folderUrl)) a.carpeta = 'Pegue el enlace de una carpeta de Google Drive.'
     setAviso(a)
     if (a.doc || a.carpeta) return
 
@@ -82,8 +85,9 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
     setLanzando(true); setLocal(null)
     try {
       const bibliografiaId = await bibliografiaDeSyllabus(syllabusUrl) // la lectura completa de este syllabus, guardada en el servidor
-      if (!bibliografiaId) throw new Error('Primero hay que leer la bibliografía del syllabus.')
+      if (!bibliografiaId) throw new Error('No se pudo consultar la bibliografía leída de este syllabus. Inténtelo de nuevo.')
       await iniciarUnidades({ syllabusUrl, carpetaUrl: folderUrl, bibliografiaId, curso: nombreDoc.current, proyecto: proyectoId })
+      limpiarUrl(); limpiarCarpeta()
     } catch (e) {
       setLocal({ state: 'error', title: 'No se pudo generar', message: mensajeDeError(e) })
     } finally { setLanzando(false) }
@@ -96,9 +100,13 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
   const docs = terminado ? terminado.documentos : []
   const guardado = terminado ? terminado.proyectoId || null : null // id del syllabus guardado
   const estado = local || (trabajo.generando
-    ? { state: 'busy', title: 'Procesando syllabus', message: 'n8n está generando los documentos. Puede salir de esta pantalla: sigue en segundo plano y el curso aparecerá solo entre sus cursos.' }
+    ? { state: 'busy', title: 'Procesando syllabus', message: 'Se están generando los documentos. Puede salir de esta pantalla: sigue en segundo plano y el curso aparecerá solo entre sus cursos.' }
     : trabajo.error ? { state: 'error', title: 'No se pudo generar', message: mensajeDeError(trabajo.error) }
     : terminado ? estadoDeResultado(terminado, modo) : null)
+
+  const refEstado = useRef(null)
+  const conError = !!estado && estado.state === 'error'
+  useEffect(() => { if (conError && refEstado.current) refEstado.current.scrollIntoView({ block: 'nearest' }) }, [conError])
 
   // Estado de los tres pasos: 1 enlaces · 2 bibliografía · 3 crear las unidades.
   const p1ok = !!biblio
@@ -129,7 +137,7 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
           </div>
           {!p1ok && (
             <form onSubmit={enviar} noValidate>
-              <p className="card-copy">Usa el enlace del documento de Google Docs que contiene el syllabus.</p>
+              <p className="card-copy">Use el enlace del documento de Google Docs que contiene el syllabus.</p>
               <div className="ps-campos">
                 <div>
                   <label htmlFor="syllabus-url">URL del syllabus</label>
@@ -137,7 +145,7 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 10.5a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 19.2l1.7-1.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
                     <input id="syllabus-url" type="url" placeholder="https://docs.google.com/document/d/..." autoComplete="url" value={url} onChange={(e) => setUrl(e.target.value)} disabled={ocupado} />
                   </div>
-                  <p className="hint">{aviso.doc ? <b style={{ color: '#b73d32' }}>{aviso.doc}</b> : 'El documento debe permitir la lectura a cualquier persona con el enlace.'}</p>
+                  <p className="hint">{aviso.doc ? <b role="alert" style={{ color: '#b73d32' }}>{aviso.doc}</b> : 'El documento debe permitir la lectura a cualquier persona con el enlace.'}</p>
                 </div>
                 <div>
                   <label htmlFor="destination-folder-url">URL de la carpeta de destino</label>
@@ -145,7 +153,7 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M3.5 10h17" stroke="currentColor" strokeWidth="1.7" /></svg>
                     <input id="destination-folder-url" type="url" placeholder="https://drive.google.com/drive/folders/..." autoComplete="url" value={carpeta} onChange={(e) => setCarpeta(e.target.value)} disabled={ocupado} />
                   </div>
-                  <p className="hint">{aviso.carpeta ? <b style={{ color: '#b73d32' }}>{aviso.carpeta}</b> : 'Pega el enlace de la carpeta de Google Drive donde se guardarán las copias.'}</p>
+                  <p className="hint">{aviso.carpeta ? <b role="alert" style={{ color: '#b73d32' }}>{aviso.carpeta}</b> : 'Pegue el enlace de la carpeta de Google Drive donde se guardarán las copias.'}</p>
                 </div>
               </div>
               <button className="submit" type="submit" disabled={ocupado}>
@@ -177,7 +185,7 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
             {p2ok && !exito && !p3ok && <button className="btn gold" type="button" disabled={ocupado} onClick={() => generar(biblio.syllabusUrl, biblio.folderUrl)}>{ocupado ? 'Creando las unidades…' : 'Crear las unidades'}</button>}
           </div>
           {estado && (
-            <div className={'status-box show' + (estado.state === 'error' ? ' error' : '')} role="status" aria-live="polite">
+            <div className={'status-box show' + (estado.state === 'error' ? ' error' : '')} role={conError ? 'alert' : 'status'} aria-live="polite" ref={refEstado}>
               <div className="status-top">
                 {estado.state === 'busy' ? <span className="spinner" aria-hidden="true" /> : <span className="status-icon"><Icono d={estado.state === 'error' ? 'm4 4 8 8M12 4 4 12' : 'm3.5 8 3 3 6-6'} /></span>}
                 <span className="status-title">{estado.title}</span>
@@ -205,7 +213,7 @@ export default function PortalSyllabus({ inicial, modo = 'nuevo', proyectoId = n
         <ul>
           {items.map(([t, ok, act]) => <li key={t} className={ok ? 'ok' : act ? 'act' : ''}><span>{ok ? '✓' : ''}</span>{t}</li>)}
         </ul>
-        <em>Se envía el syllabus, la carpeta de destino y la bibliografía leída; n8n crea un documento por unidad.</em>
+        <em>Se envían el syllabus, la carpeta de destino y la bibliografía leída; se crea un documento por unidad.</em>
       </aside>
     </div>
   )

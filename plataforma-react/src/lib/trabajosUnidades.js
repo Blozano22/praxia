@@ -70,7 +70,7 @@ async function aplicar(j) {
     borrarEnServidor(j.id)
     trabajos.delete(doc)
   } catch (e) {
-    if (e && e.estado === 401) { trabajos.delete(doc); return } // sesión vencida: se reintenta al volver a entrar
+    if (e && (e.estado === 401 || e.estado === 0 || e.estado >= 500)) { trabajos.delete(doc); return } // sin sesión o sin conexión: el trabajo sigue en el servidor y se reintenta
     trabajos.set(doc, { servidorId: j.id, desde: 0, error: e, curso: j.curso, syllabusUrl: j.syllabusUrl, proyecto: j.proyecto })
   } finally { aplicando.delete(j.id) }
 }

@@ -4,6 +4,8 @@ import { verNombre } from '../lib/nombres.js'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import CambioMasivoImagenes from './CambioMasivoImagenes.jsx'
+import { useConfirmar } from './Confirmar.jsx'
+import { useSinGuardar } from '../lib/sin-guardar.js'
 import './plantillas-imagenes.css'
 
 // «Plantillas con imágenes»: las plantillas HTML subidas que traen imágenes, con el mismo orden y presentación que «Plantillas HTML» (clase → categoría → diseño).
@@ -35,7 +37,8 @@ function Miniatura({ url }) {
   return <a className="pi-mini" href={url} target="_blank" rel="noopener noreferrer" title="Abrir la imagen en otra pestaña"><img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFalla(true)} /></a>
 }
 
-function VistaPorPlantilla({ aviso, pestanas }) {
+function VistaPorPlantilla({ aviso, pestanas, onSucio }) {
+  const [confirmar, dialogo] = useConfirmar()
   const [lista, setLista] = useState(null) // plantillas con imágenes, en el orden de «Plantillas HTML»
   const [errorLista, setErrorLista] = useState('')
   const [clase, setClase] = useState('recurso')
@@ -81,13 +84,17 @@ function VistaPorPlantilla({ aviso, pestanas }) {
   useEffect(() => { if (grupo && pos < 0 && !nombre) elegir(grupo.items[0].nombre, true) }, [grupo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hayCambios = Object.keys(cambios).length > 0
-  const elegir = (n, sinPreguntar) => {
+  useSinGuardar(hayCambios, 'Cambió direcciones de imágenes que aún no guarda.')
+  useEffect(() => { onSucio(hayCambios) }, [hayCambios, onSucio])
+  const descartar = async () => !hayCambios || confirmar({ titulo: '¿Descartar los cambios?', texto: 'Hay direcciones escritas sin guardar en esta plantilla. Si continúa, se pierden.', tono: 'aviso', textoConfirmar: 'Descartar', textoCancelar: 'Seguir aquí' })
+  const elegir = async (n, sinPreguntar) => {
     if (n === nombre) return
-    if (!sinPreguntar && hayCambios && !window.confirm('Hay cambios sin guardar en esta plantilla. ¿Descartarlos?')) return
+    if (!sinPreguntar && !(await descartar())) return
     setNombre(n)
   }
   const mover = (d) => { if (grupo && grupo.items.length) elegir(grupo.items[(Math.max(0, pos) + d + grupo.items.length) % grupo.items.length].nombre) }
-  const irACategoria = (i) => { if (!grupos.length) return; const g = grupos[(i + grupos.length) % grupos.length]; if (g.items.some((p) => p.nombre === nombre)) { setCatSel(g.id); return } if (hayCambios && !window.confirm('Hay cambios sin guardar en esta plantilla. ¿Descartarlos?')) return; setCatSel(g.id); setNombre(g.items[0].nombre) }
+  const irACategoria = async (i) => { if (!grupos.length) return; const g = grupos[(i + grupos.length) % grupos.length]; if (g.items.some((p) => p.nombre === nombre)) { setCatSel(g.id); return } if (!(await descartar())) return; setCatSel(g.id); setNombre(g.items[0].nombre) }
+  const irAClase = async (c) => { if (c === clase || !(await descartar())) return; setCambios({}); setClase(c); setQ(''); setCatSel(''); setNombre('') }
 
   // ---- detalle de la plantilla elegida
   useEffect(() => {
@@ -193,7 +200,7 @@ function VistaPorPlantilla({ aviso, pestanas }) {
           <span className="pg-lb">Clase de HTML</span>
           <div className="pg-seg" role="tablist" aria-label="Clase de HTML">
             {['recurso', 'actividad'].map((c) => (
-              <button key={c} type="button" role="tab" aria-selected={clase === c} className={clase === c ? 'on' : ''} onClick={() => { if (c !== clase) { setClase(c); setQ(''); setCatSel(''); setNombre('') } }}>{CLASES[c]} <span>· {total[c]}</span></button>
+              <button key={c} type="button" role="tab" aria-selected={clase === c} className={clase === c ? 'on' : ''} onClick={() => irAClase(c)}>{CLASES[c]} <span>· {total[c]}</span></button>
             ))}
           </div>
         </div>
@@ -325,6 +332,7 @@ function VistaPorPlantilla({ aviso, pestanas }) {
           </div>
         </div>
       )}
+      {dialogo}
     </div>
   )
 }
@@ -332,13 +340,27 @@ function VistaPorPlantilla({ aviso, pestanas }) {
 // Dos modos: por plantilla (la vista de siempre) y cambio masivo (por imagen, en todas las plantillas).
 export default function PlantillasImagenes({ aviso }) {
   const [modo, setModo] = useState('plantilla')
+  const [confirmar, dialogo] = useConfirmar()
+  const sucio = useRef(false) // el modo que se ve tiene direcciones escritas sin guardar
+  const onSucio = useCallback((hay) => { sucio.current = hay }, [])
+  const cambiarModo = async (m) => {
+    if (m === modo) return
+    if (sucio.current && !(await confirmar({ titulo: '¿Descartar los cambios?', texto: 'Hay direcciones escritas que aún no guarda. Si cambia de modo, se pierden.', tono: 'aviso', textoConfirmar: 'Descartar', textoCancelar: 'Seguir aquí' }))) return
+    sucio.current = false
+    setModo(m)
+  }
   const pestanas = (
     <div className="pg-fila-tabs">
       <div className="pg-tabs" role="tablist" aria-label="Modo">
-        <button type="button" role="tab" aria-selected={modo === 'plantilla'} className={modo === 'plantilla' ? 'on' : ''} onClick={() => setModo('plantilla')}>Por plantilla</button>
-        <button type="button" role="tab" aria-selected={modo === 'masivo'} className={modo === 'masivo' ? 'on' : ''} onClick={() => setModo('masivo')}>Cambio masivo</button>
+        <button type="button" role="tab" aria-selected={modo === 'plantilla'} className={modo === 'plantilla' ? 'on' : ''} onClick={() => cambiarModo('plantilla')}>Por plantilla</button>
+        <button type="button" role="tab" aria-selected={modo === 'masivo'} className={modo === 'masivo' ? 'on' : ''} onClick={() => cambiarModo('masivo')}>Cambio masivo</button>
       </div>
     </div>
   )
-  return modo === 'masivo' ? <CambioMasivoImagenes aviso={aviso} pestanas={pestanas} /> : <VistaPorPlantilla aviso={aviso} pestanas={pestanas} />
+  return (
+    <>
+      {modo === 'masivo' ? <CambioMasivoImagenes aviso={aviso} pestanas={pestanas} onSucio={onSucio} /> : <VistaPorPlantilla aviso={aviso} pestanas={pestanas} onSucio={onSucio} />}
+      {dialogo}
+    </>
+  )
 }

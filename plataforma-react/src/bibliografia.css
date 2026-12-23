@@ -46,19 +46,19 @@
 /* ---------- Tabla de referencias ---------- */
 .bib-tabla-caja{border-radius:16px;box-shadow:none;border:1px solid var(--line)}
 .bib-tabla{border-collapse:separate;border-spacing:0}
-.bib-tabla th{background:color-mix(in srgb,var(--nav) 6%,#fff);padding:12px 16px;border-bottom:0;font-size:.7rem;letter-spacing:.1em;color:var(--muted)}
+.bib-tabla th{background:color-mix(in srgb,var(--nav) 6%,#fff);padding:12px 16px;border-bottom:0;font-size:.75rem;letter-spacing:.1em;color:var(--muted)}
 .bib-tabla th:first-child{border-radius:12px 0 0 12px}
 .bib-tabla th:last-child{border-radius:0 12px 12px 0}
 .bib-tabla td{padding:16px;border-bottom:1px solid var(--line);color:var(--ink);font-size:.9rem;line-height:1.55}
 .bib-tabla tbody tr:hover td{background:color-mix(in srgb,var(--nav) 2.5%,#fff)}
 .bib-tabla tbody tr:last-child td{border-bottom:0}
 .bib-n{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border-radius:10px;background:var(--nav);color:#fff;font-weight:800;font-size:.85rem}
-.bib-tabla small.bib-u{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:99px;background:var(--tint);color:var(--muted);font-weight:700;font-size:.7rem;letter-spacing:.02em;white-space:nowrap}
+.bib-tabla small.bib-u{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:99px;background:var(--tint);color:var(--muted);font-weight:700;font-size:.75rem;letter-spacing:.02em;white-space:nowrap}
 .bib-tabla td:nth-child(2){color:color-mix(in srgb,var(--nav) 80%,#fff)}
 .bib-tabla td:nth-child(2) small{display:block;margin-top:8px;color:var(--muted)}
 .bib-tabla td:nth-child(2) .lnk{color:var(--brand);font-weight:700}
 .bib-tabla td .btn.sm{margin-top:6px;min-height:38px;padding:0 16px}
-.bib-tabla .pill{font-size:.72rem}
+.bib-tabla .pill{font-size:.75rem}
 .bib-tabla .pill.bad{background:var(--badbg);color:#8a2b24}
 
 /* Filas de recursos: número y unidad apilados, acciones en línea, estado y lectura ordenados */

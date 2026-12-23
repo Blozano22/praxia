@@ -26,6 +26,32 @@ const plantillasPublicas = () => {
   }
 }
 
+// Los diseños de ejemplo de la galería (/ejemplos) pesaban la mitad de la página: se publican aparte (dist/ejemplos/) y lib/ejemplos.js
+// los pide solo al verlos. La página lleva solo la lista de nombres (__EJEMPLOS__). En desarrollo los sirve el propio Vite.
+const EJEMPLOS = path.resolve(import.meta.dirname, '../ejemplos')
+const htmlDe = (sub) => (fs.existsSync(path.join(EJEMPLOS, sub)) ? fs.readdirSync(path.join(EJEMPLOS, sub)) : []).filter((f) => f.endsWith('.html')).sort().map((f) => sub + f)
+const LISTA_EJEMPLOS = [...htmlDe(''), ...htmlDe('originales/')]
+const ejemplosPublicos = () => {
+  let salida = ''
+  return {
+    name: 'ejemplos-publicos',
+    configResolved(c) { if (c.command === 'build') salida = path.resolve(c.root, c.build.outDir, 'ejemplos') }, // en desarrollo no escribe nada
+    configureServer(s) {
+      s.middlewares.use('/ejemplos', (req, res, next) => {
+        const f = req.url.split('?')[0].slice(1)
+        if (!LISTA_EJEMPLOS.includes(f)) return next()
+        res.setHeader('content-type', 'text/html; charset=utf-8')
+        res.end(fs.readFileSync(path.join(EJEMPLOS, f)))
+      })
+    },
+    closeBundle() {
+      if (!salida) return
+      for (const f of LISTA_EJEMPLOS) { fs.mkdirSync(path.dirname(path.join(salida, f)), { recursive: true }); fs.copyFileSync(path.join(EJEMPLOS, f), path.join(salida, f)) }
+      console.log('[ejemplos-publicos] ' + LISTA_EJEMPLOS.length + ' ejemplos → ' + salida)
+    }
+  }
+}
+
 // Identificador único de este build: lo lleva la página (__VERSION_BUILD__) y se escribe en dist/version.json para que el servidor lo informe en GET /api/version.
 const VERSION_BUILD = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 const versionPublica = () => {
@@ -38,11 +64,11 @@ const versionPublica = () => {
   }
 }
 
-// Genera dist/index.html: un solo archivo que se abre con doble clic (sin servidor).
+// Genera dist/index.html: la aplicación en un solo archivo; las plantillas y los ejemplos van aparte, en carpetas junto a él.
 export default defineConfig({
   base: './',
-  plugins: [react(), escapaScript, viteSingleFile(), plantillasPublicas(), versionPublica()],
-  define: { __VERSION_BUILD__: JSON.stringify(VERSION_BUILD) },
+  plugins: [react(), escapaScript, viteSingleFile(), plantillasPublicas(), ejemplosPublicos(), versionPublica()],
+  define: { __VERSION_BUILD__: JSON.stringify(VERSION_BUILD), __EJEMPLOS__: JSON.stringify(LISTA_EJEMPLOS) },
   // En desarrollo, /api se reenvía al servidor Node para que la cookie de sesión sea del mismo origen.
   server: { fs: { allow: ['..'] }, proxy: { '/api': { target: 'http://127.0.0.1:3002', changeOrigin: false }, '/plantillas-html': { target: 'http://127.0.0.1:3002', changeOrigin: false }, '/plantillas/ver': { target: 'http://127.0.0.1:3002', changeOrigin: false, rewrite: (r) => r.replace(/^\/plantillas\/ver/, '/plantillas-html/ver') } } },
   build: { target: 'es2020' }

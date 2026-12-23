@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import Documentos from './Documentos.jsx'
 import PortalSyllabus from './PortalSyllabus.jsx'
@@ -8,6 +8,8 @@ import Revision from './Revision.jsx'
 import MatricesH5P from './MatricesH5P.jsx'
 import Evaluaciones from './Evaluaciones.jsx'
 import CorreccionesCurso from './CorreccionesCurso.jsx'
+import ErrorCarga from './ErrorCarga.jsx'
+import './workspace.css'
 import { useConfirmar, IconoEnviar, IconoCandado, IconoOjo, IconoEditar } from './Confirmar.jsx'
 import { FormacionCurso, formacionDe } from './Guiones.jsx'
 import { Recursos, Unidades, UnidadVista } from './Unidades.jsx'
@@ -23,7 +25,8 @@ const Cierre = ({ activo, children }) => {
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
-    if (!activo || !el) return undefined
+    if (!el) return undefined
+    if (!activo) { el.querySelectorAll('[data-cierre]').forEach((c) => { c.disabled = false; delete c.dataset.cierre }); return undefined }
     const cerrar = () => el.querySelectorAll('button, input, select, textarea').forEach((c) => {
       if (c.closest('[data-nav]') || c.hasAttribute('data-nav')) { if (c.dataset.cierre) { c.disabled = false; delete c.dataset.cierre } return }
       if (!c.disabled) { c.disabled = true; c.dataset.cierre = '1' }
@@ -33,7 +36,8 @@ const Cierre = ({ activo, children }) => {
     o.observe(el, { childList: true, subtree: true })
     return () => o.disconnect()
   }, [activo])
-  return activo ? <div ref={ref} className="ws-lectura">{children}</div> : children
+  // El contenedor se queda siempre: así, al saberse el estado de diseño, lo de dentro no se vuelve a montar (ni relee Drive otra vez).
+  return <div ref={ref} className={activo ? 'ws-lectura' : undefined}>{children}</div>
 }
 
 // Espacio de trabajo de UN syllabus: 1) documentos por unidad (se revisan y aprueban), 2) unidades con sus temas y recursos.
@@ -46,17 +50,21 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   const [cola, setCola] = useState(pendInicial ? pendInicial.slice(1) : []) // guiones que siguen por revisar
   const [cls, txt] = ESTADOS[s.syllabus.estado] || ESTADOS.sin
   // Estado de diseño del curso (null = lo tiene el docente). En diseño o asignado es solo lectura; en revisión solo se corrigen los guiones.
+  // Sin respuesta del servidor no se sabe (dis = null): el curso queda en solo lectura hasta saberlo.
   const [dis, setDis] = useState(sup ? { estado: sup.estado || null, disenador: sup.disenador || '' } : null)
+  const [errorDis, setErrorDis] = useState(false)
   const [confirmar, dialogo] = useConfirmar()
   const enviando = false
-  useEffect(() => { if (sup) return; api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/diseno').then(setDis).catch(() => {}) }, [s.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cargarDis = useCallback(() => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/diseno').then((d) => { setDis(d); setErrorDis(false) }).catch(() => setErrorDis(true)), [s.id])
+  useEffect(() => { if (!sup) cargarDis() }, [cargarDis]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sinEstado = !sup && !dis
   const estadoDis = dis && dis.estado
   const [conAbierta, setConAbierta] = useState(false) // el docente corrige guiones mientras tenga una corrección abierta (el curso sigue asignado)
   useEffect(() => { if (sup) return; api('GET', '/diseno/correcciones?proyecto=' + encodeURIComponent(s.id)).then((r) => setConAbierta(((r && r.correcciones) || []).some((c) => c.estado === 'abierta'))).catch(() => {}) }, [s.id, estadoDis]) // eslint-disable-line react-hooks/exhaustive-deps
-  const lectura = sup ? true : (estadoDis === 'en_diseno' || estadoDis === 'asignado') && !conAbierta
+  const lectura = sup ? true : sinEstado || ((estadoDis === 'en_diseno' || estadoDis === 'asignado') && !conAbierta)
   const revision = sup ? false : estadoDis === 'en_revision_docente'
   // El docente dueño genera sus matrices mientras tiene el curso (sin enviar o devuelto para revisión); igual que el servidor (docentePuedeMatrices).
-  const matricesDocente = !sup && !esAdmin && (!estadoDis || estadoDis === 'en_revision_docente')
+  const matricesDocente = !sup && !sinEstado && !esAdmin && (!estadoDis || estadoDis === 'en_revision_docente')
   // El docente que además es el diseñador asignado de este curso (id propio o null): trabaja matrices y H5P aquí mismo, igual que en «Cursos asignados».
   const disenaPropio = (!sup && !esAdmin && dis && dis.disenadorPropio) || null
   const ETIQUETA_DIS = { en_diseno: 'En diseño (sin asignar)', asignado: 'Asignado', en_revision_docente: 'Revisión solicitada' }
@@ -108,14 +116,27 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   const irA = (k) => { setTab(k); setModo('lista'); setUnidadSel(null); if (k === 'recursos') setRecSel({ u: null }) }
   const unidadesLista = docs.map((d) => ({ unidad: d.unidad, nombre: d.nombre }))
 
+  // Antes de volver a generar se avisa: los documentos nuevos llegan sin aprobar.
+  const volverAGenerar = async () => {
+    if (docs.length && !(await confirmar({
+      titulo: '¿Volver a generar los documentos?',
+      texto: (aprobados === 1 ? 'Hay 1 unidad aprobada de ' + docs.length : 'Hay ' + aprobados + ' unidades aprobadas de ' + docs.length) + '. Los documentos nuevos reemplazan a los actuales: tendrá que revisarlos y aprobarlos otra vez.' + (Object.keys(s.guionesUnidad || {}).length ? ' Los guiones que ya tiene no cambian: si las unidades cambian mucho, vuelva a generarlos.' : ''),
+      tono: 'aviso', textoConfirmar: 'Continuar'
+    }))) return
+    setRegenerar(true)
+  }
+
   const crearRecursos = (recursos, temas) => {
-    const info = Object.keys(s.info || {}).length ? s.info : pend.info
-    const t = { ...(s.temas || {}) }
-    temas.forEach((x) => {
-      t[x.unidad] = { ...(t[x.unidad] || {}) }
-      t[x.unidad][x.numTema] = { nombre: (t[x.unidad][x.numTema] || {}).nombre || '', info: x.info }
+    const guion = { nombre: pend.nombre, fecha: Date.now(), recursos: recursos.length }
+    const infoGuion = pend.info
+    onCambio((u) => {
+      const t = { ...(u.temas || {}) }
+      temas.forEach((x) => {
+        t[x.unidad] = { ...(t[x.unidad] || {}) }
+        t[x.unidad][x.numTema] = { nombre: (t[x.unidad][x.numTema] || {}).nombre || '', info: x.info }
+      })
+      return { ...u, info: Object.keys(u.info || {}).length ? u.info : infoGuion, temas: t, recursos: [...u.recursos, ...recursos], guiones: [...u.guiones, guion] }
     })
-    onCambio({ ...s, info, temas: t, recursos: [...s.recursos, ...recursos], guiones: [...s.guiones, { nombre: pend.nombre, fecha: Date.now(), recursos: recursos.length }] })
     const u = [...new Set(recursos.map((r) => r.unidad))].filter((x) => x != null)
     if (cola.length) { // quedan guiones de otras unidades: se pasa al siguiente
       setPend(cola[0].pend); setUnidadSel(cola[0].unidad); setCola(cola.slice(1)); window.scrollTo({ top: 0 })
@@ -135,22 +156,24 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
     }
   }
   const crearRecursosDeGuiones = (unidad, archivos) => {
-    let recursos = []
-    const t = { ...(s.temas || {}) }
-    let info = s.info || {}
-    archivos.forEach((a) => {
-      const r = recursosDeGuion(a, unidad, uid, temaBase)
-      recursos = recursos.concat(r.recursos)
-      if (!Object.keys(info).length) info = r.info
-      if (r.tema) {
-        t[unidad] = { ...(t[unidad] || {}) }
-        const previo = t[unidad][r.tema.numTema] || {}
-        t[unidad][r.tema.numTema] = { nombre: previo.nombre || r.nombreTema, info: r.tema.info }
-      }
-    })
+    const hechos = archivos.map((a) => recursosDeGuion(a, unidad, uid, temaBase))
+    const recursos = hechos.flatMap((r) => r.recursos)
     const origenes = new Set(archivos.map((a) => a.nombre))
-    const conservar = s.recursos.filter((r) => !(r.unidad === unidad && r.guionOrigen && origenes.has(r.guionOrigen)))
-    onCambio({ ...s, info, temas: t, recursos: [...conservar, ...recursos], guiones: [...s.guiones, { nombre: 'Guiones de la Unidad ' + unidad + ' (n8n)', fecha: Date.now(), recursos: recursos.length }] })
+    const guion = { nombre: 'Guiones de la Unidad ' + unidad + ' (n8n)', fecha: Date.now(), recursos: recursos.length }
+    onCambio((u) => {
+      const t = { ...(u.temas || {}) }
+      let info = u.info || {}
+      hechos.forEach((r) => {
+        if (!Object.keys(info).length) info = r.info
+        if (r.tema) {
+          t[unidad] = { ...(t[unidad] || {}) }
+          const previo = t[unidad][r.tema.numTema] || {}
+          t[unidad][r.tema.numTema] = { nombre: previo.nombre || r.nombreTema, info: r.tema.info }
+        }
+      })
+      const conservar = u.recursos.filter((r) => !(r.unidad === unidad && r.guionOrigen && origenes.has(r.guionOrigen)))
+      return { ...u, info, temas: t, recursos: [...conservar, ...recursos], guiones: [...u.guiones, guion] }
+    })
     setRecSel({ u: unidad, t: undefined }); setUnidadSel(null); setModo('lista'); setTab('recursos'); window.scrollTo({ top: 0 })
     aviso(recursos.length + ' recursos creados en la Unidad ' + unidad)
   }
@@ -178,7 +201,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
             <span className={'pill ' + cls}>{txt}</span>
           </div>
         </div>
-        {!sup && (lectura || revision || estadoDis) && (
+        {!sup && !sinEstado && (lectura || revision || estadoDis) && (
           <div className="ws-envio ws-envio-fila">
             {lectura && <span className="pill warn">{estadoDis === 'asignado' ? 'Asignado a ' + (dis.disenador || 'un diseñador') : 'En diseño'}</span>}
             {revision && <span className="pill warn">Revisión solicitada</span>}
@@ -200,7 +223,8 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
           </div>
         )}
       </div>
-      {lectura && !sup && <div className="msg info" style={{ marginTop: 10 }}><b>Curso en diseño: solo lectura.</b> Puede ver todo; el diseñador genera las matrices y los H5P.</div>}
+      {sinEstado && errorDis && <ErrorCarga texto="No se pudo comprobar si este curso está en diseño. Mientras tanto solo puede consultarlo." onReintentar={cargarDis} />}
+      {lectura && !sup && !sinEstado && <div className="msg info" style={{ marginTop: 10 }}><b>Curso en diseño: solo lectura.</b> Puede ver todo; el diseñador genera las matrices y los H5P.</div>}
       {revision && <div className="msg info" style={{ marginTop: 10 }}><b>Revisión solicitada: puede corregir los guiones.</b> Las matrices y los H5P los genera el diseñador.</div>}
 
       <div className="stepper2" role="tablist">
@@ -224,16 +248,16 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
             </div>
           ) : (
             <>
-              <div className="card kvc kvc2">
+              <div className="card kvc kvc2 ws-curso">
                 <div><b>Curso</b><span>{s.curso}</span></div>
               </div>
-              <FormacionCurso s={s} onCambio={onCambio} aviso={aviso} />
+              <FormacionCurso s={s} onCambio={onCambio} aviso={aviso} soloLectura={lectura || revision} />
               <div className="ed-grid">
                 <EnlaceDoc titulo="Syllabus" url={s.syllabusUrl} />
                 <EnlaceDoc titulo="Carpeta de destino" url={s.carpetaUrl} />
               </div>
               <div className="row" style={{ margin: '12px 0' }}>
-                {!sup && <button className="btn sm" onClick={() => setRegenerar(true)}>{docs.length ? 'Volver a generar documentos' : 'Generar documentos'}</button>}
+                {!sup && <button className="btn sm" onClick={volverAGenerar}>{docs.length ? 'Volver a generar documentos' : 'Generar documentos'}</button>}
               </div>
               <div className="row" style={{ marginTop: 18 }}>
                 <button data-nav className="btn gold" onClick={() => irA('docs')}>Continuar a las unidades →</button>
@@ -266,28 +290,28 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
               <p className="help">Los recursos se agregan a esta unidad y cada uno se ubica solo en su tema según su código (por ejemplo U{unidadSel}-T1-OVA1 va en el Tema 1).</p>
               <CargarGuion onAnalizado={(p) => { setPend(p); setModo('revision') }} onCancelar={() => setModo('lista')} />
             </div>
+          ) : unidadSel != null && sinEstado && !errorDis ? (
+            <p className="help" role="status">Abriendo la unidad…</p> // se espera el estado de diseño: en solo lectura no contaría lo que abra
           ) : unidadSel != null ? (
-            <Cierre activo={lectura}><UnidadVista s={s} unidad={unidadSel} onCambio={onCambio} onVolver={() => setUnidadSel(null)} onCrearDeGuiones={crearDeGuiones} aviso={aviso} soloLectura={Boolean(sup)} /></Cierre>
+            <Cierre activo={lectura}><UnidadVista s={s} unidad={unidadSel} onCambio={onCambio} onVolver={() => setUnidadSel(null)} onCrearDeGuiones={crearDeGuiones} aviso={aviso} soloLectura={Boolean(sup) || sinEstado} /></Cierre>
           ) : (
-            <Unidades s={s} onAbrir={setUnidadSel} />
+            <Unidades s={s} onAbrir={setUnidadSel} soloLectura={lectura} />
           )}
         </div>
       )}
 
-      {tab === 'evaluaciones' && (sup
-        ? <Cierre activo><Evaluaciones s={s} propietario={sup.propietario} aviso={aviso} /></Cierre>
-        : <Evaluaciones s={s} aviso={aviso} />)}
+      {tab === 'evaluaciones' && <Cierre activo={Boolean(sup) || sinEstado}><Evaluaciones s={s} propietario={sup ? sup.propietario : undefined} aviso={aviso} /></Cierre>}
 
       {tab === 'matrices' && (
         <>
-          {sup ? null : esAdmin
+          {sup || sinEstado ? null : esAdmin
             ? <p className="help" style={{ margin: '0 0 8px' }}>Como administrador puede generar aquí (normalmente lo hace el diseñador).</p>
             : <div className="msg info" style={{ marginBottom: 10 }}>{disenaPropio
               ? <><b>Usted es el diseñador asignado de este curso.</b> Puede generar aquí las matrices y los recursos H5P, revisarlos y publicarlos.</>
               : matricesDocente
               ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados'}.</>
               : <><b>Mientras el curso está con el diseñador, él genera las matrices y los recursos H5P.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : 'en diseño, pendiente de asignar'}.</>}</div>}
-          <MatricesH5P s={s} soloLectura={sup ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : disenaPropio || undefined} />
+          <MatricesH5P s={s} soloLectura={sup || sinEstado ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : disenaPropio || undefined} />
         </>
       )}
 

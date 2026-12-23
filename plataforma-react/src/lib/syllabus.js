@@ -123,7 +123,7 @@ export function interpretarRespuestaDocumentos(raw) {
   const programa = buscarTexto(payload, ['programa', 'nombre_programa', 'program'])
   const curso = buscarTexto(payload, ['asignatura', 'nombre_asignatura', 'curso', 'nombre_curso'])
   if (!documentos.length) {
-    const error = new Error('El flujo terminó sin devolver enlaces de documentos.')
+    const error = new Error('La generación terminó sin devolver los enlaces de los documentos.')
     error.code = 'NO_DOCUMENT_LIST'
     error.programa = programa
     error.curso = curso
@@ -171,7 +171,7 @@ function buscarArchivos(payload) {
 export function interpretarRespuestaGuiones(raw) {
   const crudos = buscarArchivos(parseJsonLayers(raw))
   if (!crudos.length) {
-    const e = new Error('El flujo terminó sin devolver guiones.')
+    const e = new Error('La generación terminó sin devolver guiones.')
     e.code = 'SIN_GUIONES'
     throw e
   }
@@ -187,8 +187,15 @@ export function interpretarRespuestaGuiones(raw) {
   }).sort((x, y) => (x.tema ?? 99) - (y.tema ?? 99))
 }
 
+// El motivo en llano para quien da clase; el detalle técnico queda solo en la consola.
 export function mensajeDeError(e) {
-  return e instanceof TypeError
-    ? 'No se pudo conectar desde esta página. Revisa que el webhook esté activo y los permisos CORS de n8n permitan el origen desde el que estás abriendo este HTML.'
-    : (e.message || 'Ocurrió un error al procesar el syllabus.')
+  const t = String((e && e.message) || '')
+  if (e instanceof TypeError || (e && e.estado === 0)) { console.error(e); return 'No se pudo conectar. Revise su conexión a internet e inténtelo de nuevo.' }
+  if (!t) return 'No se pudo completar. Inténtelo de nuevo.'
+  if (t.includes('\n')) return t.replace(/n8n/gi, 'el generador') // ya viene explicado en líneas (guiones con problemas)
+  if (!/n8n|webhook|HTTP \d|Failed to fetch/i.test(t)) return t
+  console.error('[detalle técnico]', t)
+  if (/paquete/.test(t)) return 'La bibliografía o el contenido de la unidad pesan demasiado para generar los guiones. Reduzca las fuentes de la bibliografía e inténtelo de nuevo.'
+  if (/tardó más de|no respondió a tiempo/.test(t)) return 'La generación tardó demasiado. Inténtelo de nuevo en unos minutos.'
+  return 'El servicio que hace la generación no respondió bien. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a quien administra la plataforma.'
 }

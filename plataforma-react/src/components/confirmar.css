@@ -10,6 +10,12 @@
 .cf-lista li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
 .cf-li-ic{flex:none;width:24px;height:24px;border-radius:50%;background:var(--cf-bg);color:var(--cf-c);display:flex;align-items:center;justify-content:center}
 .cf-error{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--badbg,#f6e8e5);color:#b3261e;font-size:14px}
+.cf-campo{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-size:14px;font-weight:600}
+.cf-campo input{width:100%;box-sizing:border-box;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line,#d5dae6);border-radius:10px}
+.cf-entrada{position:relative}
+.cf-campo input.con-ojo{padding-right:48px}
+.cf-ojo{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cf-ojo:hover{background:var(--tint);color:var(--nav)}
 .cf-pie{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 .cf-btn{font:inherit;font-weight:600;font-size:15px;padding:11px 20px;border-radius:12px;border:1px solid transparent;cursor:pointer}
 .cf-btn:disabled{opacity:.6;cursor:default}

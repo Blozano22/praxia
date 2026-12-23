@@ -1,15 +1,31 @@
 /* Vista del diseñador: resumen del curso (la lista de cursos asignados está en mis-cursos-diseno.css) */
-/* Resumen del curso */
-.dc-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 28px rgba(var(--sombra),.06);padding:18px 20px;margin:0 0 18px}
-.dc-datos{flex:1 1 480px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.dc-dato{display:flex;align-items:center;gap:12px;min-width:0}
-.dc-dato-ico{flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--okbg);color:var(--g)}
-.dc-dato small{display:block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.dc-dato b{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.05rem;color:var(--ink);overflow-wrap:anywhere}
-.dc-dato .pill{font-size:.72rem}
-.dc-resumen .btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;margin:0;text-decoration:none;white-space:nowrap}
-.dc-cab-curso{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 20px;margin-bottom:6px}
+/* Cabecera baja: la primera unidad tiene que verse sin bajar mucho */
+.wrapx.dc-wrap{padding-top:12px}
+.dc-cab-curso{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-bottom:8px}
 .dc-cab-curso .tit{margin-bottom:0;flex:1 1 320px;min-width:0}
-.dc-cab-curso .btn{display:inline-flex;align-items:center;gap:8px;min-height:40px}
-@media(max-width:900px){.dc-datos{grid-template-columns:1fr}.dc-resumen .btn{width:100%;justify-content:center}}
-@media(max-width:560px){.dc-cab-curso .btn{width:100%;justify-content:center}.dc-resumen{padding:16px}}
+.dc-cab-curso h1{font-size:1.45rem;margin:0}
+.dc-cab-curso .tit .lead{margin:0;font-size:.88rem}
+.wrapx.dc-wrap .crumbs{margin-bottom:4px}
+/* Resumen del curso, en una línea */
+.dc-resumen{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 14px;margin:0 0 8px}
+.dc-datos{display:flex;flex-wrap:wrap;gap:6px 28px;min-width:0}
+.dc-dato{display:flex;align-items:center;gap:8px;min-width:0}
+.dc-dato-ico{flex:none;display:flex;color:var(--g)}
+.dc-dato-ico svg{width:18px;height:18px}
+.dc-dato>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.dc-dato small{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dc-dato b{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
+.dc-dato .pill{font-size:.75rem}
+.dc-resumen .btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:0;text-decoration:none;white-space:nowrap}
+.dc-resumen .btn svg{width:16px;height:16px}
+.dc-cab-curso .btn{display:inline-flex;align-items:center;gap:8px;min-height:36px}
+@media(max-width:560px){.dc-cab-curso .btn,.dc-resumen .btn{width:100%;justify-content:center;min-height:40px}.dc-resumen{padding:10px 12px}}
+/* Tableta y celular: la ruta de arriba ya lleva a «Cursos asignados» */
+@media(max-width:860px){.dc-cab-curso .btn.dc-volver{display:none}}
+@media(max-width:560px){
+  .dc-datos{flex-wrap:nowrap;justify-content:space-between;gap:12px;width:100%}
+  .dc-dato-ico{display:none}
+  .dc-dato>div{flex-direction:column;align-items:flex-start;gap:0}
+}
+/* Celular: el nombre del curso está justo debajo, en el título; no se repite en la ruta */
+@media(max-width:560px){.wrapx.dc-wrap .crumbs>b{display:none}.dc-cab-curso h1{font-size:1.2rem}}

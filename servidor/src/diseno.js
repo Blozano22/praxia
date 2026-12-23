@@ -66,7 +66,7 @@ export async function cursoPipeline(req, proyectoId, escritura) {
     if (escritura || !['GET', 'HEAD'].includes(req.method)) return { error: { codigo: 403, cuerpo: { error: 'El seguimiento es solo de consulta' } } }
     return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f ? f.estado : null, soloLectura: true }
   }
-  if (!asignado) return { error: { codigo: 403, cuerpo: { error: 'No tienes permiso para esto' } } }
+  if (!asignado) return { error: { codigo: 403, cuerpo: { error: 'No tiene permiso para esto' } } }
   if (escritura && !['asignado', 'en_revision_docente'].includes(f.estado)) return { error: { codigo: 409, cuerpo: { error: 'El curso está en revisión del docente', bloqueado: true } } }
   return { propietarioId: dueno, usuario: efectivo, delegado: true, estado: f.estado }
 }
@@ -85,7 +85,7 @@ export const pipelineCurso = (permiso, escritura = true, opciones = {}) => async
     const r = await cursoPipeline(req, id, escritura)
     if (r.error) return res.status(r.error.codigo).json(r.error.cuerpo)
     if (!r.delegado) {
-      if (!req.usuario.permisos.has(permiso)) return res.status(403).json({ error: 'No tienes permiso para esto' })
+      if (!req.usuario.permisos.has(permiso)) return res.status(403).json({ error: 'No tiene permiso para esto' })
       if (escritura && !esAdmin(req.usuario)) {
         if (!opciones.matrices) return res.status(409).json({ error: MENSAJE_PIPELINE, bloqueado: true })   // los H5P los genera el diseñador
         if (!docentePuedeMatrices(await estadoDiseno(req.usuario.id, id))) return res.status(409).json({ error: MENSAJE_MATRICES_DISENO, bloqueado: true })

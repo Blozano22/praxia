@@ -1,0 +1,30 @@
+/* Dashboard («Mis syllabus»): la lista tiene que verse sin bajar mucho */
+/* El aviso de unidades en proceso va sobre la página: sin el relleno inferior, que la empujaría */
+.wrapx.db2-encurso{padding-bottom:0}
+.db2-cab{align-items:center;margin-bottom:12px}
+.db2-cab .lead{font-size:.86rem}
+.db2-progs{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;margin-bottom:10px;scrollbar-width:thin}
+.db2-progs>button{flex:none;white-space:nowrap}
+.db2-cara{width:26px;height:26px;font-size:.75rem}
+.db2-fila small,.db2-est .pill{font-size:.78rem}
+/* Celular y tableta angosta: cada syllabus es una tarjeta, sin desplazar de lado */
+@media(max-width:700px){
+  .db2-min{min-width:0}
+  .db2-cabt{display:none}
+  .db2-fila{grid-template-columns:minmax(0,1fr);gap:10px;padding:14px 16px}
+  .db2-fila:nth-child(2){border-top:0}
+  .db2-acc{justify-content:stretch}.db2-acc .btn{flex:1}
+  .db2-est{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .db2-cab .pl2-busca,.db2-cab .db2-nuevo{flex:1 1 100%;max-width:none}
+}
+/* Tableta: las cuatro columnas dejaban el nombre en 90 px. Nombre y botones arriba; avance y estado debajo. */
+@media(min-width:701px) and (max-width:1100px){
+  .db2-min{min-width:0}
+  .db2-cabt{display:none}
+  .db2-fila{grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:12px 16px}
+  .db2-fila:nth-child(2){border-top:0}
+  .db2-nom{grid-area:1/1}.db2-acc{grid-area:1/2}
+  .db2-nom b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .db2-nom small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .db2-est{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+}

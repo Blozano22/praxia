@@ -1,8 +1,72 @@
 /* Seguimiento: filas que abren el curso en consulta y franja «Solo consulta» dentro de un curso. Reutiliza las clases sg2-* de premium.css. */
 .sup-aviso { margin: 0 0 14px; }
-.sg2-tabla td small { display: block; color: var(--muted, #5b6b66); margin-top: 2px; }
+/* La tabla cabe completa en portátil: anchos fijos, una línea por dato (completo al pasar el cursor) y filas de 72 px como mucho */
+.sg-pag .sg2-tabla { min-width: 0; table-layout: fixed; }
+.sg-pag .sg2-c-doc { width: 14.4%; }
+.sg-pag .sg2-c-etapa { width: 114px; }
+.sg-pag .sg2-tabla .sg2-etapa .sg-pasos i { width: 18px; }
+.sg-pag .sg2-c-avance { width: 180px; }
+.sg-pag .sg2-c-diseno { width: 196px; }
+.sg-pag .sg2-c-fecha { width: 116px; }
+.sg-pag .sg2-c-ver { width: 100px; }
+.sg-pag .sg2-tabla td { padding: 6px 10px; height: 68px; font-size: .84rem; }
+.sg-pag .sg2-tabla thead th:not(:has(button)) { padding: 12px 10px; }
+.sg-pag .sg2-tabla .sg2-th { padding: 12px 10px; font-size: .75rem; }
+.sg-pag .sg2-tabla th { font-size: .75rem; }
+.sg-pag .sg2-tabla td:first-child,.sg-pag .sg2-tabla th:first-child .sg2-th { padding-left: 16px; }
+.sg-pag .sg2-tabla td b { font-size: inherit; }
+.sg-pag .sg2-d-curso b,.sg-pag .sg2-d-curso small,.sg-pag .sg2-resp span:not(.sg2-av),.sg-pag .sg2-dis li > span:not(.sg2-av) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-pag .sg2-tabla .sg2-d-curso b { font-size: .9rem; color: var(--nav); }
+.sg-pag .sg2-tabla td small { display: block; color: var(--muted); margin-top: 2px; font-size: .78rem; }
+.sg-pag .sg2-tabla .sg2-resp { gap: 8px; }
+.sg-pag .sg2-tabla td .sg2-resp small,.sg-pag .sg2-tabla td .sg2-dis small { display: none; }
+.sg-pag .sg2-tabla .sg2-av { width: 30px; height: 30px; font-size: .75rem; }
+.sg-pag .sg2-tabla .sg2-etapa { font-size: .8rem; }
+.sg-pag .sg2-avance { margin: 0; font-size: .78rem; line-height: 1.4; }
+.sg-pag .sg2-avance div { display: flex; gap: 6px; white-space: nowrap; }
+.sg-pag .sg2-avance dt { flex: none; width: 58px; color: var(--muted); }
+.sg-pag .sg2-avance dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sg-pag .sg2-diseno { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.sg-pag .sg2-estado { display: flex; flex-wrap: wrap; gap: 4px; }
+.sg-pag .sg2-estado .pill { font-size: .75rem; white-space: nowrap; padding: 1px 7px; }
+/* Varios diseñadores: en la misma línea, recortados; la lista completa al pasar el cursor */
+.sg-pag .sg2-dis { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px 8px; max-width: 100%; min-width: 0; }
+.sg-pag .sg2-dis li { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: .8rem; }
+.sg-pag .sg2-tabla .sg2-dis .sg2-av { width: 22px; height: 22px; font-size: .75rem; }
+.sg-pag .sg2-tabla .sg2-no,.sg-pag .sg2-no { color: var(--muted); }
+.sg-pag .sg2-d-ver { text-align: right; }
+.sg-pag .sg2-d-ver .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+.sg-pag .sg2-filtros .pl2-busca { flex: 2 1 230px; }
+.sg-pag .sg2-filtros select { flex: 1 0 auto; font-size: .84rem; padding-left: 10px; padding-right: 10px; max-width: min(100%, 240px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .sg-pag .sg2-filtros select { flex: 1 1 100%; max-width: 100%; } }
+
+/* Tableta y celular: cada curso es una tarjeta con sus datos rotulados; los encabezados que ordenan quedan como botones */
+@media (max-width: 1100px) {
+  .sg-pag .sg2-caja { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+  .sg-pag .sg2-tabla,.sg-pag .sg2-tabla tbody { display: block; }
+  .sg-pag .sg2-tabla colgroup,.sg-pag .sg2-tabla thead th:not(:has(button)) { display: none; }
+  .sg-pag .sg2-tabla thead { display: block; margin-bottom: 10px; }
+  .sg-pag .sg2-tabla thead tr { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sg-pag .sg2-tabla thead th { display: block; position: static; border: 1px solid var(--line2); border-radius: 10px; background: #fff; }
+  .sg-pag .sg2-tabla .sg2-th,.sg-pag .sg2-tabla th:first-child .sg2-th { min-height: 40px; padding: 8px 14px; }
+  .sg-pag .sg2-tabla tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  .sg-pag .sg2-tabla tbody tr { display: flex; flex-direction: column; min-width: 0; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+  .sg-pag .sg2-tabla tbody td:first-child { padding-left: 0; }
+  .sg-pag .sg2-tabla tbody td { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: start; height: auto; padding: 6px 0; border: 0; }
+  .sg-pag .sg2-tabla tbody td[data-l]::before { content: attr(data-l); color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; }
+  .sg-pag .sg2-tabla tbody td.sg2-d-curso { display: block; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .sg-pag .sg2-tabla tbody td.sg2-d-ver { display: block; padding-top: 10px; margin-top: auto; }
+  .sg-pag .sg2-d-ver .btn { width: 100%; min-height: 40px; }
+  .sg-pag .sg2-d-curso b,.sg-pag .sg2-d-curso small { white-space: normal; }
+  .sg-pag .sg2-tabla td .sg2-resp small,.sg-pag .sg2-tabla td .sg2-dis small { display: block; overflow-wrap: anywhere; margin: 0; white-space: normal; }
+  .sg-pag .sg2-resp span:not(.sg2-av),.sg-pag .sg2-dis li > span:not(.sg2-av) { white-space: normal; }
+  .sg-pag .sg2-dis { flex-direction: column; }
+  .sg-pag .sg2-dis li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 6px; }
+  .sg-pag .sg2-dis small { grid-column: 2; }
+  .sg-pag .sg2-mas { padding: 14px 0; }
+}
 .sup-fila { cursor: pointer; }
-.sup-fila:hover, .sup-fila:focus-visible { background: rgba(10, 107, 92, .06); outline: none; }
+.sup-fila:hover,.sup-fila:focus-visible { background: rgba(10, 107, 92, .06); outline: none; }
 .sup-franja { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 4px; padding: 10px 14px; border-radius: 10px; background: #fff8e1; border: 1px solid #f0d98a; color: #5a4a10; font-size: .92rem; }
 .sup-franja > b:first-child { color: #7a5b00; }
 .sup-franja .cc-btn { margin-left: auto; }
@@ -17,7 +81,7 @@
 .sg-sk-busca { flex: 1 1 280px; height: 46px; border-radius: 12px; }
 .sg-sk-sel { width: 180px; max-width: 100%; height: 46px; border-radius: 12px; }
 .sg-sk-cuenta { width: 90px; height: 14px; margin: 8px 2px 10px; }
-.sg-sk-tabla { min-width: 900px; }
+.sg-sk-tabla { overflow: hidden; }
 .sg-sk-fila { display: grid; grid-template-columns: 2fr 1.8fr 1.2fr 1.2fr 1fr 96px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line, #e5e9f0); }
 .sg-sk-fila:last-child { border-bottom: 0; }
 .sg-sk-fila.cab { padding-top: 14px; padding-bottom: 14px; }
@@ -51,4 +115,20 @@
   .sg-sk-sel { width: 100%; }
   .sg-sk-paso .l { display: none; }
   .sg-sk-paso { justify-content: center; }
+}
+
+.sg-pag .sg2-mas{display:flex;justify-content:center;padding:12px}
+/* Celular: etapas en 2×2 y filtros en dos columnas, para que el primer curso se vea sin bajar tanto */
+@media (max-width: 560px) {
+  .sg-pag .sg2-resumen { gap: 8px; padding: 12px; margin-bottom: 10px; }
+  .sg-pag .sg2-total { flex-direction: row; align-items: baseline; gap: 8px; flex: 1 1 100%; }
+  .sg-pag .sg2-total b { font-size: 1.6rem; }
+  .sg-pag .sg2-embudo { flex-basis: 100%; gap: 8px; }
+  .sg-pag .sg2-leyenda { display: grid; grid-template-columns: 1fr 1fr; }
+  .sg-pag .sg2-f { min-height: 44px; padding: 0 8px; gap: 6px; min-width: 0; }
+  .sg-pag .sg2-f span { font-size: .78rem; white-space: nowrap; }
+  .sg-pag .sg2-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sg-pag .sg2-filtros .pl2-busca,.sg-pag .sg2-filtros > .btn { grid-column: 1 / -1; }
+  .sg-pag .sg2-filtros select { min-height: 44px; width: 100%; max-width: 100%; padding: 4px 8px; font-size: .8rem; line-height: 1.3; white-space: normal; }
+  .sg-pag .sg2-cuenta { margin: 6px 2px; }
 }

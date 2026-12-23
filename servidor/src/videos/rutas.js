@@ -175,7 +175,7 @@ const itemGaleria = (f) => {
 }
 // Solo el equipo (administración, coordinación y diseño); un docente no la ve ni en su propio curso. pipelineCurso ya limita el curso: el administrador
 // ve todos, la coordinación (proyectos.ver_todos) los lee, y el diseñador solo los que tiene asignados.
-const soloEquipo = (req, res, next) => (['admin', 'coordinador', 'disenador'].some((r) => (req.usuario.roles || []).includes(r)) ? next() : res.status(403).json({ error: 'No tienes permiso para esto' }))
+const soloEquipo = (req, res, next) => (['admin', 'coordinador', 'disenador'].some((r) => (req.usuario.roles || []).includes(r)) ? next() : res.status(403).json({ error: 'No tiene permiso para esto' }))
 // Galería general: los videos generados de TODOS los cursos que la persona puede ver (administración y coordinación, todos; el diseñador, solo los asignados).
 rutasVideos.get('/galeria', exigirSesion, soloEquipo, async (req, res, next) => {
   try {
@@ -221,17 +221,19 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
 }
 
 rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
-  validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO), formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional(), editables: z.boolean().optional() }), 'body'), async (req, res, next) => {
+  validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO), formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional(), editables: z.boolean().optional(), repetir: z.boolean().optional() }), 'body'), async (req, res, next) => {
     try {
       if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
-      if (!configurado()) return res.status(503).json({ error: 'La generación de videos no está configurada en este servidor (falta SERVICIO_VIDEOS_CLAVE).' })
+      if (!configurado()) { console.error('[videos] falta SERVICIO_VIDEOS_CLAVE'); return res.status(503).json({ error: 'La generación de videos no está activa en este servidor: avise a la administración de la plataforma.' }) }
       const propietario = req.pipe.propietarioId, proyecto = req.paramsOk.id, p = [propietario, proyecto]
       // proyectos tiene RLS: la autorización ya la dio pipelineCurso (dueño o diseñador asignado); se lee como en asignar-diseno.js (ver_todos solo para esta consulta).
       const lector = { id: req.usuario.id, permisos: new Set([...req.usuario.permisos, 'proyectos.ver_todos']) }
       const carpeta = ((await conUsuario(lector, (c) => c.query(Q.pipeCarpetaDeProyecto, p))).rows[0] || {}).carpeta
       if (!carpeta) return res.status(400).json({ error: 'El curso no tiene la carpeta de Drive registrada: allí se crea «Audiovisuales».' })
       const recursos = new Map((await sinUsuario(Q.videosRecursos, p)).rows.filter(esVideo).map((r) => [r.id, r]))
-      const activos = new Set((await sinUsuario(Q.videosUltimos, p)).rows.filter((t) => !ESTADOS_FINALES.has(t.estado)).map((t) => t.recursoId))
+      const ultimos = (await sinUsuario(Q.videosUltimos, p)).rows // el último pedido de cada recurso
+      const activos = new Set(ultimos.filter((t) => !ESTADOS_FINALES.has(t.estado)).map((t) => t.recursoId))
+      const listos = new Set(ultimos.filter((t) => t.estado === 'subido').map((t) => t.recursoId))
       const solicitadoPor = 'Praxia · ' + (req.usuario.correo || req.usuario.nombre || req.usuario.id)
       const revisiones = new Map() // un guion con varios videos se lee una sola vez por pedido
       const opciones = opcionesDe(req.bodyOk)
@@ -241,6 +243,8 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
         const r = recursos.get(id)
         if (!r) { pedidos.push({ recursoId: id, ok: false, error: 'No es un video de este curso.' }); continue }
         if (activos.has(id)) { pedidos.push({ recursoId: id, ok: false, error: 'Ya hay un pedido en curso para este video.' }); continue }
+        // Volver a generar uno que ya está listo cuesta dinero: solo si se pide a propósito.
+        if (listos.has(id) && !req.bodyOk.repetir) { pedidos.push({ recursoId: id, ok: false, error: 'Este video ya está listo.', yaListo: true }); continue }
         const d = destinoDe(r)
         if (!r.enlaceGuion) { pedidos.push({ recursoId: id, ok: false, error: 'El recurso no tiene el enlace a su guion.' }); continue }
         if (!(d.unidad && d.tema && d.recurso)) { pedidos.push({ recursoId: id, ok: false, error: 'El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso.' }); continue }
@@ -290,7 +294,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, pipelineCu
     if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
-    if (!ESTADOS_FINALES.has(t.estado)) return res.status(409).json({ error: 'Ese video sigue en curso: cancélalo primero.' })
+    if (!ESTADOS_FINALES.has(t.estado)) return res.status(409).json({ error: 'Ese video sigue en curso: cancélelo primero.' })
     if (t.loteId) {
       try { await llamar('DELETE', '/lotes/' + encodeURIComponent(t.loteId) + '?publicado=true', undefined, { tiempoMs: 60000 }) } catch (e) {
         if (!(e && /no existe/i.test(e.message || ''))) throw e // ya no estaba en el servicio: se quita igual de Praxia

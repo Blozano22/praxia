@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Titulo from './Titulo.jsx'
+import ErrorCarga from './ErrorCarga.jsx'
 import { api } from '../lib/api.js'
 import { cargarConfigN8n, guardarWebhook, guardarWebhookGuiones, guardarWebhookH5p, guardarWebhookMatrices, guardarWebhookPublicar, guardarPruebasPlantillas, guardarWebhookPreparacion, guardarWebhookRubricas, leerWebhookRubricas, guardarWebhookAuditor, leerWebhookAuditor, guardarWebhookCompartir, leerWebhookCompartir, guardarWebhookEvaluaciones, leerWebhookEvaluaciones, guardarWebhookExplorar, leerWebhookExplorar, leerPruebasPlantillas, leerVideosActivo, guardarVideosActivo, leerWebhook, leerWebhookGuiones, leerWebhookH5p, leerWebhookPublicar, leerWebhookMatrices, leerWebhookPreparacion } from '../lib/syllabus.js'
 
@@ -136,7 +137,10 @@ export default function Conexiones({ aviso }) {
   const [listo, setListo] = useState(false)
   const [enCurso, setEnCurso] = useState(0)
   useEffect(() => { api('GET', '/admin/trabajos-en-curso').then((r) => setEnCurso((r && r.total) || 0)).catch(() => {}) }, []) // aviso opcional: si falla, no se muestra
-  useEffect(() => { cargarConfigN8n(true).finally(() => setListo(true)) }, []) // siempre lo último guardado en el servidor
+  const [fallo, setFallo] = useState(false)
+  // Siempre lo último guardado en el servidor. cargarConfigN8n no dice si falló: se comprueba antes, para no mostrar «Apagado» o «Falta la dirección» sin saberlo.
+  const cargar = () => api('GET', '/config/n8n').then(() => cargarConfigN8n(true)).then(() => { setFallo(false); setListo(true) }).catch(() => setFallo(true))
+  useEffect(() => { cargar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="wrapx fade">
       <Titulo icono="conexion">
@@ -145,6 +149,7 @@ export default function Conexiones({ aviso }) {
         <span className="cx-equipo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5.5M18 14.5c1.8.6 3 2.2 3 4.5" /></svg>Los cambios los usa todo el equipo</span>
       </Titulo>
       {enCurso > 0 && <p className="cx-pie" role="status">Hay {enCurso} {enCurso === 1 ? 'generación' : 'generaciones'} en curso: no reinicie el servidor.</p>}
+      {fallo && <ErrorCarga texto="No se pudo cargar la configuración: no se sabe qué está guardado." onReintentar={cargar} />}
       {listo && (
         <>
           <div className="cx-lista2">

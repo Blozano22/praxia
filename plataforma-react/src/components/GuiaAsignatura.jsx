@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useConfirmar } from './Confirmar.jsx'
+import { Anteriores } from './GenerarRubrica.jsx'
 import SelectorSyllabus from './matriz-aula/SelectorSyllabus.jsx'
 import './matriz-aula.css'
 import './matriz-aula/tablero.css'
@@ -21,6 +24,12 @@ export default function GuiaAsignatura() {
   const [error, setError] = useState('')
   const [guia, setGuia] = useState(null) // { curso, avisos, niveles, html }
   const [nivel, setNivel] = useState('') // '' = colores originales de la plantilla
+  const [pendiente, setPendiente] = useBorrador('guia:generando', null) // { curso, desde }: sobrevive a salir mientras genera
+  const [hechas, setHechas] = useState(0)
+  const enVuelo = useRef(false) // una sola generación a la vez desde esta pantalla
+  const refError = useRef(null)
+  const [confirmar, dialogo] = useConfirmar()
+  useEffect(() => { if (error && refError.current) refError.current.scrollIntoView({ block: 'nearest' }) }, [error])
   const paleta = guia && (guia.niveles || []).find((x) => x.id === nivel)
   const html = guia ? recolor(guia.html, paleta) : ''
 
@@ -31,9 +40,35 @@ export default function GuiaAsignatura() {
   }
   useEffect(cargar, [])
 
-  const generar = async (cuerpo) => {
-    setOcupado(true); setError(''); setGuia(null)
-    try { setGuia(await api('POST', '/guia/generar', cuerpo)) } catch (e) { setError(e.message) } finally { setOcupado(false) }
+  const generar = async (cuerpo, nombre) => {
+    if (enVuelo.current) return
+    enVuelo.current = true
+    try {
+      if (!(await confirmar({ titulo: '¿Generar la guía?', texto: 'Se generará la guía de «' + nombre + '». Tarda cerca de un minuto y cada generación tiene costo.', textoConfirmar: 'Generar' }))) return
+      setOcupado(true); setError(''); setGuia(null)
+      setPendiente({ curso: nombre, desde: Date.now() })
+      try {
+        setGuia(await api('POST', '/guia/generar', cuerpo))
+        setPendiente(null); setHechas((n) => n + 1)
+      } catch (e) {
+        // 502/503/504 sin mensaje propio es el intermediario: el servidor puede seguir generando
+        const sigue = [502, 503, 504].includes(e.estado) && !(e.datos && e.datos.error)
+        if (!sigue) setError(e.message)
+        if (e.estado && !sigue) setPendiente(null) // sin respuesta (corte) puede que sí se haya generado
+      } finally { setOcupado(false) }
+    } finally { enVuelo.current = false }
+  }
+
+  // una guía ya guardada se abre en el mismo visor, sin volver a generarla
+  const abrirGuardada = async (x) => {
+    setError('')
+    try {
+      const r = await api('GET', '/resultados/' + x.id)
+      const d = (r && r.datos) || {}
+      if (!d.html) throw new Error('Esa guía no tiene contenido guardado.')
+      setGuia({ ...d, curso: d.curso || r.titulo, avisos: d.avisos || [], niveles: d.niveles || [] }); setNivel('')
+      window.scrollTo(0, 0)
+    } catch (e) { setError(e.message) }
   }
 
   const bajar = () => {
@@ -48,17 +83,18 @@ export default function GuiaAsignatura() {
 
   return (
     <div className="wrapx fade se">
-      {error && <div className="msg bad" role="alert">{error}</div>}
+      {error && <div className="msg bad" role="alert" ref={refError}>{error}</div>}
+      {pendiente && !ocupado && <div className="msg info" role="status">Se estaba generando la guía de «{pendiente.curso}». Cuando termine, aparecerá en «Guías anteriores».</div>}
 
       <div className="ma se-hero">
         <header className="ma-hero">
           <div className="ma-hero-tx">
             <h2 className="ma-hero-et"><span>Guía de la asignatura</span></h2>
             <p className="ma-hero-curso ma-hero-suave">{guia ? guia.curso : 'Elija un syllabus'}</p>
-            <p className="ma-hero-sub" aria-live="polite">{ocupado ? 'Claude Haiku está leyendo los documentos (cerca de un minuto)…' : 'Al elegirlo se genera la guía.'}</p>
+            <p className="ma-hero-sub" aria-live="polite">{ocupado ? 'Claude Haiku está leyendo los documentos (cerca de un minuto)…' : 'Al elegirlo se le pedirá confirmar antes de generar la guía.'}</p>
           </div>
           <div className="ma-hero-ctl">
-            <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) generar({ proyecto: k }) }} cargando={cat.cargando} error={cat.error} onReintentar={cargar} todos={cat.todos} deshabilitado={ocupado} />
+            <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) generar({ proyecto: k }, (cat.items.find((x) => x.clave === k) || {}).nombre || 'este curso') }} cargando={cat.cargando} error={cat.error} onReintentar={cargar} todos={cat.todos} deshabilitado={ocupado} />
           </div>
         </header>
       </div>
@@ -79,9 +115,12 @@ export default function GuiaAsignatura() {
         </section>
       )}
 
+      <Anteriores tipo="guia" titulo="Guías anteriores" fallo="No se pudieron cargar las guías anteriores." recargar={hechas} onAbrir={abrirGuardada}
+        desde={pendiente && !ocupado ? pendiente.desde : 0} onLlego={() => setPendiente(null)} />
+
       <details className="card se-bloque">
         <summary><h2>Curso fuera de Praxia</h2></summary>
-        <form className="se-form" onSubmit={(e) => { e.preventDefault(); if (listoExt && !ocupado) generar({ syllabus: syllabus.trim(), urls: validas.map((u) => u || '-') }) }} noValidate>
+        <form className="se-form" onSubmit={(e) => { e.preventDefault(); if (listoExt && !ocupado) generar({ syllabus: syllabus.trim(), urls: validas.map((u) => u || '-') }, 'el curso de fuera de Praxia') }} noValidate>
           <div className="se-fila">
             <label htmlFor="ga-syl">Syllabus</label>
             <input id="ga-syl" type="url" inputMode="url" value={syllabus} onChange={(e) => setSyllabus(e.target.value)} placeholder="https://docs.google.com/document/d/…" aria-invalid={!!syllabus.trim() && !esDoc(syllabus)} />
@@ -101,6 +140,7 @@ export default function GuiaAsignatura() {
           <button type="submit" className="btn" disabled={!listoExt || ocupado}>{ocupado ? 'Leyendo documentos…' : 'Generar guía'}</button>
         </form>
       </details>
+      {dialogo}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
 import { cargarCatalogoBanco, normalizarBusqueda, textoBusquedaFoto } from '../lib/fotosBanco.js'
+import { sinSegundoClic } from './Confirmar.jsx'
 import './confirmar.css'
 import './selector-banco-fotos.css'
 
@@ -53,7 +54,7 @@ export default function SelectorBancoFotos({ onElegir, onCancelar }) {
   const ir = (n) => setPagina(Math.min(Math.max(1, n), total))
 
   return createPortal(
-    <div className="cf-fondo sbf-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancelar() }}>
+    <div className="cf-fondo sbf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget) onCancelar() }}>
       <div className="cf-caja sbf-caja" role="dialog" aria-modal="true" aria-labelledby="sbf-titulo">
         <header className="sbf-cabecera">
           <h2 id="sbf-titulo" className="sbf-titulo">Elegir del banco de fotos</h2>

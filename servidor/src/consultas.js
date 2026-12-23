@@ -19,6 +19,13 @@ const AVANCE_CURSO = `-- Avance del curso para la columna «Avance»: unidades d
              'correcciones', (SELECT count(*) FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'abierta')
            ) AS avance`
 
+// Fragmentos FIJOS: ¿está publicado (GENERADO) y alguien lo editó después sin aprobarlo? Lo usan la lista del curso y «Volver a publicar».
+// La huella de edición es la del texto, la actividad, la bibliografía o la imagen elegida a mano. actividad_cambiada_en (sql/054) además cubre la imagen de la
+// actividad; sin aprobación previa solo cuenta si el entregable quedó atrás (si no, sería la fecha en que n8n la generó, no una edición).
+const ACTIVIDAD_SIN_PUBLICAR = `COALESCE(actividad_cambiada_en > entregable_actualizado_en, false)`
+const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en,
+              CASE WHEN aprobado_en IS NOT NULL OR ` + ACTIVIDAD_SIN_PUBLICAR + ` THEN actividad_cambiada_en END) > coalesce(aprobado_en, '-infinity'), false))`
+
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -79,6 +86,11 @@ export const Q = Object.freeze({
     UPDATE usuarios SET clave_hash = $2, intentos_fallidos = 0, bloqueado_hasta = NULL, version_token = version_token + 1
      WHERE id = $1 RETURNING id`,
   usuarioCambiarDatos: `UPDATE usuarios SET nombre = $2, correo = $3 WHERE id = $1 RETURNING id, nombre, correo`,
+  // Un punto de retorno para que un paso opcional no tumbe la transacción
+  puntoMarcar: 'SAVEPOINT version',
+  puntoSoltar: 'RELEASE SAVEPOINT version',
+  puntoVolver: 'ROLLBACK TO SAVEPOINT version',
+  verTodos: `SELECT set_config('app.ver_todos', 'on', true)`,
   configLeer: `SELECT clave, valor FROM configuracion WHERE clave = ANY($1::text[])`,
   configGuardar: `INSERT INTO configuracion (clave, valor) VALUES ($1, $2) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, actualizado = now()`,
   configBorrar: `DELETE FROM configuracion WHERE clave = $1`,
@@ -157,7 +169,7 @@ export const Q = Object.freeze({
     SELECT d.propietario_id, d.proyecto_id, d.estado, d.enviado_en, d.asignado_en,
            coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo, 'drive_compartido', x.drive_compartido, 'asignado_en', x.asignado_en) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id) AS disenador_correo,
            p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo, p.datos->>'carpetaUrl' AS carpeta,
-           ${AVANCE_CURSO}
+           ` + AVANCE_CURSO + `
       FROM curso_diseno d
       JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
@@ -191,6 +203,7 @@ export const Q = Object.freeze({
            asignado_en = CASE WHEN NOT $4::boolean THEN NULL WHEN $3::boolean THEN now() ELSE asignado_en END, actualizado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 RETURNING estado, asignado_en`,
   disenoDriveGuardar: `UPDATE curso_disenadores SET drive_compartido = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND disenador_id = $3`,
+  disenoCursoNombre: `SELECT curso FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   disenoPendientes: `
     SELECT d.propietario_id, d.proyecto_id FROM curso_diseno d
      WHERE d.estado = 'en_diseno' AND NOT EXISTS (SELECT 1 FROM curso_disenadores x WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id)
@@ -198,7 +211,7 @@ export const Q = Object.freeze({
   disenoMios: `
     SELECT d.propietario_id, d.proyecto_id, d.estado, cd.asignado_en, p.curso, p.programa, up.nombre AS docente, p.datos->>'carpetaUrl' AS carpeta,
            (SELECT count(*)::int FROM correcciones c WHERE c.propietario_id = d.propietario_id AND c.proyecto_id = d.proyecto_id AND c.estado = 'corregida') AS correcciones_listas,
-           ${AVANCE_CURSO}
+           ` + AVANCE_CURSO + `
       FROM curso_disenadores cd
       JOIN curso_diseno d ON d.propietario_id = cd.propietario_id AND d.proyecto_id = cd.proyecto_id
       JOIN usuarios up ON up.id = d.propietario_id
@@ -486,22 +499,26 @@ export const Q = Object.freeze({
            filas_total AS "filasTotal", actualizado_en AS "actualizadoEn",
            (estado = 'generando' AND actualizado_en < now() - interval '15 minutes') AS "sinRespuesta"
       FROM pipeline_matrices WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY unidad`,
+  // Las columnas se leen directamente: to_jsonb(r) convertía el contenido completo de cada fila y esta lista se pide cada 8 s.
   pipeLeerRecursos: `
     SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
-           enlace_recurso AS "enlaceRecurso", to_jsonb(r) ->> 'formato_archivo' AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, (to_jsonb(r) -> 'contenido') IS NOT NULL AND (to_jsonb(r) -> 'contenido') <> 'null'::jsonb AS "conContenido",
-           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", (to_jsonb(r) ->> 'actividad_separada')::boolean AS "separadaManual", to_jsonb(r) ->> 'entregable_estado' AS "entregableEstado", to_jsonb(r) ->> 'enlace_entregable' AS "enlaceEntregable", to_jsonb(r) ->> 'entregable_formato_archivo' AS "entregableFormatoArchivo",to_jsonb(r) ->> 'entregable_observaciones' AS "entregableObservaciones",
-           to_jsonb(r) -> 'regenerando_partes' AS "regenerandoPartes", to_jsonb(r) ->> 'estado_previo' AS "estadoPrevio",
-           COALESCE(to_jsonb(r) ->> 'entregable_estado' = 'EN_PROCESO' AND (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz < now() - interval '15 minutes', false) AS "entregableSinRespuesta",
+           enlace_recurso AS "enlaceRecurso", formato_archivo AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, contenido IS NOT NULL AND contenido <> 'null'::jsonb AS "conContenido",
+           tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", actividad_separada AS "separadaManual", entregable_estado AS "entregableEstado", enlace_entregable AS "enlaceEntregable", entregable_formato_archivo AS "entregableFormatoArchivo",entregable_observaciones AS "entregableObservaciones",
+           regenerando_partes AS "regenerandoPartes", estado_previo AS "estadoPrevio",
+           COALESCE(entregable_estado = 'EN_PROCESO' AND entregable_actualizado_en < now() - interval '15 minutes', false) AS "entregableSinRespuesta",
            -- la actividad cambió (regenerada o editada) después de la última publicación del entregable (migración 054): el entregable se ve «Por revisar»
-           COALESCE((to_jsonb(r) ->> 'actividad_cambiada_en')::timestamptz > (to_jsonb(r) ->> 'entregable_actualizado_en')::timestamptz, false) AS "actividadSinPublicar", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
+           ` + ACTIVIDAD_SIN_PUBLICAR + ` AS "actividadSinPublicar", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
               AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1'))) AS "aplicaActividad",
-           (to_jsonb(r) ->> 'aprobado_en')::timestamptz AS "aprobadoEn",
-           COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en, false) AS publicando,
-           COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz < now() - interval '15 minutes', false) AS "publicandoSinRespuesta", (to_jsonb(r) ->> 'revision_pendiente')::int AS "revisionPendiente", actualizado_en AS "actualizadoEn",
-           (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS "sinRespuesta"
+           aprobado_en AS "aprobadoEn",
+           COALESCE(aprobado_en > actualizado_en, false) AS publicando,
+           COALESCE(aprobado_en > actualizado_en AND aprobado_en < now() - interval '15 minutes', false) AS "publicandoSinRespuesta", revision_pendiente AS "revisionPendiente", actualizado_en AS "actualizadoEn",
+           (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS "sinRespuesta",
+           ` + CAMBIOS_SIN_APROBAR + ` AS "cambiosSinAprobar"
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2
      ORDER BY unidad NULLS LAST, tema NULLS LAST, codigo NULLS LAST, id LIMIT 3000`,
+  // La misma regla para uno solo: «Volver a publicar» la comprueba otra vez justo antes de enviar cada recurso.
+  pipeSePuedeEnviar: `SELECT (estado = 'GENERADO' AND NOT ` + CAMBIOS_SIN_APROBAR + `) AS "sePuede" FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Recursos «desactualizados» (GENERADO/POR_REVISAR con contenido y plantilla, sin parte `actividad`):
   //  (a) su unidad tiene una actividad asignada (asignacion_variantes: U1-T2-A3 ↔ recurso U1-T2-R3, estado 'asignada'), o
   //  (b) la matriz de su unidad fue reemplazada (pipeline_matrices.estado = 'reemplazada' o 'actualizada') DESPUÉS del último aviso del recurso
@@ -579,20 +596,22 @@ export const Q = Object.freeze({
   pipeActividadSeparar: `UPDATE pipeline_recursos SET actividad_separada = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND actividad IS NOT NULL RETURNING id`,
   pipeEntregableEnCurso: `UPDATE pipeline_recursos SET entregable_estado = 'EN_PROCESO', entregable_actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeAprobar: `
-    UPDATE pipeline_recursos SET aprobado_en = now()
+    -- «aprobadoAntes» va como texto (con microsegundos) para poder devolverla tal cual si n8n no recibe la orden
+    WITH antes AS (SELECT aprobado_en AS previo FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 FOR UPDATE)
+    UPDATE pipeline_recursos SET aprobado_en = now() FROM antes
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
     RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
               to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo", to_jsonb(pipeline_recursos) -> 'voz' AS voz,
-              (to_jsonb(pipeline_recursos) ->> 'actividad_separada')::boolean AS "separadaManual"`, // sin la columna (migración 040, 052 o 055 pendiente) queda NULL
+              (to_jsonb(pipeline_recursos) ->> 'actividad_separada')::boolean AS "separadaManual", antes.previo::text AS "aprobadoAntes"`, // sin la columna (migración 040, 052 o 055 pendiente) queda NULL
   // ---- voz de la indicación (sql/052)
   // Para la lista del curso: solo las filas que traen indicación; el texto sirve para saber si la voz está desactualizada.
   pipeVozResumen: `
-    SELECT id, plantilla, actividad ->> 'plantilla' AS "actividadPlantilla", to_jsonb(r) -> 'voz' AS voz,
-           to_jsonb(r) #>> '{contenido,indicacion}' AS "indicacionRecurso", actividad #>> '{contenido,indicacion}' AS "indicacionActividad"
+    SELECT id, plantilla, actividad ->> 'plantilla' AS "actividadPlantilla", voz,
+           contenido ->> 'indicacion' AS "indicacionRecurso", actividad #>> '{contenido,indicacion}' AS "indicacionActividad"
       FROM pipeline_recursos r
      WHERE propietario_id = $1 AND proyecto_id = $2
-       AND (to_jsonb(r) #>> '{contenido,indicacion}' IS NOT NULL OR actividad #>> '{contenido,indicacion}' IS NOT NULL)`,
+       AND (contenido ->> 'indicacion' IS NOT NULL OR actividad #>> '{contenido,indicacion}' IS NOT NULL)`,
   vozLeer: `SELECT to_jsonb(r) -> 'voz' AS voz FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   vozGuardar: `UPDATE pipeline_recursos SET voz = $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   vozHtmls: `SELECT nombre, html FROM plantilla_subidas WHERE nombre = ANY($1::text[])`,
@@ -684,7 +703,7 @@ export const Q = Object.freeze({
   colaReclamar: `DELETE FROM regenerar_cola WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[]) RETURNING codigo`,
   pipeRegenerarPendientes: `
     SELECT id, codigo FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'EN_PROCESO' AND estado_previo IS NOT NULL`,
-  pipeAprobarRevertir: `UPDATE pipeline_recursos SET aprobado_en = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
+  pipeAprobarRevertir: `UPDATE pipeline_recursos SET aprobado_en = $4::timestamptz WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeLeerEjecuciones: `
     SELECT etapa, ejecucion_id AS "ejecucionId", estado, maximo, plan, resumen, iniciado_en AS "iniciadoEn",
            ultimo_evento_en AS "ultimoEventoEn", terminado_en AS "terminadoEn",
@@ -758,19 +777,61 @@ export const Q = Object.freeze({
   categoriaAsignar: `INSERT INTO plantilla_categoria (plantilla, categoria) VALUES ($1, $2) ON CONFLICT (plantilla) DO UPDATE SET categoria = EXCLUDED.categoria, actualizado = now()`,
   categoriaQuitar: `DELETE FROM plantilla_categoria WHERE plantilla = $1`,
   // ---- plantillas HTML subidas desde la pantalla
-  // «calificable» se lee con to_jsonb para que el índice público y la pantalla sigan respondiendo aunque se reinicie el servidor antes de correr npm run db:migrar (sin la columna sale null).
-  // Rendimiento: j = la fila sin html ni html_crudo (se calcula una vez); «ejemplo» sale de es_ejemplo (migración 036) y, si aún no existe, de lo que haya (false).
-  subidasListar: `SELECT s.nombre, s.subida_nombre AS por, s.subida_por, s.creado, s.esquema, s.formacion, (j.v ->> 'calificable')::boolean AS calificable, (j.v ->> 'archivada_en')::timestamptz AS archivada_en, j.v ->> 'archivada_por' AS archivada_por, s.actualizado, j.v ->> 'reemplazada_nombre' AS reemplazada_por_nombre, (j.v ->> 'reemplazada_en')::timestamptz AS reemplazada_en, coalesce((j.v ->> 'es_ejemplo')::boolean, false) AS ejemplo FROM plantilla_subidas s CROSS JOIN LATERAL (SELECT (to_jsonb(s) - 'html' - 'html_crudo') AS v) j ORDER BY s.nombre`,
+  // Las columnas se leen directamente: pasar la fila por to_jsonb convertía también el HTML de cada plantilla (segundos con cientos de plantillas).
+  subidasListar: `SELECT nombre, subida_nombre AS por, subida_por, creado, esquema, formacion, calificable, archivada_en, archivada_por, actualizado, reemplazada_nombre AS reemplazada_por_nombre, reemplazada_en, coalesce(es_ejemplo, false) AS ejemplo FROM plantilla_subidas ORDER BY nombre`,
   // Taller de plantillas (migración 045): borradores por persona; cada consulta exige el propietario.
   borradorCrear: `INSERT INTO plantilla_borradores (propietario_id, nombre, base, html_crudo, recurso_codigo) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
   borradorListar: `SELECT id, nombre, base, recurso_codigo AS "recurso", aprobada_en AS "aprobadaEn", actualizado_en AS "actualizadoEn", jsonb_array_length(historial) AS mensajes FROM plantilla_borradores WHERE propietario_id = $1 ORDER BY actualizado_en DESC LIMIT 100`,
-  borradorLeer: `SELECT id, nombre, base, recurso_codigo AS "recurso", aprobada_en AS "aprobadaEn", aplicada_en AS "aplicadaEn", html_crudo AS "htmlCrudo", historial, actualizado_en AS "actualizadoEn", to_jsonb(b) ->> 'proyecto_id' AS "proyecto", to_jsonb(b) ->> 'recurso_id' AS "recursoId", to_jsonb(b) ->> 'parte' AS "parte", to_jsonb(b) -> 'recurso_version' AS "version" FROM plantilla_borradores b WHERE propietario_id = $1 AND id = $2`, // sin las columnas de sql/053 quedan NULL
+  borradorLeer: `SELECT id, nombre, base, recurso_codigo AS "recurso", aprobada_en AS "aprobadaEn", aplicada_en AS "aplicadaEn", creado_en AS "creadoEn", html_crudo AS "htmlCrudo", historial, actualizado_en AS "actualizadoEn", to_jsonb(b) ->> 'proyecto_id' AS "proyecto", to_jsonb(b) ->> 'recurso_id' AS "recursoId", to_jsonb(b) ->> 'parte' AS "parte", to_jsonb(b) -> 'recurso_version' AS "version" FROM plantilla_borradores b WHERE propietario_id = $1 AND id = $2`, // sin las columnas de sql/053 quedan NULL
   borradorRecursoMarcar: `UPDATE plantilla_borradores SET proyecto_id = $3, recurso_id = $4, parte = $5, recurso_version = $6::jsonb WHERE propietario_id = $1 AND id = $2`,
   borradorGuardar: `UPDATE plantilla_borradores SET html_crudo = $3, historial = $4::jsonb, aprobada_en = CASE WHEN html_crudo IS DISTINCT FROM $3 THEN NULL ELSE aprobada_en END, actualizado_en = now() WHERE propietario_id = $1 AND id = $2 RETURNING actualizado_en AS "actualizadoEn"`,
   borradorRenombrar: `UPDATE plantilla_borradores SET nombre = $3, actualizado_en = now() WHERE propietario_id = $1 AND id = $2`,
   borradorAprobar: `UPDATE plantilla_borradores SET aprobada_en = CASE WHEN $3 THEN now() ELSE NULL END WHERE propietario_id = $1 AND id = $2`,
   borradorAplicado: `UPDATE plantilla_borradores SET aprobada_en = now(), aplicada_en = now() WHERE propietario_id = $1 AND id = $2`,
   versionGuardar: `INSERT INTO plantilla_versiones (nombre, html_crudo, reemplazada_por, reemplazada_nombre, borrador_id) VALUES ($1, $2, $3, $4, $5)`,
+  versionesListar: `SELECT id::int AS id, reemplazada_nombre AS por, reemplazada_en AS en FROM plantilla_versiones WHERE nombre = $1 ORDER BY reemplazada_en DESC, id DESC`,
+  versionLeer: `SELECT html_crudo FROM plantilla_versiones WHERE nombre = $1 AND id = $2`,
+  versionesPodar: `DELETE FROM plantilla_versiones WHERE nombre = $1 AND id NOT IN (SELECT id FROM plantilla_versiones WHERE nombre = $1 ORDER BY reemplazada_en DESC, id DESC LIMIT 10)`,
+  // Las versiones siguen a su plantilla al moverla; al volver a usar un nombre, las de la plantilla anterior se apartan (como historialLiberar).
+  versionesRenombrar: `UPDATE plantilla_versiones SET nombre = $2 WHERE nombre = $1`,
+  versionesLiberar: `UPDATE plantilla_versiones SET nombre = nombre || '-x' || floor(extract(epoch FROM now()))::text
+                       WHERE nombre = $1 AND NOT EXISTS (SELECT 1 FROM plantilla_subidas WHERE nombre = $1)`,
+  // Bloquea la plantilla mientras se reemplaza. «cambiada»: la reemplazaron después de la fecha $2 (lo que la persona tenía abierto).
+  subidaBloquear: `SELECT html_crudo, reemplazada_nombre AS por, reemplazada_en AS en, coalesce(date_trunc('milliseconds', reemplazada_en) > date_trunc('milliseconds', $2::timestamptz), false) AS cambiada
+                     FROM plantilla_subidas WHERE nombre = $1 FOR UPDATE`,
+  subidaUso: `
+    WITH usos AS (
+      -- la variante de actividad se asigna como U1-T1-A1 y es la del recurso U1-T1-R1: se cuenta una sola vez
+      SELECT propietario_id, proyecto_id, regexp_replace(codigo, '-A([0-9]+)$', '-R\\1') AS recurso FROM asignacion_variantes WHERE plantilla = $1 AND estado = 'asignada'
+      UNION
+      SELECT propietario_id, proyecto_id, coalesce(codigo, id) FROM pipeline_recursos WHERE plantilla = $1 OR actividad->>'plantilla' = $1 OR bibliografia->>'plantilla' = $1
+    )
+    SELECT count(DISTINCT (propietario_id, proyecto_id))::int AS cursos, count(*)::int AS recursos FROM usos`,
+  // Uso de un grupo entero, para confirmar «Archivar todas» y «Eliminar en bloque»: mismas reglas que subidaUso y en una sola consulta.
+  // $1 categoría o null; $2 'activas' | 'archivadas' | 'todas'.
+  subidasUsoTotal: `
+    WITH grupo AS (
+      SELECT s.nombre FROM plantilla_subidas s LEFT JOIN plantilla_categoria pc ON pc.plantilla = s.nombre
+       WHERE ($1::text IS NULL OR pc.categoria = $1::text) AND ($2::text = 'todas' OR ($2::text = 'archivadas') = (s.archivada_en IS NOT NULL))
+    ), usos AS (
+      SELECT a.propietario_id, a.proyecto_id, regexp_replace(a.codigo, '-A([0-9]+)$', '-R\\1') AS recurso, a.plantilla
+        FROM asignacion_variantes a JOIN grupo g ON g.nombre = a.plantilla WHERE a.estado = 'asignada'
+      UNION ALL
+      SELECT r.propietario_id, r.proyecto_id, coalesce(r.codigo, r.id), g.nombre
+        FROM pipeline_recursos r
+        CROSS JOIN LATERAL (VALUES (r.plantilla), (r.actividad->>'plantilla'), (r.bibliografia->>'plantilla')) v(plantilla)
+        JOIN grupo g ON g.nombre = v.plantilla
+    )
+    SELECT (SELECT count(*) FROM grupo)::int AS plantillas, count(DISTINCT plantilla)::int AS "enUso",
+           count(DISTINCT (propietario_id, proyecto_id))::int AS cursos, count(DISTINCT (propietario_id, proyecto_id, recurso))::int AS recursos
+      FROM usos`,
+  // ---- resultados guardados de «Generar rúbrica» y «Guía de la asignatura» (sql/058): por persona
+  resultadoCrear: `INSERT INTO resultados (propietario_id, tipo, titulo, datos) VALUES ($1, $2, $3, $4::jsonb)`,
+  resultadosPodar: `DELETE FROM resultados WHERE propietario_id = $1 AND tipo = $2 AND id NOT IN (SELECT id FROM resultados WHERE propietario_id = $1 AND tipo = $2 ORDER BY creado_en DESC, id LIMIT 30)`,
+  resultadosListar: `SELECT id, tipo, titulo, creado_en AS "creadoEn", CASE WHEN tipo = 'guia' THEN datos - 'html' ELSE datos END AS datos
+                       FROM resultados WHERE propietario_id = $1 AND tipo = $2 ORDER BY creado_en DESC, id LIMIT 30`,
+  resultadoLeer: `SELECT id, tipo, titulo, creado_en AS "creadoEn", datos FROM resultados WHERE propietario_id = $1 AND id = $2`,
+  resultadoBorrar: `DELETE FROM resultados WHERE propietario_id = $1 AND id = $2 RETURNING id`,
   borradorEliminar: `DELETE FROM plantilla_borradores WHERE propietario_id = $1 AND id = $2`,
   // Sustento epistemológico (migración 050): por persona, syllabus y unidad; cada consulta exige el propietario.
   sustentoListar: `SELECT unidad, resultado, avisos, actualizado_en AS "actualizadoEn" FROM sustentos WHERE propietario_id = $1 AND proyecto = $2 ORDER BY unidad`,
@@ -781,7 +842,7 @@ export const Q = Object.freeze({
   subidaHtml: `SELECT html FROM plantilla_subidas WHERE nombre = $1`,
   subidaCrudo: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1`,
   // Descarga masiva: cada subida con su original, categoría, formación, tipo de actividad y último estado de revisión.
-  subidasMasivas: `SELECT s.nombre, s.html_crudo, s.formacion, (to_jsonb(s) ->> 'calificable')::boolean AS calificable, (to_jsonb(s) ->> 'archivada_en') AS archivada_en,
+  subidasMasivas: `SELECT s.nombre, s.html_crudo, s.formacion, s.calificable, to_jsonb(s.archivada_en) #>> '{}' AS archivada_en, -- to_jsonb solo de la fecha: el mismo texto de antes sin convertir la fila
       s.actualizado, pc.categoria, c.nombre AS categoria_nombre, c.tipo,
       coalesce((SELECT h.estado FROM plantilla_historial h WHERE h.plantilla = 'pub-' || s.nombre ORDER BY h.creado DESC, h.id DESC LIMIT 1), 'revision') AS estado,
       (SELECT count(*)::int FROM plantilla_categoria_formacion f WHERE f.categoria = pc.categoria) AS formaciones
@@ -790,10 +851,10 @@ export const Q = Object.freeze({
   subidaCrear: `INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_por, subida_nombre, esquema, formacion, calificable) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8) ON CONFLICT (nombre) DO NOTHING RETURNING nombre`,
   subidaReemplazar: `UPDATE plantilla_subidas SET html_crudo = $2, html = $3, reemplazada_por = $4, reemplazada_nombre = $5, reemplazada_en = now(), esquema = $6::jsonb, formacion = coalesce($7, formacion), calificable = coalesce($8, calificable), actualizado = now() WHERE nombre = $1 RETURNING nombre`,
   esquemaReferencia: `SELECT s.nombre, s.esquema FROM plantilla_subidas s JOIN plantilla_categoria pc ON pc.plantilla = s.nombre
-     WHERE pc.categoria = $1 AND (to_jsonb(s) ->> 'archivada_en') IS NULL AND s.esquema IS NOT NULL AND s.nombre <> $2 AND ($3::text IS NULL OR s.formacion = $3::text) AND ($4::boolean IS NULL OR s.calificable = $4::boolean) ORDER BY s.creado, s.nombre LIMIT 1`,
+     WHERE pc.categoria = $1 AND s.archivada_en IS NULL AND s.esquema IS NOT NULL AND s.nombre <> $2 AND ($3::text IS NULL OR s.formacion = $3::text) AND ($4::boolean IS NULL OR s.calificable = $4::boolean) ORDER BY s.creado, s.nombre LIMIT 1`,
   // Referencia para el reemplazo en masa: variantes del grupo que NO se reemplazan (nombres en $2, un arreglo)
   esquemaReferenciaFuera: `SELECT s.nombre, s.esquema FROM plantilla_subidas s JOIN plantilla_categoria pc ON pc.plantilla = s.nombre
-     WHERE pc.categoria = $1 AND (to_jsonb(s) ->> 'archivada_en') IS NULL AND s.esquema IS NOT NULL AND s.nombre <> ALL($2::text[]) AND ($3::text IS NULL OR s.formacion = $3::text) AND ($4::boolean IS NULL OR s.calificable = $4::boolean) ORDER BY s.creado, s.nombre LIMIT 1`,
+     WHERE pc.categoria = $1 AND s.archivada_en IS NULL AND s.esquema IS NOT NULL AND s.nombre <> ALL($2::text[]) AND ($3::text IS NULL OR s.formacion = $3::text) AND ($4::boolean IS NULL OR s.calificable = $4::boolean) ORDER BY s.creado, s.nombre LIMIT 1`,
   estadosListar: `SELECT DISTINCT ON (plantilla) plantilla, estado, creado FROM plantilla_historial ORDER BY plantilla, creado DESC, id DESC`,
   subidaEsquema: `SELECT esquema, formacion, calificable FROM plantilla_subidas WHERE nombre = $1`,
   subidaFormacionPoner: `UPDATE plantilla_subidas SET formacion = $2 WHERE nombre = $1`,
@@ -807,7 +868,7 @@ export const Q = Object.freeze({
     SELECT s.nombre, s.formacion, s.calificable, s.creado,
            coalesce((SELECT h.estado FROM plantilla_historial h WHERE h.plantilla = 'pub-' || s.nombre ORDER BY h.creado DESC, h.id DESC LIMIT 1), 'revision') AS ultimo
       FROM plantilla_categoria pc JOIN plantilla_subidas s ON s.nombre = pc.plantilla
-     WHERE pc.categoria = $1 AND (to_jsonb(s) ->> 'archivada_en') IS NULL ORDER BY s.creado, s.nombre`,
+     WHERE pc.categoria = $1 AND s.archivada_en IS NULL ORDER BY s.creado, s.nombre`,
   asignUsadas: `SELECT coalesce(unidad, -1) AS unidad, plantilla, count(*)::int AS veces, bool_or(NOT repetida) AS original FROM asignacion_variantes WHERE propietario_id = $1 AND proyecto_id = $2 AND categoria = $3 AND plantilla IS NOT NULL GROUP BY coalesce(unidad, -1), plantilla`,
   asignExistentes: `
     SELECT codigo, unidad, id_catalogo, id_base, categoria, formacion, plantilla, plantilla_anterior, estado, motivo, repetida, asignada_en FROM asignacion_variantes
@@ -825,7 +886,7 @@ export const Q = Object.freeze({
   // Si una plantilla se elimina o se mueve de categoría, o su categoría se elimina, lo asignado con ella queda INVÁLIDO (no se reasigna solo).
   // Las subidas candidatas a eliminar en bloque, con la categoría en la que están (null = sin categoría). $1: categoría o null; $2: solo las archivadas.
   subidasParaEliminar: `SELECT s.nombre, pc.categoria FROM plantilla_subidas s LEFT JOIN plantilla_categoria pc ON pc.plantilla = s.nombre
-     WHERE ($1::text IS NULL OR pc.categoria = $1::text) AND (NOT $2::boolean OR (to_jsonb(s) ->> 'archivada_en') IS NOT NULL) ORDER BY s.nombre`,
+     WHERE ($1::text IS NULL OR pc.categoria = $1::text) AND (NOT $2::boolean OR s.archivada_en IS NOT NULL) ORDER BY s.nombre`,
   // ---- banco de íconos
   icoUpsert: `INSERT INTO banco_iconos (id, tipo, svg, viewbox, hash, categoria, subcategoria, nombre_es, nombre_en, etiquetas_es, etiquetas_en, descripcion, prompt, estilo, tonos, conjunto, subido_nombre)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11::text[], $12, $13, $14, $15, $16, $17)
@@ -872,25 +933,40 @@ export const Q = Object.freeze({
   // ---- syllabus (proyectos): siempre del usuario de la sesión
   proyectosListar: `
     SELECT datos, version FROM proyectos WHERE propietario_id = $1 ORDER BY creado DESC LIMIT 1000`,
+  // Un curso propio completo (sin bloquearlo, a diferencia de proyectoObtener).
+  proyectoLeer: `SELECT datos, version FROM proyectos WHERE propietario_id = $1 AND id = $2`,
+  // Avance real de los recursos H5P de cada curso de la persona ($2 = un curso; NULL = todos): una sola agrupación.
+  proyectosAvance: `
+    SELECT proyecto_id, count(*)::int AS total, count(*) FILTER (WHERE estado IN ('POR_REVISAR', 'GENERADO'))::int AS listos,
+           count(*) FILTER (WHERE estado = 'GENERADO')::int AS aprobados, count(*) FILTER (WHERE estado = 'EN_PROCESO')::int AS "enProceso",
+           count(*) FILTER (WHERE estado = 'ERROR')::int AS errores
+      FROM pipeline_recursos WHERE propietario_id = $1 AND ($2::text IS NULL OR proyecto_id = $2) AND upper(generador) = 'H5P'
+     GROUP BY proyecto_id`,
   // Seguimiento (coordinación): solo cifras de avance de TODOS los cursos, nunca el contenido. Lectura: la política
   // proyectos_leer deja ver filas ajenas únicamente a quien tiene proyectos.ver_todos; escribir sigue siendo solo lo propio.
   seguimientoListar: `
     SELECT p.id, p.propietario_id, u.nombre AS responsable, u.correo, p.programa, p.curso, p.creado AS creado_en, p.actualizado,
-           coalesce(nullif(p.datos->>'syllabusUrl', ''), '') <> '' AS tiene_syllabus,
-           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'syllabus'->'documentos') = 'array' THEN p.datos->'syllabus'->'documentos' ELSE '[]'::jsonb END) AS unidades,
-           (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.datos->'syllabus'->'documentos') = 'array' THEN p.datos->'syllabus'->'documentos' ELSE '[]'::jsonb END) d
-             WHERE d->>'aprobado' = 'true')::int AS unidades_aprobadas,
-           (SELECT count(*) FROM jsonb_each(CASE WHEN jsonb_typeof(p.datos->'guionesUnidad') = 'object' THEN p.datos->'guionesUnidad' ELSE '{}'::jsonb END) g
+           coalesce(nullif(d."syllabusUrl", ''), '') <> '' AS tiene_syllabus,
+           jsonb_array_length(CASE WHEN jsonb_typeof(d.syllabus->'documentos') = 'array' THEN d.syllabus->'documentos' ELSE '[]'::jsonb END) AS unidades,
+           (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.syllabus->'documentos') = 'array' THEN d.syllabus->'documentos' ELSE '[]'::jsonb END) doc
+             WHERE doc->>'aprobado' = 'true')::int AS unidades_aprobadas,
+           (SELECT count(*) FROM jsonb_each(CASE WHEN jsonb_typeof(d."guionesUnidad") = 'object' THEN d."guionesUnidad" ELSE '{}'::jsonb END) g
              WHERE jsonb_typeof(g.value->'archivos') = 'array' AND jsonb_array_length(g.value->'archivos') > 0)::int AS unidades_con_guion,
-           (SELECT coalesce(sum(jsonb_array_length(g.value->'archivos')), 0) FROM jsonb_each(CASE WHEN jsonb_typeof(p.datos->'guionesUnidad') = 'object' THEN p.datos->'guionesUnidad' ELSE '{}'::jsonb END) g
+           (SELECT coalesce(sum(jsonb_array_length(g.value->'archivos')), 0) FROM jsonb_each(CASE WHEN jsonb_typeof(d."guionesUnidad") = 'object' THEN d."guionesUnidad" ELSE '{}'::jsonb END) g
              WHERE jsonb_typeof(g.value->'archivos') = 'array')::int AS guiones_generados,
-           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'guiones') = 'array' THEN p.datos->'guiones' ELSE '[]'::jsonb END) AS guiones_cargados,
-           jsonb_array_length(CASE WHEN jsonb_typeof(p.datos->'recursos') = 'array' THEN p.datos->'recursos' ELSE '[]'::jsonb END) AS recursos,
+           jsonb_array_length(CASE WHEN jsonb_typeof(d.guiones) = 'array' THEN d.guiones ELSE '[]'::jsonb END) AS guiones_cargados,
+           jsonb_array_length(CASE WHEN jsonb_typeof(d.recursos) = 'array' THEN d.recursos ELSE '[]'::jsonb END) AS recursos,
            coalesce((SELECT array_agg(x.disenador_id::text ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '{}'::text[]) AS disenador_ids, coalesce((SELECT json_agg(json_build_object('id', ux.id, 'nombre', ux.nombre, 'correo', ux.correo) ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id), '[]'::json) AS disenadores, (SELECT string_agg(ux.nombre, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador, (SELECT string_agg(ux.correo, ', ' ORDER BY x.asignado_en, ux.nombre) FROM curso_disenadores x JOIN usuarios ux ON ux.id = x.disenador_id WHERE x.propietario_id = cd.propietario_id AND x.proyecto_id = cd.proyecto_id) AS disenador_correo, cd.estado AS estado_diseno,
-           (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS correcciones_abiertas
+           (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS correcciones_abiertas,
+           coalesce(h.total, 0) AS recursos_total, coalesce(h.listos, 0) AS recursos_listos, coalesce(h.aprobados, 0) AS recursos_aprobados
       FROM proyectos p
+      -- el JSON del curso se abre una sola vez: con cada p.datos-> se volvía a descomprimir entero
+      CROSS JOIN LATERAL jsonb_to_record(p.datos) AS d("syllabusUrl" text, syllabus jsonb, "guionesUnidad" jsonb, guiones jsonb, recursos jsonb)
       JOIN usuarios u ON u.id = p.propietario_id
       LEFT JOIN curso_diseno cd ON cd.propietario_id = p.propietario_id AND cd.proyecto_id = p.id
+      LEFT JOIN (SELECT propietario_id, proyecto_id, count(*)::int AS total, count(*) FILTER (WHERE estado IN ('POR_REVISAR', 'GENERADO'))::int AS listos,
+                        count(*) FILTER (WHERE estado = 'GENERADO')::int AS aprobados
+                   FROM pipeline_recursos WHERE upper(generador) = 'H5P' GROUP BY propietario_id, proyecto_id) h ON h.propietario_id = p.propietario_id AND h.proyecto_id = p.id
      ORDER BY p.actualizado DESC
      LIMIT 2000`,
   // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).

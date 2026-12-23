@@ -32,7 +32,7 @@ export function emitirSesion(res, usuario, version, ini = Math.floor(Date.now() 
 export async function exigirSesion(req, res, next) {
   try {
     const token = req.cookies && req.cookies[COOKIE]
-    if (!token) return res.status(401).json({ error: 'Inicia sesión' })
+    if (!token) return res.status(401).json({ error: 'Inicie sesión' })
     let datos
     try { datos = jwt.verify(token, config.secretoJwt, { algorithms: ['HS256'] }) } catch { return res.status(401).json({ error: 'Sesión vencida' }) }
     const f = (await sinUsuario(Q.usuarioParaSesion, [datos.sub])).rows[0]
@@ -49,11 +49,11 @@ export async function exigirSesion(req, res, next) {
 }
 
 export const exigirPermiso = (codigo) => (req, res, next) =>
-  req.usuario && req.usuario.permisos.has(codigo) ? next() : res.status(403).json({ error: 'No tienes permiso para esto' })
+  req.usuario && req.usuario.permisos.has(codigo) ? next() : res.status(403).json({ error: 'No tiene permiso para esto' })
 
 // Basta con tener uno de los permisos.
 export const exigirAlguno = (...codigos) => (req, res, next) =>
-  req.usuario && codigos.some((c) => req.usuario.permisos.has(c)) ? next() : res.status(403).json({ error: 'No tienes permiso para esto' })
+  req.usuario && codigos.some((c) => req.usuario.permisos.has(c)) ? next() : res.status(403).json({ error: 'No tiene permiso para esto' })
 
 // Protección contra peticiones enviadas desde otras páginas: toda escritura debe traer este encabezado
 // (un formulario ajeno no puede añadirlo) y viajar como JSON.

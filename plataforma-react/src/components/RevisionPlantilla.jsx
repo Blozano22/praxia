@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
 import { RE_DOC } from '../lib/syllabus.js'
 import './revisionPlantillas.css'
 
@@ -23,7 +24,7 @@ const AYUDA = {
   aprobada: 'La plantilla queda aprobada. La observación es opcional.',
   rechazada: 'Explique por qué se rechaza la plantilla.',
   revision: 'Describa qué desea cambiar. Si quiere, pegue también el enlace del documento de Google Docs donde detalla los cambios, para que podamos revisarlos.',
-  corregida: 'Avisa al diseñador que ya hiciste los cambios para que vuelva a revisar la plantilla. Cuenta qué corregiste (es opcional si te pidieron cambios, y obligatorio si te la rechazaron).',
+  corregida: 'Avisa al diseñador que usted ya hizo los cambios para que vuelva a revisar la plantilla. Cuente qué corrigió (es opcional si le pidieron cambios, y obligatorio si se la rechazaron).',
   editar: 'Corrija lo que envió. Quedará marcado como editado, con su nombre y la hora de la última edición.'
 }
 const VERBO = { revision: 'envió la solicitud de revisión', corregida: 'notificó el cambio y pidió nueva revisión', aprobada: 'aprobó', rechazada: 'rechazó' }
@@ -54,16 +55,19 @@ function Autoria({ h, clase = 'rv-quien' }) {
 //  el diseñador aprueba, rechaza o manda a revisión (y puede editar lo que envió); el administrador marca como corregida la solicitud
 //  para que el diseñador la verifique; y así hasta que el diseñador la aprueba. Hay alertas al cambiar una decisión ya tomada y cuando
 //  un administrador toma una decisión que corresponde al diseñador.
-export default function RevisionPlantilla({ plantilla, titulo, historial, puedeRevisar, puedeCorregir, yo, onNueva, onEditada, aviso }) {
-  const [accion, setAccion] = useState(null) // aprobada | rechazada | revision | corregida | editar
-  const [obs, setObs] = useState('')
-  const [url, setUrl] = useState('')
+export default function RevisionPlantilla({ plantilla, titulo, historial, puedeRevisar, puedeCorregir, yo, onNueva, onEditada, aviso, sinEstado = false }) {
+  // Lo escrito se guarda por plantilla: pantalla completa, las flechas y las pestañas desmontan esta tarjeta.
+  const [borrador, setBorrador, limpiar] = useBorrador('revision-plantilla:' + plantilla, { accion: null, obs: '', url: '' })
+  const { obs, url } = borrador
+  const setObs = (v) => setBorrador((b) => ({ ...b, obs: v }))
+  const setUrl = (v) => setBorrador((b) => ({ ...b, url: v }))
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [forzar, setForzar] = useState({ admin: false, cambio: false }) // el servidor pidió una confirmación que la pantalla no había mostrado
   const vigente = historial[0] || null
   const previas = historial.slice(1)
   const est = vigente ? vigente.estado : 'nada'
+  const accion = sinEstado || (borrador.accion === 'editar' && !vigente) ? null : borrador.accion // aprobada | rechazada | revision | corregida | editar
 
   // En calidad de qué actúa esta persona: diseñador si tiene ese rol; si no, administrador.
   const comoAdmin = !(yo && yo.roles && yo.roles.includes('disenador'))
@@ -76,10 +80,10 @@ export default function RevisionPlantilla({ plantilla, titulo, historial, puedeR
   const avisoCambio = decide && vigente && (vigente.estado === 'aprobada' || vigente.estado === 'rechazada')
 
   const abrir = (a) => {
-    setAccion(a); setError(''); setForzar({ admin: false, cambio: false })
-    if (a === 'editar') { setObs(vigente.observacion || ''); setUrl(vigente.docUrl || '') } else { setObs(''); setUrl('') }
+    setError(''); setForzar({ admin: false, cambio: false })
+    setBorrador(a === 'editar' ? { accion: a, obs: vigente.observacion || '', url: vigente.docUrl || '' } : { accion: a, obs: '', url: '' })
   }
-  const cerrar = () => { setAccion(null); setObs(''); setUrl(''); setError(''); setForzar({ admin: false, cambio: false }) }
+  const cerrar = () => { limpiar(); setError(''); setForzar({ admin: false, cambio: false }) }
 
   const enviar = async (e) => {
     e.preventDefault()
@@ -120,18 +124,19 @@ export default function RevisionPlantilla({ plantilla, titulo, historial, puedeR
         <span className="rv-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={ICO[est]} /></svg></span>
         <div className="rv-cab-tx">
           <h4>Aprobación de la plantilla</h4>
-          <p>{SUBTITULO[est](titulo)}</p>
+          <p>{sinEstado ? 'No se pudo saber en qué estado está «' + titulo + '»' : SUBTITULO[est](titulo)}</p>
         </div>
-        <span className={'rv-estado-pill ' + est} aria-live="polite">{vigente ? ESTADO[vigente.estado].texto : 'Sin revisar'}</span>
+        {!sinEstado && <span className={'rv-estado-pill ' + est} aria-live="polite">{vigente ? ESTADO[vigente.estado].texto : 'Sin revisar'}</span>}
       </header>
 
+      {sinEstado ? <div className="rv-cuerpo"><p className="rv-vacio">Para decidir sobre esta plantilla primero hay que cargar sus revisiones: use «Reintentar».</p></div> : (
       <div className={'rv-cuerpo' + ((puedeRevisar || puedeMarcar) && !accion ? ' con-acc' : '')}>
         <div className="rv-info">
           {vigente && <Autoria h={vigente} />}
           {vigente && vigente.observacion && <p className="rv-obs">{vigente.observacion}</p>}
           {vigente && vigente.docUrl && <a className="rv-doc" href={vigente.docUrl} target="_blank" rel="noopener noreferrer">Ver el documento de cambios ↗</a>}
           {est === 'revision' && <p className="rv-sig">Pendiente: quien subió la plantilla (o un administrador) debe aplicar los cambios y notificarlos para pedir una nueva revisión.</p>}
-          {est === 'rechazada' && puedeMarcar && <p className="rv-sig">Si corriges la plantilla, notifica el cambio para que el diseñador la vuelva a revisar.</p>}
+          {est === 'rechazada' && puedeMarcar && <p className="rv-sig">Si corrige la plantilla, notifique el cambio para que el diseñador la vuelva a revisar.</p>}
           {est === 'corregida' && <p className="rv-sig">Pendiente: el diseñador debe revisar los cambios. Si ya están bien, la aprueba; si falta algo, vuelve a mandarla a revisión.</p>}
           {!vigente && <p className="rv-vacio">Revise la vista previa y decida si la plantilla se aprueba, se rechaza o necesita cambios.</p>}
         </div>
@@ -156,6 +161,7 @@ export default function RevisionPlantilla({ plantilla, titulo, historial, puedeR
           </div>
         )}
       </div>
+      )}
 
       {accion && (
         <form className="rv-form" onSubmit={enviar} noValidate>
@@ -163,7 +169,9 @@ export default function RevisionPlantilla({ plantilla, titulo, historial, puedeR
           <p className="help">{AYUDA[accion]}</p>
           {mostrarCambio && (
             <div className="msg warn rv-alerta" role="alert">
-              <b>Esta plantilla ya está {vigente.estado === 'aprobada' ? 'aprobada' : 'rechazada'}.</b> Decidida por {vigente.usuario} el {fecha(vigente.creado)}; si continúa, cambia ese estado.
+              {vigente
+                ? <><b>Esta plantilla ya está {vigente.estado === 'aprobada' ? 'aprobada' : 'rechazada'}.</b> Decidida por {vigente.usuario} el {fecha(vigente.creado)}; si continúa, cambia ese estado.</>
+                : <><b>Otra persona ya decidió sobre esta plantilla.</b> Si continúa, cambia ese estado.</>}
             </div>
           )}
           {mostrarAdmin && (

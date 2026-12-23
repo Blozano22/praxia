@@ -1,4 +1,5 @@
 import { useEd, Campo, Lista, Imagen, Interruptor, Opciones, Aviso, useAbiertos } from './Fields.jsx'
+import { useConfirmar } from './Confirmar.jsx'
 import { PRESETS, FUENTES, temaBase } from '../lib/render.js'
 import { clone, getIn } from '../lib/util.js'
 
@@ -69,6 +70,7 @@ export const cfgDe = (tipo) => EDIT[tipo] || EDIT.lectura
 
 function Lista3({ cfg }) {
   const { draft, set } = useEd()
+  const [confirmar, dialogo] = useConfirmar()
   const [abiertos, alternar] = useAbiertos()
   const arr = getIn(draft.datos, [...(cfg.base || []), cfg.arr]) || []
   const mover = (i, d) => {
@@ -78,8 +80,12 @@ function Lista3({ cfg }) {
     [n[i], n[j]] = [n[j], n[i]]
     set(['datos', ...(cfg.base || []), cfg.arr], n)
   }
+  const eliminar = async (i) => {
+    if (await confirmar({ titulo: '¿Eliminar ' + cfg.item.toLowerCase() + ' ' + (i + 1) + '?', tono: 'peligro', textoConfirmar: 'Eliminar' })) set(['datos', ...(cfg.base || []), cfg.arr], arr.filter((_, k) => k !== i))
+  }
   return (
     <div>
+      {dialogo}
       {arr.map((it, i) => {
         const key = draft.id + cfg.arr + i
         const cerrado = abiertos[key] === false
@@ -90,7 +96,7 @@ function Lista3({ cfg }) {
               <button className="ic" title="Subir" onClick={() => mover(i, -1)}>▲</button>
               <button className="ic" title="Bajar" onClick={() => mover(i, 1)}>▼</button>
               <button className="ic" title="Duplicar" onClick={() => { const n = arr.slice(); n.splice(i + 1, 0, clone(it)); set(['datos', ...(cfg.base || []), cfg.arr], n) }}>⧉</button>
-              <button className="ic d" title="Eliminar" onClick={() => { if (confirm('¿Eliminar ' + cfg.item.toLowerCase() + ' ' + (i + 1) + '?')) set(['datos', ...(cfg.base || []), cfg.arr], arr.filter((_, k) => k !== i)) }}>✕</button>
+              <button className="ic d" title="Eliminar" onClick={() => eliminar(i)}>✕</button>
             </div>
             <div className="ib">
               {cfg.campos.map((c) => c[2] === 'sel2' ? (
@@ -120,11 +126,16 @@ function Lista3({ cfg }) {
 
 export function PanelContenido() {
   const { draft, set } = useEd()
+  const [confirmar, dialogo] = useConfirmar()
+  const quitarActividad = async () => {
+    if (await confirmar({ titulo: '¿Quitar la actividad de este recurso?', texto: 'Podrá volver a mostrarla después.', tono: 'aviso', textoConfirmar: 'Quitar la actividad' })) set(['actividadOculta'], true)
+  }
   const d = draft.datos
   const cfg = cfgDe(draft.tipo)
   const a = d.actividad
   return (
     <div>
+      {dialogo}
       <div className="tour">Cambie cualquier texto: el resultado se ve a la derecha al instante y se guarda solo. Use ▲ ▼ para mover, ⧉ para duplicar y ✕ para eliminar.</div>
       <Campo label="Título del recurso" path={['datos', 'titulo']} />
       <Campo label="Resultado de aprendizaje (aparece al inicio del recurso)" path={['datos', 'info', 'resultado']} long rows={3} help="Viene de la tabla de información del guion." />
@@ -161,7 +172,7 @@ export function PanelContenido() {
           <Lista label="Pasos" path={['datos', 'actividad', 'pasos']} add="Agregar paso" />
           <Campo label="Evidencia que se debe entregar" path={['datos', 'actividad', 'evidencia']} long rows={2} />
           <Lista label="Criterios de evaluación" path={['datos', 'actividad', 'criterios']} add="Agregar criterio" />
-          <button className="btn danger sm" style={{ marginTop: 12 }} onClick={() => { if (confirm('¿Quitar la actividad de este recurso?')) set(['actividadOculta'], true) }}>Quitar la actividad</button>
+          <button className="btn danger sm" style={{ marginTop: 12 }} onClick={quitarActividad}>Quitar la actividad</button>
         </div>
       ) : (
         <div>

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import EnlaceDoc from './EnlaceDoc.jsx'
 import { cargarConfigN8n, leerPruebasPlantillas, mensajeDeError } from '../lib/syllabus.js'
-import { descartarError, iniciarGuiones, useTrabajoGuiones } from '../lib/trabajosGuiones.js'
+import { descartarError, iniciarGuiones, sincronizar, useTrabajoGuiones } from '../lib/trabajosGuiones.js'
+import { useConfirmar } from './Confirmar.jsx'
 import { guionAPendiente } from '../lib/guionJson.js'
 import { FORMACIONES } from '../lib/formaciones.js'
 
@@ -11,7 +12,7 @@ import { FORMACIONES } from '../lib/formaciones.js'
 export const formacionDe = (s) => { const t = String(((s && s.info) || {}).nivel || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /tecnolog/.test(t) ? 'tecnologico' : /profesional|licenciatura|pregrado/.test(t) ? 'profesional' : /especializ/.test(t) ? 'especializacion' : /doctor/.test(t) ? 'doctorado' : '' }
 // Error al crear los guiones: título claro, motivos en lista y qué hacer. El servidor manda un texto con líneas («título:», «• motivo: G-04 ×3», «acción»);
 // aquí solo se parte para mostrarlo (no cambia lo que llega). Un mensaje de una sola línea se muestra como detalle bajo un título general.
-function ErrorGuiones({ texto, onReintentar }) {
+function ErrorGuiones({ texto, onReintentar, onDescartar }) {
   const lineas = String(texto || '').split(String.fromCharCode(10)).map((l) => l.trim()).filter(Boolean)
   const motivos = lineas.filter((l) => l.startsWith('•')).map((l) => l.replace(/^•\s*/, ''))
   const otras = lineas.filter((l) => !l.startsWith('•'))
@@ -47,31 +48,32 @@ function ErrorGuiones({ texto, onReintentar }) {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
         Reintentar
       </button>
+      {onDescartar && <button type="button" className="lnk" onClick={onDescartar}>Descartar aviso</button>}
     </div>
   )
 }
 
-export function FormacionCurso({ s, onCambio, aviso }) {
+export function FormacionCurso({ s, onCambio, aviso, soloLectura = false }) {
   const actual = formacionDe(s)
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   const [guardada, setGuardada] = useState(false)
-  const abierto = !actual || editando // sin formación se pide; con formación solo se cambia si la persona pulsa «Cambiar»
+  const abierto = !soloLectura && (!actual || editando) // sin formación se pide; con formación solo se cambia si la persona pulsa «Cambiar»
   const nombre = (id) => (FORMACIONES.find((f) => f.id === id) || {}).nombre || ''
   const guardar = () => {
     const f = FORMACIONES.find((x) => x.id === borrador)
     if (!f) return
-    onCambio({ ...s, info: { ...(s.info || {}), nivel: f.nombre } })
+    onCambio((u) => ({ ...u, info: { ...(u.info || {}), nivel: f.nombre } }))
     setEditando(false); setBorrador(''); setGuardada(true)
     aviso && aviso('Formación del curso guardada: ' + f.nombre)
     setTimeout(() => setGuardada(false), 6000)
   }
   const cancelar = () => { setEditando(false); setBorrador('') }
   return (
-    <div className={'gu-formacion' + (actual ? '' : ' falta')} role="group" aria-label="Formación del curso">
+    <div className={'gu-formacion' + (actual || soloLectura ? '' : ' falta')} role="group" aria-label="Formación del curso">
       <div className="gu-formacion-tx">
         <b>Formación del curso</b>
-        <small>{!actual ? 'Elíjala y guárdela antes de crear los guiones: sin ella no se pueden elegir las plantillas del curso.' : editando ? 'Elija la nueva formación y guarde. Cambiarla cambia las plantillas que se asignan al curso.' : 'Con ella se eligen las plantillas de los recursos. Debe ser la que dice el documento de la unidad.'}</small>
+        <small>{soloLectura ? 'Con ella se eligen las plantillas de los recursos.' : !actual ? 'Elíjala y guárdela antes de crear los guiones: sin ella no se pueden elegir las plantillas del curso.' : editando ? 'Elija la nueva formación y guarde. Cambiarla cambia las plantillas que se asignan al curso.' : 'Con ella se eligen las plantillas de los recursos. Debe ser la que dice el documento de la unidad.'}</small>
       </div>
       {abierto ? (
         <div className="gu-formacion-acc">
@@ -85,8 +87,8 @@ export function FormacionCurso({ s, onCambio, aviso }) {
         </div>
       ) : (
         <div className="gu-formacion-acc">
-          <span className={'gu-formacion-val' + (guardada ? ' nueva' : '')}>{nombre(actual)}{guardada && <em>Guardada</em>}</span>
-          <button type="button" className="btn sec sm" onClick={() => { setEditando(true); setBorrador('') }}>Cambiar</button>
+          <span className={'gu-formacion-val' + (guardada ? ' nueva' : '')}>{nombre(actual) || 'Sin definir'}{guardada && <em>Guardada</em>}</span>
+          {!soloLectura && <button type="button" className="btn sec sm" onClick={() => { setEditando(true); setBorrador('') }}>Cambiar</button>}
         </div>
       )}
     </div>
@@ -208,14 +210,14 @@ function Guion({ a, n, activo: activoReal, abierto, onAlternar, onVisto, onAprob
             {advertencias.length > 0 && (
               <details className="dt">
                 <summary>Notas del generador ({advertencias.length}) · solo informativas</summary>
-                <p className="help" style={{ margin: '4px 0' }}>Observaciones que dejó n8n al escribir el guion. No cambian el guion ni bloquean nada: los recursos se crean tal como está.</p>
+                <p className="help" style={{ margin: '4px 0' }}>Observaciones del generador al escribir el guion. No cambian el guion ni bloquean nada: los recursos se crean tal como está.</p>
                 {advertencias.map((t, k) => <div key={k} className="msg info" style={{ margin: '4px 0', padding: '6px 10px' }}>{t}</div>)}
               </details>
             )}
             {!bloqueado && (
               <details className="dt" onToggle={(e) => { if (e.target.open && activo) onVisto() }}>
                 <summary>Ver el contenido del guion</summary>
-                {a.guion ? <Contenido a={a} /> : <p className="help">n8n no envió el contenido de este guion; ábralo en Drive.</p>}
+                {a.guion ? <Contenido a={a} /> : <p className="help">No llegó el contenido de este guion; ábralo en Drive.</p>}
               </details>
             )}
             {!soloLectura && (a.aprobado || bloqueado) && (
@@ -263,8 +265,18 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
   const activoIdx = archivos.findIndex((a) => !a.aprobado)
   const sinContenido = archivos.filter((a) => !a.guion).length
   const todos = archivos.length > 0 && aprobados === archivos.length && sinContenido === 0
-  const poner = (nuevos) => onCambio({ ...s, guionesUnidad: { ...(s.guionesUnidad || {}), [unidad]: { ...(data || {}), fecha: (data && data.fecha) || Date.now(), archivos: nuevos } } })
-  const cambiar = (i, c) => poner(archivos.map((a, k) => (k === i ? { ...a, ...c } : a)))
+  // Todo lo que se guarda parte del syllabus MÁS RECIENTE (la relectura de Drive responde tarde) y reconoce el guion por su nombre y
+  // enlace; si ya no está (se regeneró o se le cambió el enlace), no se toca nada. «c» puede ser un parche o una función del guion actual.
+  const cambiar = (i, a, c) => onCambio((u) => {
+    const d = (u.guionesUnidad || {})[unidad]
+    const lista = (d && d.archivos) || []
+    const es = (x) => !!x && x.nombre === a.nombre && x.url === a.url
+    const k = es(lista[i]) ? i : lista.findIndex(es)
+    if (k < 0) return u
+    const nuevos = lista.map((x, n) => (n === k ? { ...x, ...(typeof c === 'function' ? c(x) : c) } : x))
+    return { ...u, guionesUnidad: { ...u.guionesUnidad, [unidad]: { ...d, fecha: d.fecha || Date.now(), archivos: nuevos } } }
+  })
+  const [confirmar, dialogo] = useConfirmar()
 
   // Syllabus creados antes de guardar su lectura de bibliografía: se elige aquí cuál es (sin volver a crear las unidades).
   const [lecturas, setLecturas] = useState(null)
@@ -282,18 +294,22 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
   const cargando = trabajo.generando
   const segundos = useSegundos(trabajo.desde, cargando)
   const e = trabajo.error
+  // El fallo de una generación se queda a la vista (lo guarda el trabajo) hasta que se reintente o se descarte.
   useEffect(() => {
-    if (!e) return
-    if (e.code === 'SIN_BIBLIOGRAFIA' && trabajo.sinBib) proponerLecturas()
-    else setError(e.code === 'SIN_GUIONES' ? 'El flujo terminó, pero no devolvió guiones. Revise el documento de la unidad (que tenga temas) y la carpeta de Drive.' : mensajeDeError(e))
+    if (!e || !trabajo.sinBib) return
+    proponerLecturas()
     descartarError(s.id, unidad)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e])
 
-  const generar = (bibId) => {
-    if (cargando) return
+  const generar = async (bibId) => {
+    if (cargando || trabajo.pendiente) return
     const idBib = typeof bibId === 'string' ? bibId : s.bibliografiaId
-    if (data && archivos.length && !confirm('Ya hay guiones generados para esta unidad. ¿Generar de nuevo? Se perderán las aprobaciones.')) return
+    if (data && archivos.length && !(await confirmar({
+      titulo: '¿Generar de nuevo los guiones?',
+      texto: 'La Unidad ' + unidad + ' ya tiene ' + archivos.length + (archivos.length === 1 ? ' guion' : ' guiones') + ' (' + aprobados + (aprobados === 1 ? ' aprobado' : ' aprobados') + '). Los nuevos los reemplazan y tendrá que revisarlos y aprobarlos otra vez.',
+      tono: 'aviso', textoConfirmar: 'Generar de nuevo'
+    }))) return
     setError(''); setLecturas(null)
     iniciarGuiones({ id: s.id, unidad, params: { unidadUrl: doc.url, syllabusUrl: s.syllabusUrl, bibliografiaId: idBib, unidad: doc.unidad || unidad } })
   }
@@ -303,6 +319,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
 
   return (
     <section className={'card guiones gu-hero' + (archivos.length ? ' gu-con' : '')} style={{ margin: '14px 0' }}>
+      {dialogo}
       {archivos.length > 0 && (
         <div className="gu-banda">
           <svg className="gu-banda-ilus" viewBox="0 0 120 100" aria-hidden="true">
@@ -317,7 +334,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
           <div className="gu-tx">
             <span className="tipo">Paso 1 de la unidad</span>
             <h3>Creemos los guiones</h3>
-            <p className="help">n8n lee el documento de la unidad y escribe un guion por cada tema. Los revisa y los aprueba uno por uno.</p>
+            <p className="help">Praxia lee el documento de la unidad y escribe un guion por cada tema. Usted los revisa y los aprueba uno por uno.</p>
           </div>
           <div className="gu-prog">
             <b>{aprobados} de {archivos.length} aprobados</b>
@@ -329,7 +346,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
         <div className="gu-tx">
           <span className="tipo">Paso 1 de la unidad</span>
           <h3>Creemos los guiones</h3>
-          <p className="help">n8n lee el documento de la unidad y escribe un guion por cada tema. Los revisa y los aprueba uno por uno.</p>
+          <p className="help">Praxia lee el documento de la unidad y escribe un guion por cada tema. Usted los revisa y los aprueba uno por uno.</p>
           {!archivos.length && (
             <ul className="gu-chips">
               <li className={'gu-chip' + (cargando ? ' on' : doc && doc.url ? ' ok' : '')}>
@@ -342,7 +359,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
               </li>
               <li className="gu-chip">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8 16.5l8-9M18 8.5v7" /></svg>
-                Automatizado por n8n
+                Se escriben solos
               </li>
             </ul>
           )}
@@ -399,7 +416,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
         )}
       </div>}
 
-      {!archivos.length && !cargando && (
+      {!archivos.length && !cargando && !trabajo.pendiente && (
         <div style={{ marginTop: 18 }}>
           {doc && doc.url && <FormacionCurso s={s} onCambio={onCambio} />}
           {doc && doc.url && pruebas && <div className="gu-pruebas" role="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /><path d="M7.5 15h9" /></svg><b>Modo de pruebas</b><span>Se usan plantillas aunque no estén aprobadas.</span></div>}
@@ -411,10 +428,13 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
         <div className="msg info gv-generando" role="status" aria-live="polite" style={{ marginTop: 10 }}>
           <span className="gv-spin" aria-hidden="true" />
           <div><b>Trabajando en los guiones de la Unidad {unidad}… ({segundos}) </b>
-            Primero se prepara el curso (se eligen las plantillas de cada recurso; unos 15 segundos) y después n8n lee la unidad y escribe un guion por tema, lo que puede tardar varios minutos. Puede salir de esta unidad: seguirá trabajando y no hace falta pulsar de nuevo. Si algo falla, el aviso aparece aquí.</div>
+            Primero se prepara el curso (se eligen las plantillas de cada recurso; unos 15 segundos) y después se lee la unidad y se escribe un guion por tema, lo que puede tardar varios minutos. Puede salir de esta unidad: seguirá trabajando y no hace falta pulsar de nuevo. Si algo falla, el aviso aparece aquí.</div>
         </div>
       )}
       {error && <ErrorGuiones texto={error} onReintentar={() => generar()} />}
+      {e && !trabajo.sinBib && (trabajo.pendiente
+        ? <div className="msg warn gu-pendiente" role="alert"><span>{e.message}</span> <button type="button" data-nav className="btn sec sm" onClick={() => sincronizar()}>Intentar ahora</button></div>
+        : <ErrorGuiones texto={e.code === 'SIN_GUIONES' ? 'La generación terminó, pero no devolvió guiones. Revise que el documento de la unidad tenga temas y pulse «Reintentar».' : mensajeDeError(e)} onReintentar={() => generar()} onDescartar={() => descartarError(s.id, unidad)} />)}
       {lecturas && (
         <div className="msg warn gv-vincular" style={{ marginTop: 10 }} role="status">
           <b>Falta enlazar la bibliografía de este syllabus.</b>
@@ -424,7 +444,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
             {lecturas.map((l) => (
               <li key={l.id}>
                 <span><b>{new Date(l.creado).toLocaleString()}</b> · {l.total} fuentes{l.sugerida && <em className="gv-sug">Sugerida: la más cercana a la creación de este syllabus</em>}</span>
-                <button className="btn sm" onClick={() => { onCambio({ ...s, bibliografiaId: l.id }); generar(l.id) }}>Usar esta lectura</button>
+                <button className="btn sm" onClick={() => { onCambio((u) => ({ ...u, bibliografiaId: l.id })); generar(l.id) }}>Usar esta lectura</button>
               </li>
             ))}
           </ul>
@@ -433,8 +453,8 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
 
       {sinContenido > 0 && (
         <div className="msg warn" style={{ marginTop: 10 }}>
-          <b>n8n no envió el contenido de {sinContenido === archivos.length ? 'los guiones' : sinContenido + ' guion(es)'}. </b>
-          Sin el texto no se pueden crear los recursos. En n8n revise que el último nodo antes de «Responder JSON4» sea «preparar-respuesta-con-enlaces2-guiones» (el de este proyecto) y que no haya otro nodo en medio ni nodos desconectados. Luego pulse «Generar de nuevo».
+          <b>No llegó el contenido de {sinContenido === archivos.length ? 'los guiones' : sinContenido === 1 ? 'un guion' : sinContenido + ' guiones'}. </b>
+          Sin el texto no se pueden crear los recursos. Pulse «Generar de nuevo»; si vuelve a pasar, avise a quien administra la plataforma.
         </div>
       )}
 
@@ -444,19 +464,20 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
             {archivos.map((a, i) => (
               <Guion key={a.nombre + i} a={a} n={i + 1} activo={i === activoIdx} abierto={i === efectivo}
                 onAlternar={() => setAbierto(i === efectivo ? -2 : i)}
-                onVisto={() => { if (!a.visto) cambiar(i, { visto: true }) }}
-                onAprobar={() => cambiar(i, { aprobado: true, visto: true })}
-                onDesaprobar={() => cambiar(i, { aprobado: false })}
+                onVisto={() => { if (!a.visto) cambiar(i, a, { visto: true }) }}
+                onAprobar={() => cambiar(i, a, { aprobado: true, visto: true })}
+                onDesaprobar={() => cambiar(i, a, { aprobado: false })}
                 soloLectura={soloLectura}
-                onCambiarUrl={soloLectura ? undefined : (url) => cambiar(i, { url })}
-                onNuevoContenido={soloLectura ? undefined : (r, firma) => cambiar(i, { guion: r.guion, info: { ...(a.info || {}), ...r.info }, driveFirma: firma })}
-                onFirmaDrive={(firma) => cambiar(i, { driveFirma: firma })} />
+                onCambiarUrl={soloLectura ? undefined : (url) => cambiar(i, a, { url })}
+                // La aprobación no se toca aquí: ni al fijar la referencia ni al tomar un cambio hecho en Drive.
+                onNuevoContenido={soloLectura ? undefined : (r, firma) => cambiar(i, a, (x) => ({ guion: r.guion, info: { ...(x.info || {}), ...r.info }, driveFirma: firma }))}
+                onFirmaDrive={(firma) => cambiar(i, a, { driveFirma: firma })} />
             ))}
           </div>
           <div className="row" style={{ marginTop: 14 }}>
             {!todos && sinContenido === 0 && <span className="help">Faltan {archivos.length - aprobados} guion{archivos.length - aprobados === 1 ? '' : 'es'} por aprobar.</span>}
             {todos && <span className="pill ok">✔ Todos los guiones de la unidad están aprobados</span>}
-            <button className="btn sec sm" disabled={cargando} onClick={() => generar()}>Generar de nuevo</button>
+            <button className="btn sec sm" disabled={cargando || trabajo.pendiente} onClick={() => generar()}>Generar de nuevo</button>
           </div>
         </>
       )}

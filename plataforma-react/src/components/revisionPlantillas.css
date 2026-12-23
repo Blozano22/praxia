@@ -25,7 +25,7 @@
 .rv-hist li p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .rv-hist li small{color:var(--muted)}
 .rv-hist li a{font-weight:700;color:var(--brand)}
-.pl2-lista .rv-mini{margin-left:auto;flex:none;padding:2px 8px;font-size:.68rem}
+.pl2-lista .rv-mini{margin-left:auto;flex:none;padding:2px 8px;font-size:.75rem}
 
 /* ---------- Tarjeta de aprobación (bajo la vista previa) ---------- */
 .rv{display:block;--rv:var(--nav);--rv-bg:color-mix(in srgb,var(--nav) 6%,#fff);margin-top:18px;padding:0;overflow:hidden;border-width:1.5px;border-color:color-mix(in srgb,var(--rv) 30%,#fff)}
@@ -50,8 +50,8 @@
 .rv-acciones{display:flex;flex-wrap:wrap;gap:10px;margin:0}
 .rv-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:46px;padding:0 20px;border:1.5px solid transparent;border-radius:12px;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;transition:background-color .15s,border-color .15s,transform .15s,box-shadow .15s}
 .rv-b:active{transform:scale(.97)}
-.rv-b.aprobada{background:#2da56a;border-color:#2da56a;color:#fff;box-shadow:0 6px 14px rgba(45,165,106,.28)}
-.rv-b.aprobada:hover{background:#25925d;border-color:#25925d}
+.rv-b.aprobada{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 6px 14px rgba(45,165,106,.28)}
+.rv-b.aprobada:hover{background:#17603d;border-color:#17603d}
 .rv-b.rechazada{background:#fff;border-color:#e2a49c;color:#a32f24}
 .rv-b.rechazada:hover{background:#fbe4e1;border-color:#cf6f64}
 .rv-b.revision{background:#fff;border-color:#e0c46a;color:#76590a}
@@ -86,7 +86,7 @@
 .rv-b.editar{background:#fff;border-color:color-mix(in srgb,var(--nav) 30%,#fff);color:var(--nav)}
 .rv-b.editar:hover{background:color-mix(in srgb,var(--nav) 6%,#fff)}
 .rv-tit.corregida{color:#1d5fb8}
-.rv-rol{font-style:normal;font-weight:700;font-size:.72rem;padding:2px 9px;border-radius:99px;background:#fdf3d4;color:#7a5600;border:1px solid #e5cf8e}
+.rv-rol{font-style:normal;font-weight:700;font-size:.75rem;padding:2px 9px;border-radius:99px;background:#fdf3d4;color:#7a5600;border:1px solid #e5cf8e}
 .rv-editada{display:flex;align-items:center;gap:6px;margin:-4px 0 10px;font-size:.8rem;color:#5b6783}
 .rv-editada b{color:var(--nav)}
 .rv-pt-cab .rv-editada{flex:1 1 100%;margin:2px 0 0}
@@ -95,3 +95,13 @@
 .rv-acciones{align-items:center}
 .rv-acciones .rv-b{flex:0 1 auto}
 .rv-quien em{flex:none}
+
+/* Reemplazar una plantilla subida: conflicto, «dejarla aprobada» y versiones anteriores. */
+.pg-mantener{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;line-height:1.4;cursor:pointer}
+.pg-mantener input{margin-top:3px;flex:none}
+.pg-choque{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pg-versiones{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:280px;overflow:auto}
+.pg-versiones li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.86rem}
+.rm-avisos{padding:8px 20px 0;display:grid;gap:8px}
+/* al elegir un diseño de la lista se vuelve a la vista previa, sin que quede bajo la barra de arriba */
+.pl2-prev{scroll-margin-top:84px}

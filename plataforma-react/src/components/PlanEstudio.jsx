@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
+import './plan-estudio.css'
 import { buscarEnPlan, cifras, PAGINAS_POR_RECURSO, PLAN } from '../lib/planEstudio.js'
 
 const num = (n) => Number(n).toLocaleString('es-CO')
@@ -70,7 +71,7 @@ export default function PlanEstudio() {
       {filas && (
         <>
           <section className="sg2-resumen" aria-label="Totales del plan">
-            <div className="sg2-total"><b>{conPlan.length}</b><span>Cursos</span></div>
+            <div className="sg2-total"><b>{conPlan.length}</b><span>Cursos en el plan</span></div>
             <div className="sg2-leyenda">
               <span className="sg2-f"><b>{num(suma('estructuras'))}</b><span>Estructuras</span></span>
               <span className="sg2-f"><b>{num(suma('guiones'))}</b><span>Guiones</span></span>
@@ -88,23 +89,23 @@ export default function PlanEstudio() {
             <div className="drop"><p>No hay cursos para mostrar.</p></div>
           ) : (
             <div className="card sg2-caja" style={{ overflow: 'hidden' }}>
-              <table className="sg-tabla sg2-tabla" style={{ width: '100%', tableLayout: 'fixed' }}>
+              <table className="sg-tabla sg2-tabla pe-tabla" style={{ width: '100%', tableLayout: 'fixed' }}>
                 <colgroup><col style={{ width: '34%' }} /><col /><col /><col /><col /><col /><col /></colgroup>
                 <thead><tr><th>Curso</th><th title="Estructuras (unidades)">Estruct.</th><th title="Guiones por estructura">Guiones / estruct.</th><th>Guiones</th><th title="Recursos por guion">Recursos / guion</th><th title="Páginas por guion (aprox.)">Págs. / guion</th><th title="Páginas del curso (aprox.)">Págs. curso</th></tr></thead>
                 <tbody>
                   {enPagina.map((f) => (
                     <tr key={f.propietario_id + f.id}>
-                      <td><b>{f.curso}</b><small>{f.programa}</small></td>
+                      <td className="pe-curso"><b>{f.curso}</b><small>{f.programa}</small></td>
                       {f.c ? (
                         <>
-                          <td>{f.c.estructuras}</td>
-                          <td>{f.c.guionesPorEstructura}</td>
-                          <td>{f.c.guiones}</td>
-                          <td>{f.c.recursosPorGuion}</td>
-                          <td>≈ {f.c.paginasPorGuion}</td>
-                          <td>≈ {num(f.c.paginas)}</td>
+                          <td data-l="Estructuras">{f.c.estructuras}</td>
+                          <td data-l="Guiones por estructura">{f.c.guionesPorEstructura}</td>
+                          <td data-l="Guiones">{f.c.guiones}</td>
+                          <td data-l="Recursos por guion">{f.c.recursosPorGuion}</td>
+                          <td data-l="Páginas por guion">≈ {f.c.paginasPorGuion}</td>
+                          <td data-l="Páginas del curso">≈ {num(f.c.paginas)}</td>
                         </>
-                      ) : <td colSpan={6}><span className="sg2-no">Este curso no aparece en el plan de asignaturas</span></td>}
+                      ) : <td className="pe-sin" colSpan={6}><span className="sg2-no">Este curso no aparece en el plan de asignaturas</span></td>}
                     </tr>
                   ))}
                 </tbody>

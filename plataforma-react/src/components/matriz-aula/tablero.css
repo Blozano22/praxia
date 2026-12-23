@@ -28,7 +28,7 @@
 
 /* Selector de syllabus (combobox) */
 .ma .ma-sel{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
-.ma .ma-sel-l{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e6efee}
+.ma .ma-sel-l{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e6efee}
 .ma .ma-sel-c{position:relative;display:flex;align-items:center}
 .ma .ma-sel-c>svg:first-child{position:absolute;left:14px;color:var(--muted);pointer-events:none}
 .ma .ma-sel-c input{width:100%;min-height:44px;padding:0 42px 0 40px;border:0;border-radius:var(--ma-ri);background:#fff;color:var(--ink);font:inherit;font-size:.93rem;font-weight:500;text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,.15);transition:box-shadow .15s ease-out}

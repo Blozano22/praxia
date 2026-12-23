@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useConfirmar } from './Confirmar.jsx'
 
 // «Generar evaluaciones» · modo «carpeta del curso»: se pega solo la carpeta del curso; Praxia (con el flujo de n8n «Explorar carpeta de curso»)
 // muestra el syllabus y las carpetas de guiones; el docente elige la carpeta y los guiones a evaluar, y se envía con esos enlaces.
@@ -27,6 +29,9 @@ export default function EvaluacionesCarpeta({ deshabilitado, onEnviado }) {
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState('')
   const [hecho, setHecho] = useState('')
+  const [enviado, setEnviado] = useBorrador('evaluaciones:enviado', '') // lo último enviado: repetirlo pide confirmación
+  const ocupado = useRef(false)
+  const [confirmar, dialogo] = useConfirmar()
 
   const buscar = async (e) => {
     e.preventDefault()
@@ -57,17 +62,25 @@ export default function EvaluacionesCarpeta({ deshabilitado, onEnviado }) {
   const alternarDoc = (id) => setDocsSel(docsSel.includes(id) ? docsSel.filter((x) => x !== id) : [...docsSel, id])
   const alternarEval = (k) => setEvals(EVALS.map(([x]) => x).filter((x) => (x === k ? !evals.includes(k) : evals.includes(x))))
 
+  const pedido = () => ({ curso: curso.trim(), unidad: n, syllabus_url: syl.url, guiones_url: sel.url, estructura_url: docUnidad ? docUnidad.url : '', salida_url: '', evaluaciones: evals, guiones: sel.documentos.filter((d) => docsSel.includes(d.id)).map((d) => ({ url: d.url, nombre: d.nombre, tema: d.tema })) })
+  const yaEnviado = !faltan.length && enviado === JSON.stringify(pedido())
+
   const generar = async () => {
     setErrorEnvio(''); setHecho('')
-    if (faltan.length || enviando) return
-    setEnviando(true)
-    try {
-      const guiones = sel.documentos.filter((d) => docsSel.includes(d.id)).map((d) => ({ url: d.url, nombre: d.nombre, tema: d.tema }))
-      await api('POST', '/evaluaciones/pedidos', { curso: curso.trim(), unidad: n, syllabus_url: syl.url, guiones_url: sel.url, estructura_url: docUnidad ? docUnidad.url : '', salida_url: '', evaluaciones: evals, guiones })
-      setHecho('Se envió la Unidad ' + n + ' de «' + curso.trim() + '» con ' + guiones.length + (guiones.length === 1 ? ' guion' : ' guiones') + '. Los bancos aparecerán abajo al terminar (de 10 a 30 minutos).')
-    } catch (er) { setErrorEnvio(er.message || 'No se pudo enviar.') }
-    await onEnviado()
-    setEnviando(false)
+    if (faltan.length || ocupado.current) return
+    ocupado.current = true
+    const cuerpo = pedido()
+    if (!yaEnviado || await confirmar({ titulo: '¿Enviar otra vez?', texto: 'La Unidad ' + n + ' de «' + cuerpo.curso + '» ya se envió. Se generarán los bancos de nuevo.', tono: 'aviso', textoConfirmar: 'Enviar otra vez' })) {
+      setEnviando(true)
+      setEnviado(JSON.stringify(cuerpo)) // desde el clic: también si sale de la pantalla antes de la respuesta
+      try {
+        await api('POST', '/evaluaciones/pedidos', cuerpo)
+        setHecho('Se envió la Unidad ' + n + ' de «' + cuerpo.curso + '» con ' + cuerpo.guiones.length + (cuerpo.guiones.length === 1 ? ' guion' : ' guiones') + '. Los bancos aparecerán abajo al terminar (de 10 a 30 minutos).')
+      } catch (er) { setEnviado(''); setErrorEnvio(er.message || 'No se pudo enviar.') }
+      await onEnviado()
+      setEnviando(false)
+    }
+    ocupado.current = false
   }
 
   return (
@@ -84,7 +97,7 @@ export default function EvaluacionesCarpeta({ deshabilitado, onEnviado }) {
 
       {res && (
         <>
-          {res.fuente === 'publica' && <div className="msg info" style={{ marginTop: 12 }}>Se leyó la carpeta como pública (el flujo de n8n no respondió). Para generar, la carpeta debe estar compartida como Editor con la cuenta de automatización.</div>}
+          {res.fuente === 'publica' && <div className="msg info" style={{ marginTop: 12 }}>Se leyó la carpeta como pública (la lectura con la cuenta de automatización no respondió). Para generar, la carpeta debe estar compartida como Editor con la cuenta de automatización.</div>}
 
           <h3 className="ge-sec">Syllabus</h3>
           {!res.syllabus.length && <div className="msg warn">No se encontró un documento con «Syllabus» en el nombre en la carpeta «{res.carpeta.nombre || 'del curso'}». Use el modo «Pegar los enlaces».</div>}
@@ -151,7 +164,7 @@ export default function EvaluacionesCarpeta({ deshabilitado, onEnviado }) {
                 <label key={k} className={'ge-chip' + (evals.includes(k) ? ' on' : '')}><input type="checkbox" checked={evals.includes(k)} onChange={() => alternarEval(k)} />{nom}</label>
               ))}
             </div>
-            <button type="button" className="btn ge-btn" onClick={generar} disabled={enviando || deshabilitado || faltan.length > 0}>{enviando ? 'Enviando…' : 'Generar evaluaciones'}{!enviando && <Flecha />}</button>
+            <button type="button" className="btn ge-btn" onClick={generar} disabled={enviando || deshabilitado || faltan.length > 0}>{enviando ? 'Enviando…' : yaEnviado ? 'Enviado' : 'Generar evaluaciones'}{!enviando && !yaEnviado && <Flecha />}</button>
           </div>
           <p className="help" style={{ margin: '8px 2px 0' }}>
             {faltan.length ? 'Falta elegir: ' + faltan.join(', ') + '.' : 'Se creará «Evaluaciones - ' + (sel ? sel.nombre : '') + ' - ' + (syl ? syl.nombre : '') + ' / Unidad ' + n + '» junto a la carpeta de guiones' + (docUnidad ? ', usando también «' + docUnidad.nombre + '».' : '.')}
@@ -160,6 +173,7 @@ export default function EvaluacionesCarpeta({ deshabilitado, onEnviado }) {
           {hecho && <div className="msg ok" role="status">{hecho}</div>}
         </>
       )}
+      {dialogo}
     </div>
   )
 }

@@ -1,0 +1,11 @@
+/* Piezas del armazón (App.jsx): arranque, enlace «Ir al contenido», curso en la cabecera y foco del contenido. */
+.arranque{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:70vh;padding:24px;text-align:center}
+.saltar{position:fixed;left:8px;top:-60px;z-index:3500;padding:10px 16px;border-radius:10px;background:#fff;color:var(--ink,#13235b);font-weight:600}
+.saltar:focus{top:8px}
+.shellmain:focus{outline:none}
+.top .top-curso{max-width:min(280px,30vw)}
+.top-curso span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.curso-cargando{display:flex;align-items:center;gap:10px}
+/* El aviso breve va por encima de las ventanas (editor y videos 2000, confirmar 3000) y no tapa clics. */
+body .toast-app{z-index:3600;pointer-events:none}
+body .toast-app.error{border-left-color:#ff8f80}

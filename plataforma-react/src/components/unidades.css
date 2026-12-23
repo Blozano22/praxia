@@ -1,0 +1,4 @@
+/* Tarjeta de unidad: «Unidad 1» nunca se parte; si el estado no cabe al lado, baja de renglón y deja sitio al nombre */
+.card.ud .ud-cab{flex-wrap:wrap;row-gap:8px}
+.card.ud .ud-tt{flex:1 1 150px}
+.card.ud .ud-tt h3{white-space:nowrap}

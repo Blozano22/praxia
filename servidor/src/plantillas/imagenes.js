@@ -87,19 +87,19 @@ async function validarVarias(urls, deps) {
 }
 
 // ---- consultas -------------------------------------------------------------------------------------------------------------
-const SQL = {
+export const SQL = {
   meta: `SELECT s.nombre, s.actualizado, s.formacion, pc.categoria, c.nombre AS categoria_nombre, c.tipo AS categoria_tipo,
            position('/*FIN-CONTENIDO*/' in s.html_crudo) > 0 AS ejemplo,
            (SELECT h.estado FROM plantilla_historial h WHERE h.plantilla = 'pub-' || s.nombre ORDER BY h.creado DESC, h.id DESC LIMIT 1) AS revision
          FROM plantilla_subidas s
          LEFT JOIN plantilla_categoria pc ON pc.plantilla = s.nombre
          LEFT JOIN plantilla_categorias c ON c.id = pc.categoria
-         WHERE (to_jsonb(s) ->> 'archivada_en') IS NULL`,
+         WHERE s.archivada_en IS NULL`,
   crudos: `SELECT nombre, html_crudo FROM plantilla_subidas WHERE nombre = ANY($1::text[])`,
   una: `SELECT s.nombre, s.html_crudo, s.actualizado, s.formacion, pc.categoria, c.nombre AS categoria_nombre, c.tipo AS categoria_tipo
           FROM plantilla_subidas s LEFT JOIN plantilla_categoria pc ON pc.plantilla = s.nombre LEFT JOIN plantilla_categorias c ON c.id = pc.categoria
-         WHERE s.nombre = $1 AND (to_jsonb(s) ->> 'archivada_en') IS NULL`,
-  bloquear: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1 AND (to_jsonb(plantilla_subidas) ->> 'archivada_en') IS NULL FOR UPDATE`,
+         WHERE s.nombre = $1 AND s.archivada_en IS NULL`,
+  bloquear: `SELECT html_crudo FROM plantilla_subidas WHERE nombre = $1 AND archivada_en IS NULL FOR UPDATE`,
   guardar: `UPDATE plantilla_subidas SET html_crudo = $2, html = $3, actualizado = now() WHERE nombre = $1`,
   validaciones: `SELECT plantilla, url, estado, detalle, validado_en AS "validadoEn", validado_por AS "validadoPor" FROM plantilla_imagenes_validacion`,
   validacionesDe: `SELECT url, estado, detalle, validado_en AS "validadoEn", validado_por AS "validadoPor" FROM plantilla_imagenes_validacion WHERE plantilla = $1`,
@@ -108,7 +108,7 @@ const SQL = {
   validacionPodar: `DELETE FROM plantilla_imagenes_validacion WHERE plantilla = $1 AND NOT (url = ANY($2::text[]))`,
   historialCrear: `INSERT INTO plantilla_imagenes_historial (plantilla, usuario_id, usuario_nombre, cambios) VALUES ($1, $2, $3, $4::jsonb)`,
   validacionesUnicas: `SELECT DISTINCT ON (url) url, estado, detalle, validado_en AS "validadoEn" FROM plantilla_imagenes_validacion ORDER BY url, validado_en DESC`,
-  bloquearVarias: `SELECT nombre, html_crudo, actualizado FROM plantilla_subidas WHERE nombre = ANY($1::text[]) AND (to_jsonb(plantilla_subidas) ->> 'archivada_en') IS NULL ORDER BY nombre FOR UPDATE`,
+  bloquearVarias: `SELECT nombre, html_crudo, actualizado FROM plantilla_subidas WHERE nombre = ANY($1::text[]) AND archivada_en IS NULL ORDER BY nombre FOR UPDATE`,
   historialDe: `SELECT id, usuario_nombre AS usuario, cambios, creado FROM plantilla_imagenes_historial WHERE plantilla = $1 ORDER BY creado DESC, id DESC LIMIT 20`
 }
 

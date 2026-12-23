@@ -111,7 +111,7 @@ export function crearRutasSustento({ generar = generarSustento, descargar = desc
 
   r.post('/generar', envolver(async (req, res) => {
     const cuerpo = leerCuerpo(req, { unidades: z.array(z.number().int().min(1).max(50)).min(1).max(20) })
-    if (!config.anthropicApiKey || !config.openaiApiKey) throw new ErrorPeticion(503, 'El agente no está activo: faltan ANTHROPIC_API_KEY u OPENAI_API_KEY en el servidor.')
+    if (!config.anthropicApiKey || !config.openaiApiKey) { console.error('[sustento] falta ANTHROPIC_API_KEY u OPENAI_API_KEY'); throw new ErrorPeticion(503, 'El agente no está activo en este servidor: avise a la administración de la plataforma.') }
     const yo = req.usuario.id
     if ([...TRABAJOS.values()].some((t) => t.propietario === yo && t.estado === 'en_curso')) throw new ErrorPeticion(409, 'Ya tiene un sustento generándose; espere a que termine.')
     const { clave, curso, docs } = await resolver(req.usuario, cuerpo, { descargar })

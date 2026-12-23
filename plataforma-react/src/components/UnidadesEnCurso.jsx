@@ -14,9 +14,9 @@ function Tiempo({ desde }) {
 // aunque la persona haya cerrado la página o iniciado sesión de nuevo.
 export default function UnidadesEnCurso() {
   const lista = useUnidadesEnCurso()
-  if (!lista.length) return null
+  if (!lista.length) return null // sin nada en proceso no se pinta ni el contenedor de la página
   return (
-    <div className="ud-curso-lista" role="status" aria-live="polite">
+    <div className="wrapx db2-encurso"><div className="ud-curso-lista" role="status" aria-live="polite">
       {lista.map((t) => t.error ? (
         <div className="msg warn ud-curso" key={t.doc}>
           <div><b>No se pudieron crear las unidades{t.curso ? ' de «' + t.curso + '»' : ''}.</b> {mensajeDeError(t.error)}</div>
@@ -25,9 +25,9 @@ export default function UnidadesEnCurso() {
       ) : (
         <div className="msg info gv-generando ud-curso" key={t.doc}>
           <span className="gv-spin" aria-hidden="true" />
-          <div><b>Creando las unidades{t.curso ? ' de «' + t.curso + '»' : ''}… (<Tiempo desde={t.desde} />) </b>n8n está generando un documento por unidad. Puede salir de esta pantalla o cerrar la página: sigue en segundo plano y el curso aparecerá solo entre sus cursos.</div>
+          <div><b>Creando las unidades{t.curso ? ' de «' + t.curso + '»' : ''}… (<Tiempo desde={t.desde} />) </b>Se está generando un documento por unidad. Puede salir de esta pantalla o cerrar la página: sigue en segundo plano y el curso aparecerá solo entre sus cursos.</div>
         </div>
       ))}
-    </div>
+    </div></div>
   )
 }

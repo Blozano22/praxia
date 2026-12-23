@@ -1,22 +1,30 @@
-// Diseños de ejemplo de la galería (carpeta /ejemplos), con su contenido ya puesto. Se cargan solo al pedirlos para no pesar al inicio.
+// Diseños de ejemplo de la galería (carpeta /ejemplos), con su contenido ya puesto. No van dentro de la página: se piden al verlos.
 // Los que empiezan por «o-» son HTML hechos a mano, tal cual. Lo usan la galería de plantillas y la vista previa de «Categorías para n8n».
-export const ARCHIVOS = import.meta.glob('../../../ejemplos/*.html', { query: '?raw', import: 'default' })
-export const ORIGINALES = import.meta.glob('../../../ejemplos/originales/*.html', { query: '?raw', import: 'default' })
+import { RUTA_API } from './api.js'
 
 // { clave: { nivel | 'unico': ruta } }
 export const CATALOGO = (() => {
   const c = {}
-  Object.keys(ARCHIVOS).forEach((ruta) => {
-    const m = /\/([a-z0-9-]+?)-(diepo)\.html$/.exec(ruta)
+  __EJEMPLOS__.forEach((ruta) => {
+    const o = /^originales\/([a-z0-9-]+)\.html$/.exec(ruta)
+    if (o) { c['o-' + o[1]] = { unico: ruta }; return }
+    const m = /^([a-z0-9-]+?)-(diepo)\.html$/.exec(ruta)
     if (m) (c[m[1]] = c[m[1]] || {})[m[2]] = ruta
-  })
-  Object.keys(ORIGINALES).forEach((ruta) => {
-    const m = /\/([a-z0-9-]+)\.html$/.exec(ruta)
-    if (m) c['o-' + m[1]] = { unico: ruta }
   })
   return c
 })()
-export const CARGA = { ...ARCHIVOS, ...ORIGINALES }
+
+// Cada ejemplo se pide una vez; si falla no se guarda el fallo, para que se pueda reintentar.
+const cache = new Map()
+const traer = (ruta) => {
+  if (!cache.has(ruta)) {
+    const pide = fetch(RUTA_API.replace(/\/api$/, '') + '/ejemplos/' + ruta).then((r) => { if (!r.ok) throw new Error('No se pudo cargar el ejemplo.'); return r.text() })
+    pide.catch(() => cache.delete(ruta))
+    cache.set(ruta, pide)
+  }
+  return cache.get(ruta)
+}
+export const CARGA = Object.fromEntries(__EJEMPLOS__.map((ruta) => [ruta, () => traer(ruta)]))
 
 // Las plantillas publicadas (las que descarga n8n) se llaman casi igual que los diseños de la galería: acordeon-v2 → acordeon-2.
 const NOMBRE_PUBLICO = { 'estudio-casos': 'casos', 'diagrama-flujo': 'flujo', 'mapa-conceptual': 'mapa', 'linea-tiempo': 'lineatiempo' }

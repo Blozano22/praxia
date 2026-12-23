@@ -18,6 +18,7 @@ import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
 import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, actividadSeparada, categoriaActividad, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
+import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
@@ -44,7 +45,7 @@ const IdUsuario = z.string().uuid()
 const MENSAJE_CLAVE = 'La clave debe tener 10 o más caracteres, con mayúscula, minúscula y número'
 
 // ------------------------------------------------------------------ acceso
-const limiteLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.LIMITE_LOGIN || 300), skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Espera unos minutos.' } })
+const limiteLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.LIMITE_LOGIN || 300), skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Espere unos minutos.' } })
 
 rutas.post('/auth/login', limiteLogin,
   validar(z.object({ correo: z.string().email().max(200), clave: z.string().min(1).max(100) }).strict(), 'body'),
@@ -90,10 +91,42 @@ const Proyecto = z.object({
   _v: z.number().int().min(1).optional() // versión que la página tenía al abrir el syllabus (no se guarda dentro del syllabus)
 }).passthrough()
 
+// Avance de los recursos H5P por curso de la persona (una sola consulta agrupada): id del curso → cifras.
+async function avanceDe(usuarioId, proyectoId = null) {
+  const filas = (await sinUsuario(Q.proyectosAvance, [usuarioId, proyectoId])).rows
+  return new Map(filas.map(({ proyecto_id, ...cifras }) => [proyecto_id, cifras]))
+}
+const SIN_AVANCE = { total: 0, listos: 0, aprobados: 0, enProceso: 0, errores: 0 }
+// La lista «ligera» no trae el contenido de los guiones (es casi todo el peso); «_parcial» avisa de que a ese curso se le quitó algo.
+function aligerar(datos) {
+  const gu = datos.guionesUnidad
+  if (!gu || typeof gu !== 'object' || Array.isArray(gu)) return datos
+  let quitado = false
+  const guionesUnidad = Object.fromEntries(Object.entries(gu).map(([u, g]) => [u, !g || !Array.isArray(g.archivos) ? g : { ...g, archivos: g.archivos.map((a) => {
+    if (!a || typeof a !== 'object' || a.guion === undefined) return a
+    quitado = true
+    const { guion, ...resto } = a
+    return resto
+  }) }]))
+  return quitado ? { ...datos, guionesUnidad, _parcial: true } : datos
+}
+
 rutas.get('/proyectos', exigirSesion, exigirPermiso('proyectos.ver_propios'), async (req, res, next) => {
   try {
     const filas = await conUsuario(req.usuario, async (c) => (await c.query(Q.proyectosListar, [req.usuario.id])).rows)
-    res.json(filas.map((f) => ({ ...f.datos, _v: f.version })))
+    if (req.query.ligera !== '1') return res.json(filas.map((f) => ({ ...f.datos, _v: f.version }))) // completa: hay páginas abiertas que la piden así
+    const avance = await avanceDe(req.usuario.id)
+    res.json(filas.map((f) => ({ ...aligerar(f.datos), _v: f.version, _avance: avance.get(f.datos.id) || SIN_AVANCE })))
+  } catch (e) { next(e) }
+})
+
+// «noExiste» distingue el curso borrado de una ruta que el servidor aún no tiene (404 sin marca durante un despliegue)
+const NO_EXISTE_CURSO = { error: 'No encontrado', noExiste: true }
+rutas.get('/proyectos/:id', exigirSesion, exigirPermiso('proyectos.ver_propios'), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
+  try {
+    const f = await conUsuario(req.usuario, async (c) => (await c.query(Q.proyectoLeer, [req.usuario.id, req.paramsOk.id])).rows[0])
+    if (!f) return res.status(404).json(NO_EXISTE_CURSO)
+    res.json({ ...f.datos, _v: f.version, _avance: (await avanceDe(req.usuario.id, req.paramsOk.id)).get(req.paramsOk.id) || SIN_AVANCE })
   } catch (e) { next(e) }
 })
 
@@ -313,10 +346,10 @@ async function cambiarSeparacion(req, res, next, separar) {
     auditar(req.usuario.id, separar ? 'recurso.dividir_actividad' : 'recurso.unir_actividad', 'proyecto', req.paramsOk.id, req)
     if (separar) {
       return res.json({ dividido: true, publicado, categoria, mensaje: 'La actividad quedó separada en un HTML aparte. ' +
-        (publicado ? 'El archivo ya publicado no cambia hasta que uses «Aprobar y volver a publicar».' : 'Al aprobar y publicar, el recurso sale con la bibliografía y la actividad aparte.') })
+        (publicado ? 'El archivo ya publicado no cambia hasta que use «Aprobar y volver a publicar».' : 'Al aprobar y publicar, el recurso sale con la bibliografía y la actividad aparte.') })
     }
     res.json({ unido: true, publicado, mensaje: 'La actividad quedó unida al recurso. ' +
-      (publicado ? 'El archivo ya publicado no cambia hasta que uses «Aprobar y volver a publicar».' : 'Al aprobar y publicar, la actividad sale dentro del recurso.') })
+      (publicado ? 'El archivo ya publicado no cambia hasta que use «Aprobar y volver a publicar».' : 'Al aprobar y publicar, la actividad sale dentro del recurso.') })
   } catch (err) { next(err) }
 }
 const PARAMS_DIVIDIR = z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) })
@@ -340,8 +373,10 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
         .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(x.enlaceRecurso || ''))
       const omitidos = []
       const enviar = []
+      const sinAprobar = [] // editados después de aprobarlos: publicarlos daría por aprobado lo que nadie aprobó
       for (const f of filas) {
-        if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) omitidos.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE })
+        if (f.cambiosSinAprobar) sinAprobar.push(f.codigo || f.id)
+        else if (await correcciones.bloqueaAprobar(req.pipe.propietarioId, req.paramsOk.id, f.id)) omitidos.push({ codigo: f.codigo || f.id, error: correcciones.MENSAJE_PENDIENTE })
         else enviar.push(f)
       }
       await cargarEntregables()
@@ -359,6 +394,8 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
           for (const [i, f] of enviar.entries()) {
             if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * ((f.tieneActividad && actividadSeparada(f.separadaManual ?? null, f.actividadPlantilla)) ? 2 : 1)))
             try {
+              // Mientras esperaba su turno pudo editarse, regenerarse o recibir una corrección: se comprueba justo antes de enviarlo.
+              if (!(await sinUsuario(Q.pipeSePuedeEnviar, [usuario.id, proyectoId, f.id])).rows[0]?.sePuede || await correcciones.bloqueaAprobar(usuario.id, proyectoId, f.id)) { cola.delete(f.id); continue }
               const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id })
               if (r.codigo !== 202) console.warn('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ': ' + (r.cuerpo && r.cuerpo.error))
             } catch (e) { console.error('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ':', e && e.message) }
@@ -366,7 +403,7 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
           }
         } finally { if (colasRepublicar.get(clave) === cola) colasRepublicar.delete(clave) }
       })()
-      res.status(202).json({ enviados: enviar.length, entregables, omitidos: omitidos.length, errores: omitidos.slice(0, 100), segundos: Math.ceil((enviar.length + entregables) * PAUSA_REPUBLICAR_MS / 1000) })
+      res.status(202).json({ enviados: enviar.length, entregables, omitidos: omitidos.length, errores: omitidos.slice(0, 100), sinAprobar, segundos: Math.ceil((enviar.length + entregables) * PAUSA_REPUBLICAR_MS / 1000) })
     } catch (err) { next(err) }
   })
 
@@ -374,7 +411,10 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
 rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipelineCurso('proyectos.ver_propios'), limiteEditarRecurso,
   validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
     try {
-      if (!config.servicioPlantillasClave) return res.status(503).json({ error: 'El servicio de plantillas H5P no está configurado en el servidor (falta SERVICIO_PLANTILLAS_CLAVE).' })
+      if (!config.servicioPlantillasClave) {
+        console.error('[h5p] falta SERVICIO_PLANTILLAS_CLAVE')
+        return res.status(503).json({ error: 'El servicio de plantillas H5P no está activo en este servidor: avise a la administración de la plataforma.' })
+      }
       const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
       if (!f || !f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado.' })
       if (!f.plantilla) return res.status(409).json({ error: 'Este recurso no tiene plantilla registrada.' })
@@ -400,7 +440,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       let r
       try {
         r = await fetch(config.servicioPlantillasUrl + pedido.ruta, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave }, body: JSON.stringify(pedido.cuerpo), signal: AbortSignal.timeout(90 * 1000) })
-      } catch { return res.status(502).json({ error: 'El servicio de plantillas H5P no respondió. Inténtalo de nuevo en un momento.' }) }
+      } catch { return res.status(502).json({ error: 'El servicio de plantillas H5P no respondió. Inténtelo de nuevo en un momento.' }) }
       if (!r.ok) {
         let msg = ''
         try { const t = await r.text(); try { msg = JSON.parse(t).error || JSON.parse(t).mensaje || '' } catch { msg = t } } catch { /* sin cuerpo */ }
@@ -533,14 +573,14 @@ rutas.get('/diseno/disenadores', exigirSesion, exigirPermiso('diseno.asignar'), 
 })
 rutas.get('/diseno/mios', exigirSesion, async (req, res, next) => {
   try {
-    if (!req.usuario.roles.includes('disenador')) return res.status(403).json({ error: 'No tienes permiso para esto' })
+    if (!req.usuario.roles.includes('disenador')) return res.status(403).json({ error: 'No tiene permiso para esto' })
     res.json(await asignarDiseno.misCursos(req.usuario))
   } catch (e) { next(e) }
 })
 rutas.get('/diseno/cursos/:propietario/:id', exigirSesion, validar(z.object({ propietario: IdUuid, id: IdProyecto }), 'params'), async (req, res, next) => {
   try {
     const p = await asignarDiseno.cursoParaDisenador(req.usuario, req.paramsOk.propietario, req.paramsOk.id)
-    if (!p) return res.status(403).json({ error: 'No tienes permiso para esto' })
+    if (!p) return res.status(403).json({ error: 'No tiene permiso para esto' })
     res.json(p)
   } catch (e) { next(e) }
 })
@@ -589,13 +629,27 @@ rutas.post('/proyectos/:id/devolver-diseno', exigirSesion, validar(z.object({ id
   try { responderCorr(res, await correcciones.devolverADiseno(req.usuario, req.paramsOk.id, auditarDiseno(req))) } catch (e) { next(e) }
 })
 
+// Las claves raíz que empiezan por «_» son de la pantalla (_v, _avance, _parcial…): nunca se guardan dentro del curso.
+const sinPrivadas = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')))
+const conflictoCurso = (previo) => ({ error: 'Este syllabus cambió en otra pestaña o equipo desde que lo abrió.', conflicto: true, version: previo.version, actual: { ...previo.datos, _v: previo.version } })
+// Guarda el curso y vuelve a sacar sus enlaces (PUT y PATCH). Devuelve la versión nueva.
+async function escribirProyecto(c, usuarioId, datos) {
+  const g = (await c.query(Q.proyectoGuardar, [usuarioId, datos.id, datos.programa, datos.curso, JSON.stringify(datos)])).rows[0]
+  await c.query(Q.enlacesBorrarDelProyecto, [usuarioId, datos.id])
+  for (const e of extraerEnlaces(datos)) await c.query(Q.enlaceInsertar, [usuarioId, datos.id, e.tipo, e.unidad, e.nombre, e.url])
+  return g.version
+}
+
 rutas.put('/proyectos/:id', exigirSesion,
   validar(z.object({ id: IdProyecto }), 'params'), bloqueoDiseno('curso'),
   async (req, res, next) => {
     try {
+      // Un curso de la lista ligera no trae sus guiones: guardarlo entero los borraría.
+      if (req.body && req.body._parcial === true) return res.status(400).json({ error: 'Este curso se abrió sin el contenido de sus guiones: vuelva a abrirlo antes de guardar.' })
       const p = Proyecto.safeParse(req.body)
       if (!p.success || p.data.id !== req.paramsOk.id) return res.status(400).json({ error: 'Datos no válidos' })
-      const { _v: versionBase, ...datos } = p.data
+      const versionBase = p.data._v
+      const datos = sinPrivadas(p.data)
       const resultado = await conUsuario(req.usuario, async (c) => {
         const previo = (await c.query(Q.proyectoObtener, [req.usuario.id, datos.id])).rows[0]
         const existe = Boolean(previo)
@@ -603,18 +657,41 @@ rutas.put('/proyectos/:id', exigirSesion,
         if (!req.usuario.permisos.has(existe ? 'proyectos.editar' : 'proyectos.crear')) return null
         // Si quien guarda partió de una versión que ya no es la vigente, alguien lo cambió en otra pestaña o equipo: no se pisa.
         // (Una página antigua que no envía versión sigue guardando como antes.)
-        if (existe && versionBase !== undefined && versionBase !== previo.version) return { conflicto: { version: previo.version, actual: { ...previo.datos, _v: previo.version } } }
-        const g = (await c.query(Q.proyectoGuardar, [req.usuario.id, datos.id, datos.programa, datos.curso, JSON.stringify(datos)])).rows[0]
-        await c.query(Q.enlacesBorrarDelProyecto, [req.usuario.id, datos.id])
-        for (const e of extraerEnlaces(datos)) await c.query(Q.enlaceInsertar, [req.usuario.id, datos.id, e.tipo, e.unidad, e.nombre, e.url])
-        return { estado: existe ? 'actualizado' : 'creado', version: g.version }
+        if (existe && versionBase !== undefined && versionBase !== previo.version) return { conflicto: conflictoCurso(previo) }
+        return { estado: existe ? 'actualizado' : 'creado', version: await escribirProyecto(c, req.usuario.id, datos) }
       })
-      if (!resultado) return res.status(403).json({ error: 'No tienes permiso para esto' })
-      if (resultado.conflicto) return res.status(409).json({ error: 'Este syllabus cambió en otra pestaña o equipo desde que lo abrió.', conflicto: true, ...resultado.conflicto })
+      if (!resultado) return res.status(403).json({ error: 'No tiene permiso para esto' })
+      if (resultado.conflicto) return res.status(409).json(resultado.conflicto)
       if (resultado.estado === 'creado') await auditar(req.usuario.id, 'proyecto_crear', 'proyecto', datos.id, req)
       res.json({ ok: true, version: resultado.version })
     } catch (e) { next(e) }
   })
+
+// Guardado por cambios: la página manda solo lo que tocó sobre la versión «_v» que tenía (ver cambios.js).
+const PedidoCambios = z.object({
+  _v: z.number().int().min(1),
+  cambios: z.array(z.object({ ruta: z.array(z.union([z.string(), z.number().int()])).min(1).max(60), valor: z.any().optional(), quitar: z.boolean().optional() }).strict()).max(MAX_CAMBIOS)
+}).strict()
+rutas.patch('/proyectos/:id', exigirSesion, validar(z.object({ id: IdProyecto }), 'params'), bloqueoDiseno('curso'), async (req, res, next) => {
+  try {
+    const b = PedidoCambios.safeParse(req.body)
+    if (!b.success) return res.status(400).json({ error: 'Datos no válidos' })
+    const id = req.paramsOk.id
+    const r = await conUsuario(req.usuario, async (c) => {
+      const previo = (await c.query(Q.proyectoObtener, [req.usuario.id, id])).rows[0]
+      if (!previo) return { codigo: 404, cuerpo: NO_EXISTE_CURSO }
+      if (!req.usuario.permisos.has('proyectos.editar')) return { codigo: 403, cuerpo: { error: 'No tiene permiso para esto' } }
+      if (b.data._v !== previo.version) return { codigo: 409, cuerpo: conflictoCurso(previo) }
+      const datos = sinPrivadas(aplicar(previo.datos, b.data.cambios))
+      if (!Proyecto.safeParse(datos).success || datos.id !== id) return { codigo: 400, cuerpo: { error: 'Datos no válidos' } }
+      return { codigo: 200, cuerpo: { ok: true, version: await escribirProyecto(c, req.usuario.id, datos) } }
+    })
+    res.status(r.codigo).json(r.cuerpo)
+  } catch (e) {
+    if (e instanceof ErrorCambios) return res.status(e.estado).json({ error: e.message })
+    next(e)
+  }
+})
 
 rutas.delete('/proyectos/:id', exigirSesion, exigirPermiso('proyectos.eliminar'),
   validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
@@ -640,7 +717,7 @@ rutas.post('/guion-url', exigirSesion, exigirPermiso('proyectos.crear'), limiteG
       const id = req.bodyOk.url.match(/\/document\/d\/([A-Za-z0-9_-]+)/)[1]
       const r = await fetch('https://docs.google.com/document/d/' + id + '/export?format=docx', { redirect: 'follow', signal: AbortSignal.timeout(20000) })
       const tipo = r.headers.get('content-type') || ''
-      if (!r.ok || !/officedocument|octet-stream/i.test(tipo)) return res.status(422).json({ error: 'No se pudo leer el documento. Revisa que permita la lectura a cualquier persona con el enlace.' })
+      if (!r.ok || !/officedocument|octet-stream/i.test(tipo)) return res.status(422).json({ error: 'No se pudo leer el documento. Revise que permita la lectura a cualquier persona con el enlace.' })
       const datos = Buffer.from(await r.arrayBuffer())
       if (datos.length > MAX_GUION) return res.status(413).json({ error: 'El documento es demasiado grande' })
       res.type('application/vnd.openxmlformats-officedocument.wordprocessingml.document').send(datos)
@@ -674,7 +751,7 @@ rutas.post('/usuarios', ...admin,
   })
 
 const sobreOtro = (req, res) => {
-  if (req.paramsOk.id === req.usuario.id) { res.status(400).json({ error: 'No puedes cambiar tu propio usuario aquí' }); return false }
+  if (req.paramsOk.id === req.usuario.id) { res.status(400).json({ error: 'No puede cambiar su propio usuario aquí' }); return false }
   return true
 }
 
@@ -699,7 +776,7 @@ rutas.patch('/usuarios/:id/roles', ...admin, validar(z.object({ id: IdUsuario })
       await auditar(req.usuario.id, 'usuario_rol', 'usuario', req.paramsOk.id, req)
       res.json({ ok: true })
     } catch (e) {
-      if (e.ultimoAdmin) return res.status(409).json({ error: 'No se puede quitar el rol de administrador al único administrador activo: asigna antes ese rol a otra persona.' })
+      if (e.ultimoAdmin) return res.status(409).json({ error: 'No se puede quitar el rol de administrador al único administrador activo: asigne antes ese rol a otra persona.' })
       if (e.rolInexistente) return res.status(409).json({ error: 'Alguno de esos roles no existe en la base de datos. Falta aplicar la migración (npm run db:migrar).' })
       next(e)
     }
@@ -767,7 +844,7 @@ rutas.get('/config/n8n', exigirSesion, async (req, res, next) => {
 })
 // Solo lectura: lo que se perdería si se reinicia el servidor ahora.
 rutas.get('/admin/trabajos-en-curso', ...admin, async (req, res, next) => {
-  try { res.json(await conTransaccion(async (cx) => { await cx.query("SELECT set_config('app.ver_todos', 'on', true)"); return trabajosEnCurso((t, v) => cx.query(t, v)) })) } catch (e) { next(e) }
+  try { res.json(await conTransaccion(async (cx) => { await cx.query(Q.verTodos); return trabajosEnCurso((t, v) => cx.query(t, v)) })) } catch (e) { next(e) }
 })
 const UrlN8n = z.union([z.literal(''), z.string().trim().max(500).regex(/^https:\/\/\S+$/)])
 rutas.put('/config/n8n', ...admin, validar(z.object({ syllabus: UrlN8n.optional(), guiones: UrlN8n.optional(), matrices: UrlN8n.optional(), h5p: UrlN8n.optional(), publicar: UrlN8n.optional(), preparacion: UrlN8n.optional(), rubricas: UrlN8n.optional(), auditor: UrlN8n.optional(), compartir_carpeta: UrlN8n.optional(), evaluaciones: UrlN8n.optional(), evaluaciones_explorar: UrlN8n.optional(), pruebas_plantillas: z.boolean().optional(), videos_activo: z.boolean().optional() }).strict(), 'body'),
@@ -1056,12 +1133,16 @@ rutas.post('/plantillas/subidas', exigirSesion, exigirAlguno('plantillas.revisar
     if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(categoria, cmp))
     const esq = armada.esquema ? JSON.stringify(armada.esquema) : null
     let r = null
+    // Si el nombre fue de una plantilla ya eliminada, sus versiones se apartan para que la nueva no las herede.
+    const liberarVersiones = (n) => sinUsuario(Q.versionesLiberar, [n]).catch((e) => console.warn('[plantillas] no se apartaron las versiones de ' + n + ': ' + e.message))
+    if (nombre) await liberarVersiones(nombre)
     if (nombre) r = await sinUsuario(Q.subidaCrear, [nombre, html, armada.html, req.usuario.id, req.usuario.nombre, esq, fo.formacion, act.calificable])
     else {
       // Número de variante: contador de la categoría (solo vuelve a 1 si la categoría se quedó sin variantes). Si el nombre ya existiera (se subió a mano con ese nombre), se pasa al siguiente.
       for (let i = 0; i < 20 && !(r && r.rowCount); i++) {
         nombre = await nombreNuevo(sinUsuario, categoria, fo, act)
         await sinUsuario(Q.historialLiberar, ['pub-' + nombre, nombre]) // si el número se reinició, no hereda la revisión de una variante eliminada con ese nombre
+        await liberarVersiones(nombre)
         r = await sinUsuario(Q.subidaCrear, [nombre, html, armada.html, req.usuario.id, req.usuario.nombre, esq, fo.formacion, act.calificable])
       }
     }
@@ -1104,14 +1185,14 @@ rutas.post('/plantillas/subidas/previa', exigirSesion, exigirAlguno('plantillas.
     }
     const vacia = armada.html.replace('{{TITULO}}', () => 'Vista previa').replace('/*CONTENIDO*/', () => '{}')
     const avisos = []
-    if (req.bodyOk.categoria && armada.ficha.categoria && armada.ficha.categoria !== req.bodyOk.categoria) avisos.push('La ficha dice que es de ' + armada.ficha.categoria + ' y la vas a subir a ' + req.bodyOk.categoria + '.')
+    if (req.bodyOk.categoria && armada.ficha.categoria && armada.ficha.categoria !== req.bodyOk.categoria) avisos.push('La ficha dice que es de ' + armada.ficha.categoria + ' y usted la va a subir a ' + req.bodyOk.categoria + '.')
     if (armada.ficha.formacion && categoria) {
       if (fo.formaciones.length && !fo.formaciones.includes(armada.ficha.formacion)) avisos.push('La ficha dice formación ' + armada.ficha.formacion + ', pero ' + categoria + ' no está marcada para esa formación.')
-      else if (req.bodyOk.formacion && req.bodyOk.formacion !== armada.ficha.formacion) avisos.push('La ficha dice formación ' + armada.ficha.formacion + ' y la vas a subir como ' + req.bodyOk.formacion + '.')
+      else if (req.bodyOk.formacion && req.bodyOk.formacion !== armada.ficha.formacion) avisos.push('La ficha dice formación ' + armada.ficha.formacion + ' y usted la va a subir como ' + req.bodyOk.formacion + '.')
     }
     if (categoria && fo.invalida) avisos.push(errorFormacion(categoria, fo).error)
     // Actividades: si la ficha dice un tipo y se eligió otro, se avisa (el nombre lleva la «c» o la «p»).
-    if (act.es && typeof armada.ficha.calificable === 'boolean' && typeof req.bodyOk.calificable === 'boolean' && armada.ficha.calificable !== req.bodyOk.calificable) avisos.push('La ficha dice que es ' + (armada.ficha.calificable ? 'calificable' : 'práctica') + ' y la vas a subir como ' + (req.bodyOk.calificable ? 'calificable' : 'práctica') + '.')
+    if (act.es && typeof armada.ficha.calificable === 'boolean' && typeof req.bodyOk.calificable === 'boolean' && armada.ficha.calificable !== req.bodyOk.calificable) avisos.push('La ficha dice que es ' + (armada.ficha.calificable ? 'calificable' : 'práctica') + ' y usted la va a subir como ' + (req.bodyOk.calificable ? 'calificable' : 'práctica') + '.')
     // En una categoría compartida la pantalla puede cambiar de formación sin volver a pedir la revisión: se devuelve la comparación de cada formación.
     const esquemas = {}
     if (categoria && fo.compartida && armada.esquema && !act.falta) {
@@ -1129,7 +1210,7 @@ const soloLoPropio = async (req, res, next) => {
     if (req.usuario.permisos.has('plantillas.revisar')) return next()
     const f = (await sinUsuario(Q.subidaDueno, [req.paramsOk.nombre])).rows[0]
     if (!f) return res.status(404).json({ error: 'No hay una plantilla subida con ese nombre.' })
-    if (!req.usuario.permisos.has('plantillas.subir') || f.subida_por !== req.usuario.id) return res.status(403).json({ error: 'Solo puedes cambiar las plantillas que subiste tú.' })
+    if (!req.usuario.permisos.has('plantillas.subir') || f.subida_por !== req.usuario.id) return res.status(403).json({ error: 'Solo puede cambiar las plantillas que subió usted.' })
     next()
   } catch (e) { next(e) }
 }
@@ -1161,26 +1242,97 @@ export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   return { armada, fo, act, categoria: enCat ? enCat.categoria : null }
 }
 export const paramsReemplazo = (nombre, html, usuario, p) => [nombre, html, p.armada.html, usuario.id, usuario.nombre, p.armada.esquema ? JSON.stringify(p.armada.esquema) : null, p.fo.formacion, p.act.calificable]
-rutas.put('/plantillas/subidas/:nombre', exigirSesion, exigirAlguno('plantillas.revisar', 'plantillas.subir'), limiteSubir, validar(z.object({ nombre: NombreSubida }), 'params'), soloLoPropio, validar(z.object({ html: HtmlSubido, formacion: FormacionSubida.nullish(), calificable: z.boolean().nullish() }).strict(), 'body'), async (req, res, next) => {
+// Lo que no es imprescindible para reemplazar va en un punto de guardado: si faltan sus permisos (migración 059 pendiente) no aborta lo demás.
+async function intentar(c, texto, valores) {
+  await c.query(Q.puntoMarcar)
+  try { await c.query(texto, valores); await c.query(Q.puntoSoltar) } catch (e) {
+    await c.query(Q.puntoVolver)
+    console.warn('[plantillas] no se pudo ordenar el historial de versiones: ' + e.message)
+  }
+}
+export const cuerpoConflicto = ({ por, en }) => ({ conflicto: true, por, en, error: (por || 'Otra persona') + ' reemplazó esta plantilla después de que usted la abrió. Revise la versión actual antes de reemplazarla.' })
+export const OBSERVACION_REEMPLAZO = 'Se reemplazó el archivo: hay que revisarlo de nuevo.'
+// Todo reemplazo (uno, en masa, restaurar o desde el taller), dentro de la transacción «c»: bloquea la plantilla, comprueba que nadie la haya reemplazado
+// desde «desde», guarda la versión anterior y, si estaba aprobada y no se pide mantenerla, la deja «corregida» para que deje de contar como aprobada.
+// Devuelve { falta }, { conflicto: { nombre, por, en } } o { porRevisar }.
+export async function reemplazarPlantilla(c, { nombre, html, preparado, usuario, desde = null, forzar = false, mantener = false, borradorId = null }) {
+  const previo = (await c.query(Q.subidaBloquear, [nombre, desde])).rows[0]
+  if (!previo) return { falta: true }
+  if (previo.cambiada && !forzar) return { conflicto: { nombre, por: previo.por, en: previo.en } }
+  await c.query(Q.versionGuardar, [nombre, previo.html_crudo, usuario.id, usuario.nombre, borradorId])
+  await intentar(c, Q.versionesPodar, [nombre])
+  await c.query(Q.subidaReemplazar, paramsReemplazo(nombre, html, usuario, preparado))
+  const clave = 'pub-' + nombre
+  await c.query(Q.historialBloquear, [clave])
+  const porRevisar = !mantener && (await c.query(Q.historialUltimo, [clave])).rows[0]?.estado === 'aprobada'
+  if (porRevisar) await c.query(Q.historialCrear, [clave, 'corregida', OBSERVACION_REEMPLAZO, null, usuario.id, usuario.nombre, enCalidadDe(usuario), null])
+  return { porRevisar }
+}
+// «vista»: el «actualizado» que la persona tenía en pantalla al elegir reemplazar.
+const Vista = z.string().max(64).refine((v) => !Number.isNaN(Date.parse(v))).nullish()
+const fechaVista = (v) => (v ? new Date(v).toISOString() : null)
+const SOLO_REVISA = 'Solo quien revisa plantillas puede mantenerla aprobada.'
+const NO_SUBIDA = 'No hay una plantilla subida con ese nombre (las del sistema no se reemplazan desde aquí).'
+rutas.put('/plantillas/subidas/:nombre', exigirSesion, exigirAlguno('plantillas.revisar', 'plantillas.subir'), limiteSubir, validar(z.object({ nombre: NombreSubida }), 'params'), soloLoPropio, validar(z.object({ html: HtmlSubido, formacion: FormacionSubida.nullish(), calificable: z.boolean().nullish(), vista: Vista, forzar: z.boolean().optional(), mantenerAprobada: z.boolean().optional() }).strict(), 'body'), async (req, res, next) => {
   try {
-    const p = await prepararReemplazo(req.paramsOk.nombre, req.bodyOk.html, req.bodyOk)
+    const b = req.bodyOk
+    if (b.mantenerAprobada && !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: SOLO_REVISA })
+    const p = await prepararReemplazo(req.paramsOk.nombre, b.html, b)
     if (p.status) return res.status(p.status).json(p.body)
     const cmp = await compararConCategoria(p.categoria, req.paramsOk.nombre, p.armada.esquema, p.fo.comparar, p.act.calificable)
     if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(p.categoria, cmp))
-    const r = await sinUsuario(Q.subidaReemplazar, paramsReemplazo(req.paramsOk.nombre, req.bodyOk.html, req.usuario, p))
-    if (!r.rowCount) return res.status(404).json({ error: 'No hay una plantilla subida con ese nombre (las del sistema no se reemplazan desde aquí).' })
+    const r = await conTransaccion((c) => reemplazarPlantilla(c, { nombre: req.paramsOk.nombre, html: b.html, preparado: p, usuario: req.usuario, desde: fechaVista(b.vista), forzar: b.forzar, mantener: b.mantenerAprobada }))
+    if (r.falta) return res.status(404).json({ error: NO_SUBIDA })
+    if (r.conflicto) return res.status(409).json(cuerpoConflicto(r.conflicto))
     await auditar(req.usuario.id, 'plantilla_reemplazar', 'plantilla', req.paramsOk.nombre, req)
-    res.json({ ok: true })
+    res.json({ ok: true, porRevisar: r.porRevisar })
   } catch (e) { next(e) }
+})
+// Versiones anteriores de una variante (las guarda cada reemplazo; quedan las 10 últimas): verlas y volver a una. Mismo permiso que reemplazar.
+const NombreParams = z.object({ nombre: NombreSubida })
+const deQuienReemplaza = [exigirSesion, exigirAlguno('plantillas.revisar', 'plantillas.subir')]
+rutas.get('/plantillas/subidas/:nombre/versiones', ...deQuienReemplaza, validar(NombreParams, 'params'), soloLoPropio, async (req, res, next) => {
+  try { res.set('Cache-Control', 'no-store').json((await sinUsuario(Q.versionesListar, [req.paramsOk.nombre])).rows) } catch (e) { next(e) }
+})
+rutas.post('/plantillas/subidas/:nombre/versiones/:id/restaurar', ...deQuienReemplaza, limiteSubir, validar(z.object({ nombre: NombreSubida, id: z.string().regex(/^\d{1,9}$/) }), 'params'), soloLoPropio,
+  validar(z.object({ vista: Vista, forzar: z.boolean().optional(), mantenerAprobada: z.boolean().optional() }).strict(), 'body'), async (req, res, next) => {
+    try {
+      const { nombre, id } = req.paramsOk
+      const b = req.bodyOk
+      if (b.mantenerAprobada && !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: SOLO_REVISA })
+      const v = (await sinUsuario(Q.versionLeer, [nombre, id])).rows[0]
+      if (!v) return res.status(404).json({ error: 'No existe esa versión de la plantilla.' })
+      const p = await prepararReemplazo(nombre, v.html_crudo, {})
+      if (p.status) return res.status(p.status).json(p.body)
+      const cmp = await compararConCategoria(p.categoria, nombre, p.armada.esquema, p.fo.comparar, p.act.calificable)
+      if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(p.categoria, cmp))
+      const r = await conTransaccion((c) => reemplazarPlantilla(c, { nombre, html: v.html_crudo, preparado: p, usuario: req.usuario, desde: fechaVista(b.vista), forzar: b.forzar, mantener: b.mantenerAprobada }))
+      if (r.falta) return res.status(404).json({ error: NO_SUBIDA })
+      if (r.conflicto) return res.status(409).json(cuerpoConflicto(r.conflicto))
+      await auditar(req.usuario.id, 'plantilla_version_restaurar', 'plantilla', nombre, req)
+      res.json({ ok: true, porRevisar: r.porRevisar })
+    } catch (e) { next(e) }
+  })
+// Uso total de un grupo (lo que se archivaría o eliminaría en bloque). Va fuera de /plantillas/subidas/ para que «:nombre» no la capture.
+const GrupoUso = z.object({ categoria: z.string().regex(/^[A-Za-z0-9-]{1,40}$/).optional(), solo: z.enum(['activas', 'archivadas', 'todas']).default('todas') }).strict()
+rutas.get('/plantillas/subidas-uso', exigirSesion, exigirPermiso('plantillas.revisar'), validar(GrupoUso, 'query'), async (req, res, next) => {
+  try { res.set('Cache-Control', 'no-store').json((await sinUsuario(Q.subidasUsoTotal, [req.queryOk.categoria || null, req.queryOk.solo])).rows[0]) } catch (e) { next(e) }
+})
+// En cuántos cursos y recursos está puesta (para avisar antes de reemplazarla).
+rutas.get('/plantillas/subidas/:nombre/uso', ...deQuienReemplaza, validar(NombreParams, 'params'), soloLoPropio, async (req, res, next) => {
+  try { res.set('Cache-Control', 'no-store').json((await sinUsuario(Q.subidaUso, [req.paramsOk.nombre])).rows[0]) } catch (e) { next(e) }
 })
 // Reemplazo en masa: varias variantes (de una o más categorías) se reemplazan todas a la vez o ninguna. Los campos se comparan solo entre las nuevas
 // de cada grupo (categoría + formación + tipo) y contra las del grupo que NO se reemplazan. «soloVerificar» no guarda nada.
 rutas.post('/plantillas/subidas/reemplazo-masivo', exigirSesion, exigirAlguno('plantillas.revisar', 'plantillas.subir'), limiteSubir, validar(z.object({
-  archivos: z.array(z.object({ nombre: NombreSubida, html: HtmlSubido, archivo: z.string().max(200).optional() }).strict()).min(1).max(40),
-  soloVerificar: z.boolean().optional()
+  archivos: z.array(z.object({ nombre: NombreSubida, html: HtmlSubido, archivo: z.string().max(200).optional(), vista: Vista }).strict()).min(1).max(40),
+  soloVerificar: z.boolean().optional(),
+  forzar: z.boolean().optional(),
+  mantenerAprobadas: z.boolean().optional()
 }).strict(), 'body'), async (req, res, next) => {
   try {
-    const { archivos, soloVerificar } = req.bodyOk
+    const { archivos, soloVerificar, forzar, mantenerAprobadas } = req.bodyOk
+    if (mantenerAprobadas && !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: SOLO_REVISA })
     const nombres = archivos.map((a) => a.nombre)
     const dup = nombres.filter((n, i) => nombres.indexOf(n) !== i)
     if (dup.length) return res.status(400).json({ error: 'Hay variantes repetidas: ' + [...new Set(dup)].join(', ') + '.' })
@@ -1189,11 +1341,21 @@ rutas.post('/plantillas/subidas/reemplazo-masivo', exigirSesion, exigirAlguno('p
     for (const a of archivos) {
       const f = (await sinUsuario(Q.subidaDueno, [a.nombre])).rows[0]
       if (!f) { detalle[a.nombre] = { ok: false, error: 'No hay una plantilla subida con ese nombre (las del sistema no se reemplazan desde aquí).' }; continue }
-      if (!req.usuario.permisos.has('plantillas.revisar') && f.subida_por !== req.usuario.id) return res.status(403).json({ error: 'Solo puedes cambiar las plantillas que subiste tú.' })
+      if (!req.usuario.permisos.has('plantillas.revisar') && f.subida_por !== req.usuario.id) return res.status(403).json({ error: 'Solo puede cambiar las plantillas que subió usted.' })
       const p = await prepararReemplazo(a.nombre, a.html, { archivo: a.archivo })
       if (p.status) { detalle[a.nombre] = { ok: false, error: p.body.error }; continue }
-      listos.push({ nombre: a.nombre, html: a.html, ...p })
+      listos.push({ nombre: a.nombre, html: a.html, vista: fechaVista(a.vista), ...p })
       detalle[a.nombre] = { ok: true, faltan: [], sobran: [], referencia: null }
+    }
+    // Si otra persona reemplazó alguna mientras tanto, no se toca ninguna y se dice cuáles.
+    const respuestaConflicto = (lista) => ({ ...cuerpoConflicto(lista[0]), error: 'No se reemplazó ninguna variante: otra persona reemplazó ' + lista.map((x) => x.nombre + (x.por ? ' (' + x.por + ')' : '')).join(', ') + ' después de que usted la abrió.', conflictos: lista })
+    if (!forzar) {
+      const conflictos = []
+      for (const l of listos) {
+        const x = l.vista && (await sinUsuario(Q.subidaBloquear, [l.nombre, l.vista])).rows[0]
+        if (x && x.cambiada) conflictos.push({ nombre: l.nombre, por: x.por, en: x.en })
+      }
+      if (conflictos.length) return res.status(409).json(respuestaConflicto(conflictos))
     }
     // grupos: categoría + formación (si la categoría es compartida) + tipo
     const grupos = new Map()
@@ -1216,16 +1378,21 @@ rutas.post('/plantillas/subidas/reemplazo-masivo', exigirSesion, exigirAlguno('p
     if (resultados.some((r) => !r.ok)) return res.status(409).json({ error: 'No se reemplazó ninguna variante: ' + resultados.filter((r) => !r.ok).length + ' de ' + resultados.length + ' no cumplen. Se reemplazan todas a la vez o ninguna.', resultados })
     const esquemas = Object.fromEntries(listos.map((l) => [l.nombre, l.armada.esquema || null]))
     if (soloVerificar) return res.json({ ok: true, verificado: true, resultados: resultados.map((r) => ({ ...r, esquema: esquemas[r.nombre] })) })
+    const porRevisar = []
     await conTransaccion(async (c) => {
-      for (const l of listos) {
-        const r = await c.query(Q.subidaReemplazar, paramsReemplazo(l.nombre, l.html, req.usuario, l))
-        if (!r.rowCount) throw Object.assign(new Error('desapareció ' + l.nombre), { desaparecio: l.nombre })
+      // siempre en el mismo orden: dos reemplazos en masa a la vez no se bloquean entre sí
+      for (const l of [...listos].sort((x, y) => x.nombre.localeCompare(y.nombre))) {
+        const r = await reemplazarPlantilla(c, { nombre: l.nombre, html: l.html, preparado: l, usuario: req.usuario, desde: l.vista, forzar, mantener: mantenerAprobadas })
+        if (r.falta) throw Object.assign(new Error('desapareció ' + l.nombre), { desaparecio: l.nombre })
+        if (r.conflicto) throw Object.assign(new Error('cambió ' + l.nombre), { conflicto: respuestaConflicto([r.conflicto]) })
+        if (r.porRevisar) porRevisar.push(l.nombre)
       }
     })
     for (const l of listos) await auditar(req.usuario.id, 'plantilla_reemplazar', 'plantilla', l.nombre, req)
     await auditar(req.usuario.id, 'plantilla_reemplazo_masivo', 'plantilla', nombres.join(', ').slice(0, 500), req)
-    res.json({ ok: true, resultados: resultados.map((r) => ({ ...r, esquema: esquemas[r.nombre] })) })
+    res.json({ ok: true, porRevisar, resultados: resultados.map((r) => ({ ...r, esquema: esquemas[r.nombre] })) })
   } catch (e) {
+    if (e.conflicto) return res.status(409).json(e.conflicto)
     if (e.desaparecio) return res.status(409).json({ error: 'No se reemplazó ninguna: ' + e.desaparecio + ' ya no existe.' })
     next(e)
   }
@@ -1249,6 +1416,7 @@ rutas.post('/plantillas/subidas/:nombre/mover', exigirSesion, exigirAlguno('plan
     if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(categoria, cmp))
     let nuevo = null
     await conTransaccion(async (c) => {
+      await c.query(Q.subidaBloquear, [nombre, null]) // lo primero: un reemplazo a la vez se termina antes, y su versión anterior se va con la plantilla
       for (let i = 0; i < 20 && !nuevo; i++) {
         const cand = await nombreNuevo((q, p) => c.query(q, p), categoria, fo, act)
         if ((await c.query(Q.subidaDueno, [cand])).rowCount) continue // ese nombre ya existe (se subió a mano): se prueba el siguiente
@@ -1256,6 +1424,8 @@ rutas.post('/plantillas/subidas/:nombre/mover', exigirSesion, exigirAlguno('plan
       }
       if (!nuevo) throw Object.assign(new Error('sin nombre libre'), { sinNombre: true })
       await c.query(Q.historialLiberar, ['pub-' + nuevo, nuevo])
+      await intentar(c, Q.versionesLiberar, [nuevo])
+      await intentar(c, Q.versionesRenombrar, [nombre, nuevo])
       await c.query(Q.subidaRenombrar, [nombre, nuevo])
       await c.query(Q.categoriaQuitar, [nombre])
       await c.query(Q.categoriaAsignar, [nuevo, categoria])
@@ -1443,7 +1613,7 @@ rutas.post('/plantillas/revisiones', exigirSesion, validar(NuevaRevision, 'body'
   try {
     const { plantilla, estado, observacion, confirmadoAdmin, confirmadoCambio } = req.bodyOk
     const docUrl = estado === 'revision' ? (req.bodyOk.docUrl || '') : ''
-    if (estado === 'corregida' ? !(await puedeNotificarCambio(req.usuario, plantilla)) : !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: 'No tienes permiso para esto' })
+    if (estado === 'corregida' ? !(await puedeNotificarCambio(req.usuario, plantilla)) : !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: 'No tiene permiso para esto' })
     const mal = revisarContenido(estado, observacion, docUrl)
     if (mal) return res.status(400).json({ error: mal })
     const rol = estado === 'corregida' ? 'administrador' : enCalidadDe(req.usuario)
@@ -1478,7 +1648,7 @@ rutas.patch('/plantillas/revisiones/:id', exigirSesion, validar(z.object({ id: z
       const ultimo = (await c.query(Q.historialUltimo, [fila.plantilla])).rows[0]
       if (fila.usuarioId !== req.usuario.id) return { codigo: 403, cuerpo: { error: 'Solo quien la envió puede editarla.' } }
       if (fila.estado !== 'revision' && fila.estado !== 'corregida') return { codigo: 409, cuerpo: { error: 'Solo se pueden editar las solicitudes de revisión y las correcciones.' } }
-      if (fila.estado === 'corregida' ? !(await puedeNotificarCambio(req.usuario, fila.plantilla)) : !req.usuario.permisos.has('plantillas.revisar')) return { codigo: 403, cuerpo: { error: 'No tienes permiso para esto' } }
+      if (fila.estado === 'corregida' ? !(await puedeNotificarCambio(req.usuario, fila.plantilla)) : !req.usuario.permisos.has('plantillas.revisar')) return { codigo: 403, cuerpo: { error: 'No tiene permiso para esto' } }
       if (!ultimo || ultimo.id !== fila.id) return { codigo: 409, cuerpo: { error: 'Ya hay un movimiento posterior sobre esta plantilla: esta solicitud ya no se puede editar.' } }
       const observacion = req.bodyOk.observacion
       const docUrl = fila.estado === 'revision' ? (req.bodyOk.docUrl || '') : ''

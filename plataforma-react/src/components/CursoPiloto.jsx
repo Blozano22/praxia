@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, RUTA_API } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useSondeo } from '../lib/sondeo.js'
+import { useConfirmar } from './Confirmar.jsx'
+import ErrorCarga from './ErrorCarga.jsx'
 import { RE_CARPETA } from '../lib/syllabus.js'
 import Titulo from './Titulo.jsx'
 import './curso-piloto.css'
@@ -109,36 +113,45 @@ function Unidad({ u }) {
   )
 }
 
-export default function CursoPiloto({ onInicio, onMontar }) {
-  const [url, setUrl] = useState('')
+export default function CursoPiloto({ onInicio, onMontar, onAbrir }) {
+  const [url, setUrl] = useBorrador('piloto:url', '') // el enlace escrito sobrevive a cambiar de pantalla y recargar
   const [id, setId] = useState(null)
   const [dato, setDato] = useState(null)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [montando, setMontando] = useState('')
-  const p1 = !!id // la carpeta ya se indicó
-  const vivo = useRef(true)
-  // vivo se vuelve a poner en true al montar: en desarrollo (StrictMode) React monta, desmonta y vuelve a montar, y sin esto el sondeo quedaba mudo en «En cola».
-  useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
+  const ocupado = useRef(false) // con un ref: el segundo clic llega antes de que se pinte el botón desactivado
+  const [errorLectura, setErrorLectura] = useState('')
+  const [vuelta, setVuelta] = useState(0) // «Reintentar» consulta de inmediato
+  const [montado, setMontado] = useBorrador('piloto:montado', null) // { syllabusUrl, carpetaUrl } del curso ya creado
+  const [confirmar, dialogo] = useConfirmar()
 
   const olvidar = () => { try { sessionStorage.removeItem(CLAVE) } catch { /* sin almacenamiento */ } }
   // Al volver a la pantalla se recupera el último análisis (si el servidor aún lo guarda).
   useEffect(() => {
     let ult = null
     try { ult = sessionStorage.getItem(CLAVE) } catch { /* sin almacenamiento */ }
-    if (!ult) return
-    api('GET', '/piloto/analisis/' + encodeURIComponent(ult)).then((d) => { if (vivo.current) { setId(ult); setDato(d) } }).catch(() => olvidar())
+    if (ult) setId(ult)
   }, [])
 
-  // Sondeo cada 2 s mientras no termine; se detiene al desmontar o al terminar.
+  // Sondeo cada 2 s mientras no termine. Un corte no borra lo que ya había ni detiene la consulta.
   const estado = dato && dato.estado
-  useEffect(() => {
-    if (!id || (estado && FINALES.has(estado))) return undefined
-    const t = setTimeout(async () => {
-      try { const d = await api('GET', '/piloto/analisis/' + encodeURIComponent(id)); if (vivo.current) setDato(d) } catch (e) { if (vivo.current) { setError(e.message); setId(null); setDato(null); olvidar() } }
-    }, 2000)
-    return () => clearTimeout(t)
-  }, [id, estado, dato])
+  const idRef = useRef(id)
+  idRef.current = id
+  useSondeo(async () => {
+    const actual = id
+    const d = await api('GET', '/piloto/analisis/' + encodeURIComponent(actual))
+    if (actual !== idRef.current) return false
+    setDato(d); setErrorLectura('')
+    return !FINALES.has(d.estado)
+  }, {
+    activo: id && !(estado && FINALES.has(estado)) ? id + '#' + vuelta : false,
+    cada: 2000,
+    alFallar: (e, sigue) => {
+      if (e.estado === 404) { setError('Ese análisis ya no está guardado. Vuelva a leer la carpeta.'); setId(null); setDato(null); setErrorLectura(''); olvidar(); return }
+      setErrorLectura(e.message + (sigue ? ' Se sigue consultando.' : ''))
+    }
+  })
 
   const valida = RE_CARPETA.test(url.trim())
   const enCurso = enviando || (!!id && !(dato && FINALES.has(dato.estado)))
@@ -154,7 +167,7 @@ export default function CursoPiloto({ onInicio, onMontar }) {
   }
   const otra = useCallback(() => {
     if (id) api('DELETE', '/piloto/analisis/' + encodeURIComponent(id)).catch(() => {})
-    olvidar(); setId(null); setDato(null); setError(''); setUrl('')
+    olvidar(); setId(null); setDato(null); setError(''); setErrorLectura(''); setUrl('')
   }, [id])
   const descargar = () => {
     const blob = new Blob([JSON.stringify(dato.resultado, null, 2)], { type: 'application/json' })
@@ -166,7 +179,7 @@ export default function CursoPiloto({ onInicio, onMontar }) {
 
   const r = dato && dato.estado === 'listo' ? dato.resultado : null
   const av = dato && dato.avance
-  const leyendo = !!dato && !FINALES.has(dato.estado)
+  const leyendo = !!id && !(dato && FINALES.has(dato.estado))
   const fallo = !!dato && dato.estado === 'error'
   const p1ok = !!id && !fallo // la carpeta ya se indicó y se está leyendo o ya se leyó
   const p2ok = !!r
@@ -178,8 +191,10 @@ export default function CursoPiloto({ onInicio, onMontar }) {
   const syl = r && r.syllabus.estado === 'encontrado' ? r.syllabus.documento : null
   const unis = r ? r.unidades.filter((u) => u.documento_unidad && u.guiones.length) : []
   const puedeMontar = p2ok && !!syl && unis.length > 0
-  const montar = () => {
-    if (!puedeMontar || montando) return
+  const yaMontado = puedeMontar && !!montado && montado.syllabusUrl === syl.url && montado.carpetaUrl === r.carpeta.url
+  const montar = async () => {
+    if (!puedeMontar || ocupado.current) return
+    ocupado.current = true
     setError('')
     const documentos = unis.map((u) => ({ unidad: u.numero, nombre: u.nombre || 'Unidad ' + u.numero, url: u.documento_unidad.url, aprobado: true, visto: true }))
     // Los guiones se registran como los deja el flujo de n8n al generarlos (archivos con su contenido por recurso), pendientes de revisar y aprobar.
@@ -193,7 +208,27 @@ export default function CursoPiloto({ onInicio, onMontar }) {
       guionesUnidad[u.numero] = { fecha: Date.now(), archivos }
     }
     setMontando('Montando el curso…')
-    onMontar({ programa: '', curso: syl.nombre || r.carpeta.nombre || 'Curso piloto', syllabusUrl: syl.url, carpetaUrl: r.carpeta.url, documentos, guionesUnidad }, 'unidades', null)
+    try {
+      const ok = await onMontar({ programa: '', curso: syl.nombre || r.carpeta.nombre || 'Curso piloto', syllabusUrl: syl.url, carpetaUrl: r.carpeta.url, documentos, guionesUnidad }, 'unidades', null)
+      if (ok === false) throw new Error('No se pudo guardar el curso. Revise su conexión e inténtelo de nuevo.')
+      setMontado({ syllabusUrl: syl.url, carpetaUrl: r.carpeta.url })
+      return // queda ocupado: el curso ya se creó
+    } catch (e) { setError(e.message || 'No se pudo montar el curso.') }
+    ocupado.current = false
+    setMontando('')
+  }
+  const montarOtro = async () => {
+    if (await confirmar({ titulo: '¿Montar otro curso igual?', texto: 'Este curso ya se montó. Se creará un segundo curso con las mismas unidades y guiones.', tono: 'aviso', textoConfirmar: 'Montar otro' })) montar()
+  }
+  // El curso creado se busca por sus enlaces (el más reciente); si ya no está, se vuelve a ofrecer montarlo.
+  const abrirMontado = async () => {
+    setError('')
+    try {
+      const curso = (await api('GET', '/proyectos')).filter((p) => p.syllabusUrl === montado.syllabusUrl && p.carpetaUrl === montado.carpetaUrl).sort((a, b) => (b.creado || 0) - (a.creado || 0))[0]
+      if (!curso) { setMontado(null); ocupado.current = false; setMontando(''); setError('Ese curso ya no está en sus cursos. Puede montarlo de nuevo.'); return }
+      if (onAbrir) onAbrir(curso.id, 'unidades')
+      else { history.replaceState(null, '', '#/syllabus/' + curso.id + '/unidades'); location.reload() } // App lee la dirección al cargar
+    } catch (e) { setError(e.message) }
   }
 
   const bola = (ok, act, n) => <span className={'ps-bola' + (ok ? ' ok' : act ? ' act' : '')}>{ok ? '✓' : n}</span>
@@ -202,8 +237,9 @@ export default function CursoPiloto({ onInicio, onMontar }) {
     : fallo ? 'No se pudo leer la carpeta. Revise que esté compartida con cualquier persona con el enlace.'
     : !p2ok ? 'Se están leyendo el Syllabus, las unidades y los guiones. Espere un momento.'
     : !puedeMontar ? 'Falta el Syllabus o ninguna unidad tiene a la vez su documento y sus guiones.'
+    : yaMontado ? 'El curso ya está montado. Pulse «Abrir el curso».'
     : 'Todo está listo. Pulse «Montar el curso».'
-  const items = [['Carpeta indicada', p1ok, !p1ok], ['Carpeta leída', p2ok, p1ok && !p2ok && !fallo], ['Curso montado', false, puedeMontar]]
+  const items = [['Carpeta indicada', p1ok, !p1ok], ['Carpeta leída', p2ok, p1ok && !p2ok && !fallo], ['Curso montado', yaMontado, puedeMontar && !yaMontado]]
 
   return (
     <div className="wrapx fade cp">
@@ -249,9 +285,10 @@ export default function CursoPiloto({ onInicio, onMontar }) {
               {bola(p2ok, p1ok && !p2ok && !fallo, 2)}
               <div className="ps-tit">
                 <h2>Unidades y guiones</h2>
-                <small>{!p1ok ? 'Se lee sola cuando indique la carpeta.' : fallo ? 'No se pudo leer' : p2ok ? r.resumen.unidades_encontradas + ' de ' + r.resumen.unidades_syllabus + ' unidades · ' + r.resumen.guiones + ' guiones' : (av && av.paso) || 'En cola'}</small>
+                <small>{!p1ok ? 'Se lee sola cuando indique la carpeta.' : fallo ? 'No se pudo leer' : p2ok ? r.resumen.unidades_encontradas + ' de ' + r.resumen.unidades_syllabus + ' unidades · ' + r.resumen.guiones + ' guiones' : (av && av.paso) || (dato ? 'En cola' : 'Consultando la lectura…')}</small>
               </div>
             </div>
+            {leyendo && errorLectura && <ErrorCarga texto={errorLectura} onReintentar={() => setVuelta((n) => n + 1)} />}
             {leyendo && (
               <div className="cp-avance" role="status" aria-live="polite">
                 <div className="cp-barra" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>
@@ -289,7 +326,7 @@ export default function CursoPiloto({ onInicio, onMontar }) {
                   </summary>
                   <div className="cp-unidades">{r.unidades.map((u) => <Unidad key={u.numero} u={u} />)}</div>
                   <ul className="cp-notas">{r.diferencias_con_sistema_real.map((d, i) => <li key={i}>{d}</li>)}</ul>
-                  <div className="row cp-pie"><button className="btn sec sm" type="button" onClick={descargar}>Descargar resumen (JSON)</button></div>
+                  <div className="row cp-pie"><button className="btn sec sm" type="button" onClick={descargar}>Descargar resumen</button></div>
                 </details>
               </>
             )}
@@ -297,17 +334,22 @@ export default function CursoPiloto({ onInicio, onMontar }) {
 
           <section className={'card ps-paso' + (puedeMontar ? ' activo' : ' espera')} aria-label="Montar el curso">
             <div className="ps-cab">
-              {bola(false, puedeMontar, 3)}
+              {bola(yaMontado, puedeMontar, 3)}
               <div className="ps-tit">
                 <h2>Montar el curso</h2>
-                <small>{puedeMontar ? 'Se crea con estas unidades y guiones y sigue en «Guiones»' : 'Se activa cuando termine la lectura'}</small>
+                <small>{yaMontado ? 'Este curso ya se montó' : puedeMontar ? 'Se crea con estas unidades y guiones y sigue en «Guiones»' : 'Se activa cuando termine la lectura'}</small>
               </div>
             </div>
             {puedeMontar && (
               <>
                 <p className="card-copy">Las unidades quedan aprobadas y los guiones cargados para revisarlos. Después siguen las matrices y los recursos H5P, igual que en cualquier curso.</p>
                 {error && <div className="msg bad" role="alert" style={{ marginTop: 14 }}>{error}</div>}
-                <button className="submit" style={{ marginTop: 16 }} type="button" disabled={!!montando} onClick={montar}>{icono}<span>{montando || 'Montar el curso'}</span></button>
+                {yaMontado ? (
+                  <>
+                    <button className="submit" style={{ marginTop: 16 }} type="button" onClick={abrirMontado}>{icono}<span>Abrir el curso</span></button>
+                    <button className="btn sec sm cp-otro" type="button" onClick={montarOtro}>Montar otro curso igual</button>
+                  </>
+                ) : <button className="submit" style={{ marginTop: 16 }} type="button" disabled={!!montando} onClick={montar}>{icono}<span>{montando || 'Montar el curso'}</span></button>}
               </>
             )}
           </section>
@@ -322,6 +364,7 @@ export default function CursoPiloto({ onInicio, onMontar }) {
           <em>Hasta que pulse «Montar el curso» no se crea nada en Praxia.</em>
         </aside>
       </div>
+      {dialogo}
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useFocoDialogo } from '../lib/foco.js'
 
 // Fase 4: correcciones del guion que el diseñador le pide al docente, por recurso. Aquí el diseñador pide, conversa, cierra o reabre.
 // Diseño compacto: una franja delgada (estado + último mensaje + «Ver conversación») y el hilo completo en un panel lateral.
@@ -9,14 +11,15 @@ const chipCorr = (c) => (c.estado === 'abierta' ? 'Corrección pedida' : 'Correg
 export default function PanelCorreccion({ proyecto, propietario, recurso, onCambio, senal = 0 }) {
   const corr = recurso.correccion || null
   const [hilo, setHilo] = useState(null)
-  const [texto, setTexto] = useState('')
+  // Cerrar el panel (clic fuera, Esc o la X) no borra lo escrito.
+  const [texto, setTexto, limpiar] = useBorrador('correccion:' + (corr ? corr.id : 'nueva:' + propietario + ':' + proyecto + ':' + recurso.id), '')
   const [pidiendo, setPidiendo] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [abierto, setAbierto] = useState(false) // conversación abierta en el panel lateral
 
   // `senal`: el padre la incrementa para abrir el formulario (los botones de pedir viven en la cabecera y en el aviso de alerta).
-  useEffect(() => { if (senal > 0) { setTexto(recurso.alertaActividad || ''); setPidiendo(true) } }, [senal])
+  useEffect(() => { if (senal > 0) { setTexto((t) => t || recurso.alertaActividad || ''); setPidiendo(true) } }, [senal])
 
   const cargar = useCallback(async () => {
     if (!corr) { setHilo(null); return }
@@ -29,7 +32,7 @@ export default function PanelCorreccion({ proyecto, propietario, recurso, onCamb
 
   const hacer = async (fn, despues) => {
     setOcupado(true); setError('')
-    try { await fn(); setTexto(''); despues && despues(); onCambio && (await onCambio()); await cargar() }
+    try { await fn(); limpiar(); despues && despues(); onCambio && (await onCambio()); await cargar() }
     catch (e) { setError(e.message || 'No se pudo completar la acción.') }
     finally { setOcupado(false) }
   }
@@ -93,14 +96,14 @@ export default function PanelCorreccion({ proyecto, propietario, recurso, onCamb
 
 // Panel lateral deslizable (a la derecha, sobre la vista): se cierra con la X, con Esc o con un clic fuera. Esc no cierra el editor.
 function CajonLateral({ titulo, chip, onCerrar, children }) {
-  const cierre = useRef(null)
-  useEffect(() => { cierre.current && cierre.current.focus() }, [])
+  const caja = useRef(null)
+  useFocoDialogo(caja)
   return (
     <div className="er-drw-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }}>
-      <aside className="er-drw" role="dialog" aria-modal="true" aria-label={titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar() } }}>
+      <aside ref={caja} className="er-drw" role="dialog" aria-modal="true" aria-label={titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar() } }}>
         <header className="er-drw-cab">
           <div className="er-drw-tt"><b>{titulo}</b>{chip}</div>
-          <button ref={cierre} type="button" className="er-x" onClick={onCerrar} aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          <button type="button" className="er-x" onClick={onCerrar} aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </header>
         <div className="er-drw-cuerpo">{children}</div>
       </aside>

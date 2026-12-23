@@ -42,8 +42,11 @@ export function normalizar(p) {
 }
 
 // Los syllabus viven en la base de datos del servidor y cada usuario solo recibe los que creó.
-export const todos = async () => (await api('GET', '/proyectos')).map(normalizar)
+// La lista llega sin el contenido de los guiones (cursos con «_parcial»); «uno» trae el curso completo. Se devuelven tal cual los guarda el servidor.
+export const todos = () => api('GET', '/proyectos?ligera=1')
+export const uno = (id) => api('GET', '/proyectos/' + encodeURIComponent(id))
 export const guardar = (p) => api('PUT', '/proyectos/' + encodeURIComponent(p.id), p)
+export const parchar = (id, version, cambios) => api('PATCH', '/proyectos/' + encodeURIComponent(id), { _v: version, cambios })
 export const borrar = (id) => api('DELETE', '/proyectos/' + encodeURIComponent(id))
 
 // Syllabus que quedaron guardados en este navegador antes de existir la base de datos (para importarlos una vez).

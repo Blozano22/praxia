@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import EnlaceDoc from './EnlaceDoc.jsx'
+import { useConfirmar } from './Confirmar.jsx'
 
 // Revisión de los documentos por unidad: se revisan uno por uno y cada uno se aprueba antes de pasar al siguiente.
 function Estado({ d, activo }) {
@@ -62,15 +63,32 @@ export default function Documentos({ s, onCambio }) {
   const docs = s.syllabus.documentos
   const aprobados = docs.filter((d) => d.aprobado).length
   const activoIdx = docs.findIndex((d) => !d.aprobado)
-  const poner = (documentos) => onCambio({ ...s, syllabus: { ...s.syllabus, documentos, estado: documentos.length ? 'listo' : s.syllabus.estado } })
-  const cambiar = (i, cambio) => poner(docs.map((d, k) => (k === i ? { ...d, ...cambio } : d)))
+  const [confirmar, dialogo] = useConfirmar()
+  // Siempre sobre el syllabus MÁS RECIENTE y reconociendo el documento por lo que es, no por su posición.
+  const poner = (fn) => onCambio((u) => {
+    const documentos = fn(u.syllabus.documentos)
+    return { ...u, syllabus: { ...u.syllabus, documentos, estado: documentos.length ? 'listo' : u.syllabus.estado } }
+  })
+  const es = (a, b) => a.unidad === b.unidad && a.url === b.url && a.nombre === b.nombre
+  const cambiar = (d, cambio) => poner((l) => l.map((x) => (es(x, d) ? { ...x, ...cambio } : x)))
+  const quitar = async (d) => {
+    const g = ((s.guionesUnidad || {})[d.unidad] || {}).archivos || []
+    const aprob = g.filter((a) => a.aprobado).length
+    if (!(await confirmar({
+      titulo: '¿Quitar la Unidad ' + d.unidad + ' de la lista?',
+      texto: '«' + d.nombre + '» dejará de ser parte del curso. ' + (g.length ? 'Sus guiones (' + g.length + ', ' + aprob + ' aprobados) dejarán de verse. ' : 'Todavía no tiene guiones. ') + 'El documento en Drive no se borra, pero para recuperar la unidad tendría que volver a generar los documentos.',
+      tono: 'peligro', textoConfirmar: 'Quitar la unidad'
+    }))) return
+    poner((l) => l.filter((x) => !es(x, d)))
+  }
   return (
     <div>
+      {dialogo}
       {s.syllabus.mensaje && s.syllabus.estado !== 'listo' && <div className="msg warn"><b>Sin documentos generados. </b>{s.syllabus.mensaje}</div>}
       {docs.length === 0 && (
         <div className="msg warn">
-          <b>n8n terminó, pero no devolvió los enlaces de los documentos. </b>
-          Revise la carpeta de Drive. Para que los enlaces lleguen solos y se puedan revisar y aprobar aquí, el flujo de n8n debe responder con la lista de documentos generados; puede volver a generar los documentos desde el paso Syllabus.
+          <b>La generación terminó, pero no llegaron los enlaces de los documentos. </b>
+          Revise la carpeta de Drive. Para revisarlos y aprobarlos aquí, vuelva a generar los documentos desde el paso «Syllabus»; si vuelve a pasar, avise a quien administra la plataforma.
         </div>
       )}
       {docs.length > 0 && (
@@ -85,10 +103,10 @@ export default function Documentos({ s, onCambio }) {
       <div className="docs">
         {docs.map((d, i) => (
           <Doc key={i} d={d} activo={i === activoIdx}
-            onVisto={() => { if (!d.visto) cambiar(i, { visto: true }) }}
-            onAprobar={() => cambiar(i, { aprobado: true, visto: true })}
-            onDesaprobar={() => cambiar(i, { aprobado: false })}
-            onQuitar={() => poner(docs.filter((_, k) => k !== i))} />
+            onVisto={() => { if (!d.visto) cambiar(d, { visto: true }) }}
+            onAprobar={() => cambiar(d, { aprobado: true, visto: true })}
+            onDesaprobar={() => cambiar(d, { aprobado: false })}
+            onQuitar={() => quitar(d)} />
         ))}
       </div>
     </div>

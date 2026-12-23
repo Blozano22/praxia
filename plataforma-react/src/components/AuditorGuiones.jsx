@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { RUTA_API, api } from '../lib/api.js'
+import { api } from '../lib/api.js'
+import { useSondeo } from '../lib/sondeo.js'
+import { useBorrador } from '../lib/borrador.js'
 import Titulo from './Titulo.jsx'
 import './auditor.css'
 
@@ -37,16 +39,21 @@ function Resumen({ r }) {
 }
 
 export default function AuditorGuiones() {
-  const [carpeta, setCarpeta] = useState('')
-  const [syllabus, setSyllabus] = useState('')
-  const [estructura, setEstructura] = useState('')
-  const [correo, setCorreo] = useState('')
+  // Lo escrito sobrevive a cambiar de pantalla y recargar; «Evaluar otra carpeta» lo vacía.
+  const [carpeta, setCarpeta] = useBorrador('auditor:carpeta', '')
+  const [syllabus, setSyllabus] = useBorrador('auditor:syllabus', '')
+  const [estructura, setEstructura] = useBorrador('auditor:estructura', '')
+  const [correo, setCorreo] = useBorrador('auditor:correo', '')
   const [tocado, setTocado] = useState(false)
   const [configurada, setConfigurada] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [errores, setErrores] = useState([])
+  const [avisoRed, setAvisoRed] = useState('')
   const [trabajo, setTrabajo] = useState(() => { const g = leerGuardado(); return g ? { ...g, estado: 'en_curso', mensaje: 'Consultando el estado de la evaluación…', concepto: '', doc_url: '', resumen: '', retomado: true } : null })
   const vivo = useRef(true)
+  const refError = useRef(null)
+  // solo al llegar el error: después la persona puede seguir escribiendo sin que la página se devuelva
+  useEffect(() => { if (errores.length && refError.current) refError.current.scrollIntoView({ block: 'nearest' }) }, [errores])
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
   useEffect(() => { api('GET', '/auditor/configuracion').then((d) => { if (vivo.current) setConfigurada(!!d.configurada) }).catch(() => { if (vivo.current) setConfigurada(true) }) }, [])
   useEffect(() => { if (trabajo && trabajo.retomado) guardar(trabajo) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,34 +65,37 @@ export default function AuditorGuiones() {
   const errCorreo = correo.trim() && !esCorreo(correo.trim()) ? 'Escriba un correo válido.' : ''
   const invalido = !!(errCarpeta || errSyllabus || errEstructura || errCorreo)
 
-  // mientras corre, se pregunta cada 8 s (hasta 6 h)
-  useEffect(() => {
-    if (!enCurso) return undefined
-    const id = trabajo.id
-    const inicio = trabajo.inicio
-    const t = setInterval(() => {
-      if (Date.now() - inicio > TOPE_MS) { if (vivo.current) setTrabajo((x) => (x && x.id === id ? { ...x, estado: 'error', mensaje: 'La evaluación está tardando más de lo esperado. Revise las ejecuciones en n8n.' } : x)); return }
-      api('GET', '/auditor/trabajo/' + encodeURIComponent(id)).then((d) => { if (vivo.current) setTrabajo((x) => (x && x.id === id ? { ...x, ...d, mensaje: d.mensaje || (d.estado === 'en_curso' ? x.mensaje : '') } : x)) })
-        .catch((e) => { if (vivo.current && e.estado === 404) setTrabajo((x) => (x && x.id === id ? { ...x, estado: 'error', mensaje: e.message } : x)) })
-    }, ESPERA_MS)
-    return () => clearInterval(t)
-  }, [enCurso, trabajo && trabajo.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // mientras corre, se pregunta cada 8 s (hasta 6 h); un corte no detiene la consulta
+  useSondeo(async () => {
+    const { id, inicio } = trabajo
+    if (Date.now() - inicio > TOPE_MS) { setTrabajo((x) => (x && x.id === id ? { ...x, estado: 'error', mensaje: 'La auditoría está tardando más de lo esperado. Espere unos minutos y vuelva a intentarlo; si sigue igual, avise a la administración.' } : x)); return false }
+    const d = await api('GET', '/auditor/trabajo/' + encodeURIComponent(id))
+    setAvisoRed('')
+    setTrabajo((x) => (x && x.id === id ? { ...x, ...d, mensaje: d.mensaje || (d.estado === 'en_curso' ? x.mensaje : '') } : x))
+    return d.estado === 'en_curso'
+  }, {
+    activo: enCurso ? trabajo.id : false,
+    cada: ESPERA_MS,
+    alFallar: (e, sigue) => {
+      if (sigue) { setAvisoRed(e.message + ' Se vuelve a consultar solo.'); return }
+      setAvisoRed(''); setTrabajo((x) => (x ? { ...x, estado: 'error', mensaje: e.message } : x))
+    }
+  })
 
   const enviar = async (e) => {
     e.preventDefault()
     setTocado(true); setErrores([])
     if (invalido || enviando || enCurso) return
     setEnviando(true)
+    const motivos = (d, respaldo) => (d && Array.isArray(d.errores) && d.errores.length ? d.errores : [(d && d.error) || respaldo])
     try {
-      const r = await fetch(RUTA_API + '/auditor', { method: 'POST', credentials: 'same-origin', headers: { 'x-ova': '1', 'content-type': 'application/json' }, body: JSON.stringify({ carpeta_url: carpeta.trim(), syllabus_url: syllabus.trim(), estructura_url: estructura.trim(), correo: correo.trim() }) })
-      let d = null
-      try { d = await r.json() } catch { /* sin cuerpo */ }
-      if (!r.ok || !d || !d.ok) setErrores(d && Array.isArray(d.errores) && d.errores.length ? d.errores : [d && d.error ? d.error : r.status === 429 ? 'Demasiadas peticiones seguidas: espere un minuto.' : 'No se pudo enviar (error ' + r.status + ').'])
+      const d = await api('POST', '/auditor', { carpeta_url: carpeta.trim(), syllabus_url: syllabus.trim(), estructura_url: estructura.trim(), correo: correo.trim() })
+      if (!d || !d.ok) setErrores(motivos(d, 'No se pudo enviar.'))
       else {
         const t = { id: d.job_id, inicio: Date.now(), estado: 'en_curso', mensaje: 'Carpeta recibida. Buscando los guiones… Cada guion tarda entre 2 y 6 minutos; puede dejar esta página abierta o volver a ella más tarde.', concepto: '', doc_url: '', resumen: '' }
         guardar(t); setTrabajo(t)
       }
-    } catch { setErrores(['No hubo conexión con Praxia. Revise su internet e intente de nuevo.']) }
+    } catch (er) { setErrores(motivos(er.datos, er.message)) }
     setEnviando(false)
   }
 
@@ -135,11 +145,12 @@ export default function AuditorGuiones() {
             </div>
           </fieldset>
 
-          {errores.length > 0 && <div className="msg bad" role="alert">{errores.length === 1 ? errores[0] : <ul>{errores.map((x, i) => <li key={i}>{x}</li>)}</ul>}</div>}
+          {errores.length > 0 && <div className="msg bad" role="alert" ref={refError}>{errores.length === 1 ? errores[0] : <ul>{errores.map((x, i) => <li key={i}>{x}</li>)}</ul>}</div>}
           <div className="au-acciones">
             <button type="submit" className="btn" disabled={bloqueado || configurada === false}>{enCurso ? 'Procesando…' : enviando ? 'Enviando…' : 'Evaluar carpeta'}</button>
             {enCurso && <span className="au-estado" role="status" aria-live="polite"><i className="au-spin" aria-hidden="true" />{trabajo.mensaje || 'Evaluando los guiones…'}</span>}
           </div>
+          {enCurso && avisoRed && <div className="msg warn" role="alert">{avisoRed}</div>}
         </form>
 
         <aside className="au-lado">
@@ -160,15 +171,15 @@ export default function AuditorGuiones() {
           <h2><span className="au-rotulo">Resultado:</span> {trabajo.concepto || 'Evaluación terminada'}</h2>
           {trabajo.doc_url && <a className="btn" href={trabajo.doc_url} target="_blank" rel="noopener noreferrer">Abrir carpeta del curso</a>}
           <Resumen r={trabajo.resumen} />
-          <p className="help">Resultados generados por IA: revísalos antes de emitir el concepto oficial.</p>
+          <p className="help">Resultados generados por IA: revíselos antes de emitir el concepto oficial.</p>
           <button type="button" className="btn ghost" onClick={nueva}>Evaluar otra carpeta</button>
         </section>
       )}
       {trabajo && trabajo.estado === 'error' && (
         <section className="card au-res bad" role="alert">
           <h2>Ocurrió un error</h2>
-          <p>{trabajo.mensaje || 'El flujo terminó con un error.'}</p>
-          <p className="help">Si el problema continúa, avise a la administración para revisar la ejecución en n8n.</p>
+          <p>{trabajo.mensaje || 'La auditoría terminó con un error.'}</p>
+          <p className="help">Si el problema continúa, avise a la administración.</p>
           <button type="button" className="btn ghost" onClick={nueva}>Evaluar otra carpeta</button>
         </section>
       )}

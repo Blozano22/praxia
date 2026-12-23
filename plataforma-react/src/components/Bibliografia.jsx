@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, RUTA_API } from '../lib/api.js'
+import { useSondeo } from '../lib/sondeo.js'
+import { useConfirmar } from './Confirmar.jsx'
+import ErrorCarga from './ErrorCarga.jsx'
 import Titulo from './Titulo.jsx'
 
 const ESTADO = {
@@ -52,7 +55,7 @@ function BuscarReferencias() {
   return (
     <section className="card bib-lecturas" aria-label="Buscar citas en los guiones">
       <div className="bib-lec-cab">
-        <div><h2>Citas de los guiones</h2><p className="help">Busca entre las citas que ponen los guiones de todos los cursos: autor, título, año o enlace. Sirve para ver qué cita trae cada guion y sacar sus enlaces.</p></div>
+        <div><h2>Citas de los guiones</h2><p className="help">Busque entre las citas que ponen los guiones de todos los cursos: autor, título, año o enlace. Sirve para ver qué cita trae cada guion y sacar sus enlaces.</p></div>
         <label className="pl2-busca"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
           <input aria-label="Buscar citas en los guiones" placeholder="Autor, título, año o enlace" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
@@ -159,28 +162,43 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
   const [filtro, setFiltro] = useState('todas')
   const [abierta, setAbierta] = useState(null)
   const [lector, setLector] = useState(null)
-  const reloj = useRef(null)
+  const [errorLista, setErrorLista] = useState(false)
+  const [errorArranque, setErrorArranque] = useState('') // no se pudo empezar: se ofrece reintentar
+  const [errorSondeo, setErrorSondeo] = useState('')
+  const [intento, setIntento] = useState(0)
+  const [vuelta, setVuelta] = useState(0) // «volver a leer» puede devolver el mismo trabajo: hay que consultarlo de nuevo
+  const activoRef = useRef(activo)
+  activoRef.current = activo
+  const refError = useRef(null)
+  const [confirmar, dialogo] = useConfirmar()
+  // Se depende del texto del enlace, no del objeto «fijo»: quien lo usa crea uno nuevo en cada pintada y repetía las peticiones.
+  const enlace = fijo ? fijo.syllabusUrl : ''
+  const esFijo = !!fijo
+  // el error puede quedar arriba, fuera de la vista de quien pulsó el botón
+  useEffect(() => { if (error && refError.current) refError.current.scrollIntoView({ block: 'nearest' }) }, [error])
 
   // En el flujo del syllabus la lectura arranca sola; si ya había una reciente de este mismo enlace, se retoma.
   useEffect(() => {
     if (!fijo) return undefined
     let vivo = true
+    setErrorArranque('')
     ;(async () => {
       let id = null
       // Se retoma la lectura más reciente de este enlace (de los últimos 14 días), guardada en el servidor: sirve desde otra
       // pestaña, tras cerrar la página o desde otro equipo. Si no hay ninguna (o la última falló), se lee de nuevo.
-      try { const r = await api('GET', '/bibliografia/trabajos/por-syllabus?url=' + encodeURIComponent(fijo.syllabusUrl)); if (r && r.estado !== 'error') id = r.id } catch { /* no hay lectura previa */ }
+      // Solo «no encontrado» significa que no hay lectura previa: con otro fallo no se lanza una nueva.
+      try { const r = await api('GET', '/bibliografia/trabajos/por-syllabus?url=' + encodeURIComponent(fijo.syllabusUrl)); if (r && r.estado !== 'error') id = r.id } catch (e) { if (e.estado !== 404) { if (vivo) setErrorArranque(e.message); return } }
       if (!id) {
-        try { id = (await api('POST', '/bibliografia/trabajos', { syllabusUrl: fijo.syllabusUrl, ...(fijo.proyectoId ? { proyectoId: fijo.proyectoId } : {}) })).id } catch (e) { if (vivo) setError(e.message); return }
+        try { id = (await api('POST', '/bibliografia/trabajos', { syllabusUrl: fijo.syllabusUrl, ...(fijo.proyectoId ? { proyectoId: fijo.proyectoId } : {}) })).id } catch (e) { if (vivo) setErrorArranque(e.message); return }
       }
       if (vivo) setActivo(id)
     })()
     return () => { vivo = false }
-  }, [fijo && fijo.syllabusUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [enlace, intento]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Borra una lectura completa (sus fuentes y textos leídos). Pide confirmación; no se puede deshacer.
   const borrar = async (id, nombre) => {
-    if (!window.confirm('¿Borrar la lectura «' + (nombre || 'Sin syllabus vinculado') + '»? Se eliminan sus referencias y los textos leídos. No se puede deshacer.')) return
+    if (!(await confirmar({ titulo: '¿Borrar la lectura?', texto: '«' + (nombre || 'Sin syllabus vinculado') + '»: se eliminan sus referencias y los textos leídos. No se puede deshacer.', tono: 'peligro', textoConfirmar: 'Borrar' }))) return
     setError(''); setAviso('')
     try {
       await api('DELETE', '/bibliografia/trabajos/' + id)
@@ -194,7 +212,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
     setError(''); setAviso(''); setD(null)
     try {
       const id = (await api('POST', '/bibliografia/trabajos', { syllabusUrl: fijo.syllabusUrl, ...(fijo.proyectoId ? { proyectoId: fijo.proyectoId } : {}) })).id
-      setActivo(id)
+      setActivo(id); setVuelta((n) => n + 1)
     } catch (e) { setError(e.message) }
   }
 
@@ -206,34 +224,34 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
     setGenerando(true)
     try {
       const r = await fetch(RUTA_API + '/bibliografia/informe', { credentials: 'same-origin', headers: { 'x-ova': '1' }, cache: 'no-store' })
-      if (!r.ok) throw new Error(r.status === 401 ? 'La sesión venció: vuelva a iniciar sesión y descargue de nuevo.' : r.status === 403 ? 'Su rol no puede descargar este informe.' : 'No se pudo generar el Excel (error ' + r.status + ').')
+      if (!r.ok) throw new Error(r.status === 401 ? 'La sesión venció: vuelva a iniciar sesión y descargue de nuevo.' : r.status === 403 ? 'Su rol no puede descargar este informe.' : 'No se pudo generar el Excel. Inténtelo de nuevo.')
       const url = URL.createObjectURL(await r.blob())
       const a = Object.assign(document.createElement('a'), { href: url, download: 'bibliografia-por-syllabus-' + new Date().toISOString().slice(0, 10) + '.xls' })
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (e) { setError(e.message) } finally { setGenerando(false) }
+    } catch (e) { setError(e instanceof TypeError ? 'No hay conexión con Praxia. Revise su internet e inténtelo de nuevo.' : e.message) } finally { setGenerando(false) }
   }
 
-  const cargarLista = useCallback(() => {
-    if (!fijo) api('GET', '/bibliografia/resumen').then(setResumen).catch(() => setResumen([]))
-    return api('GET', '/bibliografia/trabajos').then(setTrabajos).catch((e) => setError(e.message))
-  }, [fijo])
+  const cargarLista = useCallback(async () => {
+    if (esFijo) return // dentro del syllabus no se muestran las listas
+    try {
+      const [r, t] = await Promise.all([api('GET', '/bibliografia/resumen'), api('GET', '/bibliografia/trabajos')])
+      setResumen(r); setTrabajos(t); setErrorLista(false)
+    } catch { setErrorLista(true) }
+  }, [esFijo])
   useEffect(() => { cargarLista() }, [cargarLista])
 
-  // Mientras el trabajo corre se consulta su avance cada 2 s.
-  useEffect(() => {
-    clearTimeout(reloj.current)
-    if (!activo) { setD(null); return undefined }
-    let vivo = true
-    const pedir = () => api('GET', '/bibliografia/trabajos/' + activo).then((x) => {
-      if (!vivo) return
-      setD(x)
-      if (x.estado === 'pendiente' || x.estado === 'procesando') reloj.current = setTimeout(pedir, 2000)
-      else cargarLista()
-    }).catch((e) => vivo && setError(e.message))
-    pedir()
-    return () => { vivo = false; clearTimeout(reloj.current) }
-  }, [activo, cargarLista])
+  // Mientras el trabajo corre se consulta su avance cada 2 s; un corte de red no detiene la consulta.
+  useEffect(() => { if (!activo) setD(null); setErrorSondeo('') }, [activo])
+  useSondeo(async () => {
+    const id = activo
+    const x = await api('GET', '/bibliografia/trabajos/' + id)
+    if (id !== activoRef.current) return false
+    setD(x); setErrorSondeo('')
+    if (x.estado === 'pendiente' || x.estado === 'procesando') return true
+    cargarLista()
+    return false
+  }, { activo: activo ? activo + '#' + vuelta : false, cada: 2000, alFallar: (e, sigue) => setErrorSondeo(e.message + (sigue ? ' Se vuelve a intentar solo.' : '')) })
 
   const crear = async () => {
     setError(''); setAviso('')
@@ -267,7 +285,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
       if (!r.ok) throw new Error(j.error || 'No se pudo leer el archivo')
       setAviso('Leído: ' + j.paginas + (j.formato === 'pdf' ? ' páginas' : ' bloques') + ' de «' + archivo.name + '».')
       setD(await api('GET', '/bibliografia/trabajos/' + activo))
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e instanceof TypeError ? 'No hay conexión con Praxia. Revise su internet e inténtelo de nuevo.' : e.message) }
     setSubiendo(null)
   }
   // Omitir a mano una referencia que no se puede descargar (o volver a incluirla).
@@ -335,6 +353,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
         )}
       </section>}
 
+      {!fijo && errorLista && <ErrorCarga texto="No se pudo cargar la lista de lecturas." onReintentar={cargarLista} />}
       {!fijo && resumen && resumen.length > 0 && <BuscarReferencias />}
 
       {!fijo && resumen && resumen.length > 0 && (() => {
@@ -388,8 +407,16 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
         )
       })()}
 
-      {error && <div className="msg bad" role="alert">{error}</div>}
+      {error && <div className="msg bad" role="alert" ref={refError}>{error}</div>}
       {aviso && <div className="msg info" role="status">{aviso}</div>}
+      {errorArranque && <ErrorCarga texto={'No se pudo empezar a leer la bibliografía. ' + (errorArranque === 'Error interno' ? 'Vuelva a intentarlo en unos minutos.' : errorArranque)} onReintentar={() => setIntento((n) => n + 1)} />}
+      {errorSondeo && <div className="msg warn" role="alert">{errorSondeo}</div>}
+      {fijo && !d && !errorArranque && !error && !errorSondeo && (
+        <div className="bib-leyendo" role="status">
+          <span className="bib-spin" aria-hidden="true" />
+          <div className="bib-ley-tx"><b>Empezando a leer la bibliografía…</b><small>Puede tardar unos segundos.</small></div>
+        </div>
+      )}
 
       {d && (
         <>
@@ -441,7 +468,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
               ))}
             </section>
           ) : (
-            <div className="msg ok" role="status" style={{ margin: '14px 0' }}><b>Bibliografía completa.</b> Las {aUsar} referencias con documento están leídas y citadas. Todo está listo para enviar a n8n; el envío se activa en el siguiente paso.</div>
+            <div className="msg ok" role="status" style={{ margin: '14px 0' }}><b>Bibliografía completa.</b> Las {aUsar} referencias con documento están leídas y citadas. Ya puede continuar con el siguiente paso.</div>
           ))}
           {d.estado === 'listo' && fijo && omitidas.length > 0 && (
             <section className="bib-omitidas" aria-label="Referencias omitidas">
@@ -551,6 +578,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
         </>
       )}
       {lector && <Lector doc={lector.doc} fuente={lector.fuente} onCerrar={() => setLector(null)} onAviso={setAviso} />}
+      {dialogo}
       {!d && !error && !fijo && (
         <ol className="bib-pasos3">
           <li><i>1</i><b>Pegue el enlace</b><span>Del syllabus en Google Docs, con lectura para cualquiera que tenga el enlace.</span></li>

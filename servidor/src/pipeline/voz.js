@@ -84,7 +84,7 @@ export async function revisarPlantillas(nombres, { forzar = false } = {}) {
   for (let i = 0; i < unicos.length; i += LOTE_REVISAR) {
     const lote = unicos.slice(i, i + LOTE_REVISAR)
     let resultados = {}, falla = ''
-    if (!config.servicioPlantillasClave) falla = 'El servicio de plantillas no está configurado (falta SERVICIO_PLANTILLAS_CLAVE).'
+    if (!config.servicioPlantillasClave) { console.error('[voz] falta SERVICIO_PLANTILLAS_CLAVE'); falla = 'El servicio de plantillas no está activo en este servidor: avise a la administración de la plataforma.' }
     else {
       try {
         const r = await fetch(config.servicioPlantillasUrl + '/voz/revisar', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave },
@@ -169,7 +169,7 @@ const seguro = (s) => String(s || '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$
 
 // Pide al servicio la voz de UN texto. Lanza Error con un mensaje corto si algo falla.
 async function pedirVoz({ texto, vozId, ruta, nombre }) {
-  if (!config.servicioPlantillasClave) throw new Error('El servicio de plantillas no está configurado (falta SERVICIO_PLANTILLAS_CLAVE).')
+  if (!config.servicioPlantillasClave) { console.error('[voz] falta SERVICIO_PLANTILLAS_CLAVE'); throw new Error('El servicio de plantillas no está activo en este servidor: avise a la administración de la plataforma.') }
   let r
   try {
     r = await fetch(config.servicioPlantillasUrl + '/voz', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': config.servicioPlantillasClave },

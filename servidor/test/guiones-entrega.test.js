@@ -18,14 +18,14 @@ test('presentación sin su parte y detalles sueltos', () => {
   const t = textoEntregaDetenida(cuerpo([{ guion: 'Guion_U1_T1', detalles: ['U1-PRES: falta el enlace de la variante g-13-esp-v01 en el documento'] }]))
   assert.match(t, /^La entrega se detuvo: el guion Guion_U1_T1 tiene problemas\.\n• U1-PRES: el guion no trae esta parte \(debía usar la plantilla g-13-esp-v01\)\nRevisa que el documento/)
   const o = textoEntregaDetenida(cuerpo([{ guion: 'G', detalles: ['algo raro'] }, { guion: 'H', detalles: ['U1-T1-R1: otra cosa'] }]))
-  assert.match(o, /^La entrega se detuvo: 2 guiones tienen problemas\.\n• G: algo raro\n• U1-T1-R1: otra cosa\nRevisa lo indicado/)
+  assert.match(o, /^La entrega se detuvo: 2 guiones tienen problemas\.\n• G: algo raro\n• U1-T1-R1: otra cosa\nRevise lo indicado/)
 })
 
 test('respeta el límite y no deja «… y N más» suelto', () => {
   const detalles = Array.from({ length: 40 }, (_, i) => 'U1-T1-R' + i + ': detalle con bastante texto para ocupar espacio en la lista')
   const t = textoEntregaDetenida(cuerpo([{ guion: 'G', detalles }]))
   assert.ok(t.length <= 580)
-  assert.match(t, /\n• y \d+ problema\(s\) más en el mismo guion\nRevisa lo indicado/)
+  assert.match(t, /\n• y \d+ problema\(s\) más en el mismo guion\nRevise lo indicado/)
 })
 
 test('otras respuestas no se tocan', () => {

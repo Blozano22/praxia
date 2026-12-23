@@ -16,7 +16,7 @@
 .rb-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line2);border-top-color:var(--brand);animation:rb-gira .8s linear infinite}
 @keyframes rb-gira{to{transform:rotate(360deg)}}
 .rb-pasos{padding:18px}
-.rb-pasos h4{margin:0 0 10px;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.rb-pasos h4{margin:0 0 10px;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .rb-pasos ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .rb-pasos li{display:flex;gap:12px;align-items:flex-start}
 .rb-pasos li>span:last-child{display:flex;flex-direction:column;gap:2px}
@@ -34,3 +34,10 @@
 .rb-res summary{cursor:pointer;font-weight:600;color:var(--nav)}
 .rb-res ul{margin:10px 0 0;padding-left:20px;font-size:.88rem}
 @media(prefers-reduced-motion:reduce){.rb-spin{animation:none}}
+
+.rb-ant { margin-top: 18px; }
+.rb-ant h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.rb-ant ul { list-style: none; margin: 0; padding: 0; }
+.rb-ant li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #d9e1e6); }
+.rb-ant li > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.rb-ant small { display: block; opacity: .75; }

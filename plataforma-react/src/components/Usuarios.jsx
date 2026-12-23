@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
-
+import ErrorCarga from './ErrorCarga.jsx'
+import { useConfirmar, usePedirTexto } from './Confirmar.jsx'
+import { useFocoDialogo } from '../lib/foco.js'
 import { NOMBRE_ROL, ORDEN_ROLES as ROLES, resumenRoles } from '../lib/roles.js'
 const DETALLE_ROL = {
   admin: 'Gestiona cuentas, roles y auditoría',
@@ -14,6 +16,7 @@ const DETALLE_ROL = {
   presentador_tema: 'Solo arma la presentación de tema para Moodle desde el documento «Temas»'
 }
 
+const claveValida = (c) => c.length >= 10 && /[a-z]/.test(c) && /[A-Z]/.test(c) && /\d/.test(c) // la misma regla del servidor
 const alternar = (lista, r) => (lista.includes(r) ? lista.filter((x) => x !== r) : [...lista, r])
 const iniciales = (n) => (n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 // El color de cada avatar sigue al rol principal de la persona.
@@ -39,7 +42,7 @@ const IconoRol = ({ r, size = 20 }) => <Svg size={size}>{ICONO[r]}</Svg>
 function SelectorRoles({ valor, onCambio }) {
   return (
     <fieldset className="us-roles">
-      <legend>Roles <small>Puedes asignar más de uno; los permisos se suman.</small></legend>
+      <legend>Roles <small>Puede asignar más de uno; los permisos se suman.</small></legend>
       <div className="us-roles-grid">
         {ROLES.map((r) => (
           <label key={r} className="rol">
@@ -99,6 +102,8 @@ function EditarDatos({ u, onGuardado, onCerrar }) {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const nom = useRef(null)
+  const caja = useRef(null)
+  useFocoDialogo(caja)
   useEffect(() => {
     nom.current && nom.current.focus()
     const tecla = (e) => { if (e.key === 'Escape') onCerrar() }
@@ -113,12 +118,12 @@ function EditarDatos({ u, onGuardado, onCerrar }) {
   }
   return (
     <div className="us-modal-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }}>
-      <form className="us-card us-modal" role="dialog" aria-modal="true" aria-labelledby="us-ed-t" onSubmit={guardar} noValidate>
+      <form ref={caja} className="us-card us-modal" role="dialog" aria-modal="true" aria-labelledby="us-ed-t" onSubmit={guardar} noValidate>
         <div className="us-mod-cab">
           <span className="us-ico sm"><Svg size={22}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Svg></span>
           <div className="us-mod-tx">
             <h2 id="us-ed-t">Editar datos</h2>
-            <p>Cambia el nombre y el correo con el que {u.nombre.split(' ')[0]} inicia sesión.</p>
+            <p>Cambie el nombre y el correo con el que {u.nombre.split(' ')[0]} inicia sesión.</p>
           </div>
           <button type="button" className="us-mod-x" aria-label="Cerrar" onClick={onCerrar}><Svg size={18}><path d="M6 6l12 12M18 6L6 18" /></Svg></button>
         </div>
@@ -140,7 +145,7 @@ function EditarDatos({ u, onGuardado, onCerrar }) {
   )
 }
 
-const MOTIVO_PROPIA = 'No puedes hacerlo en tu propia cuenta'
+const MOTIVO_PROPIA = 'No puede hacerlo en su propia cuenta'
 
 // Botón solo con icono: el nombre va como etiqueta de accesibilidad y como aviso al pasar el cursor.
 // Si la acción no está permitida sigue visible, pero en gris y sin efecto.
@@ -161,7 +166,12 @@ const Campo = ({ id, etiqueta, icono, children, nota }) => (
 )
 
 export default function Usuarios({ yo, aviso, onYo }) {
-  const [lista, setLista] = useState([])
+  const [lista, setLista] = useState(null) // null = aún sin datos (un fallo no es «0 personas»)
+  const [falloLista, setFalloLista] = useState(false)
+  const [creando, setCreando] = useState(false)
+  const enCurso = useRef(new Set()) // acciones enviadas y sin respuesta: un doble clic no las repite
+  const [confirmar, dialogo] = useConfirmar()
+  const [pedirTexto, dialogoTexto] = usePedirTexto()
   const [form, setForm] = useState({ nombre: '', correo: '', clave: '', roles: ['docente'] })
   const [verClave, setVerClave] = useState(false)
   const [error, setError] = useState('')
@@ -171,43 +181,67 @@ export default function Usuarios({ yo, aviso, onYo }) {
   const [editando, setEditando] = useState(null) // id de la persona cuyo nombre/correo se edita
   const cerrarMenu = useCallback(() => setMenu(null), [])
 
-  const cargar = useCallback(() => api('GET', '/usuarios').then(setLista).catch(() => setError('No se pudo cargar la lista')), [])
+  const cargar = useCallback(() => api('GET', '/usuarios').then((d) => { setLista(d); setFalloLista(false) }).catch(() => setFalloLista(true)), [])
   useEffect(() => { cargar() }, [cargar])
 
-  const crear = async (e) => {
+  const una = async (clave, fn) => {
+    if (enCurso.current.has(clave)) return
+    enCurso.current.add(clave)
+    try { await fn() } finally { enCurso.current.delete(clave) }
+  }
+  const crear = (e) => {
     e.preventDefault()
-    setError('')
-    try {
-      await api('POST', '/usuarios', form)
-      setForm({ nombre: '', correo: '', clave: '', roles: ['docente'] })
-      setVerClave(false)
-      aviso('Usuario creado')
-      cargar()
-    } catch (err) { setError(err.message) }
+    una('crear', async () => {
+      setError(''); setCreando(true)
+      try {
+        await api('POST', '/usuarios', form)
+        setForm({ nombre: '', correo: '', clave: '', roles: ['docente'] })
+        setVerClave(false)
+        aviso('Usuario creado')
+        await cargar()
+      } catch (err) { setError(err.message) }
+      setCreando(false)
+    })
   }
   const cambiar = async (ruta, cuerpo, ok) => {
-    try { await api('PATCH', ruta, cuerpo); aviso(ok); cargar() } catch (err) { aviso(err.message) }
+    try { await api('PATCH', ruta, cuerpo); aviso(ok); await cargar() } catch (err) { aviso(err.message) }
   }
-  const eliminar = async (u) => {
-    if (!window.confirm('¿Eliminar a ' + u.nombre + ' (' + u.correo + ')?\n\nSe borrará la cuenta y también todos sus syllabus, enlaces y lecturas de bibliografía. Esta acción NO se puede deshacer.\n\nSi solo quiere quitarle el acceso, use «Desactivar».')) return
-    try { await api('DELETE', '/usuarios/' + u.id); aviso('Usuario eliminado'); setMenu(null); cargar() } catch (err) { aviso(err.message) }
+  const eliminar = (u) => una('eliminar' + u.id, async () => {
+    if (!(await confirmar({ titulo: '¿Eliminar a ' + u.nombre + '?', texto: '(' + u.correo + ')\nSe borrará la cuenta y también todos sus syllabus, enlaces y lecturas de bibliografía. Esta acción NO se puede deshacer.\nSi solo quiere quitarle el acceso, use «Desactivar».', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
+    try { await api('DELETE', '/usuarios/' + u.id); aviso('Usuario eliminado'); setMenu(null); await cargar() } catch (err) { aviso(err.message) }
+  })
+  const activar = (u) => una('activo' + u.id, async () => {
+    if (u.activo && !(await confirmar({ titulo: '¿Desactivar a ' + u.nombre + '?', texto: 'No podrá entrar a Praxia hasta que alguien vuelva a activar la cuenta. No se borra nada de lo que ha hecho.', tono: 'peligro', textoConfirmar: 'Desactivar' }))) return
+    await cambiar('/usuarios/' + u.id + '/activo', { activo: !u.activo }, u.activo ? 'Usuario desactivado' : 'Usuario activado')
+  })
+  const nuevaClave = async (u) => {
+    const clave = await pedirTexto({ titulo: 'Cambiar la clave', texto: 'Nueva clave para ' + u.nombre + ' (' + u.correo + '): 10 o más caracteres, con mayúscula, minúscula y número.', etiqueta: 'Clave nueva', tipo: 'password', validar: (v) => (claveValida(v) ? '' : 'La clave debe tener 10 o más caracteres, con mayúscula, minúscula y número.'), textoConfirmar: 'Cambiar clave' })
+    if (clave) await cambiar('/usuarios/' + u.id + '/clave', { clave }, 'Clave actualizada')
   }
-  const nuevaClave = (u) => {
-    const clave = window.prompt('Nueva clave para ' + u.correo + ' (10 o más caracteres, con mayúscula, minúscula y número):')
-    if (clave) cambiar('/usuarios/' + u.id + '/clave', { clave }, 'Clave actualizada')
-  }
-  const cambiarRoles = async (u, nuevos) => {
+  const cambiarRoles = (u, nuevos) => una('roles' + u.id, async () => {
     if (!nuevos.length) { aviso('Debe tener al menos un rol'); return }
+    const quita = u.roles.filter((r) => !nuevos.includes(r))
+    const propio = yo && u.id === yo.id
+    if (quita.length) {
+      setMenu(null)
+      const adminPropio = propio && quita.includes('admin')
+      if (!(await confirmar({
+        titulo: adminPropio ? '¿Quitarse el rol «Administrador»?' : '¿Quitar el rol «' + quita.map((r) => NOMBRE_ROL[r]).join(', ') + '» a ' + u.nombre + '?',
+        texto: adminPropio ? 'Es su propia cuenta: dejará de ver «Usuarios» y no podrá devolverse el rol. Solo otra persona administradora podrá hacerlo.' : u.nombre + ' dejará de poder hacer lo que da ese rol:',
+        items: quita.map((r) => NOMBRE_ROL[r] + ': ' + DETALLE_ROL[r]),
+        tono: 'peligro', textoConfirmar: adminPropio ? 'Sí, quitarme el rol' : 'Quitar rol'
+      }))) return
+    }
     await cambiar('/usuarios/' + u.id + '/roles', { roles: nuevos }, 'Roles actualizados')
     // Si cambió los suyos, se vuelven a leer sus permisos (el menú y las pantallas se ajustan a lo nuevo).
-    if (yo && u.id === yo.id && onYo) onYo()
-  }
+    if (propio && onYo) onYo()
+  })
 
   const visibles = useMemo(() => {
     const t = q.trim().toLowerCase()
-    return lista.filter((u) => (filtro === 'todos' || u.roles.includes(filtro)) && (!t || u.nombre.toLowerCase().includes(t) || u.correo.toLowerCase().includes(t)))
+    return (lista || []).filter((u) => (filtro === 'todos' || u.roles.includes(filtro)) && (!t || u.nombre.toLowerCase().includes(t) || u.correo.toLowerCase().includes(t)))
   }, [lista, q, filtro])
-  const usuarioMenu = menu && lista.find((u) => u.id === menu.id)
+  const usuarioMenu = menu && (lista || []).find((u) => u.id === menu.id)
 
   return (
     <div className="wrapx fade us">
@@ -226,14 +260,14 @@ export default function Usuarios({ yo, aviso, onYo }) {
         </div>
         <div className="us-campos">
           <Campo id="u-nombre" etiqueta="Nombre" icono={<><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1" /></>}>
-            <input id="u-nombre" type="text" placeholder="Ingresa el nombre" autoComplete="off" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+            <input id="u-nombre" type="text" placeholder="Escriba el nombre" autoComplete="off" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
           </Campo>
           <Campo id="u-correo" etiqueta="Correo" icono={<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7l8.5 6 8.5-6" /></>}>
             <input id="u-correo" type="text" inputMode="email" placeholder="ejemplo@demo.co" autoComplete="off" value={form.correo} onChange={(e) => setForm({ ...form, correo: e.target.value })} />
           </Campo>
           <Campo id="u-clave" etiqueta="Clave inicial" nota="10 o más caracteres, con mayúscula, minúscula y número."
             icono={<><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 018 0v3" /></>}>
-            <input id="u-clave" className="con-ojo" type={verClave ? 'text' : 'password'} placeholder="Define una clave inicial" autoComplete="new-password" value={form.clave} onChange={(e) => setForm({ ...form, clave: e.target.value })} />
+            <input id="u-clave" className="con-ojo" type={verClave ? 'text' : 'password'} placeholder="Defina una clave inicial" autoComplete="new-password" value={form.clave} onChange={(e) => setForm({ ...form, clave: e.target.value })} />
             <button type="button" className="us-ojo" aria-label={verClave ? 'Ocultar la clave' : 'Mostrar la clave'} aria-pressed={verClave} onClick={() => setVerClave((v) => !v)}>
               <Svg size={20}>{verClave ? <><path d="M3 3l18 18M10.6 5.1A9.6 9.6 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4M6.4 6.4A17 17 0 002 12s3.5 7 10 7a9.7 9.7 0 004.1-.9" /><path d="M9.9 9.9a3 3 0 004.2 4.2" /></> : <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>}</Svg>
             </button>
@@ -244,10 +278,10 @@ export default function Usuarios({ yo, aviso, onYo }) {
 
         {error && <div className="msg bad" role="alert" style={{ marginTop: 16 }}>{error}</div>}
         <div className="us-acciones">
-          <button className="btn ico" type="submit" disabled={!form.nombre || !form.correo || !form.clave || !form.roles.length}>
-            <Svg size={18}><path d="M12 5v14M5 12h14" /></Svg>Crear usuario
+          <button className="btn ico" type="submit" disabled={creando || !form.nombre || !form.correo || !form.clave || !form.roles.length}>
+            <Svg size={18}><path d="M12 5v14M5 12h14" /></Svg>{creando ? 'Creando…' : 'Crear usuario'}
           </button>
-          {!form.roles.length && <span className="help">Elige al menos un rol.</span>}
+          {!form.roles.length && <span className="help">Elija al menos un rol.</span>}
         </div>
       </form>
 
@@ -255,7 +289,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
         <div className="us-lista-cab us-card-cab">
           <span className="us-ico sm"><Svg size={22}>{ICONO.coordinador}</Svg></span>
           <h2 id="us-lista-t">Personas con acceso</h2>
-          <span className="us-cuenta" aria-label={lista.length + ' personas'}>{lista.length}</span>
+          {lista && <span className="us-cuenta" aria-label={lista.length + ' personas'}>{lista.length}</span>}
           <div className="us-tools">
             <div className="us-buscar">
               <Svg size={18}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></Svg>
@@ -268,6 +302,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
           </div>
         </div>
 
+        {falloLista && <ErrorCarga texto="No se pudo cargar la lista de personas." onReintentar={cargar} />}
         <div className="us-tabla-caja">
           <table className="tabla us-tabla">
             <thead><tr><th>Nombre</th><th>Correo</th><th>Roles</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -279,7 +314,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
                     <td>
                       <div className="us-nom">
                         <span className={'us-av r-' + rolPrincipal(u.roles)} aria-hidden="true">{iniciales(u.nombre)}</span>
-                        <span><b>{u.nombre}</b>{yoMismo && <span className="us-tu">Tú</span>}</span>
+                        <span><b>{u.nombre}</b>{yoMismo && <span className="us-tu">Usted</span>}</span>
                       </div>
                     </td>
                     <td>{u.correo}</td>
@@ -308,7 +343,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
                         </BotonIcono>
                         <BotonIcono texto={u.activo ? 'Desactivar' : 'Activar'} etiqueta={(u.activo ? 'Desactivar a ' : 'Activar a ') + u.nombre} tipo={u.activo ? 'peligro' : ''}
                           desactivado={yoMismo} motivo={MOTIVO_PROPIA}
-                          onClick={() => cambiar('/usuarios/' + u.id + '/activo', { activo: !u.activo }, u.activo ? 'Usuario desactivado' : 'Usuario activado')}>
+                          onClick={() => activar(u)}>
                           <Svg size={17} sw={1.9}>{u.activo ? <path d="M12 3v8M6.5 6.5a8 8 0 1011 0" /> : <path d="M5 12.5l4.5 4.5L19 7" />}</Svg>
                         </BotonIcono>
                         <BotonIcono texto="Eliminar usuario" etiqueta={'Eliminar a ' + u.nombre} tipo="peligro" desactivado={yoMismo} motivo={MOTIVO_PROPIA} onClick={() => eliminar(u)}>
@@ -319,17 +354,19 @@ export default function Usuarios({ yo, aviso, onYo }) {
                   </tr>
                 )
               })}
-              {!visibles.length && <tr><td className="us-vacio" colSpan={5}>{lista.length ? 'Ninguna persona coincide con la búsqueda.' : 'Aún no hay personas con acceso.'}</td></tr>}
+              {!visibles.length && !(falloLista && !lista) && <tr><td className="us-vacio" colSpan={5}>{!lista ? 'Cargando…' : lista.length ? 'Ninguna persona coincide con la búsqueda.' : 'Aún no hay personas con acceso.'}</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
 
-      {editando && lista.find((u) => u.id === editando) && (
+      {editando && lista && lista.find((u) => u.id === editando) && (
         <EditarDatos key={editando} u={lista.find((u) => u.id === editando)} onCerrar={() => setEditando(null)}
           onGuardado={() => { const propio = editando === yo.id; setEditando(null); aviso('Datos actualizados'); cargar(); if (propio && onYo) onYo() }} />
       )}
       {menu && usuarioMenu && <MenuRoles u={usuarioMenu} ancla={menu.ancla} onCambio={(n) => cambiarRoles(usuarioMenu, n)} onCerrar={cerrarMenu} />}
+      {dialogo}
+      {dialogoTexto}
     </div>
   )
 }

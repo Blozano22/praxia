@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api as apiBase, conPropietario } from '../lib/api.js'
 import EnlaceDoc from './EnlaceDoc.jsx'
+import { useConfirmar } from './Confirmar.jsx'
 
 // Paso «Evaluaciones» del curso (entre Guiones y Matrices y H5P). Praxia envía al flujo de n8n «Banco de evaluaciones por unidad» las direcciones del syllabus,
 // del documento de la unidad y de sus guiones; n8n crea en la carpeta «Evaluaciones» del curso un Google Doc por banco (Formativa 1, Formativa 2, Sumativa)
@@ -25,10 +26,13 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
   const [elegidas, setElegidas] = useState({}) // unidad → ['F1','F2','S']
   const [manual, setManual] = useState({}) // «unidad:índice» → abierto o cerrado por el usuario (por defecto solo el primero está abierto)
   const reloj = useRef(null)
+  const [enviadas, setEnviadas] = useState({}) // unidad → enviada y aún sin ver su estado (p. ej. no se pudo volver a consultar)
+  const ocupado = useRef(false)
+  const [confirmar, dialogo] = useConfirmar()
   const docs = s.syllabus.documentos.slice().sort((a, b) => a.unidad - b.unidad)
 
   const cargar = useCallback(async () => {
-    try { setDatos(await api('GET', '/evaluaciones/proyectos/' + encodeURIComponent(s.id))); setError('') } catch (e) { setError(e.message || 'No se pudo cargar') }
+    try { setDatos(await api('GET', '/evaluaciones/proyectos/' + encodeURIComponent(s.id))); setError(''); setEnviadas({}) } catch (e) { setError(e.message || 'No se pudo cargar') }
   }, [api, s.id])
   useEffect(() => { cargar() }, [cargar])
   // Mientras alguna unidad se genera, se consulta a Praxia (no a n8n) cada 20 s.
@@ -45,13 +49,20 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
   const alternar = (n, k) => { const a = evalsDe(n); const b = a.includes(k) ? a.filter((x) => x !== k) : [...a, k]; setElegidas({ ...elegidas, [n]: EVALS.map(([x]) => x).filter((x) => b.includes(x)) }) }
 
   const generar = async (n) => {
-    setEnviando(n)
-    try {
-      await api('POST', '/evaluaciones/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + n, { evaluaciones: evalsDe(n) })
-      aviso('Se enviaron los documentos de la Unidad ' + n + ' a n8n. Los bancos aparecerán aquí al terminar (de 10 a 30 minutos).')
-      await cargar()
-    } catch (e) { aviso(e.message || 'No se pudo enviar') }
-    setEnviando(null)
+    if (ocupado.current) return
+    ocupado.current = true
+    const repite = enviadas[n] || (deUnidad(n) || {}).estado === 'listo'
+    if (!repite || await confirmar({ titulo: '¿Generar otra vez?', texto: 'Las evaluaciones de la Unidad ' + n + ' ya se pidieron. Se generarán de nuevo.', tono: 'aviso', textoConfirmar: 'Generar otra vez' })) {
+      setEnviando(n)
+      try {
+        await api('POST', '/evaluaciones/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + n, { evaluaciones: evalsDe(n) })
+        aviso('Se enviaron los documentos de la Unidad ' + n + '. Los bancos aparecerán aquí al terminar (de 10 a 30 minutos).')
+        setEnviadas((x) => ({ ...x, [n]: true }))
+        await cargar()
+      } catch (e) { aviso(e.message || 'No se pudo enviar') }
+      setEnviando(null)
+    }
+    ocupado.current = false
   }
 
   const listas = datos ? datos.unidades.filter((u) => u.estado === 'listo').length : 0
@@ -60,7 +71,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
       <div className="pj">
         <div style={{ flex: 1, minWidth: 260 }}>
           <h2 style={{ margin: 0 }}>Evaluaciones por unidad de «{s.curso}»</h2>
-          <p className="help" style={{ margin: '2px 0 0' }}>Envíe el syllabus, el documento de la unidad y sus guiones al flujo de evaluaciones. Se crean los bancos (Formativa 1, Formativa 2 y Sumativa) y el informe de producción en la carpeta «Evaluaciones / Unidad N» de la carpeta de destino del curso.</p>
+          <p className="help" style={{ margin: '2px 0 0' }}>Con el syllabus, el documento de la unidad y sus guiones se crean los bancos (Formativa 1, Formativa 2 y Sumativa) y el informe de producción en la carpeta «Evaluaciones / Unidad N» de la carpeta de destino del curso.</p>
         </div>
       </div>
       {error && <div className="msg warn" style={{ marginTop: 12 }}>{error}</div>}
@@ -89,7 +100,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
               <div className="gu-tx">
                 <span className="tipo">Unidad {d.unidad}{d.nombre ? ' · ' + d.nombre : ''}</span>
                 <h3>Evaluaciones de la unidad</h3>
-                <p className="help">n8n lee el syllabus, el documento de la unidad y sus guiones, y crea los bancos de preguntas (Formativa 1, Formativa 2 y Sumativa) y el informe de producción. Ábralos para revisarlos.</p>
+                <p className="help">Se leen el syllabus, el documento de la unidad y sus guiones, y se crean los bancos de preguntas (Formativa 1, Formativa 2 y Sumativa) y el informe de producción. Ábralos para revisarlos.</p>
               </div>
               <div className="gu-prog">
                 <b>{bancos.length} de 3 bancos · {txt}</b>
@@ -101,7 +112,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
             {generando && (
               <div className="msg info gv-generando" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
                 <span className="gv-spin" aria-hidden="true" />
-                <div><b>Generando las evaluaciones de la Unidad {d.unidad} en n8n… </b>Puede tardar de 10 a 30 minutos. Puede salir de esta pantalla: los bancos aparecerán aquí al terminar.</div>
+                <div><b>Generando las evaluaciones de la Unidad {d.unidad}… </b>Puede tardar de 10 a 30 minutos. Puede salir de esta pantalla: los bancos aparecerán aquí al terminar.</div>
               </div>
             )}
             {items.length > 0 && (
@@ -140,7 +151,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
                   </label>
                 ))}
                 <button className="btn gold gu-ir" style={{ marginLeft: 'auto' }} disabled={bloqueaGenerar} title={sinFuentes ? 'La unidad no tiene guiones ni documento con enlace.' : ''} onClick={() => generar(d.unidad)}>
-                  {enviando === d.unidad ? 'Enviando…' : u && u.estado === 'listo' ? 'Volver a generar' : 'Generar evaluaciones'}
+                  {enviando === d.unidad ? 'Enviando…' : enviadas[d.unidad] ? 'Enviado' : u && u.estado === 'listo' ? 'Volver a generar' : 'Generar evaluaciones'}
                 </button>
                 {u && u.carpeta_url && <a className="btn sec" style={{ textDecoration: 'none' }} href={u.carpeta_url} target="_blank" rel="noopener noreferrer">Ver carpeta</a>}
               </div>
@@ -148,6 +159,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
           </section>
         )
       })}
+      {dialogo}
     </div>
   )
 }

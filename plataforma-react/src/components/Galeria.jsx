@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { reducir } from '../lib/vista.js'
 import { construirHtml, descargar, NOMBRES } from '../lib/render.js'
 import { clone, uid } from '../lib/util.js'
+import { useConfirmar } from './Confirmar.jsx'
 
 // Tarjeta con vista previa en miniatura del recurso (se ajusta al ancho de la tarjeta).
 export function Tarjeta({ r, onAbrir, onDescargar, onDuplicar, onEliminar }) {
@@ -42,6 +43,8 @@ export function Tarjeta({ r, onAbrir, onDescargar, onDuplicar, onEliminar }) {
 
 export default function Galeria({ proyecto, onAbrir, onCambio, onCargar, aviso }) {
   const p = proyecto
+  const [confirmar, dialogo] = useConfirmar()
+  const eliminar = async (r) => { if (await confirmar({ titulo: '¿Eliminar este recurso?', tono: 'peligro', textoConfirmar: 'Eliminar' })) onCambio({ ...p, recursos: p.recursos.filter((x) => x !== r) }) }
   const dupl = (r) => {
     const c = clone(r)
     c.id = uid()
@@ -72,9 +75,10 @@ export default function Galeria({ proyecto, onAbrir, onCambio, onCargar, aviso }
             onAbrir={() => onAbrir(r.id)}
             onDescargar={() => { descargar(r); aviso('Descargando…') }}
             onDuplicar={() => dupl(r)}
-            onEliminar={() => { if (confirm('¿Eliminar este recurso?')) onCambio({ ...p, recursos: p.recursos.filter((x) => x !== r) }) }} />
+            onEliminar={() => eliminar(r)} />
         ))}
       </div>
+      {dialogo}
     </div>
   )
 }

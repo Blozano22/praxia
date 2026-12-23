@@ -43,3 +43,5 @@
   .mcd-abrir svg{transition:none}
   .mcd-abrir:hover svg{transform:none}
 }
+/* Portátil angosto (1101 a 1279 px): las acciones bajan para que curso y docente no queden apretados */
+@media(min-width:1101px) and (max-width:1279px){.asd-fila.mcd-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 180px 140px}.mcd-fila .mcd-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}.mcd-fila.asd-cab>span:last-child{display:none}}

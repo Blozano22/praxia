@@ -33,12 +33,12 @@
 .bi-prev svg{width:64px;height:64px}
 .bi-card b{color:var(--nav);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bi-en{font-size:.78rem;color:var(--muted)}
-.bi-id{font-size:.7rem;color:#8a97ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bi-id{font-size:.75rem;color:#8a97ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bi-ins{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
-.bi-ins em{font-style:normal;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:99px;background:#e9edf4;color:#44506b}
+.bi-ins em{font-style:normal;font-size:.75rem;font-weight:800;padding:1px 7px;border-radius:99px;background:#e9edf4;color:#44506b}
 .bi-ins .bi-tipo.recurso{background:#e4f5ec;color:#145c3b}.bi-ins .bi-tipo.actividad{background:#e8edfb;color:#26407d}.bi-ins .bi-a{background:#fff4d6;color:#7a5600}
 .bi-desc{margin:0;font-size:.78rem;line-height:1.35;color:#44506b;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.bi-tags{margin:0;font-size:.72rem;color:#8a97ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bi-tags{margin:0;font-size:.75rem;color:#8a97ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bi-card .bi-btns{margin-top:6px}
 .bi-mas{text-align:center;margin:0}
 .bi-fondo{position:fixed;inset:0;z-index:1000;background:rgba(15,25,50,.55);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -46,3 +46,5 @@
 .bi-arch-aviso{margin:8px 0 0;font-size:.84rem;font-weight:700}
 .bi-prompt{width:100%;box-sizing:border-box;margin-top:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#33415c;background:#f6f8fb;border:1px solid #c5cfdf;border-radius:10px;padding:10px;resize:vertical}
 .bi-check span{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--nav)}.bi-check input{width:auto}
+
+.bi-fallo{margin:6px 0 0}

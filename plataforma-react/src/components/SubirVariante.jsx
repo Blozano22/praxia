@@ -5,6 +5,9 @@ import { ListaCategorias, kb, MAX_BYTES } from './CategoriasPlantillas.jsx'
 import { verNombre } from '../lib/nombres.js'
 import { NOMBRE_FORMACION, conFormacion } from '../lib/formaciones.js'
 import DetalleCampos from './DetalleCampos.jsx'
+import { useConfirmar } from './Confirmar.jsx'
+import { useFocoDialogo } from '../lib/foco.js'
+import { useSinGuardar } from '../lib/sin-guardar.js'
 
 const MAX_ARCHIVOS = 20
 
@@ -62,6 +65,12 @@ export default function SubirVariante({ cats, clase = '', formacion = '', catego
   const marco = useRef(null)
   const cache = useRef(new Map()) // «categoría|id» → revisión (para no repetir pedidos al agregar archivos)
   const ocupado = fase === 'subiendo'
+  const ventana = useRef(null)
+  useFocoDialogo(ventana)
+  const [confirmar, dialogo] = useConfirmar()
+  const preguntando = useRef(false)
+  const porSubir = items.length > 0 && fase !== 'terminado'
+  useSinGuardar(porSubir, 'Eligió archivos que aún no sube.')
 
   // Revisión en el servidor, una por archivo y en orden; si cambia la lista o la categoría, la respuesta vieja se ignora.
   useEffect(() => {
@@ -127,11 +136,23 @@ export default function SubirVariante({ cats, clase = '', formacion = '', catego
     return () => ro.disconnect()
   }, [abierto])
 
+  // Cerrar (Escape, clic fuera, X o Cancelar) con archivos elegidos pregunta antes: no se pierden sin querer.
+  const cerrar = async () => {
+    if (ocupado || preguntando.current) return
+    if (porSubir) {
+      preguntando.current = true
+      const si = await confirmar({ titulo: '¿Cerrar sin subir?', texto: items.length === 1 ? 'Se pierde el archivo que eligió.' : 'Se pierden los ' + items.length + ' archivos que eligió.', tono: 'aviso', textoConfirmar: 'Cerrar sin subir', textoCancelar: 'Seguir aquí' })
+      preguntando.current = false
+      if (!si) return
+    }
+    onCerrar()
+  }
   useEffect(() => {
-    const tecla = (e) => { if (e.key === 'Escape' && !ocupado) onCerrar() }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [ocupado, onCerrar])
+    // en la fase de captura: si la lista de categorías está abierta, ese Escape es para cerrarla a ella
+    const tecla = (e) => { if (e.key === 'Escape' && !preguntando.current && !document.querySelector('.sv-ventana .cs-dd-panel')) setTimeout(cerrar) } // tras el evento: si no, la pregunta recibiría ese mismo Escape
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  })
 
   // Archivos elegidos: máximo 20 (se toman los primeros) y 1,5 MB cada uno (el que pasa queda marcado y no se envía).
   const elegir = async (archivos) => {
@@ -218,12 +239,13 @@ export default function SubirVariante({ cats, clase = '', formacion = '', catego
   }
 
   return (
-    <div className="sv-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCerrar() }}>
-      <form className="sv-ventana" role="dialog" aria-modal="true" aria-label={'Subir variante' + (clase ? ' de ' + (clase === 'actividad' ? 'actividad' : 'recurso') : '')} onSubmit={subirTodo}>
+    <>
+    <div className="sv-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) cerrar() }}>
+      <form className="sv-ventana" ref={ventana} role="dialog" aria-modal="true" aria-label={'Subir variante' + (clase ? ' de ' + (clase === 'actividad' ? 'actividad' : 'recurso') : '')} onSubmit={subirTodo}>
         <header className="sv-cab">
           <span className="sv-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg></span>
           <h2>Subir variante{clase ? ' de ' + (clase === 'actividad' ? 'actividad' : 'recurso') : ''}</h2>
-          <button type="button" className="sv-x" aria-label="Cerrar" onClick={onCerrar} disabled={ocupado} title={ocupado ? 'Espere a que termine la subida' : 'Cerrar'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          <button type="button" className="sv-x" aria-label="Cerrar" onClick={cerrar} disabled={ocupado} title={ocupado ? 'Espere a que termine la subida' : 'Cerrar'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </header>
         <div className="sv-cuerpo">
           {error && <div className="msg bad" role="alert">{error}</div>}
@@ -286,7 +308,7 @@ export default function SubirVariante({ cats, clase = '', formacion = '', catego
                       <b title={i.nombre}>{i.nombre}{rv && rv.ficha && rv.ficha.formacion && <em className="sv-form" title="Formación que dice la ficha del archivo">{NOMBRE_FORMACION[rv.ficha.formacion] || rv.ficha.formacion}</em>}</b>
                       <small>{kb(i.bytes)}{nombre ? (envio[i.id] && envio[i.id].fase === 'subido' ? ' · guardado como ' : ' · se guardará como ') : ''}{nombre && <strong>{verNombre(nombre)}</strong>}</small>
                       {st.m && <span className={'sv-fila-err' + (st.k === 'campos' ? ' amb' : '')}>{st.m}</span>}
-                      {rv && rv.fase === 'ok' && !envio[i.id] && [...(rv.avisos || []), ...(formUsada && rv.ficha && rv.ficha.formacion && rv.ficha.formacion !== formUsada ? ['La ficha dice formación ' + rv.ficha.formacion + ' y la vas a subir como ' + formUsada + '.'] : [])].map((a, k) => <span key={k} className="sv-fila-aviso">{a}</span>)}
+                      {rv && rv.fase === 'ok' && !envio[i.id] && [...(rv.avisos || []), ...(formUsada && rv.ficha && rv.ficha.formacion && rv.ficha.formacion !== formUsada ? ['La ficha dice formación ' + rv.ficha.formacion + ' y usted la va a subir como ' + formUsada + '.'] : [])].map((a, k) => <span key={k} className="sv-fila-aviso">{a}</span>)}
                       {st.esq && <DetalleCampos faltan={st.esq.faltan} sobran={st.esq.sobran} referencia={st.esq.referencia} />}
                     </div>
                     <span className={'sv-est ' + st.k}>{st.k === 'revisando' || st.k === 'subiendo' ? <span className="sv-giro" aria-hidden="true" /> : null}{st.t}</span>
@@ -317,18 +339,20 @@ export default function SubirVariante({ cats, clase = '', formacion = '', catego
 
           <details className="sv-reglas">
             <summary>Reglas del archivo</summary>
-            <p>Página HTML completa con <b>una sola</b> marca <code>{'{{TITULO}}'}</code> y <b>una sola</b> <code>{'/*CONTENIDO*/'}</code>: ahí pone n8n el título y el contenido. Hasta 1,5 MB por archivo y 20 por cargue. Si usa <code>{'/*CSS*/'}</code> o <code>{'/*LIB*/'}</code>, el sistema incrusta los estilos y el código comunes, igual que en las demás plantillas.</p>
+            <p>Página HTML completa con <b>una sola</b> marca <code>{'{{TITULO}}'}</code> y <b>una sola</b> <code>{'/*CONTENIDO*/'}</code>: ahí pone el sistema el título y el contenido. Hasta 1,5 MB por archivo y 20 por cargue. Si usa <code>{'/*CSS*/'}</code> o <code>{'/*LIB*/'}</code>, el sistema incrusta los estilos y el código comunes, igual que en las demás plantillas.</p>
           </details>
         </div>
         <footer className="sv-pie">
           {fase === 'terminado'
             ? <button type="button" className="btn" onClick={onCerrar}>Cerrar</button>
             : <>
-              <button type="button" className="btn sec" onClick={onCerrar} disabled={ocupado}>Cancelar</button>
+              <button type="button" className="btn sec" onClick={cerrar} disabled={ocupado}>Cancelar</button>
               <button type="submit" className="btn" disabled={ocupado || (!categoria && !categoriaPorFicha) || !validos.length || revisando || faltaFormacion || faltaTipo}>{ocupado ? 'Subiendo ' + avance.n + ' de ' + avance.total + '…' : etiquetaSubir}</button>
             </>}
         </footer>
       </form>
     </div>
+    {dialogo}
+    </>
   )
 }

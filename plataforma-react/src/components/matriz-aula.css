@@ -48,7 +48,7 @@
 
 /* Insignias */
 .ma .ma-n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 8px;border-radius:999px;background:var(--warnbg);color:var(--ma-ambar-txt);border:1px solid #d9c47f;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
-.ma .ma-insig{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;background:var(--warnbg);color:var(--ma-ambar-txt);border:1px solid #d9c47f;font-size:.74rem;font-weight:700;white-space:nowrap}
+.ma .ma-insig{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;background:var(--warnbg);color:var(--ma-ambar-txt);border:1px solid #d9c47f;font-size:.75rem;font-weight:700;white-space:nowrap}
 .ma .ma-insig svg{width:14px;height:14px}
 .ma .ma-chip{display:inline-flex;align-items:center;gap:8px;margin:0;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:.86rem;border:1px solid transparent}
 .ma .ma-chip.ok{color:var(--ma-ok-txt);background:var(--okbg);border-color:color-mix(in srgb,var(--brand) 25%,#fff)}

@@ -13,6 +13,8 @@ import RevisionResumen from './RevisionResumen.jsx'
 import { FORMACIONES, NOMBRE_FORMACION, conFormacion } from '../lib/formaciones.js'
 import { api, RUTA_API } from '../lib/api.js'
 import { CARGA, CATALOGO, ejemploDe, nombrePublico } from '../lib/ejemplos.js'
+import ErrorCarga from './ErrorCarga.jsx'
+import './plantillas.css'
 
 
 // Familias del menú: [título, [[clave, nombre]...]]
@@ -42,6 +44,9 @@ const esActividad = (g) => /^(Actividades|Crucigramas)/.test(g)
 const CLASES = { recurso: 'Recursos', actividad: 'Actividades', bibliografia: 'Bibliografía' }
 
 
+// Enlaces (#/plantillas?…) ya atendidos: App conserva el último y, sin esto, al volver a la pantalla se saltaba otra vez a él.
+const ATENDIDOS = new WeakSet()
+
 // Flecha de los selectores (categoría / diseño): icono grande dentro de un botón redondo.
 function IcoFlecha({ izq }) {
   return (
@@ -53,6 +58,7 @@ function IcoFlecha({ izq }) {
 
 // Estado de revisión de una categoría: «Revisada» si todos sus diseños están aprobados; si no, cuántos faltan.
 function ChipRevision({ c, grande }) {
+  if (c.desconocido) return null // sin las revisiones no se sabe cuántos faltan
   const texto = c.completa ? 'Revisada' : 'Faltan ' + c.pend
   return (
     <span className={'pg-chip ' + (c.completa ? 'ok' : 'pend') + (grande ? ' grande' : '')} title={c.completa ? 'Todos los diseños están aprobados' : c.pend + (c.pend === 1 ? ' diseño sin aprobar' : ' diseños sin aprobar')}>
@@ -132,9 +138,10 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   const [revisiones, setRevisiones] = useState([]) // de la más nueva a la más antigua
   const [revRecibidas, setRevRecibidas] = useState(false) // [] es una respuesta válida: hace falta saber si ya llegó
   const [revFallo, setRevFallo] = useState(false)
-  useEffect(() => { api('GET', '/plantillas/revisiones').then((d) => { setRevisiones(d); setRevRecibidas(true) }).catch(() => setRevFallo(true)) }, [])
+  const cargarRevisiones = () => api('GET', '/plantillas/revisiones').then((d) => { setRevisiones(d); setRevRecibidas(true); setRevFallo(false) }).catch(() => setRevFallo(true))
+  useEffect(() => { cargarRevisiones() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const cargando = (!cats && !catsFallo) || (!revRecibidas && !revFallo) // hasta tener datos reales no se dibuja nada que dependa de ellos
-  const [seleccionRestaurada, setSeleccionRestaurada] = useState(!enlace) // sin enlace profundo no hay nada que restaurar
+  const [seleccionRestaurada, setSeleccionRestaurada] = useState(!enlace || ATENDIDOS.has(enlace)) // sin enlace profundo nuevo no hay nada que restaurar
   const deTipo = (k) => revisiones.filter((r) => r.plantilla === k)
 
   const ruta = CATALOGO[tipo] && Object.values(CATALOGO[tipo])[0]
@@ -244,6 +251,8 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   // Solo se carga HTML cuando ya llegaron los datos y el diseño a mostrar está decidido (así no se carga uno y se salta a otro).
   const tipoListo = !cargando && (seleccionRestaurada || !cats) && grupos.some(([, l]) => l.some(([k]) => k === tipo))
   const tieneEjSubido = !!(cats && cats.subidas && cats.subidas[publica] && cats.subidas[publica].ejemplo)
+  const cambiadaEn = (cats && cats.subidas && cats.subidas[publica] && cats.subidas[publica].actualizado) || '' // al reemplazarla, la vista previa se vuelve a pedir
+  const [intento, setIntento] = useState(0) // «Reintentar» de la vista previa
   useEffect(() => {
     if (!publica || !tipoListo) return undefined
     let vivo = true
@@ -259,14 +268,14 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
       .then((t) => { if (vivo) setHtml(t.replace('{{TITULO}}', () => publica).replace('/*CONTENIDO*/', () => '{}')) })
       .catch(() => { if (vivo) setError('No se pudo cargar la plantilla.') })
     return () => { vivo = false }
-  }, [publica, tieneEjSubido, tipoListo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [publica, tieneEjSubido, tipoListo, cambiadaEn, intento]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ruta || !tipoListo) return
     let vivo = true
     setHtml(''); setError('')
     CARGA[ruta]().then((t) => { if (vivo) setHtml(t) }).catch(() => { if (vivo) setError('No se pudo cargar la plantilla.') })
     return () => { vivo = false }
-  }, [ruta, tipoListo])
+  }, [ruta, tipoListo, intento])
 
   // La plantilla se dibuja a 1280 × 720 (su tamaño real) y se escala al ancho disponible.
   useEffect(() => {
@@ -329,11 +338,10 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abrirPlantilla, itemsRev, cats])
   // Enlace profundo (#/plantillas?categoria=…&variante=…): se elige en la galería como si el usuario lo hiciera a mano (clase, formación «Todas», categoría y variante).
-  const enlaceHecho = useRef(null)
   const [resaltar, setResaltar] = useState('')
   useEffect(() => {
-    if (!enlace || !cats || enlaceHecho.current === enlace) return
-    enlaceHecho.current = enlace
+    if (!enlace || !cats || ATENDIDOS.has(enlace)) return
+    ATENDIDOS.add(enlace)
     const vb = String(enlace.variante || '').replace(/\.html$/i, '').toLowerCase()
     const nomDe = (i) => (i.k.startsWith('pub-') ? i.k.slice(4) : (nombrePublico(i.k) || '')).toLowerCase()
     const it = (vb && itemsRev.find((i) => nomDe(i) === vb)) || (enlace.categoria && itemsRev.find((i) => i.cat === enlace.categoria))
@@ -363,7 +371,10 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   }, [resaltar, vista, tipo])
   const busca = q.trim().toLowerCase()
   const res = busca ? todos.filter((t) => (t.n + ' ' + t.g).toLowerCase().includes(busca)) : null
-  const elegir = (k) => { setTipo(k); setQ('') }
+  const vistaPrevia = useRef(null)
+  // La lista es larga: si la vista previa quedó arriba, fuera de la pantalla, se la trae para que se vea lo elegido.
+  const verPrevia = () => { const el = vistaPrevia.current; if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+  const elegir = (k) => { setTipo(k); setQ(''); verPrevia() }
 
   const abrir = () => { const u = URL.createObjectURL(new Blob([conFormacion(html, formacion)], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000) }
   const bajar = async () => {
@@ -384,6 +395,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
     items.forEach(([k]) => { const v = deTipo(k)[0]; if (v) c[v.estado] = (c[v.estado] || 0) + 1; else c.nada++ })
     c.pend = c.total - c.aprobada
     c.completa = c.total > 0 && c.pend === 0
+    c.desconocido = !revRecibidas
     return c
   }
   // Detalle de lo que falta, sin repetir lo que ya dicen la etiqueta («Faltan N») y «X de N aprobadas»: solo se muestra si hay algo más que contar
@@ -402,15 +414,16 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
   const irACategoria = (i) => { const [, l] = grupos[(i + grupos.length) % grupos.length]; setQ(''); setVacioCat(null); setTipo(l[0][0]) }
   const [subiendo, setSubiendo] = useState(false)
   const [masivo, setMasivo] = useState(false)
-  const recargarCats = () => api('GET', '/plantillas/categorias').then(setCats).catch(() => {})
+  const recargarCats = () => api('GET', '/plantillas/categorias').then((d) => { setCats(d); return d }).catch(() => {})
   // Plantilla SUBIDA que se está viendo (la propia, o cualquiera si se revisa): se puede mover, reemplazar o eliminar. Las del sistema no.
   const nSub = publica || nombrePublico(tipo) || ''
   const infoSub = cats && nSub && cats.subidas ? cats.subidas[nSub] : null
   const puedeGestionarSub = !!infoSub && (infoSub.propia || puedeRevisar)
   const alCambiarSub = async ({ tipo: accion, nuevo, mensaje }) => {
+    if (accion === 'ver') { await Promise.all([recargarCats(), cargarRevisiones()]); verPrevia(); return } // otra persona la reemplazó: mostrar la nueva
     const siguiente = lista.length > 1 ? lista[(pos + 1) % lista.length][0] : null // para dejar seleccionado el diseño que sigue si se elimina
     await recargarCats()
-    api('GET', '/plantillas/revisiones').then(setRevisiones).catch(() => {}) // mover traslada el historial de revisión
+    cargarRevisiones() // mover traslada el historial de revisión y reemplazar la deja por revisar
     if (accion === 'mover' && nuevo) setTipo('pub-' + nuevo)
     if (accion === 'eliminar' && siguiente) setTipo(siguiente)
     if (aviso && mensaje) aviso(mensaje)
@@ -455,7 +468,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
           <h1>Plantillas HTML</h1>
           <p className="lead">Así se ven los recursos que genera la plataforma. Elija la categoría y el diseño; puede abrirlo en una pestaña o descargarlo.</p>
         </Titulo>
-        {!cargando && itemsClase.length > 0 && (slotRev ? createPortal(<RevisionResumen key={clase} clase={clase} enHeader items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />, slotRev) : <RevisionResumen key={clase} clase={clase} items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />)}
+        {!cargando && revRecibidas && itemsClase.length > 0 && (slotRev ? createPortal(<RevisionResumen key={clase} clase={clase} enHeader items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />, slotRev) : <RevisionResumen key={clase} clase={clase} items={itemsClase} puedeRevisar={puedeRevisar} onIr={irADiseno} />)}
         <div className="pg-acc">
         {puedeSubir && (
           <button type="button" className="btn pg-subir" onClick={() => setSubiendo(true)}>
@@ -508,6 +521,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
         </>
       )}
       {!cargando && catsFallo && !cats && <div className="msg bad" role="alert">No se pudieron cargar las categorías: se muestran los diseños de ejemplo, sin su estado.</div>}
+      {!cargando && !revRecibidas && <ErrorCarga texto="No se pudo cargar el estado de revisión de las plantillas." onReintentar={cargarRevisiones} />}
       {!cargando && <>
       <div className="card pg-filtro">
         <div>
@@ -553,11 +567,11 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
       ) : grupos.length === 0 ? (
         <div className="card pg-vacio">
           <b>{formacion ? 'Ninguna categoría de ' + CLASES[clase].toLowerCase() + ' sirve a ' + (NOMBRE_FORMACION[formacion] || 'esta formación') + ' todavía.' : 'Todavía no hay diseños en esta clase.'}</b>
-          <span>{formacion ? 'Pruebe con otra formación o con «Todas». Quien administra las categorías puede asignarlas en «Categorías para n8n».' : (puedeSubir ? 'Suba la primera con «Subir variante»: aquí solo se ofrecen las categorías de ' + CLASES[clase].toLowerCase() + '.' : '')}</span>
+          <span>{formacion ? 'Pruebe con otra formación o con «Todas». Quien administra las categorías puede asignarlas' + (puedeCategorias ? ' en «Categorías para n8n».' : '.') : (puedeSubir ? 'Suba la primera con «Subir variante»: aquí solo se ofrecen las categorías de ' + CLASES[clase].toLowerCase() + '.' : '')}</span>
         </div>
       ) : (
       <div className="pl2-cuerpo">
-        <section className={'pl2-prev' + (full ? ' full' : '')} aria-label="Vista previa">
+        <section ref={vistaPrevia} className={'pl2-prev' + (full ? ' full' : '')} aria-label="Vista previa">
           <div className="pl2-barra">
             <div className="pl2-tit"><small>{corto(grupoNombre)}</small><b>{verNombre(titulo)}</b></div>
             <button type="button" className="pg-flecha chica" aria-label="Diseño anterior" onClick={() => mover(-1)}><IcoFlecha izq /></button>
@@ -566,21 +580,21 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
             {publica && ejSubido && <button type="button" className="btn sec sm" onClick={() => copiarEnlace(publica)} title={location.origin + '/plantillas/ver/' + publica}>{copiado ? '¡Enlace copiado!' : 'Copiar enlace'}</button>}
             <button className="btn sec sm" onClick={() => setFull(!full)}>{full ? 'Cerrar pantalla completa' : 'Pantalla completa'}</button>
           </div>
-          {error && <div className="msg bad" role="alert">{error}</div>}
-          {publica && html && !ejSubido && <p className="vp-nota aviso">Esta variante <b>no tiene un ejemplo con contenido</b>: sola se ve vacía, porque n8n le pone el título y el contenido de cada recurso. Esto es la plantilla tal cual.</p>}
+          {error && <ErrorCarga texto={error} onReintentar={() => setIntento((n) => n + 1)} />}
+          {publica && html && !ejSubido && <p className="vp-nota aviso">Esta variante <b>no tiene un ejemplo con contenido</b>: sola se ve vacía, porque el sistema le pone el título y el contenido de cada recurso. Esto es la plantilla tal cual.</p>}
           <div className="pl2-caja" ref={caja} style={full ? { maxWidth: 'calc((100vh - 130px) * 16 / 9)' } : undefined}>
             {!html && !error && <div className="pl-sk pl-sk-visor" aria-busy="true" aria-label="Cargando la plantilla" />}
             {html && <iframe sandbox="allow-scripts" title={'Plantilla ' + verNombre(titulo)} srcDoc={conFormacion(html, formacion)} style={marcoPlantilla(esc)} />}
           </div>
           {!full && <p className="help pl2-pie">{formacion ? 'Se ve con los colores de ' + NOMBRE_FORMACION[formacion] + '. Los diseños antiguos, que traen su propio ejemplo fijo, no cambian de color.' : 'Se ve a 1280 × 720, sin barras de desplazamiento, con la paleta de la institución.'}</p>}
-          {!full && <RevisionPlantilla key={tipo} plantilla={tipo} titulo={verNombre(titulo)} historial={deTipo(tipo)} puedeRevisar={puedeRevisar} puedeCorregir={puedeCorregir || (puedeSubirVariante && !!(tipo.startsWith('pub-') && cats && cats.subidas && cats.subidas[tipo.slice(4)] && cats.subidas[tipo.slice(4)].propia))} yo={yo} aviso={aviso} onNueva={(r) => setRevisiones((l) => [r, ...l])} onEditada={(r) => setRevisiones((l) => l.map((x) => (x.id === r.id ? r : x)))} />}
+          {!full && <RevisionPlantilla key={tipo} sinEstado={!revRecibidas} plantilla={tipo} titulo={verNombre(titulo)} historial={deTipo(tipo)} puedeRevisar={puedeRevisar} puedeCorregir={puedeCorregir || (puedeSubirVariante && !!(tipo.startsWith('pub-') && cats && cats.subidas && cats.subidas[tipo.slice(4)] && cats.subidas[tipo.slice(4)].propia))} yo={yo} aviso={aviso} onNueva={(r) => setRevisiones((l) => [r, ...l])} onEditada={(r) => setRevisiones((l) => l.map((x) => (x.id === r.id ? r : x)))} />}
         </section>
 
         <aside className="pl2-lado">
           <div className="card pl2-lista">
             <h4>{res ? `Resultados (${res.length})` : 'Diseños de ' + corto(grupoNombre).toLowerCase()}</h4>
-            {!res && lista.length > 0 && (
-              <div className={'pg-rev' + (resumenCat.completa ? ' ok' : '')}>
+            {!res && revRecibidas && lista.length > 0 && (
+              <div className={'pg-rev' + (resumenCat.completa ? ' ok' : '')} hidden={!revRecibidas}>
                 <div className="pg-rev-cab">
                   <ChipRevision c={resumenCat} grande />
                   <span>{resumenCat.aprobada} de {resumenCat.total} aprobadas</span>
@@ -592,10 +606,10 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
             {!res && (
               <div className={'pl2-codigo' + (codigoActual ? '' : ' sin')}>
                 <span>Código del recurso</span>
-                {codigoActual ? <><b>{codigoActual.id}</b><small>{codigoActual.nombre}</small></> : <small>{estaQuitada(tipo) ? 'Esta plantilla está quitada de n8n (se vuelve a mostrar en «Categorías para n8n»)' : seaPublica(tipo) ? 'Sin categoría todavía (se asigna en «Categorías para n8n»)' : 'Este diseño no se publica para n8n'}</small>}
+                {codigoActual ? <><b>{codigoActual.id}</b><small>{codigoActual.nombre}</small></> : <small>{estaQuitada(tipo) ? 'Esta plantilla no se usa al generar (' + (puedeCategorias ? 'se vuelve a mostrar en «Categorías para n8n»' : 'quien administra las categorías puede volver a mostrarla') + ')' : seaPublica(tipo) ? 'Sin categoría todavía (' + (puedeCategorias ? 'se asigna en «Categorías para n8n»' : 'la asigna quien administra las categorías') + ')' : 'Este diseño no se usa al generar'}</small>}
               </div>
             )}
-            <p className="help">{res ? `Coinciden con «${q.trim()}».` : NOTAS[corto(grupoNombre)] || (cats && grupoNombre === 'Sin categoría' ? 'Sin categoría, pero con una revisión u observación pendiente. Se le asigna una en «Categorías para n8n».' : lista.length + (lista.length === 1 ? ' diseño' : ' diseños') + ' de esta categoría' + (cats && lista.some((x) => x[2]) ? ' · ' + lista.filter((x) => x[2]).length + (lista.filter((x) => x[2]).length === 1 ? ' activo' : ' activos') + ' para n8n' + (lista.some((x) => !x[2]) ? ', ' + lista.filter((x) => !x[2]).length + ' original' + (lista.filter((x) => !x[2]).length === 1 ? '' : 'es') + ' hechos a mano (no se publican)' : '') : '') + '.')}</p>
+            <p className="help">{res ? `Coinciden con «${q.trim()}».` : NOTAS[corto(grupoNombre)] || (cats && grupoNombre === 'Sin categoría' ? 'Sin categoría, pero con una revisión u observación pendiente. ' + (puedeCategorias ? 'Se le asigna una en «Categorías para n8n».' : 'Se la asigna quien administra las categorías.') : lista.length + (lista.length === 1 ? ' diseño' : ' diseños') + ' de esta categoría' + (cats && lista.some((x) => x[2]) ? ' · ' + lista.filter((x) => x[2]).length + (lista.filter((x) => x[2]).length === 1 ? ' activo' : ' activos') + ' para generar' + (lista.some((x) => !x[2]) ? ', ' + lista.filter((x) => !x[2]).length + ' original' + (lista.filter((x) => !x[2]).length === 1 ? '' : 'es') + ' hechos a mano (no se usan al generar)' : '') : '') + '.')}</p>
             {(res || lista.map(([k, n, , sinEj]) => ({ k, n, g: '', sinEj }))).map((t, i) => (
               <button key={t.k} className={t.k === tipo ? 'on' : ''} onClick={() => elegir(t.k)}>
                 <span className="pl2-n">{res ? '•' : i + 1}</span>
@@ -605,7 +619,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
                   {t.sinEj && <span className="pl2-sinej" title="No hay un diseño de ejemplo con contenido para esta plantilla">sin ejemplo</span>}
                   {deTipo(t.k)[0]
                     ? <span className={'pill rv-mini ' + ESTADO[deTipo(t.k)[0].estado].clase}>{ESTADO[deTipo(t.k)[0].estado].texto}</span>
-                    : <span className="pill rv-mini pg-sinrev">Sin revisar</span>}
+                    : revRecibidas && <span className="pill rv-mini pg-sinrev">Sin revisar</span>}
                 </span>
               </button>
             ))}
@@ -622,7 +636,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
               </button>
             )}
           </div>
-          {puedeGestionarSub && <PlantillaPropia puedeRevisar={puedeRevisar} nombre={nSub} info={infoSub} cats={cats} categoriaActual={codigoActual ? codigoActual.id : ''} formacion={formacion} onCambio={alCambiarSub} />}
+          {puedeGestionarSub && <PlantillaPropia puedeRevisar={puedeRevisar} aprobada={(deTipo(tipo)[0] || {}).estado === 'aprobada'} nombre={nSub} info={infoSub} cats={cats} categoriaActual={codigoActual ? codigoActual.id : ''} formacion={formacion} onCambio={alCambiarSub} />}
           <div className="card pl2-uso">
             <h4>Usar esta plantilla</h4>
             <button className="btn" disabled={!html} onClick={abrir}>Abrir en pestaña</button>
@@ -637,7 +651,7 @@ export default function Plantillas({ puedeRevisar = false, puedeCorregir = false
       </div>
       )}
       </>}
-      {masivo && cats && codigoActual && <ReemplazoMasivo categoria={codigoActual.id} formacion={formacion} cats={cats} onCerrar={() => setMasivo(false)} onHecho={async (n) => { await recargarCats(); if (aviso) aviso(n + ' variantes reemplazadas') }} />}
+      {masivo && cats && codigoActual && <ReemplazoMasivo categoria={codigoActual.id} formacion={formacion} cats={cats} puedeRevisar={puedeRevisar} aprobadaDe={(n) => (revisiones.find((r) => r.plantilla === 'pub-' + n || r.plantilla === n) || {}).estado === 'aprobada'} onRecargar={recargarCats} onCerrar={() => setMasivo(false)} onHecho={async (n) => { await Promise.all([recargarCats(), cargarRevisiones()]); if (aviso) aviso(n + ' variantes reemplazadas') }} />}
       {subiendo && cats && <SubirVariante cats={cats} clase={clase} formacion={formacion} puedeRevisar={puedeRevisar} categoriaInicial={codigoActual ? codigoActual.id : ''} onCerrar={() => setSubiendo(false)} onSubida={async (r) => { await recargarCats(); if (aviso && r) aviso(r.subidos === 1 && !r.errores ? 'Plantilla subida' : r.subidos + (r.subidos === 1 ? ' plantilla subida' : ' plantillas subidas') + (r.errores ? ', ' + r.errores + ' con error' : '')) }} />}
     </div>
   )

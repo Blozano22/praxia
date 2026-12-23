@@ -1,11 +1,19 @@
-.sd-sec{margin:18px 0}.sd-sec h2{font-size:1.05rem;margin:0 0 8px}
+.sd-sec{margin:0 0 12px}.sd-sec h2{font-size:1.05rem;margin:0 0 8px}
 /* Franja resumen «Enviados a diseño» */
 .sd-res{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:#fff}
 .sd-res-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--nav) 8%,#fff);color:var(--nav)}
 .sd-res-txt{flex:1 1 200px;min-width:0}.sd-res-txt h2{font-size:1rem;margin:0}.sd-res-txt p{margin:2px 0 0;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .sd-res-btn{min-height:40px}.sd-res-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 @media (max-width:520px){.sd-res-btn{width:100%}}
-.sd-curso{border:1px solid #e8b44a;border-radius:12px;padding:10px 14px;margin-bottom:10px;background:#fffaf0}.sd-curso-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sd-izq{margin-left:auto}
+.sd-curso{border:1px solid #e8b44a;border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;background:#fffaf0}
+.sd-curso-cab{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;min-width:0}
+/* Una línea por curso: título y diseñadores se recortan (completos al pasar el cursor) */
+.sd-curso-cab>b,.sd-curso-cab>small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-curso-cab>b{flex:0 1 auto;color:var(--nav)}.sd-curso-cab>small{flex:1 1 120px;font-size:.8rem;color:var(--muted)}
+.sd-cuantas{font-size:.78rem;white-space:nowrap}
+.sd-acc{display:flex;gap:8px;margin-left:auto}.sd-acc .btn{min-height:36px}
+.sd-curso>div>small{display:block;margin-top:8px}
 .sd-lista-corr{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.sd-corr{padding:8px 12px;border:1px solid #e1e7ee;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:6px}
 .sd-corr-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sd-hilo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.sd-hilo li{padding:5px 9px;border-radius:8px;background:#f4f8fc}.sd-hilo li.docente{background:#eef6ff}.sd-hilo p{margin:2px 0;white-space:pre-wrap}
 .sd-corr textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid #cfd8e3;border-radius:8px;box-sizing:border-box}.sd-bt{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.sd-curso-cab>b{flex:1 1 100%}.sd-curso-cab>small{flex:1 1 100%}.sd-acc{margin-left:0;width:100%}.sd-acc .btn{flex:1;min-height:40px}}

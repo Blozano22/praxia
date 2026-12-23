@@ -2,17 +2,21 @@
 // Se muestra solo si la generación está encendida en «Conexión n8n» y el curso tiene videos en sus guiones. Trae el conteo del curso y avisa si hay videos en marcha o por revisar.
 import { useEffect, useState } from 'react'
 import { api as apiBase, conPropietario } from '../lib/api.js'
+import ErrorCarga from './ErrorCarga.jsx'
 import './videos-curso.css'
 
 export default function VideosCurso({ s, propietario, soloLectura = false }) {
   const [d, setD] = useState(null)
+  const [error, setError] = useState('')
+  const [vuelta, setVuelta] = useState(0) // «Reintentar»
   useEffect(() => {
     let vivo = true
-    const pedir = () => apiBase('GET', conPropietario('/videos/proyectos/' + encodeURIComponent(s.id), propietario)).then((r) => { if (vivo) setD(r) }).catch(() => {})
+    const pedir = () => apiBase('GET', conPropietario('/videos/proyectos/' + encodeURIComponent(s.id), propietario)).then((r) => { if (vivo) { setD(r); setError('') } }).catch((e) => { if (vivo && ![403, 404].includes(e.estado)) setError(e.message || ' ') })
     pedir()
     const i = setInterval(() => { if (!document.hidden) pedir() }, 20000)
     return () => { vivo = false; clearInterval(i) }
-  }, [s.id, propietario])
+  }, [s.id, propietario, vuelta])
+  if (!d && error) return <ErrorCarga texto={'No se pudo cargar la generación de videos. ' + error} onReintentar={() => setVuelta((v) => v + 1)} />
   if (!d || !d.activo || !d.videos.length) return null
   const abrir = () => window.dispatchEvent(new CustomEvent('praxia:videos', { detail: { id: s.id, propietario: propietario || '', soloLectura } }))
   const listos = d.videos.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length

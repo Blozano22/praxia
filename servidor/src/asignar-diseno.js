@@ -80,7 +80,7 @@ export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds
     return { antes, despues, actuales, quitados, agregados, cambio }
   })
   if (r.sinCurso) return { codigo: 409, cuerpo: { error: 'El curso no fue enviado a diseño.' } }
-  if (r.yaTiene) return { codigo: 409, cuerpo: { error: 'El curso ya tiene diseñador: usa «Guardar» para cambiarlos.' } }
+  if (r.yaTiene) return { codigo: 409, cuerpo: { error: 'El curso ya tiene diseñador: use «Guardar» para cambiarlos.' } }
   const corto = (id) => String(id).slice(0, 8)
   if (auditar && r.cambio) {
     const detalle = String(proyectoId).slice(0, 30) + (r.agregados.length ? ' +' + r.agregados.map((a) => corto(a.id)).join(',') : '') + (r.quitados.length ? ' -' + r.quitados.map((q) => corto(q.id)).join(',') : '')
@@ -130,7 +130,8 @@ export async function asignarTodos(usuario, auditar) {
   const hechos = []; const fallos = []
   for (const f of pend) {
     const r = await asignar(usuario, { propietarioId: f.propietario_id, proyectoId: f.proyecto_id, rapido: true }, auditar)
-    if (r.codigo === 200) hechos.push({ proyecto_id: f.proyecto_id, disenador: r.cuerpo.disenadores[0].nombre, drive_compartido: r.cuerpo.disenadores[0].drive_compartido, carpeta: r.cuerpo.carpeta })
+    const curso = r.codigo === 200 ? ((await leerProyectos(usuario, Q.disenoCursoNombre, [f.propietario_id, f.proyecto_id]))[0] || {}).curso || null : null
+    if (r.codigo === 200) hechos.push({ proyecto_id: f.proyecto_id, curso, disenadores: r.cuerpo.disenadores.map((d) => d.nombre), disenador: r.cuerpo.disenadores[0].nombre, drive_compartido: r.cuerpo.disenadores[0].drive_compartido, carpeta: r.cuerpo.carpeta })
     else { fallos.push({ proyecto_id: f.proyecto_id, error: r.cuerpo.error }); if (r.codigo === 409 && /diseñadores/.test(r.cuerpo.error)) break }
   }
   return { ok: true, asignados: hechos.length, hechos, fallos }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, apiArchivo } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
+import { useSondeo } from '../lib/sondeo.js'
+import { useConfirmar } from './Confirmar.jsx'
 import SelectorSyllabus from './matriz-aula/SelectorSyllabus.jsx'
 import './matriz-aula.css'
 import './matriz-aula/tablero.css'
@@ -14,6 +16,7 @@ const esDoc = (u) => /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A
 const idDoc = (u) => (/\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,})/.exec(String(u || '')) || [])[1]
 const vistaDoc = (url) => { const id = idDoc(url); return id ? { ver: 'https://docs.google.com/document/d/' + id + '/preview', abrir: 'https://docs.google.com/document/d/' + id + '/edit' } : null }
 const CLAVE_ULTIMO = 'se-ultimo'
+const CLAVE_TRABAJO = 'se-trabajo' // { id, ns }: el servidor no dice qué unidades genera; se recuerdan para después de volver o recargar
 const CLAVE_RECIENTES = 'se-recientes' // [{ clave, curso, cuerpo, fecha }]: cursos abiertos aquí, aunque aún no tengan sustento guardado
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
 const leer = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
@@ -45,7 +48,7 @@ function Unidad({ u }) {
                       {x.teoria ? <>se sustenta en {x.teoria} ({x.cita}).{' '}
                         {!x.verificada && <span className="se-chip" title="Ninguna búsqueda la confirmó en una fuente primaria (revísela)">sin verificar</span>}
                         {x.enlace ? <a href={x.enlace} target="_blank" rel="noopener noreferrer" className="se-enlace">fuente</a>
-                          : <a href={'https://scholar.google.com/scholar?q=' + encodeURIComponent(x.referencia || x.teoria + ' ' + x.cita)} target="_blank" rel="noopener noreferrer" className="se-enlace" title="No hay enlace confirmado: busca la obra en Google Académico">buscar fuente</a>}</>
+                          : <a href={'https://scholar.google.com/scholar?q=' + encodeURIComponent(x.referencia || x.teoria + ' ' + x.cita)} target="_blank" rel="noopener noreferrer" className="se-enlace" title="No hay enlace confirmado: busque la obra en Google Académico">buscar fuente</a>}</>
                         : <em>sin teoría hallada en las búsquedas</em>}
                     </li>
                   ))}
@@ -78,7 +81,11 @@ export default function SustentoEpistemologico() {
   const setVerLado = (v) => { setVerLadoYa(v); guardar('se-lado', v) }
   const [elecNivel, setElecNivel] = useState(() => leer('se-nivel') || {}) // { clave del curso: nivel elegido a mano }
   const [html, setHtml] = useState({ clave: '', texto: '', error: '' }) // HTML acordeón de la unidad, en caché por unidad y fecha
-  const reloj = useRef(null)
+  const [avisoRed, setAvisoRed] = useState('')
+  const lanzando = useRef(false) // un solo lanzamiento a la vez
+  const refError = useRef(null)
+  const [confirmar, dialogo] = useConfirmar()
+  useEffect(() => { if (error && refError.current) refError.current.scrollIntoView({ block: 'nearest' }) }, [error])
 
   const cargarInicio = () => {
     setCat((c) => ({ ...c, cargando: true, error: '' }))
@@ -87,34 +94,44 @@ export default function SustentoEpistemologico() {
     api('GET', '/sustento/guardados').then(setGuardados).catch(() => {})
   }
 
-  const abrir = async (cuerpo, { quieto = false, auto = false } = {}) => {
+  // abrir un curso solo muestra lo que ya hay: generar es siempre con el botón y confirmando
+  const abrir = async (cuerpo, { quieto = false } = {}) => {
     if (!quieto) { setOcupado('abrir'); setError('') }
     try {
       const d = await api('POST', '/sustento/abrir', cuerpo)
       setFuente(cuerpo); setCurso(d); guardar(CLAVE_ULTIMO, cuerpo)
       guardar(CLAVE_RECIENTES, [{ clave: d.clave, curso: d.curso, cuerpo, fecha: new Date().toISOString() }, ...(leer(CLAVE_RECIENTES) || []).filter((x) => x.clave !== d.clave)].slice(0, 15))
       setSel((s) => (d.unidades.some((u) => u.n === s) ? s : (d.unidades[0] || {}).n ?? null))
-      if (d.trabajo && !reloj.current) seguir(d.trabajo, cuerpo)
-      // auto: al señalar el curso se generan de una las unidades que aún no tienen sustento
-      else if (auto) { const ns = d.unidades.filter((u) => !u.sustento && !u.error).map((u) => u.n); if (ns.length) generar(ns, cuerpo) }
+      if (d.trabajo) {
+        const g = leer(CLAVE_TRABAJO)
+        setTrabajo((a) => (a && a.id === d.trabajo ? a : { id: d.trabajo, estado: 'en_curso', progreso: { paso: 'Consultando el avance', hecho: 0, total: 1 }, unidades: g && g.id === d.trabajo ? g.ns : [] }))
+      }
     } catch (e) { setError(e.message) } finally { if (!quieto) setOcupado('') }
   }
 
-  const seguir = (id, cuerpo, unidades) => {
-    clearTimeout(reloj.current)
-    reloj.current = -1
-    api('GET', '/sustento/trabajo/' + id).then((t) => {
-      setTrabajo((a) => ({ ...t, unidades: unidades || (a && a.unidades) || [] }))
-      if (t.estado === 'en_curso') reloj.current = setTimeout(() => seguir(id, cuerpo), 4000)
-      else { reloj.current = null; abrir(cuerpo, { quieto: true }); api('GET', '/sustento/guardados').then(setGuardados).catch(() => {}) }
-    }).catch((e) => { reloj.current = null; setTrabajo(null); setError(e.message) })
-  }
+  // Mientras genera se consulta el avance cada 4 s; un corte no lo borra ni detiene la consulta.
+  useSondeo(async () => {
+    const id = trabajo.id
+    const t = await api('GET', '/sustento/trabajo/' + id)
+    setAvisoRed('')
+    setTrabajo((a) => (a && a.id === id ? { ...t, unidades: a.unidades } : a))
+    if (t.estado === 'en_curso') return true
+    abrir(fuente, { quieto: true })
+    api('GET', '/sustento/guardados').then(setGuardados).catch(() => {})
+    return false
+  }, {
+    activo: trabajo && trabajo.estado === 'en_curso' ? trabajo.id : false,
+    cada: 4000,
+    alFallar: (e, sigue) => {
+      if (sigue) { setAvisoRed(e.message + ' Se vuelve a consultar solo.'); return }
+      setAvisoRed(''); setTrabajo(null); setError(e.message)
+    }
+  })
 
   useEffect(() => {
     cargarInicio()
     const u = leer(CLAVE_ULTIMO)
     if (u && (u.proyecto || Array.isArray(u.urls))) abrir(u)
-    return () => clearTimeout(reloj.current)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Vista HTML: se pide al servidor la unidad elegida (una vez por unidad y fecha de generación)
@@ -132,13 +149,19 @@ export default function SustentoEpistemologico() {
     return () => { vivo = false }
   }, [modo, claveHtml]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const generar = async (ns, cuerpo = fuente) => {
-    setError(''); setOcupado('generar')
+  const generar = async (ns) => {
+    if (lanzando.current) return
+    lanzando.current = true
     try {
-      const r = await api('POST', '/sustento/generar', { ...cuerpo, unidades: ns })
-      setTrabajo({ id: r.id, estado: 'en_curso', progreso: { paso: 'Iniciando', hecho: 0, total: 1 }, unidades: ns })
-      seguir(r.id, cuerpo, ns)
-    } catch (e) { setError(e.message) } finally { setOcupado('') }
+      const cuales = curso.unidades.filter((u) => ns.includes(u.n)).map((u) => 'Unidad ' + u.n + ': ' + u.nombre)
+      if (!(await confirmar({ titulo: ns.length === 1 ? '¿Generar el sustento de 1 unidad?' : '¿Generar el sustento de ' + ns.length + ' unidades?', texto: 'Tarda varios minutos y cada generación tiene costo.', items: cuales, textoConfirmar: 'Generar' }))) return
+      setError(''); setOcupado('generar')
+      try {
+        const r = await api('POST', '/sustento/generar', { ...fuente, unidades: ns })
+        guardar(CLAVE_TRABAJO, { id: r.id, ns })
+        setTrabajo({ id: r.id, estado: 'en_curso', progreso: { paso: 'Iniciando', hecho: 0, total: 1 }, unidades: ns })
+      } catch (e) { setError(e.message) } finally { setOcupado('') }
+    } finally { lanzando.current = false }
   }
 
   const word = async () => {
@@ -162,7 +185,7 @@ export default function SustentoEpistemologico() {
     } catch (e) { setError(e.message) } finally { setOcupado('') }
   }
 
-  const salir = () => { clearTimeout(reloj.current); reloj.current = null; setCurso(null); setFuente(null); setTrabajo(null); setError(''); guardar(CLAVE_ULTIMO, null); cargarInicio() }
+  const salir = () => { setCurso(null); setFuente(null); setTrabajo(null); setAvisoRed(''); setError(''); guardar(CLAVE_ULTIMO, null); cargarInicio() }
 
   // ---------- sin curso abierto: elegir syllabus, un curso trabajado o pegar enlaces ----------
   if (!curso) {
@@ -177,7 +200,7 @@ export default function SustentoEpistemologico() {
           <h1>Sustento epistemológico</h1>
           <p className="lead">Elija el syllabus: sus unidades se toman solas. Claude Haiku y OpenAI buscan teorías para cada subtema y se elige una por subtema, con su referencia APA. Lo generado queda guardado por unidad.</p>
         </Titulo>
-        {error && <div className="msg bad" role="alert">{error}</div>}
+        {error && <div className="msg bad" role="alert" ref={refError}>{error}</div>}
 
         {/* mismo encabezado y buscador que «Matriz del aula» (misma lista de syllabus: listarSyllabus en el servidor) */}
         <div className="ma se-hero">
@@ -185,10 +208,10 @@ export default function SustentoEpistemologico() {
             <div className="ma-hero-tx">
               <h2 className="ma-hero-et"><Ico d={D.libro} t={18} /><span>Sustento epistemológico</span></h2>
               <p className="ma-hero-curso ma-hero-suave">Elija un syllabus</p>
-              <p className="ma-hero-sub" aria-live="polite">{ocupado === 'abrir' ? 'Leyendo los documentos de unidad…' : 'Al elegirlo se abre y se generan los sustentos de las unidades pendientes.'}</p>
+              <p className="ma-hero-sub" aria-live="polite">{ocupado === 'abrir' ? 'Leyendo los documentos de unidad…' : 'Al elegirlo se abre con lo que ya tiene. Para generar, pulse «Generar» dentro del curso.'}</p>
             </div>
             <div className="ma-hero-ctl">
-              <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) abrir({ proyecto: k }, { auto: true }) }} cargando={cat.cargando} error={cat.error} onReintentar={cargarInicio} todos={cat.todos} deshabilitado={!!ocupado} />
+              <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) abrir({ proyecto: k }) }} cargando={cat.cargando} error={cat.error} onReintentar={cargarInicio} todos={cat.todos} deshabilitado={!!ocupado} />
             </div>
           </header>
         </div>
@@ -199,7 +222,7 @@ export default function SustentoEpistemologico() {
             <ul className="se-guardados">
               {trabajados.map((g) => (
                 <li key={g.proyecto}>
-                  <button type="button" className="se-guardado" disabled={!!ocupado} onClick={() => abrir(g.cuerpo || { proyecto: g.proyecto }, { auto: true })}>
+                  <button type="button" className="se-guardado" disabled={!!ocupado} onClick={() => abrir(g.cuerpo || { proyecto: g.proyecto })}>
                     <b>{g.curso || 'Curso'}</b>
                     <span>{g.unidades ? g.unidades + (g.unidades === 1 ? ' unidad' : ' unidades') + ' con sustento' : 'sin sustentos guardados todavía'} · {g.proyecto.startsWith('ext~') ? 'fuera de Praxia · ' : ''}{fecha(g.actualizadoEn)}</span>
                   </button>
@@ -211,7 +234,7 @@ export default function SustentoEpistemologico() {
 
         <details className="card se-bloque">
           <summary><h2>Curso fuera de Praxia</h2></summary>
-          <form className="se-form" onSubmit={(e) => { e.preventDefault(); if (listoExt && !ocupado) abrir({ urls: validas.map((u) => u || '-'), ...(cursoExt.trim() ? { curso: cursoExt.trim() } : {}) }, { auto: true }) }} noValidate>
+          <form className="se-form" onSubmit={(e) => { e.preventDefault(); if (listoExt && !ocupado) abrir({ urls: validas.map((u) => u || '-'), ...(cursoExt.trim() ? { curso: cursoExt.trim() } : {}) }) }} noValidate>
             <fieldset>
               <legend>Documentos de las unidades (Google Docs), en orden</legend>
               {urls.map((u, k) => (
@@ -228,9 +251,10 @@ export default function SustentoEpistemologico() {
               <input id="se-curso" type="text" value={cursoExt} onChange={(e) => setCursoExt(e.target.value)} placeholder="Si lo deja vacío, se toma del documento" maxLength={200} />
             </div>
             <small className="se-ayuda">Compártalos como «Cualquier persona con el enlace». Se leen «Nombre de la Unidad», los «Tema N:» y sus subtemas numerados.</small>
-            <button type="submit" className="btn" disabled={!listoExt || !!ocupado}>{ocupado === 'abrir' ? 'Leyendo documentos…' : 'Abrir y generar'}</button>
+            <button type="submit" className="btn" disabled={!listoExt || !!ocupado}>{ocupado === 'abrir' ? 'Leyendo documentos…' : 'Abrir'}</button>
           </form>
         </details>
+        {dialogo}
       </div>
     )
   }
@@ -259,7 +283,7 @@ export default function SustentoEpistemologico() {
           </select>
         </label>}
         <button type="button" className={'pm-op pm-solo-ancho' + (verLado ? ' on' : '')} aria-pressed={verLado} onClick={() => setVerLado(!verLado)} title={verLado ? 'Cerrar el documento de la unidad' : 'Abrir el documento de la unidad'}><Ico d={D.doc} /><span className="pm-txt">Documento</span></button>
-        <button type="button" className="pm-b" onClick={() => generar(pendientes)} disabled={!pendientes.length || enCurso || !!ocupado} title="Genera las unidades que aún no tienen sustento"><Ico d={D.chispa} /><span className="pm-txt">Generar pendientes ({pendientes.length})</span></button>
+        <button type="button" className="pm-b" onClick={() => generar(pendientes)} disabled={!pendientes.length || enCurso || !!ocupado} title="Genera las unidades que aún no tienen sustento"><Ico d={D.chispa} /><span className="pm-txt">{'Generar ' + pendientes.length + (pendientes.length === 1 ? ' unidad' : ' unidades')}</span></button>
         <button type="button" className="pm-b pri" onClick={word} disabled={!hechas || !!ocupado}><Ico d={D.bajar} /><span className="pm-txt">Word</span></button>
       </header>
 
@@ -267,11 +291,12 @@ export default function SustentoEpistemologico() {
         {PESTANAS.map(([k, t, d]) => <button key={k} type="button" className={panel === k ? 'on' : ''} aria-current={panel === k ? 'page' : undefined} onClick={() => { if (k === 'lado') setVerLado(true); setPanel(k) }}><Ico d={d} />{t}</button>)}
       </nav>
 
-      {error && <div className="pm-msg bad" role="alert">{error}</div>}
+      {error && <div className="pm-msg bad" role="alert" ref={refError}>{error}</div>}
+      {enCurso && avisoRed && <div className="pm-msg warn" role="alert">{avisoRed}</div>}
       {trabajo && trabajo.estado === 'error' && <div className="pm-msg bad" role="alert">{trabajo.error}</div>}
       {enCurso && (
         <div className="pm-msg warn se-prog" aria-live="polite">
-          <span>Generando {trabajo.unidades.length > 1 ? 'unidades ' + trabajo.unidades.join(', ') : 'la unidad ' + trabajo.unidades[0]}: {trabajo.progreso.paso} · {trabajo.progreso.hecho} de {trabajo.progreso.total}</span>
+          <span>Generando {trabajo.unidades.length > 1 ? 'unidades ' + trabajo.unidades.join(', ') : trabajo.unidades.length ? 'la unidad ' + trabajo.unidades[0] : 'los sustentos pedidos'}: {trabajo.progreso.paso} · {trabajo.progreso.hecho} de {trabajo.progreso.total}</span>
           <div className="se-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: pct + '%' }} /></div>
         </div>
       )}
@@ -346,6 +371,7 @@ export default function SustentoEpistemologico() {
             : <div className="pm-vacio">Sin enlace al documento.</div>}
         </aside>}
       </div>
+      {dialogo}
     </div>
   )
 }

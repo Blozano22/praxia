@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useFocoDialogo } from '../lib/foco.js'
+import ErrorCarga from './ErrorCarga.jsx'
 import './solicitudes-diseno.css'
 import './correcciones-curso.css'
 
@@ -8,12 +11,12 @@ import './correcciones-curso.css'
 const ESTADO_CORR = { abierta: 'Pendiente', corregida: 'Corregida' }
 
 function Correccion({ c, onCambio, soloLectura = false }) {
-  const [texto, setTexto] = useState('')
+  const [texto, setTexto, limpiar] = useBorrador('correccion:' + c.id, '') // cerrar el panel no borra lo escrito
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const hacer = async (fn) => {
     setOcupado(true); setError('')
-    try { await fn(); setTexto(''); await onCambio() } catch (e) { setError(e.message || 'No se pudo completar la acción.') } finally { setOcupado(false) }
+    try { await fn(); limpiar(); await onCambio() } catch (e) { setError(e.message || 'No se pudo completar la acción.') } finally { setOcupado(false) }
   }
   return (
     <li className="sd-corr cc-item">
@@ -29,18 +32,27 @@ function Correccion({ c, onCambio, soloLectura = false }) {
   )
 }
 
+function Cajon({ onCerrar, children }) {
+  const caja = useRef(null)
+  useFocoDialogo(caja)
+  return (
+    <div className="cc-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }}>
+      <aside ref={caja} className="cc-drw" role="dialog" aria-modal="true" aria-label="Correcciones del curso" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar() } }}>{children}</aside>
+    </div>
+  )
+}
+
 // Botón «Correcciones (N)» + panel lateral. Solo se muestra si el curso tiene correcciones.
 // Con `propietario` y `soloLectura` (seguimiento) lee las del dueño del curso y no ofrece responder ni marcar.
 export default function CorreccionesCurso({ proyecto, propietario, soloLectura = false, refrescar = 0, onCambio }) {
   const [lista, setLista] = useState([])
   const [abierto, setAbierto] = useState(false)
-  const cierre = useRef(null)
+  const [fallo, setFallo] = useState(false)
   const cargar = useCallback(async () => {
-    try { setLista(((await api('GET', '/diseno/correcciones?' + (propietario ? 'propietario=' + encodeURIComponent(propietario) + '&' : '') + 'proyecto=' + encodeURIComponent(proyecto))) || {}).correcciones || []) } catch { /* sin datos: no se muestra */ }
+    try { setLista(((await api('GET', '/diseno/correcciones?' + (propietario ? 'propietario=' + encodeURIComponent(propietario) + '&' : '') + 'proyecto=' + encodeURIComponent(proyecto))) || {}).correcciones || []); setFallo(false) } catch { setFallo(true) }
   }, [proyecto, propietario])
   useEffect(() => { cargar() }, [cargar, refrescar])
-  useEffect(() => { if (abierto && cierre.current) cierre.current.focus() }, [abierto])
-  if (!lista.length) return null
+  if (!lista.length) return fallo ? <ErrorCarga texto="No se pudieron cargar las correcciones." onReintentar={cargar} /> : null
   const abiertas = lista.filter((c) => c.estado === 'abierta').length
   const alCambiar = async () => { await cargar(); onCambio && onCambio() }
   return (
@@ -50,15 +62,13 @@ export default function CorreccionesCurso({ proyecto, propietario, soloLectura =
         Correcciones ({abiertas})
       </button>
       {abierto && (
-        <div className="cc-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) setAbierto(false) }}>
-          <aside className="cc-drw" role="dialog" aria-modal="true" aria-label="Correcciones del curso" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAbierto(false) } }}>
+        <Cajon onCerrar={() => setAbierto(false)}>
             <header className="cc-drw-cab">
               <div><b>Correcciones del curso</b><small>{abiertas === 0 ? 'No hay correcciones pendientes' : abiertas + (abiertas === 1 ? ' pendiente' : ' pendientes')}</small></div>
-              <button ref={cierre} type="button" className="cc-x" onClick={() => setAbierto(false)} aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              <button type="button" className="cc-x" onClick={() => setAbierto(false)} aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
             </header>
             <ul className="cc-lista">{lista.map((c) => <Correccion key={c.id} c={c} onCambio={alCambiar} soloLectura={soloLectura} />)}</ul>
-          </aside>
-        </div>
+        </Cajon>
       )}
     </>
   )

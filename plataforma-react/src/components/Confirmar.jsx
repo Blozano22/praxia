@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './confirmar.css'
+import { useFocoDialogo } from '../lib/foco.js'
 
 const Svg = ({ children, size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 export const IconoEnviar = <Svg size={26}><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></Svg>
@@ -12,9 +13,12 @@ export const IconoEditar = <Svg size={16}><path d="M12 20h9" /><path d="M16.5 3.
 
 const FOCO = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
+// El segundo clic de un doble clic (el primero abrió la ventana) no la cierra ni confirma nada sin haberla leído.
+export const sinSegundoClic = (e) => { if (e.detail > 1 && !e.target.closest('input,label')) { e.preventDefault(); e.stopPropagation() } }
+
 // Diálogo de confirmación. tono: 'normal' | 'aviso' (ámbar) | 'peligro' (rojo).
 // accion (opcional): función async que se ejecuta al confirmar; el diálogo queda abierto con «Enviando…» y muestra el error si falla.
-export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, accion, onConfirmar, onCancelar }) {
+export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, accion, enfocarCancelar = false, onConfirmar, onCancelar }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const caja = useRef(null)
@@ -26,7 +30,7 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
 
   useEffect(() => {
     const previo = document.activeElement
-    if (principal.current) principal.current.focus()
+    if (principal.current) (enfocarCancelar ? caja.current.querySelector('.cf-sec') : principal.current).focus() // si aceptar pierde algo, Enter no lo hace solo
     const tecla = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (!ocupadoRef.current) cancelarRef.current() ; return }
       if (e.key !== 'Tab' || !caja.current) return
@@ -49,7 +53,7 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
   }
 
   return createPortal(
-    <div className="cf-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCancelar() }}>
+    <div className="cf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCancelar() }}>
       <div className={'cf-caja cf-' + tono} ref={caja} role="dialog" aria-modal="true" aria-labelledby="cf-titulo" aria-describedby="cf-texto">
         <div className="cf-icono">{icono || IconoAviso}</div>
         <h2 id="cf-titulo" className="cf-titulo">{titulo}</h2>
@@ -75,8 +79,58 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
 export function useConfirmar() {
   const [cfg, setCfg] = useState(null)
   const res = useRef(null)
-  const confirmar = useCallback((opts) => new Promise((resolver) => { res.current = resolver; setCfg(opts) }), [])
+  const confirmar = useCallback((opts) => new Promise((resolver) => { if (res.current) res.current(false); res.current = resolver; setCfg(opts) }), [])
   const cerrar = (v) => { const r = res.current; res.current = null; setCfg(null); if (r) r(v) }
   const dialogo = cfg ? <Confirmar {...cfg} onConfirmar={(v) => cerrar(v === 'otro' ? 'otro' : true)} onCancelar={() => cerrar(false)} /> : null
   return [confirmar, dialogo]
+}
+
+// Reemplazo de window.prompt: un campo de texto con validación.
+function PedirTexto({ titulo, texto, etiqueta, tipo = 'text', valor = '', validar, textoConfirmar = 'Aceptar', textoCancelar = 'Cancelar', onListo }) {
+  const [v, setV] = useState(valor)
+  const [error, setError] = useState('')
+  const [ver, setVer] = useState(false)
+  const caja = useRef(null)
+  const clave = tipo === 'password'
+  useFocoDialogo(caja)
+  const enviar = (e) => {
+    e.preventDefault()
+    const m = (validar && validar(v)) || ''
+    if (m) setError(m); else onListo(v)
+  }
+  const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onListo(null) } }
+  return createPortal(
+    <div className="cf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget && v === valor) onListo(null) }}>
+      <form className="cf-caja" ref={caja} role="dialog" aria-modal="true" aria-labelledby="cf-titulo" onSubmit={enviar} onKeyDown={tecla} noValidate>
+        <h2 id="cf-titulo" className="cf-titulo">{titulo}</h2>
+        {texto && <div className="cf-texto">{String(texto).split('\n').map((p, i) => <p key={i}>{p}</p>)}</div>}
+        <div className="cf-campo">
+          <label htmlFor="cf-campo">{etiqueta}</label>
+          <div className="cf-entrada">
+            <input id="cf-campo" className={clave ? 'con-ojo' : undefined} type={clave && ver ? 'text' : tipo} value={v} autoComplete={clave ? 'new-password' : 'off'} aria-invalid={error ? true : undefined} onChange={(e) => { setV(e.target.value); setError('') }} />
+            {clave && (
+              <button type="button" className="cf-ojo" aria-label={ver ? 'Ocultar la clave' : 'Mostrar la clave'} aria-pressed={ver} onClick={() => setVer((x) => !x)}>
+                <Svg size={20}>{ver ? <><path d="M3 3l18 18M10.6 5.1A9.6 9.6 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4M6.4 6.4A17 17 0 002 12s3.5 7 10 7a9.7 9.7 0 004.1-.9" /><path d="M9.9 9.9a3 3 0 004.2 4.2" /></> : <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>}</Svg>
+              </button>
+            )}
+          </div>
+        </div>
+        {error && <div className="cf-error" role="alert">{error}</div>}
+        <div className="cf-pie">
+          <button type="button" className="cf-btn cf-sec" onClick={() => onListo(null)}>{textoCancelar}</button>
+          <button type="submit" className="cf-btn cf-pri">{textoConfirmar}</button>
+        </div>
+      </form>
+    </div>,
+    document.body
+  )
+}
+
+// Uso: const [pedirTexto, dialogoTexto] = usePedirTexto(); const v = await pedirTexto({ titulo, etiqueta, ... }) (texto o null); render {dialogoTexto}.
+export function usePedirTexto() {
+  const [cfg, setCfg] = useState(null)
+  const res = useRef(null)
+  const pedir = useCallback((opts) => new Promise((resolver) => { if (res.current) res.current(null); res.current = resolver; setCfg(opts) }), [])
+  const cerrar = (v) => { const r = res.current; res.current = null; setCfg(null); if (r) r(v) }
+  return [pedir, cfg ? <PedirTexto {...cfg} onListo={cerrar} /> : null]
 }

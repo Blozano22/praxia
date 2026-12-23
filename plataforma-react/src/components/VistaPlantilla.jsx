@@ -3,6 +3,8 @@ import { marcoPlantilla } from '../lib/vista.js'
 import { verNombre } from '../lib/nombres.js'
 import { api, RUTA_API } from '../lib/api.js'
 import { cargarEjemplo } from '../lib/ejemplos.js'
+import { useFocoDialogo } from '../lib/foco.js'
+import ErrorCarga from './ErrorCarga.jsx'
 import './categorias.css'
 
 // Vista previa de una plantilla publicada en una ventana (popup) sin salir de la página.
@@ -17,6 +19,9 @@ export default function VistaPlantilla({ nombre, categoria = null, subida = fals
   const [esc, setEsc] = useState(0.6)
   const caja = useRef(null)
   const cierre = useRef(null)
+  const ventana = useRef(null)
+  const [intento, setIntento] = useState(0)
+  useFocoDialogo(ventana)
 
   useEffect(() => {
     let vivo = true
@@ -37,7 +42,7 @@ export default function VistaPlantilla({ nombre, categoria = null, subida = fals
       } catch (e) { if (vivo) setError(e.message || 'No se pudo cargar la plantilla.') }
     })()
     return () => { vivo = false }
-  }, [nombre, subida])
+  }, [nombre, subida, intento])
 
   // La plantilla se dibuja a 1280 × 720 (su tamaño real) y se escala al ancho disponible; un ancho de 0 no es una medida válida.
   useEffect(() => {
@@ -61,7 +66,7 @@ export default function VistaPlantilla({ nombre, categoria = null, subida = fals
 
   return (
     <div className="vp-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }}>
-      <div className="vp-caja" role="dialog" aria-modal="true" aria-label={'Vista previa de ' + nombre}>
+      <div className="vp-caja" ref={ventana} role="dialog" aria-modal="true" aria-label={'Vista previa de ' + nombre}>
         <header className="vp-cab">
           <div className="vp-tit">
             {categoria && <span className="cat-id">{categoria.id}</span>}
@@ -72,10 +77,10 @@ export default function VistaPlantilla({ nombre, categoria = null, subida = fals
             <button ref={cierre} type="button" className="btn sm" onClick={onCerrar}>Cerrar</button>
           </div>
         </header>
-        {origen === 'ejemplo' && <p className="vp-nota">Se muestra con un <b>contenido de ejemplo</b>{subida ? ' que trae la propia plantilla' : ' de la galería'}. n8n le pone el contenido real de cada recurso.</p>}
-        {origen === 'vacia' && <p className="vp-nota aviso">Esta plantilla <b>no tiene un ejemplo con contenido</b>: sola se ve vacía, porque n8n le pone el título y el contenido de cada recurso. Esto es la plantilla tal cual.</p>}
+        {origen === 'ejemplo' && <p className="vp-nota">Se muestra con un <b>contenido de ejemplo</b>{subida ? ' que trae la propia plantilla' : ' de la galería'}. La generación le pone el contenido real de cada recurso.</p>}
+        {origen === 'vacia' && <p className="vp-nota aviso">Esta plantilla <b>no tiene un ejemplo con contenido</b>: sola se ve vacía, porque el sistema le pone el título y el contenido de cada recurso. Esto es la plantilla tal cual.</p>}
         <div className="vp-cuerpo">
-          {error && <div className="msg bad" role="alert">{error}</div>}
+          {error && <ErrorCarga texto={error} onReintentar={() => setIntento((n) => n + 1)} />}
           {!html && !error && <p className="help vp-carga">Cargando…</p>}
           <div className="vp-marco" ref={caja} hidden={!html}>
             {html && <iframe sandbox="allow-scripts" title={'Vista previa de ' + nombre} srcDoc={html} style={marcoPlantilla(esc)} />}

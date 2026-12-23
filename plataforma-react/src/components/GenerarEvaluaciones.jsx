@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import './evaluaciones.css'
+import { useBorrador } from '../lib/borrador.js'
+import { useConfirmar } from './Confirmar.jsx'
 import EvaluacionesCarpeta from './EvaluacionesCarpeta.jsx'
 
 // «Generar evaluaciones»: para la unidad de un curso que no es propio en Praxia (por ejemplo, la de un compañero). Se dan el syllabus y la carpeta
@@ -43,6 +45,9 @@ export default function GenerarEvaluaciones() {
   const [datos, setDatos] = useState(null) // { configurada, pedidos }
   const [errorCarga, setErrorCarga] = useState('')
   const [modo, setModo] = useState('carpeta') // 'carpeta' (solo la carpeta del curso) | 'enlaces' (cada enlace a mano)
+  const [enviado, setEnviado] = useBorrador('evaluaciones:enviado-enlaces', '') // lo último enviado: repetirlo pide confirmación
+  const ocupado = useRef(false)
+  const [confirmar, dialogo] = useConfirmar()
   const vivo = useRef(true)
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
 
@@ -73,18 +78,27 @@ export default function GenerarEvaluaciones() {
   const cambiar = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const alternar = (k) => setEvals(EVALS.map(([x]) => x).filter((x) => (x === k ? !evals.includes(k) : evals.includes(x))))
 
+  const pedido = () => ({ curso: v('curso'), unidad, syllabus_url: v('syllabus'), guiones_url: v('guiones'), estructura_url: v('estructura'), salida_url: v('salida'), evaluaciones: evals })
+  const yaEnviado = enviado === JSON.stringify(pedido())
+
   const generar = async (e) => {
     e.preventDefault()
     setTocado(true); setErrorEnvio(''); setHecho('')
-    if (hayError || enviando) return
-    setEnviando(true)
-    try {
-      await api('POST', '/evaluaciones/pedidos', { curso: v('curso'), unidad, syllabus_url: v('syllabus'), guiones_url: v('guiones'), estructura_url: v('estructura'), salida_url: v('salida'), evaluaciones: evals })
-      setHecho('Se envió la Unidad ' + unidad + ' de «' + v('curso') + '» a n8n. Los bancos aparecerán abajo al terminar (de 10 a 30 minutos).')
-      setF(VACIO); setTocado(false)
-    } catch (er) { setErrorEnvio(er.message || 'No se pudo enviar.') }
-    await cargar() // también tras un error: si n8n no respondió, el pedido queda en la lista con su motivo
-    setEnviando(false)
+    if (hayError || ocupado.current) return
+    ocupado.current = true
+    const cuerpo = pedido()
+    if (!yaEnviado || await confirmar({ titulo: '¿Enviar otra vez?', texto: 'La Unidad ' + unidad + ' de «' + cuerpo.curso + '» ya se envió. Se generarán los bancos de nuevo.', tono: 'aviso', textoConfirmar: 'Enviar otra vez' })) {
+      setEnviando(true)
+      setEnviado(JSON.stringify(cuerpo)) // desde el clic: también si sale de la pantalla antes de la respuesta
+      try {
+        await api('POST', '/evaluaciones/pedidos', cuerpo)
+        setHecho('Se envió la Unidad ' + unidad + ' de «' + cuerpo.curso + '». Los bancos aparecerán abajo al terminar (de 10 a 30 minutos).')
+        setTocado(false)
+      } catch (er) { setEnviado(''); setErrorEnvio(er.message || 'No se pudo enviar.') }
+      await cargar() // también tras un error: el pedido queda en la lista con su motivo
+      setEnviando(false)
+    }
+    ocupado.current = false
   }
 
   const cursoOk = !err.curso && !err.unidad
@@ -164,8 +178,8 @@ export default function GenerarEvaluaciones() {
             ))}
           </div>
           <button type="submit" className="btn ge-btn" disabled={enviando || (datos && !datos.configurada)}>
-            {enviando ? 'Enviando…' : 'Generar evaluaciones'}
-            {!enviando && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
+            {enviando ? 'Enviando…' : yaEnviado ? 'Enviado' : 'Generar evaluaciones'}
+            {!enviando && !yaEnviado && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
           </button>
         </div>
         {tocado && err.evals && <div className="msg warn" role="alert">{err.evals}</div>}
@@ -210,6 +224,7 @@ export default function GenerarEvaluaciones() {
           })}
         </div>
       </section>
+      {dialogo}
     </div>
   )
 }

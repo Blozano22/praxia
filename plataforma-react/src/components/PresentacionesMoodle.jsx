@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, apiArchivo } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
+import { useSinGuardar } from '../lib/sin-guardar.js'
+import { useBorrador } from '../lib/borrador.js'
+import { useConfirmar } from './Confirmar.jsx'
 import './presentaciones-moodle.css'
 
 // «Presentación de tema para Moodle»: lee el Google Doc «Temas» del curso y arma, por tema, el HTML y el TXT para pegar en una etiqueta de Moodle.
@@ -180,8 +183,8 @@ function Textos({ tema, plano, onGuardar, onDescartar }) {
 }
 
 export default function PresentacionesMoodle() {
-  const [url, setUrl] = useState(() => guardado.leer(CLAVE_URL, ''))
-  const [nivel, setNivel] = useState('tecnologico')
+  const [url, setUrl] = useBorrador('presentacion:url', () => guardado.leer(CLAVE_URL, ''))
+  const [nivel, setNivel] = useBorrador('presentacion:nivel', 'tecnologico')
   const [doc, setDoc] = useState(null)
   const [docUrl, setDocUrl] = useState('') // la URL con la que se leyó lo que se ve (el campo puede cambiar)
   const [sel, setSel] = useState('')
@@ -218,6 +221,8 @@ export default function PresentacionesMoodle() {
   })
 
   const sinGuardar = !!doc && JSON.stringify(cambios) !== guardadoYa
+  useSinGuardar(sinGuardar, 'Tiene textos corregidos sin guardar en la presentación de tema.')
+  const [confirmar, dialogo] = useConfirmar()
 
   const abrir = (u, n = nivel) => hacer('analizar', async () => {
     const d = await api('POST', BASE + 'analizar', { url: u })
@@ -264,12 +269,12 @@ export default function PresentacionesMoodle() {
   const guardarRef = useRef(guardar)
   guardarRef.current = guardar
 
-  const salirDoc = () => {
-    if (sinGuardar && !window.confirm('Hay textos corregidos sin guardar. ¿Salir sin guardarlos?')) return
+  const salirDoc = async () => {
+    if (sinGuardar && !(await confirmar({ titulo: '¿Salir sin guardar?', texto: 'Hay textos corregidos sin guardar.', tono: 'aviso', textoConfirmar: 'Salir sin guardar' }))) return
     setDoc(null); setError(''); setHecho('')
   }
-  const quitarReciente = (r) => {
-    if (!window.confirm('¿Quitar «' + r.curso + '» de la lista y borrar sus textos corregidos de este navegador? El Google Doc no cambia.')) return
+  const quitarReciente = async (r) => {
+    if (!(await confirmar({ titulo: '¿Quitar de la lista?', texto: '«' + r.curso + '»: se borran sus textos corregidos de este navegador. El Google Doc no cambia.', tono: 'peligro', textoConfirmar: 'Quitar' }))) return
     guardado.poner(claveCambios(r.url), null)
     const lista = recientes.filter((x) => x.id !== r.id)
     guardado.poner(CLAVE_RECIENTES, lista); setRecientes(lista)
@@ -356,6 +361,7 @@ export default function PresentacionesMoodle() {
             </ul>
           </section>
         )}
+        {dialogo}
       </div>
     )
   }
@@ -472,6 +478,7 @@ export default function PresentacionesMoodle() {
           </aside>
         )}
       </div>
+      {dialogo}
     </div>
   )
 }

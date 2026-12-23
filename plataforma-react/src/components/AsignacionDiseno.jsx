@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
+import { useSinGuardar } from '../lib/sin-guardar.js'
+import { useConfirmar } from './Confirmar.jsx'
 import Titulo from './Titulo.jsx'
 import './asignacion-diseno.css'
 
@@ -51,7 +53,7 @@ const MAX_CHIPS = 4
 // Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
 // `aplicar` ({ texto, onAplicar }): modo «en masa», el pie trae Cancelar + el botón que aplica a los cursos marcados.
 // `detalle(o)`: texto bajo el nombre en lugar de la carga (p. ej. «en 3 de 5 cursos»); `sinMenor` oculta «Menor carga».
-function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar, aplicar, detalle, sinMenor }) {
+function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar, aplicar, guardar, detalle, sinMenor }) {
   const panel = useRef(null)
   const [q, setQ] = useState('')
   const [pos, setPos] = useState({ top: -9999, left: 0, width: 340 })
@@ -115,7 +117,9 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
       </div>
       {aplicar
         ? <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><span className="asd-pop-acc"><button type="button" className="btn sm sec" onClick={() => onCerrar(true)}>Cancelar</button><button type="button" className="btn sm" disabled={!ids.length || !!ocupado} onClick={aplicar.onAplicar}>{aplicar.texto}</button></span></div>
-        : <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span><button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button></div>}
+        : <div className="asd-pop-pie"><span>{ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}</span>{guardar
+            ? <button type="button" className="btn sm" disabled={!!ocupado} onClick={() => { onCerrar(true); guardar.onGuardar() }}>{guardar.texto}</button>
+            : <button type="button" className="btn sm" onClick={() => onCerrar(true)}>Listo</button>}</div>}
     </div>, document.body)
 }
 
@@ -224,6 +228,7 @@ export default function AsignacionDiseno() {
   const [idsMasivo, setIdsMasivo] = useState([])
   const [confirmarVaciar, setConfirmarVaciar] = useState(false)
   const [aviso, setAviso] = useState(null) // { texto, drive: [{ curso, nombre, correo }] } tras una acción en masa
+  const [confirmar, dialogo] = useConfirmar()
   const botones = useRef({})
   const botonesMasivo = useRef({})
   const casillaTodos = useRef(null)
@@ -242,6 +247,7 @@ export default function AsignacionDiseno() {
   }
   const cerrarPanel = (devolverFoco) => { const k = abierto; setAbierto(null); if (devolverFoco && k) botones.current[k]?.focus() }
   const descartar = (f) => setElegido((e) => { const n = { ...e }; delete n[clave(f)]; return n })
+  useSinGuardar((filas || []).some((f) => elegido[clave(f)] && !mismos(elegido[clave(f)], actuales(f))), 'Eligió diseñadores y aún no los ha asignado.')
   const deDisenador = (f, d) => !d || (d === '-' ? (f.disenadores || []).length === 0 : (f.disenadores || []).some((x) => x.id === d))
   const visibles = useMemo(() => (filas || []).filter((f) => coincide(f, filtro) && deDisenador(f, filtroDis)), [filas, filtro, filtroDis])
   // Diseñadores para el filtro: los activos y los inactivos que aún figuran en algún curso; la cifra cuenta los cursos de la pestaña actual.
@@ -303,9 +309,13 @@ export default function AsignacionDiseno() {
     setOcupado('')
   }
   const todos = async () => {
-    setOcupado('todos'); setError('')
+    if (!(await confirmar({ titulo: sinAsignar === 1 ? '¿Asignar 1 curso pendiente?' : '¿Asignar los ' + sinAsignar + ' cursos pendientes?', texto: 'Cada curso queda con el diseñador que tenga menos cursos en ese momento.', tono: 'aviso', textoConfirmar: sinAsignar === 1 ? 'Asignar' : 'Asignar ' + sinAsignar + ' cursos' }))) return
+    setOcupado('todos'); setError(''); setAviso(null)
     try {
       const r = await api('POST', '/diseno/asignar-rapido-todos', {})
+      // A quién quedó cada curso (se arma antes de recargar, con los nombres que ya están en pantalla).
+      const hechos = (r.hechos || []).map((h) => ({ curso: h.curso || nombreDe(h.proyecto_id), quien: [].concat(h.disenadores || h.disenador || []).map((x) => (typeof x === 'string' ? x : x.nombre)).filter(Boolean).join(', ') }))
+      if (hechos.length) setAviso({ texto: cursosTxt(hechos.length) + (hechos.length === 1 ? ' asignado' : ' asignados'), hechos, drive: [] })
       if (r.fallos.length) setError(r.fallos.length + ' no se pudieron asignar: ' + r.fallos[0].error)
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo asignar.') }
@@ -313,7 +323,8 @@ export default function AsignacionDiseno() {
   }
 
   return (
-    <div className="wrapx fade">
+    <div className="wrapx fade asd-pag">
+      {dialogo}
       <Titulo icono="inicio">
         <h1>Asignación a diseño</h1>
         <p className="lead">Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.</p>
@@ -324,6 +335,7 @@ export default function AsignacionDiseno() {
           <span className="asd-aviso-ico" aria-hidden="true">{ico(<path d="M20 6 9 17l-5-5" />, 16)}</span>
           <div className="asd-aviso-txt">
             <b>Listo: {aviso.texto}.</b>
+            {aviso.hechos && <ul>{aviso.hechos.map((h, i) => <li key={i}>«{h.curso}»{h.quien ? ': ' + h.quien : ''}</li>)}</ul>}
             {aviso.drive.length > 0 && (
               <>
                 <span>Quite a mano el acceso a la carpeta de Drive (nadie los reemplazó):</span>
@@ -429,6 +441,7 @@ export default function AsignacionDiseno() {
             const cambio = !mismos(ids, actuales(f)) // también quitarlos todos: el curso queda sin diseñador (pendiente de asignar)
             const asignado = ya.length > 0
             const hayCambio = !mismos(ids, actuales(f))
+            const textoGuardar = ids.length === 0 ? 'Dejar sin diseñador' : asignado ? 'Guardar' : 'Asignar'
             const conocidos = [...disenadores, ...ya]
             const opciones = [...disenadores, ...ya.filter((a) => !disenadores.some((d) => d.id === a.id)).map((a) => ({ ...a, inactivo: true }))]
               .sort((a, b) => (a.inactivo ? 1 : 0) - (b.inactivo ? 1 : 0) || (a.carga ?? 0) - (b.carga ?? 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
@@ -463,9 +476,10 @@ export default function AsignacionDiseno() {
                       {ids.length === 0 ? 'Elegir diseñadores' : '+ Agregar'}
                     </button>
                   </div>
-                  {abierto === k && <PanelDisenadores id={'asd-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} />}
+                  {abierto === k && <PanelDisenadores id={'asd-pop-' + idx} ancla={botones.current[k]} titulo={'Diseñadores de ' + nombreCurso} opciones={opciones} ids={ids} ocupado={ocupado} onToggle={(id) => alternar(f, id)} onCerrar={cerrarPanel} guardar={hayCambio ? { texto: textoGuardar, onGuardar: () => asignar(f, false) } : null} />}
+                  {hayCambio && <small className="asd-falta">Sin guardar: falta pulsar «{textoGuardar}».</small>}
                   <div className="asd-botones">
-                    {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={ids.length === 0 ? 'El curso queda sin diseñador y vuelve a «pendiente de asignar»' : undefined} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : ids.length === 0 ? 'Dejar sin diseñador' : asignado ? 'Guardar' : 'Asignar'}</button>}
+                    {hayCambio && <button className="btn sm" disabled={!cambio || !!ocupado} title={ids.length === 0 ? 'El curso queda sin diseñador y vuelve a «pendiente de asignar»' : undefined} onClick={() => asignar(f, false)}>{ocupado === k ? 'Guardando…' : textoGuardar}</button>}
                     {hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => descartar(f)}>Descartar</button>}
                     {!asignado && !hayCambio && <button className="btn sm sec" disabled={!!ocupado} onClick={() => asignar(f, true)}>{RAYO}Asignación rápida</button>}
                   </div>

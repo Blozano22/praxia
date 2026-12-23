@@ -14,6 +14,7 @@ import { listarSyllabus } from '../matriz-aula/rutas.js'
 import { generarGuia, seccionEvaluaciones } from './agente.js'
 import { armarGuia } from './html.js'
 import { NIVELES } from '../sustento/html.js'
+import { guardarResultado } from '../resultados/guardar.js'
 
 const Clave = z.string().regex(/^[A-Za-z0-9_~-]{1,140}$/)
 const Url = z.string().trim().min(1).max(600)
@@ -37,7 +38,7 @@ async function fuentes(usuario, cuerpo) {
   return { curso: String(datos.curso || '').trim(), syllabusUrl: String(datos.syllabusUrl || ''), urls: docs.map((d) => String(d.url ?? d.enlace ?? '')) }
 }
 
-export function crearRutasGuia({ generar = generarGuia, descargar = descargarDocumento } = {}) {
+export function crearRutasGuia({ generar = generarGuia, descargar = descargarDocumento, guardar = guardarResultado } = {}) {
   const r = Router()
   r.use(exigirSesion, exigirPermiso('guia.generar'))
 
@@ -55,7 +56,7 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
     try {
       const p = Cuerpo.safeParse(req.body || {})
       if (!p.success) throw new ErrorPeticion(400, 'Datos no válidos')
-      if (!config.anthropicApiKey) throw new ErrorPeticion(503, 'El agente no está activo: falta ANTHROPIC_API_KEY en el servidor.')
+      if (!config.anthropicApiKey) { console.error('[guia] falta ANTHROPIC_API_KEY'); throw new ErrorPeticion(503, 'El agente no está activo en este servidor: avise a la administración de la plataforma.') }
       if (EN_CURSO.has(yo)) throw new ErrorPeticion(409, 'Ya tiene una guía generándose; espere a que termine.')
       EN_CURSO.add(yo); mio = true
       const { curso, syllabusUrl, urls } = await fuentes(req.usuario, p.data)
@@ -70,7 +71,9 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
         return { n: k + 1, texto }
       })
       const g = await generar({ curso, syllabus: s.texto, evaluaciones })
-      res.set('Cache-Control', 'no-store').json({ curso: g.datos.asignatura || curso, datos: g.datos, avisos: [...avisos, ...g.avisos], niveles: NIVELES, html: armarGuia(g.datos) })
+      const guia = { curso: g.datos.asignatura || curso, datos: g.datos, avisos: [...avisos, ...g.avisos], niveles: NIVELES, html: armarGuia(g.datos) }
+      await guardar(yo, 'guia', guia.curso || 'Guía de la asignatura', guia) // aunque la persona ya haya cerrado la página, queda guardada
+      res.set('Cache-Control', 'no-store').json(guia)
     } catch (e) {
       if (e instanceof ErrorPeticion) res.status(e.estado).json({ error: e.message })
       else if (/Claude Haiku/.test(e.message)) res.status(502).json({ error: e.message })

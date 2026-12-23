@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { promptGenerar, promptModificar } from '../lib/promptIconos.js'
+import ErrorCarga from './ErrorCarga.jsx'
+import { useConfirmar } from './Confirmar.jsx'
+import { useFocoDialogo } from '../lib/foco.js'
 import './banco-iconos.css'
 
 // Banco de íconos: SVG reemplazables que el flujo de H5P coloca en los campos «icono» de las plantillas. Se suben en un paquete .json (o uno a uno), se ven con el color de cada
@@ -41,6 +44,23 @@ function Campos({ f, set, nuevo, leerSvg }) {
   )
 }
 
+// Ventana «Editar»: el foco entra y no se sale; Escape la cierra (o pregunta si hay cambios).
+function Ventana({ etiqueta, onCerrar, children }) {
+  const caja = useRef(null)
+  useFocoDialogo(caja)
+  // en window: si el control con el foco desaparece, Escape debe seguir sirviendo (una pregunta encima lo detiene antes de llegar aquí)
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape') setTimeout(onCerrar) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  })
+  return (
+    <div className="bi-fondo" role="dialog" aria-modal="true" aria-label={etiqueta}>
+      <div className="bi-modal" ref={caja}>{children}</div>
+    </div>
+  )
+}
+
 export default function BancoIconos({ puedeGestionar = false, aviso }) {
   const [tipo, setTipo] = useState('')
   const [estado, setEstado] = useState('activos')
@@ -50,7 +70,10 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
   const [datos, setDatos] = useState({ total: 0, iconos: [] })
   const [estilos, setEstilos] = useState([])
   const [cargando, setCargando] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null) // { en, texto }: el mensaje sale junto a lo que se pulsó
+  const [falloCarga, setFalloCarga] = useState('')
+  const [confirmar, dialogo] = useConfirmar()
+  const falla = (en) => (error && error.en === en ? <div className="msg bad bi-fallo" role="alert">{error.texto}</div> : null)
   const [ocupado, setOcupado] = useState(false)
   const [color, setColor] = useState(0)
   const [resultado, setResultado] = useState(null)
@@ -63,52 +86,58 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
   const consulta = useCallback((desde) => '/iconos?estado=' + estado + (tipo ? '&tipo=' + tipo : '') + (estilo ? '&estilo=' + encodeURIComponent(estilo) : '') + (qFiltro ? '&q=' + encodeURIComponent(qFiltro) : '') + '&limite=' + POR_PAGINA + '&desde=' + desde, [estado, tipo, estilo, qFiltro])
   const cargar = useCallback(async () => {
     setCargando(true)
-    try { setDatos(await api('GET', consulta(0))); setError('') } catch (e) { setError(e.message || 'No se pudo cargar el banco.') }
+    try { setDatos(await api('GET', consulta(0))); setFalloCarga('') } catch (e) { setFalloCarga(e.message || 'No se pudo cargar el banco.') }
     setCargando(false)
   }, [consulta])
   useEffect(() => { cargar() }, [cargar])
   useEffect(() => { api('GET', '/iconos/estilos').then((r) => setEstilos([...new Set((r.estilos || []).map((x) => x.estilo))])).catch(() => {}) }, [datos.total])
   const masCargar = async () => {
     setCargando(true)
-    try { const r = await api('GET', consulta(datos.iconos.length)); setDatos((d) => ({ total: r.total, iconos: [...d.iconos, ...r.iconos] })) } catch (e) { setError(e.message || 'No se pudo cargar más.') }
+    try { const r = await api('GET', consulta(datos.iconos.length)); setDatos((d) => ({ total: r.total, iconos: [...d.iconos, ...r.iconos] })) } catch (e) { setError({ en: 'mas', texto: e.message || 'No se pudo cargar más.' }) }
     setCargando(false)
   }
-  const hacer = async (fn, ok) => {
-    setOcupado(true); setError('')
-    try { await fn(); await cargar(); if (ok && aviso) aviso(ok) } catch (e) { setError(e.message || 'No se pudo completar.') }
+  const hacer = async (fn, ok, en) => {
+    setOcupado(true); setError(null)
+    try { await fn(); await cargar(); if (ok && aviso) aviso(ok) } catch (e) { setError({ en, texto: e.message || 'No se pudo completar.' }) }
     setOcupado(false)
   }
-  const leerArchivo = async (f, max = 12 * 1024 * 1024) => {
+  const leerArchivo = async (f, en, max = 12 * 1024 * 1024) => {
     if (!f) return null
-    if (f.size > max) { setError('El archivo pesa demasiado (máximo ' + Math.round(max / 1024 / 1024) + ' MB).'); return null }
-    try { return await f.text() } catch { setError('No se pudo leer el archivo.'); return null }
+    if (f.size > max) { setError({ en, texto: 'El archivo pesa demasiado (máximo ' + (max < 1024 * 1024 ? Math.round(max / 1024) + ' KB' : Math.round(max / 1024 / 1024) + ' MB') + ').' }); return null }
+    try { return await f.text() } catch { setError({ en, texto: 'No se pudo leer el archivo.' }); return null }
   }
   const subirPaquete = async (f) => {
-    const texto = await leerArchivo(f)
+    const texto = await leerArchivo(f, 'paquete')
     if (texto === null) return
     let obj
-    try { obj = JSON.parse(texto) } catch { setError('El archivo no es un JSON válido.'); return }
-    setOcupado(true); setError(''); setResultado(null)
-    try { setResultado(await api('POST', '/iconos/paquete', obj)); await cargar() } catch (e) { setError(e.message || 'No se pudo subir el paquete.') }
+    try { obj = JSON.parse(texto) } catch { setError({ en: 'paquete', texto: 'El archivo no es un JSON válido.' }); return }
+    setOcupado(true); setError(null); setResultado(null)
+    try { setResultado(await api('POST', '/iconos/paquete', obj)); await cargar() } catch (e) { setError({ en: 'paquete', texto: e.message || 'No se pudo subir el paquete.' }) }
     setOcupado(false)
   }
-  const leerSvg = (f) => leerArchivo(f, 200 * 1024)
+  const leerSvg = (f) => leerArchivo(f, 'edit', 200 * 1024)
   const copiar = async (texto, clave) => {
     try { await navigator.clipboard.writeText(texto) } catch {
       const t = document.createElement('textarea'); t.value = texto; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select()
-      try { document.execCommand('copy') } catch { setError('No se pudo copiar. Seleccione el texto y cópielo con Ctrl+C.'); t.remove(); return }
+      try { document.execCommand('copy') } catch { setError({ en: edit ? 'edit' : 'paquete', texto: 'No se pudo copiar. Seleccione el texto y cópielo con Ctrl+C.' }); t.remove(); return }
       t.remove()
     }
     setCopiado(clave); setTimeout(() => setCopiado((c) => (c === clave ? '' : c)), 2500)
   }
-  const guardar = () => hacer(async () => { await api('PUT', '/iconos/' + encodeURIComponent(edit.id), aCuerpo(edit, false)); setEdit(null) }, 'Ícono guardado')
-  const archivar = (i, v) => hacer(() => api('PUT', '/iconos/' + encodeURIComponent(i.id) + '/archivo', { archivado: v }), v ? 'Ícono archivado' : 'Ícono restaurado')
+  const guardar = () => hacer(async () => { await api('PUT', '/iconos/' + encodeURIComponent(edit.id), aCuerpo(edit, false)); setEdit(null) }, 'Ícono guardado', 'edit')
+  const archivar = (i, v) => hacer(() => api('PUT', '/iconos/' + encodeURIComponent(i.id) + '/archivo', { archivado: v }), v ? 'Ícono archivado' : 'Ícono restaurado', i.id)
+  const abrirEdicion = (i) => { setError(null); setEdit({ ...aForm(i), original: aForm(i) }) }
+  const cerrarEdicion = async () => {
+    const { original, ...ahora } = edit
+    if (JSON.stringify(ahora) !== JSON.stringify(original) && !(await confirmar({ titulo: '¿Cerrar sin guardar?', texto: 'Se pierden los cambios de este ícono.', tono: 'aviso', textoConfirmar: 'Cerrar sin guardar', textoCancelar: 'Seguir aquí' }))) return
+    setEdit(null); setError(null)
+  }
   const vista = { color: FORMACIONES[color][2], '--ico-2': '#142749' }
 
   return (
     <div className="bi">
-      <p className="lead">Íconos <b>reemplazables</b> para los recursos y las actividades. No traen colores fijos: toman el de la formación (se ven abajo con la que elijas). El flujo de H5P los pide por su descripción y etiquetas, <b>del tipo de la variante</b> (recurso o actividad).</p>
-      {error && <div className="msg bad" role="alert">{error}</div>}
+      <p className="lead">Íconos <b>reemplazables</b> para los recursos y las actividades. No traen colores fijos: toman el de la formación (se ven abajo con la que elija). La generación de H5P los pide por su descripción y etiquetas, <b>del tipo de la variante</b> (recurso o actividad).</p>
+      {falloCarga && <ErrorCarga texto={falloCarga} onReintentar={cargar} />}
 
       {puedeGestionar && (
         <div className="bi-acciones">
@@ -119,12 +148,14 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
         </div>
       )}
 
+      {falla('paquete')}
+
       {resultado && (
         <div className={'bi-res' + (resultado.rechazados.length ? ' con-errores' : '')} role="status">
           <b>{resultado.creados} nuevos · {resultado.actualizados} actualizados · {resultado.rechazados.length} rechazados</b> <span>de {resultado.total} del paquete</span>
           <button type="button" className="lnk" onClick={() => setResultado(null)}>Cerrar</button>
           {(resultado.renombrados || []).length > 0 && <p className="bi-arch-aviso">{resultado.renombrados.length === 1 ? 'Un ícono traía un id que ya usa otro dibujo' : resultado.renombrados.length + ' íconos traían un id que ya usa otro dibujo'}: se guardaron los dos, el nuevo con otro id ({resultado.renombrados.slice(0, 6).map((x) => x.id + ' → ' + x.como).join(', ')}{resultado.renombrados.length > 6 ? '…' : ''}).</p>}
-          {(resultado.siguenArchivados || []).length > 0 && <p className="bi-arch-aviso">{resultado.siguenArchivados.length === 1 ? 'Un ícono actualizado sigue archivado' : resultado.siguenArchivados.length + ' íconos actualizados siguen archivados'} (no se ofrecen al flujo de H5P hasta que los restaures): {resultado.siguenArchivados.slice(0, 8).join(', ')}{resultado.siguenArchivados.length > 8 ? '…' : ''}</p>}
+          {(resultado.siguenArchivados || []).length > 0 && <p className="bi-arch-aviso">{resultado.siguenArchivados.length === 1 ? 'Un ícono actualizado sigue archivado' : resultado.siguenArchivados.length + ' íconos actualizados siguen archivados'} (no se usan al generar H5P hasta que los restaure): {resultado.siguenArchivados.slice(0, 8).join(', ')}{resultado.siguenArchivados.length > 8 ? '…' : ''}</p>}
           {resultado.rechazados.length > 0 && <ul>{resultado.rechazados.map((r, i) => <li key={r.id + i}><b>{r.id}</b>: {r.motivo}</li>)}</ul>}
         </div>
       )}
@@ -158,7 +189,7 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
       </div>
 
       <p className="help bi-cuenta">{cargando && !datos.iconos.length ? 'Cargando…' : datos.total + (datos.total === 1 ? ' ícono' : ' íconos')}</p>
-      {!cargando && !datos.iconos.length && !error && <p className="bi-vacio">{qFiltro || tipo || estilo ? 'No hay íconos con esos filtros.' : 'Todavía no hay íconos en el banco.' + (puedeGestionar ? ' Sube un paquete para empezar.' : '')}</p>}
+      {!cargando && !datos.iconos.length && !falloCarga && <p className="bi-vacio">{qFiltro || tipo || estilo ? 'No hay íconos con esos filtros.' : 'Todavía no hay íconos en el banco.' + (puedeGestionar ? ' Suba un paquete para empezar.' : '')}</p>}
 
       <ul className="bi-grid">
         {datos.iconos.map((i) => (
@@ -172,18 +203,19 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
             <p className="bi-tags">{(i.etiquetas_es || []).slice(0, 4).join(' · ')}</p>
             {puedeGestionar && (
               <div className="bi-btns">
-                <button type="button" className="lnk" disabled={ocupado} onClick={() => setEdit(aForm(i))}>Editar</button>
+                <button type="button" className="lnk" disabled={ocupado} onClick={() => abrirEdicion(i)}>Editar</button>
                 <button type="button" className="lnk" disabled={ocupado} onClick={() => archivar(i, !i.archivado)}>{i.archivado ? 'Restaurar' : 'Archivar'}</button>
               </div>
             )}
+            {falla(i.id)}
           </li>
         ))}
       </ul>
       {datos.iconos.length < datos.total && <p className="bi-mas"><button type="button" className="btn sec" disabled={cargando} onClick={masCargar}>{cargando ? 'Cargando…' : 'Ver más (' + (datos.total - datos.iconos.length) + ')'}</button></p>}
+      {falla('mas')}
 
       {edit && (
-        <div className="bi-fondo" role="dialog" aria-modal="true" aria-label={'Editar ' + edit.id}>
-          <div className="bi-modal">
+        <Ventana etiqueta={'Editar ' + edit.id} onCerrar={cerrarEdicion}>
             <h3>Editar «{edit.id}»</h3>
             <Campos f={edit} set={setEdit} nuevo={false} leerSvg={leerSvg} />
             {(() => { const orig = datos.iconos.find((x) => x.id === edit.id); return orig && (
@@ -192,10 +224,11 @@ export default function BancoIconos({ puedeGestionar = false, aviso }) {
                 <span className="help">Péguelo en ChatGPT, describa el cambio y pegue aquí el SVG que le devuelva.</span>
               </div>
             ) })()}
-            <div className="bi-btns"><button type="button" className="btn" disabled={ocupado} onClick={guardar}>Guardar</button><button type="button" className="btn sec" onClick={() => setEdit(null)}>Cancelar</button></div>
-          </div>
-        </div>
+            {falla('edit')}
+            <div className="bi-btns"><button type="button" className="btn" disabled={ocupado} onClick={guardar}>Guardar</button><button type="button" className="btn sec" onClick={() => { setEdit(null); setError(null) }}>Cancelar</button></div>
+        </Ventana>
       )}
+      {dialogo}
     </div>
   )
 }

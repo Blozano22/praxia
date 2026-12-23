@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useConfirmar } from './Confirmar.jsx'
+import { cambioDe } from './CategoriasPlantillas.jsx'
+import VistaPlantilla from './VistaPlantilla.jsx'
 import './taller-plantillas.css'
 
 // «Taller de plantillas»: se parte de una plantilla subida, se le pide cambios a Claude en un chat y se ve el resultado al lado.
@@ -14,7 +17,7 @@ function Lista({ datos, onAbrir, onCrear, onEliminar, error, ocupado }) {
     <div className="tp-lista">
       <h1>Taller de plantillas</h1>
       <p className="tp-nota">Parta de una plantilla subida y pídale cambios a Claude. Lo que haga aquí queda en borradores: no cambia las plantillas que ya usan los recursos.</p>
-      {!datos.claude && <p className="tp-error" role="alert">Claude no está activo: falta ANTHROPIC_API_KEY en el servidor.</p>}
+      {!datos.claude && <p className="tp-error" role="alert">Claude no está activo en este servidor: avise a la administración de la plataforma.</p>}
       <form className="tp-nuevo" onSubmit={(e) => { e.preventDefault(); onCrear(nombre, base) }}>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre del borrador" maxLength={80} aria-label="Nombre del borrador" />
         <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Plantilla de partida">
@@ -81,6 +84,10 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('') // resultado de actualizar el recurso al aprobar
   const caja = useRef(null)
+  const [confirmar, dialogo] = useConfirmar()
+  const [aplicando, setAplicando] = useState(false)
+  const [viendo, setViendo] = useState(false) // la plantilla tal como está ahora (la cambió otra persona)
+  const cerrarVista = useCallback(() => setViendo(false), [])
   useEffect(() => { api('GET', RUTA + '/' + id).then(setB).catch((e) => setError(msg(e))) }, [id])
   useEffect(() => { if (caja.current) caja.current.scrollTop = caja.current.scrollHeight }, [b, espera]) // solo la caja del chat: scrollIntoView movía toda la página
   const mandar = async (t) => {
@@ -92,11 +99,23 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   const enviar = (e) => { e.preventDefault(); mandar(texto.trim()) }
   const aprobar = async () => {
     const deRecurso = Boolean(b.recurso)
-    if (!window.confirm('¿Aprobar esta versión? La plantilla «' + b.base + '» se reemplazará por esta. La versión actual NO se elimina: queda guardada en el historial. Los recursos que usan esta plantilla se verán con el diseño nuevo, con su mismo contenido.' + (deRecurso ? '\n\nEl recurso ' + b.recurso + ', del que salió este borrador, guardará lo que se ajustó aquí (sus imágenes se conservan; no se regenera con la IA).' : ''))) return
-    setError(''); setAviso('')
-    let r
-    try { r = await api('POST', RUTA + '/' + id + '/aplicar', {}); setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() })) } catch (er) { setError(msg(er)); return }
-    if (r && r.recurso) setAviso(await actualizarRecurso(r.recurso))
+    if (!(await confirmar({ titulo: '¿Aprobar esta versión?', texto: 'La plantilla «' + b.base + '» se reemplazará por esta. La actual no se borra: queda en «Versiones anteriores», en la plantilla. Los recursos que la usan se verán con el diseño nuevo, con su mismo contenido.' + (deRecurso ? '\nEl recurso ' + b.recurso + ', del que salió este borrador, guardará lo que se ajustó aquí (sus imágenes se conservan; no se regenera con la IA).' : ''), textoConfirmar: 'Aprobar y reemplazar' }))) return
+    setError(''); setAviso(''); setAplicando(true)
+    const aplicar = (cuerpo) => api('POST', RUTA + '/' + id + '/aplicar', cuerpo)
+    try {
+      let r
+      try { r = await aplicar({}) } catch (er) {
+        if (!(er.estado === 409 && er.datos && er.datos.conflicto)) throw er
+        const si = await confirmar({ titulo: 'Alguien cambió la plantilla', texto: cambioDe(er.datos) + ' después de que usted empezó este borrador.\nSi la reemplaza, ese cambio queda en «Versiones anteriores».', tono: 'aviso', textoConfirmar: 'Ver la nueva', textoSecundario: 'Reemplazar de todos modos', textoCancelar: 'Cerrar' })
+        if (si !== 'otro') { if (si) setViendo(true); setAplicando(false); return }
+        r = await aplicar({ forzar: true })
+      }
+      setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() }))
+      const revisar = r && r.porRevisar ? 'La plantilla estaba aprobada: quedó por revisar de nuevo.' : ''
+      const delRecurso = r && r.recurso ? await actualizarRecurso(r.recurso) : ''
+      setAviso([revisar, delRecurso].filter(Boolean).join(' '))
+    } catch (er) { setError(msg(er)) }
+    setAplicando(false)
   }
   const descargar = () => {
     const a = document.createElement('a')
@@ -109,7 +128,7 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
         <button type="button" className="tp-b" onClick={onVolver}>{etiqueta}</button> {irCurso && <button type="button" className="tp-b" onClick={irCurso}>Ir al curso del recurso</button>}
         <h1>{b.nombre}<small>desde {b.base || '—'}{b.recurso ? ' · recurso ' + b.recurso : ''}</small></h1>
         {b.aprobadaEn && <span className="tp-ok">Aprobada y aplicada</span>}
-        <button type="button" className="tp-b pri" onClick={aprobar} disabled={espera || !b.historial.some((m) => m.aplicado > 0)} title={'Reemplaza la plantilla ' + b.base + ' por esta versión; la anterior queda guardada'}>{b.aprobadaEn ? 'Aplicar de nuevo' : 'Aprobar y reemplazar'}</button>
+        <button type="button" className="tp-b pri" onClick={aprobar} disabled={espera || aplicando || !b.historial.some((m) => m.aplicado > 0)} title={'Reemplaza la plantilla ' + b.base + ' por esta versión; la anterior queda guardada'}>{b.aprobadaEn ? 'Aplicar de nuevo' : 'Aprobar y reemplazar'}</button>
         <button type="button" className="tp-b" onClick={descargar} title="Descarga la plantilla tal como está en este borrador">Descargar .html</button>
       </header>
       <div className="tp-cuerpo">
@@ -132,6 +151,8 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
           </form>
         </section>
       </div>
+      {viendo && <VistaPlantilla nombre={b.base} subida onCerrar={cerrarVista} />}
+      {dialogo}
     </div>
   )
 }
@@ -148,8 +169,9 @@ export default function TallerPlantillas({ abrir = null, retornoDe = null, irAlC
     try { const r = await api('POST', RUTA, { nombre: nombre.trim(), base }); setAbierto(r.id) } catch (e) { setError(msg(e)) }
     setOcupado(false)
   }
+  const [confirmar, dialogo] = useConfirmar()
   const eliminar = async (b) => {
-    if (!window.confirm('¿Eliminar el borrador «' + b.nombre + '»? No se puede deshacer.')) return
+    if (!(await confirmar({ titulo: '¿Eliminar el borrador?', texto: 'Se eliminará «' + b.nombre + '». No se puede deshacer.', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
     try { await api('DELETE', RUTA + '/' + b.id); cargar() } catch (e) { setError(msg(e)) }
   }
   if (abierto) {
@@ -161,5 +183,5 @@ export default function TallerPlantillas({ abrir = null, retornoDe = null, irAlC
       : <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} irCurso={alCurso} />
   }
   if (!datos) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}</div>
-  return <Lista datos={datos} onAbrir={setAbierto} onCrear={crear} onEliminar={eliminar} error={error} ocupado={ocupado} />
+  return <><Lista datos={datos} onAbrir={setAbierto} onCrear={crear} onEliminar={eliminar} error={error} ocupado={ocupado} />{dialogo}</>
 }

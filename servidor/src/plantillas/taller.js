@@ -4,7 +4,8 @@
 //   POST   /                → { nombre, base, recurso?, contenido? } crea un borrador copiando una plantilla subida (con el contenido de un recurso en la vista previa) → { id }
 //   GET    /:id             → { id, nombre, base, historial, vista, html }
 //   POST   /:id/mensaje     → { texto } Claude propone ediciones; si son válidas se aplican y se guardan → { borrador, aplicado, avisos }
-//   POST   /:id/aplicar     → aprueba: reemplaza la plantilla de origen por esta versión (la anterior queda en plantilla_versiones, no se elimina)
+//   POST   /:id/aplicar     → { forzar?, mantenerAprobada? } reemplaza la plantilla de origen por esta versión (la anterior queda en plantilla_versiones);
+//                             409 { conflicto } si alguien la reemplazó después de crear el borrador o de aplicarlo
 //   PATCH  /:id             → { nombre?, aprobada? } (aprobar = dar por buena la versión actual; un cambio nuevo la quita)
 //   DELETE /:id
 // Claude no reescribe el archivo: devuelve ediciones {buscar, reemplazar} que deben coincidir UNA sola vez (así no se pierde nada por truncado).
@@ -14,12 +15,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Router } from 'express'
 import { z } from 'zod'
-import { sinUsuario } from '../db.js'
+import { conTransaccion, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { config } from '../config.js'
 import { exigirAlguno, exigirSesion } from '../seguridad.js'
 import { armarSubida } from './subidas.js'
-import { auditar, compararConCategoria, errorEsquema, paramsReemplazo, prepararReemplazo } from '../rutas.js'
+import { auditar, compararConCategoria, cuerpoConflicto, errorEsquema, prepararReemplazo, reemplazarPlantilla } from '../rutas.js'
 
 const GUIAS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pipeline', 'skills-diseno')
 const guias = () => fs.readdirSync(GUIAS).filter((f) => f.endsWith('.md')).sort().map((f) => fs.readFileSync(path.join(GUIAS, f), 'utf8')).join('\n\n---\n\n')
@@ -176,7 +177,7 @@ rutasTaller.get('/:id', async (req, res, next) => {
 rutasTaller.post('/:id/mensaje', async (req, res, next) => {
   try {
     if (!UUID.safeParse(req.params).success) return res.status(400).json({ error: 'Identificador no válido.' })
-    if (!config.anthropicApiKey) return res.status(503).json({ error: 'Claude no está activo: falta ANTHROPIC_API_KEY en el servidor.' })
+    if (!config.anthropicApiKey) { console.error('[taller] falta ANTHROPIC_API_KEY'); return res.status(503).json({ error: 'Claude no está activo en este servidor: avise a la administración de la plataforma.' }) }
     const p = z.object({ texto: z.string().trim().min(1).max(4000) }).strict().safeParse(req.body)
     if (!p.success) return res.status(400).json({ error: 'Escriba lo que quiere cambiar (hasta 4000 caracteres).' })
     const f = await propio(req, res); if (!f) return
@@ -207,7 +208,10 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
   try {
     if (!UUID.safeParse(req.params).success) return res.status(400).json({ error: 'Identificador no válido.' })
     const u = req.usuario
-    if (!u.permisos.has('plantillas.revisar') && !u.permisos.has('plantillas.subir')) return res.status(403).json({ error: 'No tienes permiso para reemplazar plantillas.' })
+    const b = z.object({ forzar: z.boolean().optional(), mantenerAprobada: z.boolean().optional() }).safeParse(req.body || {})
+    if (!b.success) return res.status(400).json({ error: 'Datos no válidos.' })
+    if (b.data.mantenerAprobada && !u.permisos.has('plantillas.revisar')) return res.status(403).json({ error: 'Solo quien revisa plantillas puede mantenerla aprobada.' })
+    if (!u.permisos.has('plantillas.revisar') && !u.permisos.has('plantillas.subir')) return res.status(403).json({ error: 'No tiene permiso para reemplazar plantillas.' })
     const f = await propio(req, res); if (!f) return
     if (!f.base) return res.status(400).json({ error: 'Este borrador no tiene plantilla de origen.' })
     if (!f.historial.some((m) => m.rol === 'claude' && m.aplicado > 0)) return res.status(400).json({ error: 'Todavía no hay cambios que aprobar: pídale un ajuste a Claude primero.' })
@@ -215,7 +219,7 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
     if (!viva || !viva.html_crudo) return res.status(404).json({ error: 'La plantilla de origen ya no existe.' })
     if (!u.permisos.has('plantillas.revisar')) {
       const d = (await sinUsuario(Q.subidaDueno, [f.base])).rows[0]
-      if (!d || d.subida_por !== u.id) return res.status(403).json({ error: 'Solo puedes cambiar las plantillas que subiste tú.' })
+      if (!d || d.subida_por !== u.id) return res.status(403).json({ error: 'Solo puede cambiar las plantillas que subió usted.' })
     }
     const ejemplo = RE_EJEMPLO.exec(viva.html_crudo)
     const nueva = ejemplo ? f.htmlCrudo.replace(RE_EJEMPLO, () => '/*CONTENIDO*/' + ejemplo[1] + '/*FIN-CONTENIDO*/') : f.htmlCrudo
@@ -223,9 +227,11 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
     if (p.status) return res.status(p.status).json(p.body)
     const cmp = await compararConCategoria(p.categoria, f.base, p.armada.esquema, p.fo.comparar, p.act.calificable)
     if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(p.categoria, cmp))
-    await sinUsuario(Q.versionGuardar, [f.base, viva.html_crudo, u.id, u.nombre, f.id])
-    const r = await sinUsuario(Q.subidaReemplazar, paramsReemplazo(f.base, nueva, u, p))
-    if (!r.rowCount) return res.status(404).json({ error: 'La plantilla de origen ya no existe.' })
+    // Conflicto: alguien la reemplazó después de crear este borrador y de la última vez que se aplicó.
+    const desde = new Date(Math.max(new Date(f.creadoEn).getTime(), f.aplicadaEn ? new Date(f.aplicadaEn).getTime() : 0)).toISOString()
+    const r = await conTransaccion((c) => reemplazarPlantilla(c, { nombre: f.base, html: nueva, preparado: p, usuario: u, desde, forzar: b.data.forzar, mantener: b.data.mantenerAprobada, borradorId: f.id }))
+    if (r.falta) return res.status(404).json({ error: 'La plantilla de origen ya no existe.' })
+    if (r.conflicto) return res.status(409).json(cuerpoConflicto(r.conflicto))
     await sinUsuario(Q.borradorAplicado, [u.id, f.id])
     await auditar(u.id, 'plantilla_reemplazar', 'plantilla', f.base, req)
     // Si el borrador salió de un recurso del curso, se devuelve lo que el cliente necesita para actualizarlo (con los permisos del curso, por sus propias rutas):
@@ -240,7 +246,7 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
       if (contenido && v && v.huella && huella(contenido) === v.huella) contenido = null
       recurso = { proyecto: f.proyecto, id: f.recursoId, codigo: f.recurso, parte: f.parte === 'actividad' ? 'actividad' : 'recurso', contenido, version: v && v.conVersion ? { actualizadoEn: v.actualizadoEn ?? null, editadoEn: v.editadoEn ?? null } : null }
     }
-    res.json({ ok: true, plantilla: f.base, recurso })
+    res.json({ ok: true, plantilla: f.base, recurso, porRevisar: r.porRevisar })
   } catch (err) { next(err) }
 })
 

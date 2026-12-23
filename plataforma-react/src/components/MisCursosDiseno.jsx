@@ -30,7 +30,8 @@ export default function MisCursosDiseno() {
   const [error, setError] = useState('')
   // El curso abierto queda en la dirección (?p=<dueño>&c=<curso>): al recargar la página se vuelve a abrir (y DisenoCurso/MatricesH5P restauran el editor).
   const [abierto, setAbierto] = useState(() => (leerHash('p') && leerHash('c') ? { propietario_id: leerHash('p'), proyecto_id: leerHash('c') } : null))
-  useEffect(() => { ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
+  // Solo con esta pantalla en la dirección: al recargar «Generación de videos» se monta un instante y borraba su ?p=.
+  useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
   useEffect(() => { api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.')) }, [])
   if (abierto) return <DisenoCurso propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
   return (
@@ -47,7 +48,7 @@ export default function MisCursosDiseno() {
             ['warn', ICO_H5P, filas.filter((f) => pasoDe(f) === 1).length, 'en H5P'],
             ['info', ICO_APR, filas.filter((f) => pasoDe(f) === 2).length, 'por aprobar'],
             ['ok', ICO_LISTO, filas.filter((f) => pasoDe(f) === 3).length, 'terminados'],
-            ['corr', ICO_CORR, filas.filter((f) => f.correcciones_listas > 0).length, 'con correcciones']
+            ['corr', ICO_CORR, filas.filter((f) => pasosDe(f).correcciones > 0 || f.correcciones_listas > 0).length, 'con correcciones']
           ].map(([cls, dibujo, n, texto]) => {
             const pct = Math.round((n / filas.length) * 100)
             return (

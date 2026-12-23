@@ -8,7 +8,7 @@ import { estadoDiseno } from './diseno.js'
 export const MENSAJE_PENDIENTE = 'Este recurso tiene una corrección pendiente'
 const esAdmin = (u) => (u.roles || []).includes('admin')
 const falla = (codigo, error) => ({ codigo, cuerpo: { error } })
-const SIN_PERMISO = () => falla(403, 'No tienes permiso para esto')
+const SIN_PERMISO = () => falla(403, 'No tiene permiso para esto')
 const texto = (v) => (typeof v === 'string' ? v.trim().slice(0, 4000) : '')
 
 const esDisenador = (u, curso) => Boolean(curso) && (esAdmin(u) || (curso.disenador_ids || []).includes(u.id))
@@ -16,7 +16,7 @@ const cargar = async (id) => (await sinUsuario(Q.corrObtener, [id])).rows[0] || 
 
 export async function crear(usuario, { propietario, proyecto, recursoId, mensaje }, auditar) {
   const msg = texto(mensaje)
-  if (!msg) return falla(400, 'Escribe el mensaje para el docente.')
+  if (!msg) return falla(400, 'Escriba el mensaje para el docente.')
   const curso = await estadoDiseno(propietario, proyecto)
   if (!esDisenador(usuario, curso)) return SIN_PERMISO()
   if (curso.estado !== 'asignado') return falla(409, 'El curso no está en diseño: no se puede pedir una corrección ahora.')
@@ -44,7 +44,7 @@ export async function listar(usuario, propietario, proyecto) {
 
 export async function responder(usuario, id, mensaje, auditar) {
   const msg = texto(mensaje)
-  if (!msg) return falla(400, 'Escribe el mensaje.')
+  if (!msg) return falla(400, 'Escriba el mensaje.')
   const f = await cargar(id)
   if (!f) return falla(404, 'No encontrado')
   const rol = f.propietario_id === usuario.id ? 'docente' : (esDisenador(usuario, { disenador_ids: f.disenador_ids }) ? 'disenador' : null)
