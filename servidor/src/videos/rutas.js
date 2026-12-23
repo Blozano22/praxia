@@ -39,10 +39,17 @@ export const consultaCadaMs = (t, ahora = Date.now()) => ((t.estado === 'en_cola
 const ENVIO_VENCE_MS = 15 * 60 * 1000 // un pedido «enviando» que no avanzó (p. ej. se reinició Praxia a mitad): se da por fallido
 // El servicio entrega primero el video y arma el paquete de edición después: el pedido ya está «subido» (final) pero su entrada de tipo
 // «editables» sigue «preparando» hasta que el servicio la sube. Mientras tanto se le sigue preguntando. Si pasan 3 horas sin que llegue
-// (el servicio se perdió ese paquete), se deja de esperar y se muestra como no generado.
+// (el servicio se perdió ese paquete), se deja de esperar y se muestra como no generado. Las 3 horas cuentan desde que se empezó a preparar
+// (`desde`), no desde el pedido: un video puede pasar horas en revisión o en cola. Los guardados sin `desde` se consultan durante un día.
 const EDITABLES_VENCEN_MS = 3 * 3600 * 1000
-export const editablesPreparando = (t, ahora = Date.now()) => Array.isArray(t.archivos) && ahora - new Date(t.pedidoEn).getTime() < EDITABLES_VENCEN_MS
-  && t.archivos.some((a) => a && a.tipo === 'editables' && a.estado === 'preparando')
+const SIN_DESDE_VENCEN_MS = 24 * 3600 * 1000
+export const editablesPreparando = (t, ahora = Date.now()) => Array.isArray(t.archivos) && t.archivos.some((a) => a && a.tipo === 'editables' && a.estado === 'preparando'
+  && (a.desde ? ahora - new Date(a.desde).getTime() < EDITABLES_VENCEN_MS : ahora - new Date(t.pedidoEn).getTime() < SIN_DESDE_VENCEN_MS))
+// Anota en la entrada «preparando» desde cuándo se prepara: lo que ya estaba guardado o, la primera vez que se ve, ahora.
+export function anotarDesde(archivos, previos, ahora = Date.now()) {
+  const antes = (Array.isArray(previos) ? previos : []).find((a) => a && a.tipo === 'editables' && a.estado === 'preparando')
+  return (archivos || []).map((a) => (a.tipo === 'editables' && a.estado === 'preparando' ? { ...a, desde: (antes && antes.desde) || new Date(ahora).toISOString() } : a))
+}
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
 
@@ -56,6 +63,7 @@ async function refrescar(propietario, proyecto, ultimos) {
   await Promise.all(activos.map(async (t) => {
     try {
       const s = estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))
+      if (s.archivos) s.archivos = anotarDesde(s.archivos, t.archivos)
       await actualizar(t.id, proyecto, s)
       if (s.detalle && s.trabajoId) DETALLES.set(s.trabajoId, s.detalle)
       Object.assign(t, s, { consultadoEn: new Date().toISOString() })
