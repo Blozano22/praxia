@@ -5,6 +5,7 @@
 //                                                                       → 202 con el lote (igual que GET /lotes/{id}); repetir la clave devuelve el mismo lote
 //   GET  /lotes/{id}           → { plantillas: [{ trabajo, estado, progreso, paso, mensaje, error, revision?: { token }, archivos_drive: [...] }] }
 //   POST /lotes/{id}/cancelar · POST /videos/{trabajo}/regenerar (estado «error») · POST /videos/{trabajo}/drive (estado «error_drive»)
+//   POST /videos/{trabajo}/editables                                    → rehace solo el paquete de edición de un video ya entregado
 // Autenticación: cabecera X-API-Key = SERVICIO_VIDEOS_CLAVE (en el servicio, SERVICIO_CLAVE). La clave nunca sale al navegador.
 import { config } from '../config.js'
 import { sinUsuario } from '../db.js'
@@ -98,6 +99,7 @@ export function detalleDe(lote, p) {
     inicio: p.inicio || null, corre_desde: p.corre_desde || null, ahora: lote.ahora || null, fin: p.fin || null,
     eventos: Array.isArray(p.eventos) ? p.eventos.slice(-8).map((e) => ({ t: Number(e.t) || 0, m: String(e.m || '').slice(0, 200) })) : [],
     avisos: Array.isArray(p.avisos) ? p.avisos.slice(0, 8).map((a) => String(a).slice(0, 300)) : [],
+    delante: Number.isInteger(p.delante) ? p.delante : null, // cuántos pedidos hay antes en la fila
     aprobado: !!p.aprobado, nivel: p.nivel || null, formato_video: p.formato_video || null, origen: p.origen || null,
     tiempo_s: Number.isFinite(Number(p.tiempo_s)) ? Number(p.tiempo_s) : null,
     videos: Array.isArray(p.videos) ? p.videos.slice(0, 20).map((v) => ({ n: v.n, nombre: v.nombre, duracion_s: v.duracion_s })) : [],
@@ -130,6 +132,31 @@ export function estadoDeLote(lote) {
   }
 }
 
+// ---------- Lo que se guarda del pedido ----------
+const ENTREGADO = new Set(['subido', 'error_drive'])
+const esPreparando = (a) => !!a && a.tipo === 'editables' && a.estado === 'preparando'
+export const tienePreparando = (archivos) => Array.isArray(archivos) && archivos.some(esPreparando)
+// Lo que quedó del video para la página (avisos, tiempo): el detalle vivo se pierde en la consulta siguiente, así que al entregarse se guarda
+// junto a los archivos, en una entrada de tipo «resumen» que no sale como archivo.
+export const RESUMEN = 'resumen'
+const resumenDe = (d) => (d ? { tipo: RESUMEN, avisos: d.avisos || [], tiempo_s: d.tiempo_s ?? null, nivel: d.nivel || null, formato_video: d.formato_video || null } : null)
+export const soloArchivos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object' && a.tipo !== RESUMEN)
+export function resumenGuardado(l) {
+  const r = (Array.isArray(l) ? l : []).find((a) => a && a.tipo === RESUMEN)
+  return r ? { avisos: r.avisos || [], tiempo_s: r.tiempo_s ?? null, nivel: r.nivel || null, formato_video: r.formato_video || null } : null
+}
+// Une lo que dice el servicio con lo que ya estaba guardado. Un video entregado no se pierde porque el servicio olvide el pedido (lo borra a
+// los días): sigue publicado, con sus enlaces; solo sus editables a medias pasan a «no se generaron».
+export function unir(previo, nuevo) {
+  const antes = Array.isArray(previo.archivos) ? previo.archivos : []
+  if (nuevo.estado === 'borrada' && ENTREGADO.has(previo.estado) && soloArchivos(antes).some((a) => a.enlace || a.videoUrl || a.paginaUrl)) {
+    return { ...nuevo, estado: previo.estado, progreso: previo.progreso ?? null, paso: previo.paso ?? null, mensaje: previo.mensaje ?? null, error: previo.error ?? null,
+      archivos: antes.map((a) => (esPreparando(a) ? { ...a, estado: 'error', error: 'El servicio de videos ya no tiene los archivos de este video.' } : a)) }
+  }
+  const resumen = ENTREGADO.has(nuevo.estado) ? resumenDe(nuevo.detalle) || antes.find((a) => a && a.tipo === RESUMEN) : null
+  return resumen ? { ...nuevo, archivos: [...(nuevo.archivos || []), resumen] } : nuevo
+}
+
 // Mensaje legible de un error del servicio (FastAPI: { detail: "…" | { codigo, mensaje } | [...] }).
 function mensajeError(status, cuerpo) {
   if (status === 401 || status === 403) { console.error('[videos] el servicio rechazó SERVICIO_VIDEOS_CLAVE'); return 'El servicio de videos no aceptó el acceso de esta plataforma: avise a la administración de la plataforma.' }
@@ -146,12 +173,29 @@ export async function llamar(metodo, ruta, cuerpo, { tiempoMs = 60000, fetchImpl
   try {
     r = await fetchImpl(config.servicioVideosUrl + ruta, { method: metodo, headers: { 'x-api-key': config.servicioVideosClave, accept: 'application/json', ...(json !== undefined ? { 'content-type': 'application/json' } : {}) }, body: json !== undefined ? JSON.stringify(json) : cuerpo, signal: AbortSignal.timeout(tiempoMs), redirect: 'error' })
   } catch (e) {
-    throw Object.assign(new Error('No se pudo conectar con el servicio de videos' + (e && e.name === 'TimeoutError' ? ' (tardó demasiado).' : '.')), { status: 502 })
+    throw Object.assign(new Error('No se pudo conectar con el servicio de videos' + (e && e.name === 'TimeoutError' ? ' (tardó demasiado).' : '.')), { status: 502, pasajero: true })
   }
   let datos = null
   try { datos = await r.json() } catch { datos = null }
-  if (!r.ok) throw Object.assign(new Error(mensajeError(r.status, datos)), { status: r.status === 401 || r.status === 403 ? 502 : r.status >= 500 ? 502 : 422 })
+  if (!r.ok) {
+    throw Object.assign(new Error(mensajeError(r.status, datos)), {
+      status: r.status === 401 || r.status === 403 ? 502 : r.status >= 500 ? 502 : 422,
+      pasajero: r.status === 429 || r.status >= 500, // vale la pena repetirlo (p. ej. el servicio se está reiniciando)
+      noExiste: r.status === 404 && /no existe/i.test(String((datos && datos.detail) || '')), // lo dice el servicio, no un 404 del servidor web
+    })
+  }
   return datos
+}
+
+// Repite una llamada que falló por algo pasajero (el servicio se reinicia unos segundos en cada actualización). Lo demás falla enseguida.
+export const ESPERAS_MS = [5000, 20000, 60000]
+export async function conPaciencia(pedir, esperas = ESPERAS_MS) {
+  for (let i = 0; ; i++) {
+    try { return await pedir() } catch (e) {
+      if (!e || !e.pasajero || i >= esperas.length) throw e
+      await new Promise((r) => setTimeout(r, esperas[i]))
+    }
+  }
 }
 
 export const urlRevision = (trabajoId, token) => (trabajoId && token ? config.servicioVideosUrl + '/revisar?r=' + encodeURIComponent(trabajoId) + '.' + encodeURIComponent(token) : '')

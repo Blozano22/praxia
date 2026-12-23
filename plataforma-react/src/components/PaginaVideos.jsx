@@ -18,6 +18,7 @@ const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', espec
 const FORMATO_ARCHIVO = [['webm', 'WebM', 'Recomendada'], ['mp4', 'MP4']] // el tercer valor es una nota pequeña al costado de la opción
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
 const RECIENTE_MS = 30 * 60 * 1000
+const DURACION = 'de 10 a 50 minutos, según lo que dure' // medido en el servidor (dic-2026): un podcast de 4 min quedó en 9; los de 9 a 11 min, entre 22 y 50
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const humano = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s' }
 const sinPrefijo = (m) => String(m || '').replace(/^Video \d+ de \d+ \(.*?\): /, '')
@@ -314,6 +315,15 @@ export function Galeria({ datos, general = false }) {
 
 const IcoReloj = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></svg>
 
+// ---------- Paquete de edición (.zip) de un video: listo (con enlace), preparándose o fallido ----------
+const editablesDe = (archivos) => {
+  const e = (archivos || []).filter((a) => a.tipo === 'editables')
+  const listos = e.filter((a) => a.editablesUrl)
+  const preparando = !listos.length && e.some((a) => a.estado === 'preparando')
+  return { listos, preparando, error: !listos.length && !preparando ? e.find((a) => a.estado === 'error') : null }
+}
+const antesEnFila = (n) => (n === 1 ? 'hay 1 video antes' : 'hay ' + n + ' videos antes')
+
 // ---------- Avance de un video: porcentaje, barra, reloj, fases y línea de estado ----------
 function Avance({ t, nombre, sesgo }) {
   const [, tic] = useState(0)
@@ -345,7 +355,7 @@ function Avance({ t, nombre, sesgo }) {
       </ol>
       <div className={'pv-vivo' + (enCola ? ' espera' : '') + (pausa ? ' pausa' : '')} role="status" title={historia}>
         <span className="orbe" aria-hidden="true" />
-        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : enCola ? (d.aprobado ? 'Aprobado: empieza en cuanto se libere el turno' : 'En la cola: empieza en cuanto se libere el turno') : msg || 'Preparando'}</span>
+        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : enCola ? (d.aprobado ? 'Aprobado: ' : 'En la cola: ') + (d.delante > 0 ? antesEnFila(d.delante) : 'empieza en cuanto se libere el turno') : msg || 'Preparando'}</span>
       </div>
     </div>
   )
@@ -357,9 +367,7 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const activo = !t.final
   const html = t.archivos.find((a) => a.tipo === 'html')
   const archivo = html || t.archivos.find((a) => a.tipo !== 'editables')
-  const editables = t.archivos.filter((a) => a.tipo === 'editables' && a.editablesUrl) // paquete para editar el video (Spaces, carpeta Editables)
-  const editablesPreparando = !editables.length && t.archivos.some((a) => a.tipo === 'editables' && a.estado === 'preparando')
-  const editablesError = !editables.length && !editablesPreparando ? t.archivos.find((a) => a.tipo === 'editables' && a.estado === 'error') : null
+  const { listos: editables, preparando: editablesPreparando, error: editablesError } = editablesDe(t.archivos) // paquete para editar el video (Spaces, carpeta Editables)
   const video = urlVideo(t.archivos)
   const nombre = (v && (v.codigo || v.id)) || t.codigo || t.titulo || ''
   const titulo = (v && v.titulo) || t.titulo || t.codigo || 'Guion'
@@ -404,11 +412,12 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
         ))}
         {/* El video se entrega primero; el paquete se arma después: mientras tanto el botón dice «Generando editables…» y, al estar, pasa a «Descargar .zip» */}
         {editablesPreparando && (
-          <div className="pv-arch" data-editables="preparando"><span>🎞️ Editables para edición de video<small> · tardan unos minutos más que el video</small></span>
+          <div className="pv-arch" data-editables="preparando"><span>🎞️ Editables para edición de video<small> · se arman cuando no hay videos generándose; puede cerrar esta página</small></span>
             <span className="acc"><button type="button" className="pv-boton sec chico" disabled aria-busy="true"><i className="pv-giro" aria-hidden="true" />Generando editables…</button></span></div>
         )}
         {editablesError && (
-          <div className="pv-arch" data-editables="error"><span>🎞️ Editables para edición de video<small> · no se pudieron generar{editablesError.error ? ': ' + editablesError.error : ''}</small></span></div>
+          <div className="pv-arch" data-editables="error"><span>🎞️ Editables para edición de video<small> · no se pudieron generar{editablesError.error ? ': ' + editablesError.error : ''}</small></span>
+            {puede && <span className="acc"><button type="button" className="pv-boton sec chico" disabled={ocupado} onClick={() => accion(t, 'editables')}>↻ Generar los editables otra vez</button></span>}</div>
         )}
         {puede && (t.estado === 'error' || t.estado === 'error_drive') && <div><button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'reintentar')}>{t.estado === 'error' ? '↻ Regenerar el video' : 'Reintentar la subida'}</button></div>}
       </div>
@@ -652,7 +661,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (!total || !puede) { setAviso({ tipo: 'mal', texto: 'Marque los videos del curso que quiera generar.' }); return }
     const ok = await confirmar({
       titulo: total === 1 ? '¿Generar este video?' : '¿Generar ' + total + ' videos?',
-      texto: 'Cada video tarda de 3 a 9 minutos' + (conRevision ? ' y pasa por la revisión previa antes de terminarse' : '') + (conEditables ? '; el paquete para editar tarda unos minutos más' : '') + '.',
+      texto: 'Cada video tarda ' + DURACION + (conRevision ? ', y pasa por la revisión previa antes de terminarse' : '') + '. ' + (total > 1 ? 'Se hacen en fila: puede cerrar la página y volver después. ' : '') + (conEditables ? 'Los editables llegan después del video.' : ''),
       textoConfirmar: total === 1 ? 'Generar' : 'Generar ' + total + ' videos', tono: 'aviso',
     })
     if (!ok) return
@@ -681,7 +690,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const regenerar = async (v) => {
     if (!puede) return
     const ok = await confirmar({
-      titulo: '¿Regenerar este video?', texto: 'Se genera de nuevo (de 3 a 9 minutos' + (conRevision ? ', con revisión previa' : '') + ') y reemplaza al actual: el enlace de la página en Drive es el mismo.',
+      titulo: '¿Regenerar este video?', texto: 'Se genera de nuevo (' + DURACION + (conRevision ? '; con revisión previa' : '') + ') y reemplaza al actual: el enlace de la página en Drive es el mismo.',
       textoConfirmar: 'Regenerar', tono: 'aviso',
     })
     if (!ok) return
@@ -715,7 +724,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
 
   if (!d && !error) return <div className="pv pv-pagina"><p className="pv-cargando" style={{ padding: 28 }}><span className="pv-giro" />Cargando…</p></div>
   const ahora = Date.now()
-  const recientes = d ? d.pedidos.filter((p) => !p.final || ahora - new Date(p.actualizadoEn).getTime() < RECIENTE_MS || p.estado === 'error' || p.estado === 'error_drive') : []
+  // Un pedido que ya se volvió a hacer no se muestra: su error ya no importa y sus enlaces se borraron al publicarse el nuevo.
+  const superado = (p) => { const v = videoDe.get(p.recursoId); return !!(v && v.trabajo && v.trabajo.id !== p.id) }
+  const recientes = d ? d.pedidos.filter((p) => !p.final || (!superado(p) && (ahora - new Date(p.actualizadoEn).getTime() < RECIENTE_MS || p.estado === 'error' || p.estado === 'error_drive'))) : []
   const enAvance = recientes.filter((p) => p.estado !== 'borrada')
   const activos = d ? d.pedidos.filter((p) => !p.final) : []
 
@@ -780,6 +791,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                           {vs.map((v, k) => {
                             const t = v.trabajo
                             const libre = claveVideo(v) && !(t && !t.final)
+                            const ed = editablesDe(t && t.archivos)
                             const malo = !!v.noSePuede || !!(t && ['error', 'error_drive', 'rechazada', 'fallo_envio'].includes(t.estado))
                             return (
                               <li key={v.id} style={{ '--i': k }} className={'pv-vid ' + tipoDe(v.formato) + (sel.has(v.id) ? ' marcado' : '') + (libre ? '' : ' fijo') + (malo ? ' malo' : '')}>
@@ -797,6 +809,10 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                 {t && t.estado === 'subido' && (
                                   <div className="pv-v-acc">
                                     {urlVideo(t.archivos) && <button type="button" className="pv-v-abrir" onClick={() => verVideo(datosVer(v.titulo, t.archivos))}>{IcoPlay}Abrir video</button>}
+                                    {/* Los editables se quedan aquí: en «Avance» la fila se oculta a la media hora de terminar */}
+                                    {ed.listos.map((e, i) => <a key={'ed' + i} className="pv-v-sec pv-v-zip" href={e.editablesUrl} target="_blank" rel="noopener noreferrer" download>Descargar editables (.zip){e.mb ? <small> · {e.mb} MB</small> : null}</a>)}
+                                    {ed.preparando && <button type="button" className="pv-v-sec pv-v-zip" disabled aria-busy="true"><i className="pv-giro" aria-hidden="true" />Generando editables…</button>}
+                                    {ed.error && puede && <button type="button" className="pv-v-sec pv-v-zip" disabled={ocupado || enviando} title={'No se pudieron generar' + (ed.error.error ? ': ' + ed.error.error : '')} onClick={() => accion(t, 'editables')}>↻ Generar los editables otra vez</button>}
                                     {puede && <button type="button" className="pv-v-sec" disabled={ocupado || enviando} onClick={() => regenerar(v)}>Regenerar</button>}
                                     {puede && <button type="button" className="pv-v-sec peligro" disabled={ocupado || enviando} onClick={() => eliminar(v, t)}>Eliminar</button>}
                                   </div>

@@ -255,7 +255,8 @@ export const Q = Object.freeze({
            error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY recurso_id, pedido_en DESC`,
   videosUno: `
-    SELECT id, recurso_id AS "recursoId", codigo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado
+    SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
+           error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   videosCrear: `
     INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
@@ -267,6 +268,20 @@ export const Q = Object.freeze({
   // Quita de la lista de videos del recurso lo ya terminado (el video eliminado y sus intentos anteriores): vuelve a «Sin generar». Los que están en curso no se tocan.
   videosEliminarTerminados: `DELETE FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = ANY($4::text[])`,
   videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
+  // Seguimiento de fondo: los pedidos de TODOS los cursos que siguen en marcha (o con sus editables preparándose), primero el que más lleva sin consultar.
+  // $1 = estados finales, $2 = segundos desde la última consulta, $3 = cuántos.
+  videosPendientes: `
+    SELECT id, proyecto_id AS "proyectoId", recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
+           error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
+      FROM videos_trabajos
+     WHERE lote_id IS NOT NULL
+       AND (estado <> ALL($1::text[]) OR (archivos @> '[{"tipo":"editables","estado":"preparando"}]'::jsonb AND pedido_en > now() - interval '30 days'))
+       AND (consultado_en IS NULL OR consultado_en < now() - ($2::int * interval '1 second'))
+     ORDER BY consultado_en ASC NULLS FIRST LIMIT $3`,
+  // Un pedido «enviando» que ya nadie envía (Praxia se reinició a mitad): $1 = los que este servidor está enviando ahora, $2 = el motivo, $3 = minutos.
+  videosEnvioPerdido: `
+    UPDATE videos_trabajos SET estado = 'fallo_envio', error = $2, actualizado_en = now()
+     WHERE estado = 'enviando' AND pedido_en < now() - ($3::int * interval '1 minute') AND id <> ALL($1::uuid[]) RETURNING id`,
   // Los últimos pedidos del curso (del más nuevo al más viejo): los de sus videos y los de guiones sueltos (recurso_id «manual-…»).
   videosHistorial: `
     SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
@@ -281,7 +296,7 @@ export const Q = Object.freeze({
       LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
      WHERE v.propietario_id = $1 AND v.proyecto_id = $2 AND v.estado = 'subido'
      AND NOT EXISTS (SELECT 1 FROM videos_trabajos n WHERE n.propietario_id = v.propietario_id AND n.proyecto_id = v.proyecto_id AND n.recurso_id = v.recurso_id AND n.estado = 'subido'
-                     AND (n.actualizado_en, n.id::text) > (v.actualizado_en, v.id::text)) -- regenerado: solo la versión más nueva
+                     AND (n.pedido_en, n.id::text) > (v.pedido_en, v.id::text)) -- regenerado: solo la versión más nueva (los archivos de la anterior ya no existen)
      ORDER BY v.actualizado_en DESC LIMIT 200`,
   // Galería general: los de todos los cursos, para cualquier persona con sesión.
   videosGaleriaGeneral: `
@@ -294,7 +309,7 @@ export const Q = Object.freeze({
       LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
      WHERE v.estado = 'subido'
      AND NOT EXISTS (SELECT 1 FROM videos_trabajos n WHERE n.propietario_id = v.propietario_id AND n.proyecto_id = v.proyecto_id AND n.recurso_id = v.recurso_id AND n.estado = 'subido'
-                     AND (n.actualizado_en, n.id::text) > (v.actualizado_en, v.id::text)) -- regenerado: solo la versión más nueva
+                     AND (n.pedido_en, n.id::text) > (v.pedido_en, v.id::text)) -- regenerado: solo la versión más nueva (los archivos de la anterior ya no existen)
      ORDER BY v.actualizado_en DESC LIMIT 1000`,
   pipeProyectoDatos: `SELECT datos FROM proyectos WHERE propietario_id = $1 AND id = $2`,
   // Matriz del aula: complementa a bibInformeProyectos (fecha y nº de unidades del syllabus) para armar la lista de syllabus elegibles.

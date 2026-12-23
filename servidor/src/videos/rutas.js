@@ -8,6 +8,7 @@
 //   POST /api/videos/proyectos/:id/generar         { recursos }  → { pedidos: [{ recursoId, ok, error? }] } (el envío sigue en segundo plano)
 //   POST /api/videos/proyectos/:id/trabajos/:t/cancelar
 //   POST /api/videos/proyectos/:id/trabajos/:t/reintentar         (error → regenerar; error_drive → reintentar la subida)
+//   POST /api/videos/proyectos/:id/trabajos/:t/editables          (rehace solo el paquete de edición de un video ya listo)
 //   POST /api/videos/proyectos/:id/trabajos/:t/aprobar            (aprueba la revisión previa sin cambios)
 import { Router } from 'express'
 import { z } from 'zod'
@@ -16,7 +17,8 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
-import { ESTADOS_FINALES, activo, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, ubicarVideo, urlRevision } from './servicio.js'
+import { ESTADOS_FINALES, activo, conPaciencia, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, resumenGuardado, soloArchivos,
+  tienePreparando, ubicarVideo, unir, urlRevision } from './servicio.js'
 
 export const rutasVideos = Router()
 
@@ -29,71 +31,100 @@ const validar = (esquema, origen) => (req, res, next) => {
 const IdProyecto = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 const ParamsCurso = z.object({ id: IdProyecto })
 const ParamsTrabajo = z.object({ id: IdProyecto, t: z.string().uuid() })
-const MAX_POR_PEDIDO = 30
+const MAX_POR_PEDIDO = 200 // «marcar los pendientes» de un curso completo
+const POR_VEZ = 10 // pedidos que se consultan a la vez al abrir la página
 const CONSULTA_CADA_MS = 8000
 // Un pedido recién hecho que figura «en cola» (o «enviando») casi seguro ya empezó: el servicio lo toma al instante si hay turno.
 // Se le pregunta seguido durante el primer minuto y medio para no mostrarlo en cola ~10 s de más; después, al ritmo normal.
 const CONSULTA_PRONTA_MS = 1500
 const PRONTA_HASTA_MS = 90000
 export const consultaCadaMs = (t, ahora = Date.now()) => ((t.estado === 'en_cola' || t.estado === 'enviando') && ahora - new Date(t.pedidoEn).getTime() < PRONTA_HASTA_MS ? CONSULTA_PRONTA_MS : CONSULTA_CADA_MS)
-const ENVIO_VENCE_MS = 15 * 60 * 1000 // un pedido «enviando» que no avanzó (p. ej. se reinició Praxia a mitad): se da por fallido
-// El servicio entrega primero el video y arma el paquete de edición después: el pedido ya está «subido» (final) pero su entrada de tipo
-// «editables» sigue «preparando» hasta que el servicio la sube. Mientras tanto se le sigue preguntando. Si pasan 3 horas sin que llegue
-// (el servicio se perdió ese paquete), se deja de esperar y se muestra como no generado. Las 3 horas cuentan desde que se empezó a preparar
-// (`desde`), no desde el pedido: un video puede pasar horas en revisión o en cola. Los guardados sin `desde` se consultan durante un día.
-const EDITABLES_VENCEN_MS = 3 * 3600 * 1000
-const SIN_DESDE_VENCEN_MS = 24 * 3600 * 1000
-export const editablesPreparando = (t, ahora = Date.now()) => Array.isArray(t.archivos) && t.archivos.some((a) => a && a.tipo === 'editables' && a.estado === 'preparando'
-  && (a.desde ? ahora - new Date(a.desde).getTime() < EDITABLES_VENCEN_MS : ahora - new Date(t.pedidoEn).getTime() < SIN_DESDE_VENCEN_MS))
-// Anota en la entrada «preparando» desde cuándo se prepara: lo que ya estaba guardado o, la primera vez que se ve, ahora.
-export function anotarDesde(archivos, previos, ahora = Date.now()) {
-  const antes = (Array.isArray(previos) ? previos : []).find((a) => a && a.tipo === 'editables' && a.estado === 'preparando')
-  return (archivos || []).map((a) => (a.tipo === 'editables' && a.estado === 'preparando' ? { ...a, desde: (antes && antes.desde) || new Date(ahora).toISOString() } : a))
-}
+// Un pedido «enviando» que nadie está enviando (Praxia se reinició a mitad) se da por fallido a los 15 minutos. Los que este servidor sí está
+// enviando no vencen: con muchos videos los últimos esperan su turno más que eso, y darlos por fallidos haría que se pidieran (y pagaran) dos veces.
+const ENVIO_VENCE_MIN = 15
+const ENVIO_PERDIDO = 'El pedido no llegó a enviarse al servicio de videos. Vuelva a generarlo.'
+const ENVIANDO = new Set()
+// El servicio entrega primero el video y arma el paquete de edición después, cuando no hay videos generándose: con muchos en fila pueden ser horas.
+// El pedido ya está «subido» (final), pero mientras el servicio diga «preparando» se le sigue preguntando y se muestra así, tarde lo que tarde. Solo si
+// lleva un día sin confirmarlo (el servicio no responde) se muestra como no generado, y aun así se le sigue preguntando por si vuelve.
+const SIN_CONFIRMAR_MS = 24 * 3600 * 1000
+const SEGUIR_EDITABLES_MS = 30 * 24 * 3600 * 1000 // el servicio olvida los pedidos a los 30 días
+export const editablesPreparando = (t, ahora = Date.now()) => tienePreparando(t.archivos) && ahora - new Date(t.actualizadoEn || t.pedidoEn).getTime() < SIN_CONFIRMAR_MS
+const sigueEnMarcha = (t, ahora) => !ESTADOS_FINALES.has(t.estado) || (tienePreparando(t.archivos) && ahora - new Date(t.pedidoEn).getTime() < SEGUIR_EDITABLES_MS)
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
 
 const actualizar = (id, proyecto, s) => sinUsuario(Q.videosActualizar, [id, proyecto, s.estado, s.loteId ?? null, s.trabajoId ?? null, s.progreso ?? null, s.paso ?? null,
   s.mensaje ?? null, s.error ?? null, s.revisionToken ?? null, s.archivos ? JSON.stringify(s.archivos) : null])
 
-// Pregunta al servicio por los pedidos activos que no se consultaron hace poco (como mucho 10 por vez).
-async function refrescar(propietario, proyecto, ultimos) {
+// Pregunta al servicio por UN pedido y guarda lo que diga, sin perder lo ya entregado (unir). Devuelve si el servicio respondió.
+async function consultar(t, proyecto) {
+  try {
+    let s
+    try { s = estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 })) } catch (e) {
+      if (!e || !e.noExiste) throw e
+      s = { estado: 'borrada', mensaje: 'Ya no está en el servicio de videos.' } // lo quitaron allí: si no, se quedaría «Generando» para siempre
+    }
+    s = unir(t, s)
+    await actualizar(t.id, proyecto, s)
+    const { titulo, ...resto } = s
+    const ahora = new Date().toISOString()
+    Object.assign(t, resto, titulo ? { titulo } : {}, { consultadoEn: ahora, actualizadoEn: ahora })
+    if (t.trabajoId) { if (ESTADOS_FINALES.has(t.estado) || !s.detalle) DETALLES.delete(t.trabajoId); else DETALLES.set(t.trabajoId, s.detalle) }
+    return true
+  } catch { await sinUsuario(Q.videosMarcarConsulta, [t.id]).catch(() => {}); return false }
+}
+
+// Los pedidos en marcha del curso que no se consultaron hace poco. Primero el que más lleva sin consultar: con más de 10 en marcha, a todos les toca.
+async function refrescar(proyecto, filas) {
   const ahora = Date.now()
-  const activos = ultimos.filter((t) => (!ESTADOS_FINALES.has(t.estado) || editablesPreparando(t, ahora)) && t.loteId && (!t.consultadoEn || ahora - new Date(t.consultadoEn).getTime() > consultaCadaMs(t, ahora))).slice(0, 10)
-  await Promise.all(activos.map(async (t) => {
-    try {
-      const s = estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))
-      if (s.archivos) s.archivos = anotarDesde(s.archivos, t.archivos)
-      await actualizar(t.id, proyecto, s)
-      if (s.detalle && s.trabajoId) DETALLES.set(s.trabajoId, s.detalle)
-      Object.assign(t, s, { consultadoEn: new Date().toISOString() })
-    } catch { await sinUsuario(Q.videosMarcarConsulta, [t.id]).catch(() => {}) }
-  }))
-  for (const t of ultimos) {
-    if (ESTADOS_FINALES.has(t.estado) && t.trabajoId) DETALLES.delete(t.trabajoId)
-    if (t.estado === 'enviando' && ahora - new Date(t.pedidoEn).getTime() > ENVIO_VENCE_MS) {
-      const s = { estado: 'fallo_envio', error: 'El pedido no llegó a enviarse al servicio de videos. Vuelva a generarlo.' }
+  const visto = (t) => (t.consultadoEn ? new Date(t.consultadoEn).getTime() : 0)
+  const porVer = filas.filter((t) => t.loteId && sigueEnMarcha(t, ahora) && ahora - visto(t) > consultaCadaMs(t, ahora)).sort((a, b) => visto(a) - visto(b)).slice(0, POR_VEZ)
+  await Promise.all(porVer.map((t) => consultar(t, proyecto)))
+  for (const t of filas) {
+    if (t.estado === 'enviando' && !ENVIANDO.has(t.id) && ahora - new Date(t.pedidoEn).getTime() > ENVIO_VENCE_MIN * 60000) {
+      const s = { estado: 'fallo_envio', error: ENVIO_PERDIDO }
       await actualizar(t.id, proyecto, s).catch(() => {})
       Object.assign(t, s)
     }
   }
 }
 
+// Seguimiento de fondo (index.js lo llama cada minuto): guarda el avance de los videos de TODOS los cursos aunque nadie tenga la página abierta. Sin esto,
+// un video que terminaba con la página cerrada solo se guardaba al volver a abrirla, y si para entonces el servicio ya lo había borrado se perdían sus enlaces.
+const SEGUIR_CADA_S = 45, SEGUIR_MAXIMO = 200, SEGUIR_A_LA_VEZ = 5
+let siguiendo = false
+export async function seguirPedidos() {
+  if (siguiendo || !configurado()) return 0
+  siguiendo = true
+  try {
+    await sinUsuario(Q.videosEnvioPerdido, [[...ENVIANDO], ENVIO_PERDIDO, ENVIO_VENCE_MIN])
+    const cola = (await sinUsuario(Q.videosPendientes, [[...ESTADOS_FINALES], SEGUIR_CADA_S, SEGUIR_MAXIMO])).rows
+    let hechos = 0, fallas = 0
+    const hilo = async () => { for (let t = cola.shift(); t && fallas < SEGUIR_A_LA_VEZ; t = cola.shift()) { if (await consultar(t, t.proyectoId)) hechos++; else fallas++ } } // el servicio no responde: se sigue al minuto
+    await Promise.all(Array.from({ length: SEGUIR_A_LA_VEZ }, hilo))
+    return hechos
+  } catch (e) {
+    if (e && e.code === '42P01') return 0 // sin la tabla (migración 048 pendiente)
+    throw e
+  } finally { siguiendo = false }
+}
+
 // La página del video (HTML) se muestra incrustada: solo se entrega si está en el Space de la DIEPO (o su CDN), por https; http solo hacia la propia máquina (demo).
 const HOSTS_PAGINA = new Set(['diepo.sfo3.digitaloceanspaces.com', 'diepo.sfo3.cdn.digitaloceanspaces.com'])
 export const soloPagina = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' && HOSTS_PAGINA.has(x.hostname)) || (x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname)) ? x.href : '' } catch { return '' } }
 // El paquete de edición (tipo «editables», editablesUrl) también solo se entrega si está en el Space de la DIEPO.
-export const archivosPublicos = (l) => (Array.isArray(l) ? l : []).filter((a) => a && typeof a === 'object')
+export const archivosPublicos = (l) => soloArchivos(l)
   .map((a) => ({ ...a, paginaUrl: soloPagina(a.paginaUrl || a.pagina_url), ...(a.editablesUrl !== undefined ? { editablesUrl: soloPagina(a.editablesUrl) } : {}) }))
-// Un paquete «preparando» que lleva demasiado sin llegar se muestra como error (ver EDITABLES_VENCEN_MS)
-const conEditablesVencidos = (t, archivos) => (editablesPreparando(t) ? archivos
-  : archivos.map((a) => (a.tipo === 'editables' && a.estado === 'preparando' ? { ...a, estado: 'error', error: 'No llegó a generarse.' } : a)))
+// Un paquete «preparando» que el servicio lleva un día sin confirmar se muestra como error (ver SIN_CONFIRMAR_MS)
+const conEditablesVencidos = (t, archivos) => (!tienePreparando(archivos) || editablesPreparando(t) ? archivos
+  : archivos.map((a) => (a.tipo === 'editables' && a.estado === 'preparando' ? { ...a, estado: 'error', error: 'el servicio de videos lleva más de un día sin responder' } : a)))
 
 const publico = (t) => (t ? {
   id: t.id, estado: t.estado, progreso: t.progreso, paso: t.paso, mensaje: t.mensaje, error: t.error, pedidoEn: t.pedidoEn, actualizadoEn: t.actualizadoEn,
   revisionUrl: t.estado === 'en_revision' ? urlRevision(t.trabajoId, t.revisionToken) : '', archivos: conEditablesVencidos(t, archivosPublicos(t.archivos)),
   final: ESTADOS_FINALES.has(t.estado), recursoId: t.recursoId, codigo: t.codigo, titulo: t.titulo, manual: String(t.recursoId || '').startsWith('manual-'),
-  detalle: t.detalle || (t.trabajoId && DETALLES.get(t.trabajoId)) || null,
+  detalle: t.detalle || (t.trabajoId && DETALLES.get(t.trabajoId)) || resumenGuardado(t.archivos) || null,
 } : null)
 
 // Voces del servicio (catálogo de /salud), recordadas 10 minutos.
@@ -148,9 +179,13 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
     if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ activo: false, configurado: configurado(), videos: [], pedidos: [], voces: [] })
     const p = [req.pipe.propietarioId, req.paramsOk.id]
     const recursos = (await sinUsuario(Q.videosRecursos, p)).rows.filter(esVideo)
+    // El último pedido de cada video, además del historial reciente: con más de 60 pedidos en el curso, un video ya hecho salía «Sin generar».
     let historial = []
-    try { historial = (await sinUsuario(Q.videosHistorial, p)).rows } catch { /* sin la tabla (migración 048 pendiente) */ }
-    if (configurado()) await refrescar(req.pipe.propietarioId, req.paramsOk.id, historial)
+    try {
+      const filas = [...(await sinUsuario(Q.videosHistorial, p)).rows, ...(await sinUsuario(Q.videosUltimos, p)).rows]
+      historial = [...new Map(filas.map((t) => [t.id, t])).values()].sort((a, b) => new Date(b.pedidoEn) - new Date(a.pedidoEn))
+    } catch { /* sin la tabla (migración 048 pendiente) */ }
+    if (configurado()) await refrescar(req.paramsOk.id, historial)
     const porRecurso = new Map()
     for (const t of historial) if (!porRecurso.has(t.recursoId)) porRecurso.set(t.recursoId, t) // el más nuevo de cada recurso
     const curso = await datosCurso(req, req.paramsOk.id).catch(() => ({ curso: '', carpeta: '' }))
@@ -171,7 +206,7 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
 // Galería: los videos ya generados del curso, para quien ve el curso (coordinadores, diseñadores, administradores). Solo enlaces https.
 const soloHttps = (u) => (typeof u === 'string' && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/i.test(u) ? u : '') // http solo hacia la propia máquina (demo local)
 const itemGaleria = (f) => {
-  const a = (Array.isArray(f.archivos) ? f.archivos : []).filter((x) => x && typeof x === 'object')
+  const a = soloArchivos(f.archivos)
   const principal = a.find((x) => x.tipo === 'html') || a.find((x) => x.enlace) || null // la página que se generó; si no, el mp4/zip
   // Praxia guarda los archivos como los arma servicio.js (videoUrl, paginaUrl); se aceptan también con guion bajo, como los manda el servicio.
   const conVideo = a.find((x) => x.videoUrl || x.video_url)
@@ -212,22 +247,21 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
   try {
     let rev = revisiones.get(recurso.enlaceGuion)
     if (!rev) {
-      const f = new FormData(); f.set('url', recurso.enlaceGuion)
-      rev = llamar('POST', '/plantillas/revisar', f, { tiempoMs: 120000 })
+      rev = conPaciencia(() => { const f = new FormData(); f.set('url', recurso.enlaceGuion); return llamar('POST', '/plantillas/revisar', f, { tiempoMs: 120000 }) })
       revisiones.set(recurso.enlaceGuion, rev)
     }
     const u = ubicarVideo(await rev, recurso.codigo)
-    if (u.error) return actualizar(fila, proyecto, { estado: 'fallo_envio', error: u.error })
+    if (u.error) return await actualizar(fila, proyecto, { estado: 'fallo_envio', error: u.error })
     const formulario = formularioLote({
       carpeta, guionUrl: recurso.enlaceGuion, archivo: u.archivo, posicion: u.posicion, total: u.total, destino: destinoDe(recurso),
       referencia: JSON.stringify({ praxia: proyecto, recurso: recurso.id, codigo: recurso.codigo }), clave: 'praxia-' + fila, solicitadoPor, opciones,
     })
-    if (u.video && u.video.en_pausa) return actualizar(fila, proyecto, { estado: 'fallo_envio', error: String(u.video.en_pausa) }) // la matriz decía otro formato
-    const lote = await llamar('POST', '/lotes/archivos', formulario, { tiempoMs: 180000 })
-    return actualizar(fila, proyecto, estadoDeLote(lote))
+    if (u.video && u.video.en_pausa) return await actualizar(fila, proyecto, { estado: 'fallo_envio', error: String(u.video.en_pausa) }) // la matriz decía otro formato
+    const lote = await conPaciencia(() => llamar('POST', '/lotes/archivos', formulario, { tiempoMs: 180000 })) // repetirlo no crea otro: va con la clave de idempotencia
+    return await actualizar(fila, proyecto, estadoDeLote(lote))
   } catch (e) {
-    return actualizar(fila, proyecto, { estado: 'fallo_envio', error: String((e && e.message) || 'No se pudo enviar el pedido al servicio de videos.').slice(0, 600) }).catch(() => {})
-  }
+    return await actualizar(fila, proyecto, { estado: 'fallo_envio', error: String((e && e.message) || 'No se pudo enviar el pedido al servicio de videos.').slice(0, 600) }).catch(() => {})
+  } finally { ENVIANDO.delete(fila) }
 }
 
 rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
@@ -260,6 +294,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
         if (!r.enlaceGuion) { pedidos.push({ recursoId: id, ok: false, error: 'El recurso no tiene el enlace a su guion.' }); continue }
         if (!(d.unidad && d.tema && d.recurso)) { pedidos.push({ recursoId: id, ok: false, error: 'El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso.' }); continue }
         const fila = (await sinUsuario(Q.videosCrear, [propietario, proyecto, id, r.codigo || null, r.titulo || null, req.usuario.id])).rows[0].id
+        ENVIANDO.add(fila)
         pedidos.push({ recursoId: id, ok: true })
         envios.push({ fila, recurso: r })
       }
@@ -274,7 +309,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
     } catch (err) { next(err) }
   })
 
-rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
+rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar|editables)', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
     if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
@@ -283,13 +318,17 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exig
     if (accion === 'cancelar') {
       if (ESTADOS_FINALES.has(t.estado) || !t.loteId) return res.status(409).json({ error: 'Ese video ya no está en curso.' })
       await llamar('POST', '/lotes/' + encodeURIComponent(t.loteId) + '/cancelar', undefined, { tiempoMs: 20000 })
+    } else if (accion === 'editables') {
+      if (!t.trabajoId || !['subido', 'error_drive'].includes(t.estado)) return res.status(409).json({ error: 'Los editables se generan cuando el video ya está listo.' })
+      try { await llamar('POST', '/videos/' + encodeURIComponent(t.trabajoId) + '/editables', undefined, { tiempoMs: 30000 }) } catch (e) {
+        if (!e.noExiste) throw e
+        return res.status(409).json({ error: 'Los archivos de este video ya no están en el servicio de videos: para tener sus editables hay que regenerar el video.' })
+      }
     } else {
       if (!t.trabajoId || !['error', 'error_drive'].includes(t.estado)) return res.status(409).json({ error: 'Solo se reintenta un video con error; para los demás, vuelva a generarlo.' })
       await llamar('POST', '/videos/' + encodeURIComponent(t.trabajoId) + (t.estado === 'error' ? '/regenerar' : '/drive'), undefined, { tiempoMs: 30000 })
     }
-    if (t.loteId) {
-      try { await actualizar(t.id, req.paramsOk.id, estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))) } catch { /* se verá en la próxima consulta */ }
-    }
+    if (t.loteId) await consultar(t, req.paramsOk.id) // si no responde, se verá en la próxima consulta
     auditar(req.usuario.id, 'videos.' + accion, 'proyecto', req.paramsOk.id, req)
     res.json({ ok: true })
   } catch (err) {
@@ -308,7 +347,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, pipelineCu
     if (!ESTADOS_FINALES.has(t.estado)) return res.status(409).json({ error: 'Ese video sigue en curso: cancélelo primero.' })
     if (t.loteId) {
       try { await llamar('DELETE', '/lotes/' + encodeURIComponent(t.loteId) + '?publicado=true', undefined, { tiempoMs: 60000 }) } catch (e) {
-        if (!(e && /no existe/i.test(e.message || ''))) throw e // ya no estaba en el servicio: se quita igual de Praxia
+        if (!(e && e.noExiste)) throw e // ya no estaba en el servicio: se quita igual de Praxia
       }
     }
     await sinUsuario(Q.videosEliminarTerminados, [req.pipe.propietarioId, req.paramsOk.id, t.recursoId, [...ESTADOS_FINALES]])
@@ -326,10 +365,9 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCur
   try {
     if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
-    const llave = t && (await sinUsuario(Q.videosHistorial, [req.pipe.propietarioId, req.paramsOk.id])).rows.find((x) => x.id === t.id)
-    if (!t || !llave || t.estado !== 'en_revision' || !t.trabajoId || !llave.revisionToken) return res.status(409).json({ error: 'Ese video no está esperando aprobación.' })
-    await llamar('POST', '/revision/' + encodeURIComponent(t.trabajoId) + '/' + encodeURIComponent(llave.revisionToken) + '/aprobar', undefined, { tiempoMs: 30000, json: { ediciones: [] } })
-    try { await actualizar(t.id, req.paramsOk.id, estadoDeLote(await llamar('GET', '/lotes/' + encodeURIComponent(t.loteId), undefined, { tiempoMs: 10000 }))) } catch { /* se verá en la próxima consulta */ }
+    if (!t || t.estado !== 'en_revision' || !t.trabajoId || !t.revisionToken) return res.status(409).json({ error: 'Ese video no está esperando aprobación.' })
+    await llamar('POST', '/revision/' + encodeURIComponent(t.trabajoId) + '/' + encodeURIComponent(t.revisionToken) + '/aprobar', undefined, { tiempoMs: 30000, json: { ediciones: [] } })
+    if (t.loteId) await consultar(t, req.paramsOk.id) // si no responde, se verá en la próxima consulta
     auditar(req.usuario.id, 'videos.aprobar', 'proyecto', req.paramsOk.id, req)
     res.json({ ok: true })
   } catch (err) { errorServicio(res, next)(err) }

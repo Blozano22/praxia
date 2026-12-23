@@ -26,6 +26,8 @@ const pedidos = [] // lo que recibió el servicio de videos: { ruta, clave, camp
 let estadoLote = 'en_revision'
 let editablesLote = null // null: no se pidieron; 'preparando' | 'subido' | 'error': lo que informa el servicio del paquete de edición
 const ED_URL = 'https://diepo.sfo3.digitaloceanspaces.com/P/C/Videos/Unidad%201/1/Editables/x-0123456789.zip'
+const lotesPropios = new Map() // lote → lo que responde el servicio de ese lote (para las pruebas de producción en masa)
+let antesDeResponder = null // async (ruta) => [estado, cuerpo] | null: para simular el servicio caído, lento o reiniciándose
 
 before(async () => {
   await servidorPg.initialise()
@@ -49,6 +51,17 @@ before(async () => {
       pedidos.push({ ruta: req.method + ' ' + req.url, clave: req.headers['x-api-key'], campos, texto: /json/.test(req.headers['content-type'] || '') ? cuerpo.toString() : '' })
       const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
       if (req.headers['x-api-key'] !== CLAVE_VIDEOS) return json(401, { detail: 'Falta la cabecera X-API-Key o no es válida' })
+      const otra = antesDeResponder && (await antesDeResponder(req.method + ' ' + req.url))
+      if (otra) return json(otra[0], otra[1])
+      const propio = /^\/lotes\/(masa-[\w-]+)$/.exec(req.url)
+      if (propio) return lotesPropios.has(propio[1]) ? json(200, { id: propio[1], plantillas: [lotesPropios.get(propio[1])] }) : json(404, { detail: 'No existe ese lote' })
+      const paquete = /^\/videos\/([\w-]+)\/editables$/.exec(req.url)
+      if (paquete) {
+        const l = [...lotesPropios.values()].find((x) => x.trabajo === paquete[1])
+        if (!l) return json(404, { detail: 'No existe ese trabajo' })
+        l.editables_estado = 'preparando'; l.editables = []; l.editables_error = null
+        return json(202, { ok: true })
+      }
       if (req.url === '/salud') return json(200, { ok: true, voces: [{ id: 'v1', nombre: 'Voz Uno', genero: 'F' }] })
       if (req.url.startsWith('/revision/')) { estadoLote = 'procesando'; return json(200, { ok: true }) }
       if (req.url === '/plantillas/revisar') {
@@ -251,19 +264,14 @@ test('editables: se piden solo si se marcan, y su enlace se entrega solo si es d
   assert.equal(fallo.archivos[0].estado, 'error')
   assert.equal(fallo.archivos[0].error.length, 300, 'el motivo se recorta')
   assert.equal(estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: [], editables_estado: 'raro' }] }).archivos.length, 0, 'un estado desconocido no muestra nada')
-  const { editablesPreparando, anotarDesde } = await import('../src/videos/rutas.js')
+  const { editablesPreparando } = await import('../src/videos/rutas.js')
   const ahora = Date.now()
-  const iso = (msAtras) => new Date(ahora - msAtras).toISOString()
-  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: prep.archivos }, ahora), true)
-  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: s.archivos }, ahora), false, 'con el paquete listo no hay nada que esperar')
-  const horas = (h) => iso(h * 3600 * 1000)
-  const recien = anotarDesde(prep.archivos, null, ahora)
-  assert.equal(editablesPreparando({ pedidoEn: horas(9), archivos: recien }, ahora), true, 'un video que pasó horas en revisión no da por perdido un paquete que recién empieza')
-  assert.equal(editablesPreparando({ pedidoEn: horas(9), archivos: anotarDesde(prep.archivos, [{ tipo: 'editables', estado: 'preparando', desde: horas(4) }], ahora) }, ahora), false, 'a las 3 horas de empezar a prepararse se deja de esperar, aunque se siga consultando')
-  assert.equal(editablesPreparando({ pedidoEn: horas(4), archivos: prep.archivos }, ahora), true, 'los guardados sin «desde» se vuelven a consultar')
-  assert.equal(editablesPreparando({ pedidoEn: horas(25), archivos: prep.archivos }, ahora), false)
-  assert.deepEqual(anotarDesde(s.archivos, prep.archivos, ahora), s.archivos, 'el paquete listo no se toca')
-  assert.equal(editablesPreparando({ pedidoEn: iso(60000), archivos: null }, ahora), false)
+  const horas = (h) => new Date(ahora - h * 3600 * 1000).toISOString()
+  assert.equal(editablesPreparando({ pedidoEn: horas(0), archivos: prep.archivos }, ahora), true)
+  assert.equal(editablesPreparando({ pedidoEn: horas(0), archivos: s.archivos }, ahora), false, 'con el paquete listo no hay nada que esperar')
+  assert.equal(editablesPreparando({ pedidoEn: horas(50), actualizadoEn: horas(0), archivos: prep.archivos }, ahora), true, 'mientras el servicio diga que se está preparando, se espera: con muchos videos en fila pueden ser horas')
+  assert.equal(editablesPreparando({ pedidoEn: horas(50), actualizadoEn: horas(25), archivos: prep.archivos }, ahora), false, 'si lleva un día sin confirmarlo, se muestra como no generado')
+  assert.equal(editablesPreparando({ pedidoEn: horas(0), archivos: null }, ahora), false)
   assert.equal(estadoDeLote({ id: 'l1', plantillas: [{ trabajo: 't1', estado: 'subido', archivos_drive: [], editables: null }] }).archivos.length, 0, 'sin editables (no se pidieron), nada que mostrar')
   const publico = archivosPublicos([s.archivos[1], { tipo: 'editables', editablesUrl: 'https://evil.example/x.zip' }, { tipo: 'html', nombre: 'a.html' }])
   assert.equal(publico[0].editablesUrl, ed.url)
@@ -375,7 +383,8 @@ test('galería general: cualquier persona con sesión ve los videos de todos los
     await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por) VALUES ($1, $2, $3, 'U1-T1-R1', 'Video ' || $2, 'subido', $4::jsonb, $5)`, [prop, p, rec, arch, idAdmi])
   }
   // Un video regenerado deja dos pedidos «subido» del mismo recurso: en la galería sale solo el más nuevo
-  await dueno.query("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por, actualizado_en) VALUES ($1, 'c1', 'r-1', 'U1-T1-R1', 'Video viejo', 'subido', $2::jsonb, $1, now() - interval '1 day')",[idAdmi, arch])
+  // (el viejo se actualizó después: mientras se preparan sus editables se le sigue consultando. Sus archivos ya no existen: los borró el nuevo)
+  await dueno.query("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, archivos, pedido_por, pedido_en, actualizado_en) VALUES ($1, 'c1', 'r-1', 'U1-T1-R1', 'Video viejo', 'subido', $2::jsonb, $1, now() - interval '1 day', now() + interval '1 minute')", [idAdmi, arch])
   const lista = async (quien) => { const r = await quien('GET', '/videos/galeria'); assert.equal(r.status, 200); return (await r.json()).items }
   const todos = await lista(admi)
   assert.equal(todos.length, 2, 'administración ve los de todos los cursos')
@@ -421,4 +430,182 @@ test('videos: el microlearning está en pausa: se ve en la lista con el motivo y
   assert.match(r.pedidos[0].error, /en pausa/)
   assert.equal(pedidos.length, antes, 'no se le pide nada al servicio')
   assert.equal((await dueno.query("SELECT count(*)::int n FROM videos_trabajos WHERE recurso_id = 'r-micro'")).rows[0].n, 0)
+})
+
+// ---------- Producción en masa: muchos videos seguidos sin que nadie esté mirando (auditoría del 23-12-2026) ----------
+const LISTO = (n) => [{ n: 1, tipo: 'html', nombre: n + '.html', enlace: 'https://drive.google.com/file/d/' + n + '/view', video_url: 'https://diepo.sfo3.digitaloceanspaces.com/' + n + '.mp4', pagina_url: 'https://diepo.sfo3.digitaloceanspaces.com/' + n + '.html' }]
+async function enMasa(id, campos = {}) {
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  if (!(await dueno.query("SELECT 1 FROM proyectos WHERE propietario_id = $1 AND id = 'masa'", [yo])).rowCount) await proyecto(yo, 'masa')
+  await dueno.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, formato, titulo, generador, estado, enlace_guion, actualizado_en) VALUES ($1, 'masa', $2, 1, 1, 'U1-T1-R6', 'Podcast', 'Podcast', 'Videos', 'PENDIENTE', $3, now()) ON CONFLICT DO NOTHING", [yo, 'rec-' + id, GUION])
+  const c = { estado: 'procesando', lote_id: 'masa-' + id, trabajo_id: 'trab-masa-' + id, archivos: '[]', pedido_en: new Date(Date.now() - 3600000), consultado_en: new Date(Date.now() - 600000), ...campos }
+  const claves = Object.keys(c)
+  return (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, ${claves.join(', ')}) VALUES ($1, 'masa', $2, 'U1-T1-R6', 'Podcast', ${claves.map((_, i) => '$' + (i + 3)).join(', ')}) RETURNING id`, [yo, 'rec-' + id, ...Object.values(c)])).rows[0].id
+}
+const fila = async (id) => (await dueno.query('SELECT * FROM videos_trabajos WHERE id = $1', [id])).rows[0]
+const vaciar = async () => { await dueno.query('DELETE FROM videos_trabajos'); lotesPropios.clear(); antesDeResponder = null }
+
+test('producción en masa: al abrir la página días después, un video entregado conserva sus enlaces aunque el servicio ya haya olvidado el pedido, y sus avisos no desaparecen', async () => {
+  await vaciar()
+  const admi = await entrar('admi@u.co')
+  const guardado = (n) => JSON.stringify([{ tipo: 'html', enlace: 'https://drive/' + n, videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/' + n + '.mp4' }, { tipo: 'editables', estado: 'preparando' }])
+  lotesPropios.set('masa-p1', { trabajo: 'trab-masa-p1', estado: 'borrada', mensaje: 'Ya no está en el servidor' })
+  await enMasa('p1', { estado: 'subido', archivos: guardado('p1') })
+  await enMasa('p2') // lo quitaron del servicio mientras se generaba
+  lotesPropios.set('masa-p3', { trabajo: 'trab-masa-p3', estado: 'subido', progreso: 100, avisos: ['Se usó la voz de respaldo'], tiempo_s: 900, archivos_drive: LISTO('p3') })
+  await enMasa('p3')
+  for (let i = 0; i < 2; i++) { // la segunda vez, igual que la primera
+    const v = (await (await admi('GET', '/videos/proyectos/masa')).json()).videos
+    const de = (id) => v.find((x) => x.id === 'rec-' + id).trabajo
+    assert.equal(de('p1').estado, 'subido', 'un video entregado no pasa a «ya no está en el servidor»')
+    assert.equal(de('p1').archivos[0].videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/p1.mp4', 'ni pierde sus enlaces')
+    assert.equal(de('p1').archivos[1].estado, 'error', 'y deja de esperar unos editables que ya no van a llegar')
+    assert.equal(de('p2').estado, 'borrada', 'uno que ya no existe en el servicio no se queda «Generando» para siempre')
+    assert.deepEqual(de('p3').detalle && de('p3').detalle.avisos, ['Se usó la voz de respaldo'], 'los avisos siguen en las consultas siguientes')
+    assert.equal(de('p3').detalle.tiempo_s, 900)
+    assert.deepEqual(de('p3').archivos.map((x) => x.tipo), ['html'], 'y no salen como un archivo')
+  }
+})
+
+test('producción en masa: el avance se guarda aunque nadie tenga abierta la página', async () => {
+  const { seguirPedidos } = await import('../src/videos/rutas.js')
+  await vaciar()
+  lotesPropios.set('masa-a', { trabajo: 'trab-masa-a', estado: 'subido', progreso: 100, mensaje: 'Video listo con avisos', avisos: ['El video quedó sin música de fondo'], tiempo_s: 900, archivos_drive: LISTO('a'), editables_estado: 'preparando', editables: [] })
+  lotesPropios.set('masa-b', { trabajo: 'trab-masa-b', estado: 'procesando', progreso: 60, delante: null })
+  const a = await enMasa('a'), b = await enMasa('b')
+  const quitado = await enMasa('c')
+  const entregado = await enMasa('d', { estado: 'subido', archivos: JSON.stringify([{ tipo: 'html', nombre: 'd.html', enlace: 'https://drive/d', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/d.mp4', paginaUrl: 'https://diepo.sfo3.digitaloceanspaces.com/d.html' }, { tipo: 'editables', estado: 'preparando', editablesUrl: '' }]) })
+  const viejo = await enMasa('e', { estado: 'subido', archivos: JSON.stringify([{ tipo: 'html', enlace: 'https://drive/e', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/e.mp4' }, { tipo: 'editables', estado: 'preparando' }]) })
+  lotesPropios.set('masa-e', { trabajo: 'trab-masa-e', estado: 'borrada', mensaje: 'Ya no está en el servidor' })
+  assert.equal(await seguirPedidos(), 5, 'pregunta por los de todos los cursos')
+  let f = await fila(a)
+  assert.equal(f.estado, 'subido'); assert.equal(f.archivos[0].videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/a.mp4', 'queda guardado con sus enlaces, sin abrir la página')
+  assert.equal((await fila(b)).progreso, 60)
+  assert.equal((await fila(quitado)).estado, 'borrada')
+  for (const [id, que] of [[entregado, 'd'], [viejo, 'e']]) {
+    f = await fila(id)
+    assert.equal(f.estado, 'subido')
+    assert.equal(f.archivos[0].videoUrl, 'https://diepo.sfo3.digitaloceanspaces.com/' + que + '.mp4')
+    assert.equal(f.archivos[1].estado, 'error')
+  }
+  assert.equal(await seguirPedidos(), 0, 'lo que se acaba de consultar no se vuelve a preguntar enseguida')
+
+  const admi = await entrar('admi@u.co')
+  const g = (await (await admi('GET', '/videos/proyectos/masa/galeria')).json()).items
+  assert.equal(g.length, 3); assert.ok(g.every((x) => x.enlace && x.videoUrl))
+
+  // El servicio no responde (se está reiniciando): nada cambia, y al volver se pone al día
+  const vencer = () => dueno.query("UPDATE videos_trabajos SET consultado_en = now() - interval '5 minutes'")
+  await vencer()
+  antesDeResponder = async () => [503, { detail: 'reiniciando' }]
+  assert.equal(await seguirPedidos(), 0)
+  assert.equal((await fila(b)).estado, 'procesando')
+  // Un 404 que no es del servicio (el servidor web sin él detrás) no da por perdido ningún pedido
+  await vencer()
+  antesDeResponder = async () => [404, { detail: 'Not Found' }]
+  await seguirPedidos()
+  assert.equal((await fila(b)).estado, 'procesando')
+  antesDeResponder = null
+  await vencer()
+  Object.assign(lotesPropios.get('masa-b'), { estado: 'subido', archivos_drive: LISTO('b') })
+  assert.equal(await seguirPedidos(), 2, 'solo los que siguen en marcha o esperan sus editables')
+  assert.equal((await fila(b)).estado, 'subido')
+})
+
+test('producción en masa: con muchos en marcha a todos les toca su consulta, y un curso con más de 60 pedidos no muestra «Sin generar» lo ya hecho', async () => {
+  await vaciar()
+  const admi = await entrar('admi@u.co')
+  for (let i = 0; i < 25; i++) {
+    lotesPropios.set('masa-m' + i, { trabajo: 'trab-masa-m' + i, estado: 'en_cola', progreso: 50, delante: i })
+    await enMasa('m' + i, { pedido_en: new Date(Date.now() - 3600000 - i * 1000), progreso: 10 })
+  }
+  let l
+  for (let i = 0; i < 6; i++) { // la página pregunta cada 5 s y un mismo pedido se consulta como mucho cada 8 s: los 10 más nuevos volvían a tocar antes que el resto
+    l = await (await admi('GET', '/videos/proyectos/masa')).json()
+    await dueno.query("UPDATE videos_trabajos SET consultado_en = consultado_en - interval '5 seconds'")
+  }
+  assert.equal((await dueno.query('SELECT count(*)::int n FROM videos_trabajos WHERE progreso = 50')).rows[0].n, 25, 'se actualizan los 25, no siempre los mismos')
+  // Uno ya hecho y, después, 70 pedidos de otro video
+  await vaciar()
+  await enMasa('hecho', { estado: 'subido', pedido_en: new Date(Date.now() - 86400000), archivos: JSON.stringify([{ tipo: 'html', enlace: 'https://drive/h' }]) })
+  for (let i = 0; i < 70; i++) await enMasa('otro', { estado: 'cancelado', pedido_en: new Date(Date.now() - i * 1000) })
+  l = await (await admi('GET', '/videos/proyectos/masa')).json()
+  assert.equal(l.videos.find((v) => v.id === 'rec-hecho').trabajo.estado, 'subido')
+  assert.equal(new Set(l.pedidos.map((p) => p.id)).size, l.pedidos.length, 'sin repetidos')
+  // Quien espera sabe cuántos hay antes en la fila
+  lotesPropios.set('masa-cola', { trabajo: 'trab-masa-cola', estado: 'en_cola', progreso: 0, delante: 7 })
+  await enMasa('cola', { estado: 'en_cola' })
+  l = await (await admi('GET', '/videos/proyectos/masa')).json()
+  assert.equal(l.videos.find((v) => v.id === 'rec-cola').trabajo.detalle.delante, 7)
+})
+
+test('producción en masa: el envío aguanta que el servicio se reinicie, no se da por perdido lo que se está enviando y se pueden pedir muchos', async () => {
+  const { ESPERAS_MS } = await import('../src/videos/servicio.js')
+  const { seguirPedidos } = await import('../src/videos/rutas.js')
+  const antesEsperas = ESPERAS_MS.splice(0, 3, 20, 20, 20)
+  await vaciar()
+  const admi = await entrar('admi@u.co')
+  await enMasa('envio')
+  await dueno.query('DELETE FROM videos_trabajos')
+  let caidas = 0
+  antesDeResponder = async (ruta) => (/revisar|archivos/.test(ruta) && caidas++ % 3 < 2 ? [503, { detail: 'reiniciando' }] : null) // dos caídas en cada paso y a la tercera responde
+  estadoLote = 'en_cola'
+  const muchos = ['rec-envio', ...Array.from({ length: 60 }, (_, i) => 'no-existe-' + i)]
+  assert.equal((await admi('POST', '/videos/proyectos/masa/generar', { recursos: muchos })).status, 202, 'más de 30 en un pedido')
+  const estado = async () => (await dueno.query("SELECT estado, error FROM videos_trabajos WHERE recurso_id = 'rec-envio' ORDER BY pedido_en DESC LIMIT 1")).rows[0]
+  const enviado = async () => { for (let i = 0; i < 100 && (await estado()).estado === 'enviando'; i++) await esperar(30) }
+  await enviado()
+  assert.deepEqual(await estado(), { estado: 'en_cola', error: null }, 'dos caídas seguidas del servicio no tumban el pedido')
+
+  // Si el servicio dice que no (no es pasajero), falla enseguida y con su motivo
+  await dueno.query('DELETE FROM videos_trabajos')
+  caidas = 0
+  antesDeResponder = async (ruta) => (/archivos/.test(ruta) ? (caidas++, [422, { detail: 'La carpeta no existe' }]) : null)
+  await admi('POST', '/videos/proyectos/masa/generar', { recursos: ['rec-envio'] })
+  await enviado()
+  assert.deepEqual(await estado(), { estado: 'fallo_envio', error: 'La carpeta no existe' })
+  assert.equal(caidas, 1)
+
+  // Uno que este servidor está enviando no vence aunque lleve rato esperando su turno; uno que quedó de antes de un reinicio, sí
+  await dueno.query('DELETE FROM videos_trabajos')
+  let soltar
+  const espera = new Promise((r) => { soltar = r })
+  antesDeResponder = async (ruta) => { if (/revisar/.test(ruta)) await espera; return null }
+  await admi('POST', '/videos/proyectos/masa/generar', { recursos: ['rec-envio'] })
+  const huerfano = await enMasa('huerfano', { estado: 'enviando', lote_id: null, trabajo_id: null })
+  await dueno.query("UPDATE videos_trabajos SET pedido_en = now() - interval '20 minutes'")
+  await seguirPedidos()
+  await admi('GET', '/videos/proyectos/masa')
+  assert.equal((await estado()).estado, 'enviando')
+  assert.equal((await fila(huerfano)).estado, 'fallo_envio')
+  assert.match((await fila(huerfano)).error, /Vuelva a generarlo/)
+  soltar()
+  await enviado()
+  assert.equal((await estado()).estado, 'en_cola')
+  ESPERAS_MS.splice(0, 3, ...antesEsperas)
+})
+
+test('producción en masa: los editables que fallaron se vuelven a generar sin repetir el video', async () => {
+  await vaciar()
+  const admi = await entrar('admi@u.co')
+  lotesPropios.set('masa-ed', { trabajo: 'trab-masa-ed', estado: 'subido', archivos_drive: LISTO('ed'), editables_estado: 'error', editables: [], editables_error: 'se cayó un navegador' })
+  const id = await enMasa('ed', { estado: 'subido', archivos: JSON.stringify([{ tipo: 'html', enlace: 'https://drive/ed', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/ed.mp4' }, { tipo: 'editables', estado: 'error', error: 'se cayó un navegador' }]) })
+  const trabajo = async () => (await (await admi('GET', '/videos/proyectos/masa')).json()).videos.find((x) => x.id === 'rec-ed').trabajo
+  assert.equal((await trabajo()).archivos[1].estado, 'error')
+  assert.equal((await admi('POST', '/videos/proyectos/masa/trabajos/' + id + '/editables')).status, 200)
+  assert.ok(pedidos.some((p) => p.ruta === 'POST /videos/trab-masa-ed/editables'))
+  let t = await trabajo()
+  assert.equal(t.estado, 'subido', 'el video sigue listo')
+  assert.equal(t.archivos[1].estado, 'preparando')
+  Object.assign(lotesPropios.get('masa-ed'), { editables_estado: 'subido', editables: [{ n: 1, video: 'Podcast', url: ED_URL, mb: 10 }] })
+  await dueno.query("UPDATE videos_trabajos SET consultado_en = now() - interval '1 minute'")
+  t = await trabajo()
+  assert.equal(t.archivos[1].editablesUrl, ED_URL)
+  // Con el video sin terminar no aplica; y si el servicio ya no tiene sus archivos, se dice qué hacer
+  const otro = await enMasa('ed2')
+  assert.equal((await admi('POST', '/videos/proyectos/masa/trabajos/' + otro + '/editables')).status, 409)
+  const ido = await enMasa('ed3', { estado: 'subido' })
+  const r = await admi('POST', '/videos/proyectos/masa/trabajos/' + ido + '/editables')
+  assert.equal(r.status, 409)
+  assert.match((await r.json()).error, /hay que regenerar el video/)
 })
