@@ -217,7 +217,7 @@ export default function App() {
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
     else if (p[0] === 'mis-cursos-diseno' && yo.roles.includes('disenador')) setVista('mis-cursos-diseno')
-    else if (p[0] === 'galeria-videos' && ['admin', 'coordinador', 'disenador'].some((r) => yo.roles.includes(r))) setVista('galeria-videos')
+    else if (p[0] === 'galeria-videos') setVista('galeria-videos')
     else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
@@ -742,7 +742,6 @@ export default function App() {
   const verImagenes = yo.permisos.includes('plantillas.imagenes') // rol «Editor de imágenes»: ve, valida y edita las imágenes de las plantillas
   const verAsignacion = yo.permisos.includes('diseno.asignar') // coordinación y administración: asignan los cursos enviados a diseño
   const esDisenador = yo.roles.includes('disenador')
-  const verGaleriaVideos = ['admin', 'coordinador', 'disenador'].some((r) => yo.roles.includes(r)) // todos los videos generados desde Praxia (el servidor limita al diseñador a sus cursos)
   const veBibliografia = esAdmin || yo.permisos.includes('bibliografia.ver_todas') // lectura de la bibliografía de todas las personas
   const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: ve el avance de todos los cursos
   const abrirSeguimiento = (propietario, id) => navegar(() => { setSupSel({ propietario, id }); setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); irYa('seguimiento-curso') })
@@ -762,8 +761,8 @@ export default function App() {
     else navegar(() => { setTab('matrices'); irYa(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace') })
   }
   // «Galería»: pantalla completa, sin el menú ni la cabecera de Praxia (como «Generación de videos»). Volver regresa a donde estaba.
-  if (vista === 'galeria-videos' && verGaleriaVideos) {
-    const atras = volverDeGaleria.current && volverDeGaleria.current !== 'galeria-videos' ? volverDeGaleria.current : (esDisenador ? 'mis-cursos-diseno' : puedeVer ? 'dashboard' : 'seguimiento')
+  if (vista === 'galeria-videos') {
+    const atras = volverDeGaleria.current && volverDeGaleria.current !== 'galeria-videos' ? volverDeGaleria.current : inicioDe(yo)
     return <><GaleriaVideos onVolver={() => ir(atras)} />{encima}</>
   }
   if (vista === 'videos' && videosSel && (puedeVer || esDisenador)) {
@@ -806,7 +805,8 @@ export default function App() {
         {esDisenador && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
         {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
-        {verGaleriaVideos && <ItemMenu on={vista === 'galeria-videos'} icono="M3 5h18v14H3V5zM10 9.5l5 2.5-5 2.5V9.5z" texto="Galería" onClick={() => { volverDeGaleria.current = vista; ir('galeria-videos') }} />}
+        {/* La galería de videos la ve todo el mundo */}
+        <ItemMenu on={vista === 'galeria-videos'} icono="M3 5h18v14H3V5zM10 9.5l5 2.5-5 2.5V9.5z" texto="Galería" onClick={() => { volverDeGaleria.current = vista; ir('galeria-videos') }} />
         {puedeVer && <ItemMenu on={vista === 'matriz-aula'} icono="M4 4h16v16H4V4zM4 10h16M10 4v16" texto="Matriz del aula" onClick={() => ir('matriz-aula')} />}
         {verPresentaciones && <ItemMenu on={vista === 'presentaciones-moodle'} icono="M3 4h18v12H3V4zM8 20h8M12 16v4M8 9l3 2-3 2" texto="Presentación de tema" onClick={() => ir('presentaciones-moodle')} />}
         {verSustento && <ItemMenu on={vista === 'sustento'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM9 9h6M9 13h4" texto="Sustento epistemológico" onClick={() => ir('sustento')} />}

@@ -364,10 +364,10 @@ test('galería: solo los videos generados, con quién los pidió (nombre) y cuá
   assert.equal((await fetch(base + '/api/videos/proyectos/c1/galeria')).status, 401, 'sin sesión')
 })
 
-test('galería general: todos los cursos para administración; el diseñador solo los asignados; el docente no la ve', async () => {
+test('galería general: cualquier persona con sesión ve los videos de todos los cursos; sin sesión, nadie', async () => {
   const admi = await entrar('admi@u.co'), doce = await entrar('doce@u.co'), dise = await entrar('dise@u.co')
   const id = async (c) => (await dueno.query('SELECT id FROM usuarios WHERE correo = $1', [c])).rows[0].id
-  const [idAdmi, idDoce, idDise] = [await id('admi@u.co'), await id('doce@u.co'), await id('dise@u.co')]
+  const [idAdmi, idDoce] = [await id('admi@u.co'), await id('doce@u.co')]
   for (const [prop, p] of [[idAdmi, 'c1'], [idDoce, 'c3']]) if (!(await dueno.query('SELECT 1 FROM proyectos WHERE propietario_id = $1 AND id = $2', [prop, p])).rowCount) await proyecto(prop, p)
   await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id IN ('c1', 'c3')")
   const arch = JSON.stringify([{ tipo: 'html', nombre: 'a.html', enlace: 'https://drive.google.com/file/d/g/view', videoUrl: 'https://diepo.sfo3.digitaloceanspaces.com/g.mp4' }])
@@ -382,12 +382,8 @@ test('galería general: todos los cursos para administración; el diseñador sol
   const uno = todos.find((x) => x.proyectoId === 'c3')
   assert.ok(!todos.some((x) => x.titulo === 'Video viejo'), 'el regenerado reemplaza al anterior')
   assert.equal(uno.curso, 'Curso'); assert.equal(uno.programa, 'P'); assert.equal(uno.docente, 'Doce'); assert.equal(uno.pedidoPor, 'Admi')
-  assert.equal((await lista(dise)).length, 0, 'un diseñador sin cursos asignados no ve ninguno')
-  await dueno.query("INSERT INTO curso_diseno (propietario_id, proyecto_id, estado, disenador_id) VALUES ($1, 'c3', 'asignado', $2) ON CONFLICT (propietario_id, proyecto_id) DO UPDATE SET disenador_id = $2, estado = 'asignado'", [idDoce, idDise])
-  await dueno.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c3', $2) ON CONFLICT DO NOTHING", [idDoce, idDise])
-  const suyos = await lista(dise)
-  assert.deepEqual(suyos.map((x) => x.proyectoId), ['c3'], 'el diseñador ve solo el curso que tiene asignado')
-  assert.equal((await doce('GET', '/videos/galeria')).status, 403, 'un docente no la ve')
+  assert.deepEqual(await lista(doce), todos, 'un docente ve lo mismo: también los cursos de otras personas')
+  assert.deepEqual(await lista(dise), todos, 'un diseñador ve lo mismo aunque no tenga cursos asignados')
   assert.equal((await fetch(base + '/api/videos/galeria')).status, 401, 'sin sesión')
   const texto = JSON.stringify(todos)
   for (const prohibido of ['revisionToken', 'trabajoId', 'loteId', 'admi@u.co', CLAVE_VIDEOS]) assert.ok(!texto.includes(prohibido), prohibido + ' no sale al navegador')

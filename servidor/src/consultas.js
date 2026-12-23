@@ -283,7 +283,7 @@ export const Q = Object.freeze({
      AND NOT EXISTS (SELECT 1 FROM videos_trabajos n WHERE n.propietario_id = v.propietario_id AND n.proyecto_id = v.proyecto_id AND n.recurso_id = v.recurso_id AND n.estado = 'subido'
                      AND (n.actualizado_en, n.id::text) > (v.actualizado_en, v.id::text)) -- regenerado: solo la versión más nueva
      ORDER BY v.actualizado_en DESC LIMIT 200`,
-  // Galería general (todos los cursos): $1 = ve todos los cursos; si no, solo los asignados al diseñador $2.
+  // Galería general: los de todos los cursos, para cualquier persona con sesión.
   videosGaleriaGeneral: `
     SELECT v.id, v.propietario_id AS "propietarioId", v.proyecto_id AS "proyectoId", v.codigo, v.titulo, v.archivos, v.pedido_en AS "pedidoEn",
            v.actualizado_en AS "terminadoEn", u.nombre AS "pedidoPor", r.formato, r.unidad, r.tema, p.curso, p.programa, d.nombre AS docente
@@ -293,7 +293,6 @@ export const Q = Object.freeze({
       LEFT JOIN proyectos p ON p.propietario_id = v.propietario_id AND p.id = v.proyecto_id
       LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
      WHERE v.estado = 'subido'
-       AND ($1::boolean OR EXISTS (SELECT 1 FROM curso_disenadores x WHERE x.propietario_id = v.propietario_id AND x.proyecto_id = v.proyecto_id AND x.disenador_id = $2::uuid))
      AND NOT EXISTS (SELECT 1 FROM videos_trabajos n WHERE n.propietario_id = v.propietario_id AND n.proyecto_id = v.proyecto_id AND n.recurso_id = v.recurso_id AND n.estado = 'subido'
                      AND (n.actualizado_en, n.id::text) > (v.actualizado_en, v.id::text)) -- regenerado: solo la versión más nueva
      ORDER BY v.actualizado_en DESC LIMIT 1000`,

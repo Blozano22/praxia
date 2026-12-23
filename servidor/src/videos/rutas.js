@@ -3,7 +3,7 @@
 // administradores (pipelineCurso con escritura, igual que los recursos H5P).
 // Solo los videos de los guiones del curso, en la carpeta de Drive del curso (Praxia ya sabe ambas cosas: no se suben guiones ni se elige carpeta).
 //   GET  /api/videos/proyectos/:id                               → { activo, configurado, curso, carpeta, voces, pedidos, videos: [{ recurso…, trabajo }] } (actualiza los activos)
-//   GET  /api/videos/galeria                                     → los de todos los cursos visibles, con curso, programa y docente (administración, coordinación, diseño)
+//   GET  /api/videos/galeria                                     → los de todos los cursos, con curso, programa y docente (cualquier persona con sesión)
 //   GET  /api/videos/proyectos/:id/galeria                       → { items: [{ codigo, titulo, formato, tipo, enlace, videoUrl, pedidoPor, pedidoEn, terminadoEn }] } (solo los generados)
 //   POST /api/videos/proyectos/:id/generar         { recursos }  → { pedidos: [{ recursoId, ok, error? }] } (el envío sigue en segundo plano)
 //   POST /api/videos/proyectos/:id/trabajos/:t/cancelar
@@ -183,18 +183,17 @@ const itemGaleria = (f) => {
     pedidoPor: f.pedidoPor || '', pedidoEn: f.pedidoEn, terminadoEn: f.terminadoEn,
   }
 }
-// Solo el equipo (administración, coordinación y diseño); un docente no la ve ni en su propio curso. pipelineCurso ya limita el curso: el administrador
+// La de UN curso: solo el equipo (administración, coordinación y diseño); el docente usa la general. pipelineCurso ya limita el curso: el administrador
 // ve todos, la coordinación (proyectos.ver_todos) los lee, y el diseñador solo los que tiene asignados.
 const soloEquipo = (req, res, next) => (['admin', 'coordinador', 'disenador'].some((r) => (req.usuario.roles || []).includes(r)) ? next() : res.status(403).json({ error: 'No tiene permiso para esto' }))
-// Galería general: los videos generados de TODOS los cursos que la persona puede ver (administración y coordinación, todos; el diseñador, solo los asignados).
-rutasVideos.get('/galeria', exigirSesion, soloEquipo, async (req, res, next) => {
+// Galería general: los videos generados de TODOS los cursos, para cualquier persona con sesión en Praxia (solo ver; pedirlos sigue siendo de quien puede en cada curso).
+rutasVideos.get('/galeria', exigirSesion, async (req, res, next) => {
   try {
     if (!(await activo())) return res.set('Cache-Control', 'no-store').json({ items: [] })
-    const todos = (req.usuario.roles || []).includes('admin') || Boolean(req.usuario.permisos && req.usuario.permisos.has('proyectos.ver_todos'))
     let filas = []
-    // proyectos tiene filas por persona (RLS): se lee con ver_todos y es la consulta la que limita (todos, o solo los cursos asignados al diseñador).
+    // proyectos tiene filas por persona (RLS): se lee con ver_todos porque la galería es de todos.
     const lector = { id: req.usuario.id, permisos: new Set(['proyectos.ver_todos']) }
-    try { filas = (await conUsuario(lector, (c) => c.query(Q.videosGaleriaGeneral, [todos, req.usuario.id]))).rows } catch { /* sin la tabla (migración 048 pendiente) */ }
+    try { filas = (await conUsuario(lector, (c) => c.query(Q.videosGaleriaGeneral))).rows } catch { /* sin la tabla (migración 048 pendiente) */ }
     res.set('Cache-Control', 'no-store').json({ items: filas.map((f) => ({ ...itemGaleria(f), proyectoId: f.proyectoId, curso: f.curso || '', programa: f.programa || '', docente: f.docente || '' })) })
   } catch (err) { next(err) }
 })

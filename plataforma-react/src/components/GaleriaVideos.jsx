@@ -1,5 +1,5 @@
 // Menú «Galería»: pantalla completa (sin el menú ni la cabecera de Praxia, como «Generación de videos») con todos los videos generados desde Praxia,
-// de todos los cursos que la persona puede ver (administración y coordinación, todos; el diseñador, los de sus cursos asignados).
+// de todos los cursos. La ve cualquier persona con sesión.
 // Más adelante aquí mismo irá la galería de imágenes. Misma visual que «Generación de videos», pero sin lo de generar: solo la galería.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
