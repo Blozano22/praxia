@@ -396,7 +396,7 @@ test('videos: sin permiso de escritura (docente dueño no admin) no se pide nada
 test('videos: código del guion que no trae el video → el pedido queda en «fallo_envio» con el motivo', async () => {
   const admi = await entrar('admi@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
-  await recurso(yo, 'r-otro', 'U1-T1-R9', 'Microlearning', 'Videos')
+  await recurso(yo, 'r-otro', 'U1-T1-R9', 'Video académico', 'Videos')
   const antes = pedidos.length
   assert.equal((await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-otro'] })).status, 202)
   for (let i = 0; i < 50; i++) { const f = (await dueno.query("SELECT estado FROM videos_trabajos WHERE recurso_id = 'r-otro'")).rows[0]; if (f && f.estado !== 'enviando') break; await esperar(50) }
@@ -404,4 +404,19 @@ test('videos: código del guion que no trae el video → el pedido queda en «fa
   assert.equal(f.estado, 'fallo_envio')
   assert.match(f.error, /no trae el video U1-T1-R9 \(trae: U1-T1-R3, U1-T1-R6\)/)
   assert.ok(!pedidos.slice(antes).some((p) => p.ruta === 'POST /lotes/archivos'), 'no se creó lote')
+})
+
+test('videos: el microlearning está en pausa: se ve en la lista con el motivo y no se puede pedir', async () => {
+  const admi = await entrar('admi@u.co')
+  const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  await recurso(yo, 'r-micro', 'U1-T1-R10', 'Video de micro-learning', 'Videos')
+  const v = (await (await admi('GET', '/videos/proyectos/c1')).json()).videos
+  assert.match(v.find((x) => x.id === 'r-micro').noSePuede, /en pausa/)
+  assert.ok(v.filter((x) => x.id !== 'r-micro').every((x) => !/en pausa/.test(x.noSePuede)), 'los demás formatos no cambian')
+  const antes = pedidos.length
+  const r = await (await admi('POST', '/videos/proyectos/c1/generar', { recursos: ['r-micro'], repetir: true })).json()
+  assert.equal(r.pedidos[0].ok, false)
+  assert.match(r.pedidos[0].error, /en pausa/)
+  assert.equal(pedidos.length, antes, 'no se le pide nada al servicio')
+  assert.equal((await dueno.query("SELECT count(*)::int n FROM videos_trabajos WHERE recurso_id = 'r-micro'")).rows[0].n, 0)
 })

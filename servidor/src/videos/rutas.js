@@ -16,7 +16,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
-import { ESTADOS_FINALES, activo, configurado, destinoDe, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, ubicarVideo, urlRevision } from './servicio.js'
+import { ESTADOS_FINALES, activo, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, ubicarVideo, urlRevision } from './servicio.js'
 
 export const rutasVideos = Router()
 
@@ -151,8 +151,10 @@ rutasVideos.get('/proyectos/:id', exigirSesion, pipelineCurso('proyectos.ver_pro
       pedidos: historial.map(publico),
       videos: recursos.map((r) => {
         const d = destinoDe(r)
-        const falta = !r.enlaceGuion ? 'El recurso no tiene el enlace a su guion.' : !(d.unidad && d.tema && d.recurso) ? 'El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso (U1-T2-R3).' : ''
-        return { id: r.id, codigo: r.codigo, titulo: r.titulo, formato: r.formato, unidad: r.unidad, tema: r.tema, enlaceGuion: r.enlaceGuion, noSePuede: falta, trabajo: publico(porRecurso.get(r.id)) }
+        const t = porRecurso.get(r.id)
+        const pausa = t && t.estado === 'subido' ? '' : enPausa(r) // uno ya generado se sigue viendo normal
+        const falta = pausa ? pausa : !r.enlaceGuion ? 'El recurso no tiene el enlace a su guion.' : !(d.unidad && d.tema && d.recurso) ? 'El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso (U1-T2-R3).' : ''
+        return { id: r.id, codigo: r.codigo, titulo: r.titulo, formato: r.formato, unidad: r.unidad, tema: r.tema, enlaceGuion: r.enlaceGuion, noSePuede: falta, trabajo: publico(t) }
       }),
     })
   } catch (err) { next(err) }
@@ -213,6 +215,7 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
       carpeta, guionUrl: recurso.enlaceGuion, archivo: u.archivo, posicion: u.posicion, total: u.total, destino: destinoDe(recurso),
       referencia: JSON.stringify({ praxia: proyecto, recurso: recurso.id, codigo: recurso.codigo }), clave: 'praxia-' + fila, solicitadoPor, opciones,
     })
+    if (u.video && u.video.en_pausa) return actualizar(fila, proyecto, { estado: 'fallo_envio', error: String(u.video.en_pausa) }) // la matriz decía otro formato
     const lote = await llamar('POST', '/lotes/archivos', formulario, { tiempoMs: 180000 })
     return actualizar(fila, proyecto, estadoDeLote(lote))
   } catch (e) {
@@ -242,6 +245,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
       for (const id of [...new Set(req.bodyOk.recursos)]) {
         const r = recursos.get(id)
         if (!r) { pedidos.push({ recursoId: id, ok: false, error: 'No es un video de este curso.' }); continue }
+        if (enPausa(r)) { pedidos.push({ recursoId: id, ok: false, error: enPausa(r) }); continue }
         if (activos.has(id)) { pedidos.push({ recursoId: id, ok: false, error: 'Ya hay un pedido en curso para este video.' }); continue }
         // Volver a generar uno que ya está listo cuesta dinero: solo si se pide a propósito.
         if (listos.has(id) && !req.bodyOk.repetir) { pedidos.push({ recursoId: id, ok: false, error: 'Este video ya está listo.', yaListo: true }); continue }
