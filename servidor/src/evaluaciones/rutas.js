@@ -103,7 +103,7 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
       const p = IdProyecto.safeParse(req.params.id)
       if (!p.success) return res.status(400).json({ error: 'Datos no válidos' })
       const filas = (await sinUsuario(Q.evalListar, [req.pipe.propietarioId, p.data])).rows
-      const unidades = filas.map((f) => ({ unidad: f.unidad, trabajo_id: f.trabajo_id, estado: f.vencido ? 'error' : f.estado, evaluaciones: f.evaluaciones, documentos: f.documentos || [], carpeta_url: f.carpeta_url, error: f.vencido ? 'La generación no avisó a tiempo (más de 2 horas). Revise la ejecución en n8n o vuelva a generar.' : f.error, pedido_en: f.pedido_en, actualizado_en: f.actualizado_en }))
+      const unidades = filas.map((f) => ({ unidad: f.unidad, trabajo_id: f.trabajo_id, estado: f.vencido ? 'error' : f.estado, evaluaciones: f.evaluaciones, documentos: f.documentos || [], carpeta_url: f.carpeta_url, error: f.vencido ? 'La generación no avisó a tiempo (más de 2 horas). Revise la carpeta del curso en Drive o vuelva a generar.' : f.error, pedido_en: f.pedido_en, actualizado_en: f.actualizado_en }))
       res.set('Cache-Control', 'no-store').json({ configurada: Boolean(await direccion()), unidades })
     } catch (e) { if (!sinTabla(e, res)) next(e) }
   })
@@ -115,7 +115,7 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
       if (!p.success || !b.success) return res.status(400).json({ error: 'Datos no válidos' })
       const { id, u } = p.data
       const url = await direccion()
-      if (!url) return res.status(503).json({ error: 'La generación de evaluaciones no está configurada: falta la dirección del flujo en «Conexión n8n».' })
+      if (!url) return res.status(503).json({ error: 'La generación de evaluaciones no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).' })
       const fila = (await conUsuario(req.pipe.usuario, (c) => c.query(Q.pipeProyectoDatos, [req.pipe.propietarioId, id]))).rows[0]
       if (!fila) return res.status(404).json({ error: 'No existe ese curso.' })
       const pedido = armarPedido(fila.datos, u)
@@ -126,15 +126,16 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
       const trabajoId = crypto.randomUUID()
       const token = crypto.randomBytes(32).toString('hex')
       const ok = (await sinUsuario(Q.evalIniciar, [req.pipe.propietarioId, id, u, trabajoId, sha(token), evaluaciones, req.usuario.id])).rowCount
-      if (!ok) return res.status(409).json({ error: 'Ya se están generando las evaluaciones de la Unidad ' + u + '. Espere el aviso de n8n.' })
+      if (!ok) return res.status(409).json({ error: 'Ya se están generando las evaluaciones de la Unidad ' + u + '. Espere a que terminen.' })
       const base = config.praxiaUrlPublica || PRAXIA_PRODUCCION
       const cuerpo = { trabajo_id: trabajoId, proyecto_id: id, unidad: u, evaluaciones, ...pedido, carpeta: pedido.carpeta_url, aviso_url: base + '/api/evaluaciones-aviso/' + trabajoId, aviso_token: token }
       try {
         const resp = await llamar(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(TIEMPO_LANZAR_MS), redirect: 'error' })
         if (!resp.ok) throw new Error('codigo ' + resp.status)
       } catch (e) {
-        await sinUsuario(Q.evalFallar, [trabajoId, 'n8n no aceptó el pedido. Verifique que el flujo esté publicado.'])
-        return res.status(502).json({ error: 'No hubo conexión con el flujo de evaluaciones de n8n. Verifique que esté publicado.' })
+        console.error('[evaluaciones] n8n no aceptó el pedido:', e && e.message)
+        await sinUsuario(Q.evalFallar, [trabajoId, 'El servicio que crea las evaluaciones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.'])
+        return res.status(502).json({ error: 'El servicio que crea las evaluaciones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.' })
       }
       auditar(req.usuario.id, 'evaluaciones.generar', id, String(req.ip || '').slice(0, 64))
       res.status(202).json({ trabajo_id: trabajoId })
@@ -164,7 +165,7 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
         return res.status(400).json({ error: motivo || 'Datos no válidos' })
       }
       const url = await direccion()
-      if (!url) return res.status(503).json({ error: 'La generación de evaluaciones no está configurada: falta la dirección del flujo en «Conexión n8n».' })
+      if (!url) return res.status(503).json({ error: 'La generación de evaluaciones no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).' })
       if ((await sinUsuario(Q.evalPedEnCurso, [req.usuario.id])).rows[0].n >= MAX_PEDIDOS_EN_CURSO) return res.status(429).json({ error: 'Ya tiene ' + MAX_PEDIDOS_EN_CURSO + ' generaciones en curso. Espere a que termine alguna.' })
       const d = b.data
       const evaluaciones = d.evaluaciones ? [...new Set(d.evaluaciones)] : ['F1', 'F2', 'S']
@@ -183,8 +184,9 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
         const resp = await llamar(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(TIEMPO_LANZAR_MS), redirect: 'error' })
         if (!resp.ok) throw new Error('codigo ' + resp.status)
       } catch (e) {
-        await sinUsuario(Q.evalPedFallar, [trabajoId, 'n8n no aceptó el pedido. Verifique que el flujo esté publicado.'])
-        return res.status(502).json({ error: 'No hubo conexión con el flujo de evaluaciones de n8n. Verifique que esté publicado.' })
+        console.error('[evaluaciones] n8n no aceptó el pedido:', e && e.message)
+        await sinUsuario(Q.evalPedFallar, [trabajoId, 'El servicio que crea las evaluaciones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.'])
+        return res.status(502).json({ error: 'El servicio que crea las evaluaciones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.' })
       }
       auditar(req.usuario.id, 'evaluaciones.pedir', trabajoId, String(req.ip || '').slice(0, 64))
       res.status(202).json({ trabajo_id: trabajoId })
@@ -204,7 +206,7 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
       } catch (e) {
         if (e instanceof ErrorExplorar && e.codigo === 'sin_acceso') return res.status(404).json({ error: 'La cuenta de automatización no puede abrir esa carpeta. Compártala (con sus subcarpetas) como Editor con la cuenta de automatización.' })
         try { listado = await listarPublicaFn({ carpetaId: c.id, resourcekey: c.resourcekey }); fuente = 'publica' } catch {
-          return res.status(502).json({ error: 'No se pudo leer la carpeta: n8n no respondió y la carpeta no es pública. Verifique que el flujo «Explorar carpeta de curso» esté publicado o pegue los enlaces a mano.' })
+          return res.status(502).json({ error: 'No se pudo leer la carpeta: el servicio que la abre no respondió y la carpeta no es pública. Inténtelo de nuevo en unos minutos o pegue los enlaces a mano.' })
         }
       }
       res.set('Cache-Control', 'no-store').json({ ...clasificarCarpetaCurso(listado, c.id), fuente })
@@ -248,7 +250,7 @@ export function crearRutasAvisoEvaluaciones() {
       if (fila.estado !== 'generando') return res.status(200).json({ ok: true, repetido: true })
       const { estado, documentos, carpeta_url: carpeta, error } = b.data
       const final = estado === 'listo' && documentos.length ? 'listo' : 'error'
-      await sinUsuario(terminar, [t.data, final, JSON.stringify(documentos), carpeta || null, final === 'error' ? (error || 'n8n terminó sin entregar documentos.') : null])
+      await sinUsuario(terminar, [t.data, final, JSON.stringify(documentos), carpeta || null, final === 'error' ? (error || 'La generación terminó sin entregar documentos.') : null])
       res.json({ ok: true })
     } catch (e) { next(e) }
   })

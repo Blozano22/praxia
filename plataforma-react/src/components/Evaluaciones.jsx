@@ -75,7 +75,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
         </div>
       </div>
       {error && <div className="msg warn" style={{ marginTop: 12 }}>{error}</div>}
-      {datos && !datos.configurada && <div className="msg warn" style={{ marginTop: 12 }}>La generación de evaluaciones no está configurada: falta la dirección del flujo en «Conexión n8n».</div>}
+      {datos && !datos.configurada && <div className="msg warn" style={{ marginTop: 12 }}>La generación de evaluaciones todavía no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).</div>}
       {!s.carpetaUrl && <div className="msg warn" style={{ marginTop: 12 }}>El curso no tiene carpeta de destino en Drive: agréguela en el paso Syllabus para poder generar las evaluaciones.</div>}
       {docs.length > 0 && datos && (
         <div className="ud-resumen" style={{ marginTop: 14 }}>

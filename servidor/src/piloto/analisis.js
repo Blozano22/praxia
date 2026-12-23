@@ -16,7 +16,7 @@ export class ErrorLimite extends Error {
 }
 
 const MENSAJES = {
-  carpeta_no_publica: 'No se pudo leer la carpeta: compártala (y sus documentos) como «Cualquier persona con el enlace» con permiso de lector, o pida activar la lectura por n8n.',
+  carpeta_no_publica: 'No se pudo leer la carpeta: compártala (y sus documentos) como «Cualquier persona con el enlace» con permiso de lector, o pida a la administración que active la lectura automática.',
   tiempo_agotado: 'El análisis tardó más de 6 minutos y se detuvo. Vuelva a intentarlo o use una carpeta más pequeña.',
   carpeta_demasiado_grande: 'La carpeta tiene demasiados elementos (más de 500).',
   error_descarga: 'No se pudo descargar la carpeta desde Google Drive. Vuelva a intentarlo en unos minutos.',

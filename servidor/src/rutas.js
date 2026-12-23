@@ -338,7 +338,7 @@ async function cambiarSeparacion(req, res, next, separar) {
     const act = f.actividad
     if (!act || !act.contenido || !act.plantilla) return res.status(409).json({ error: 'Este recurso no tiene una actividad generada para ' + (separar ? 'dividir' : 'unir') + '.' })
     try { await sinUsuario(Q.pipeActividadSeparar, [...clave, separar]) } catch (e) {
-      if (e && e.code === '42703') return res.status(503).json({ error: 'Falta aplicar la migración 055 (actividad separada) en el servidor.' })
+      if (e && e.code === '42703') return res.status(503).json({ error: 'Dividir o unir la actividad todavía no está activo en el servidor: avise a la administración de la plataforma (falta la migración 055).' })
       throw e
     }
     const categoria = categoriaActividad(act.plantilla)

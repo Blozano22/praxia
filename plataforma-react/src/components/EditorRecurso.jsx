@@ -51,7 +51,7 @@ const refVacio = (activo) => ({ partes: {}, parte: 'recurso', formacion: null, a
 const CAJA_CERRADA = { abierta: false, ruta: '', valor: '', cambio: false }
 const cambiaParrafos = (a, b) => a.split('\n').length !== b.split('\n').length || !a.trim() !== !b.trim() // cambia cuántos párrafos pinta la plantilla
 const MSG_SESION = 'Su sesión se venció. Abra Praxia en otra pestaña, inicie sesión y vuelva aquí a pulsar «Guardar cambios»: lo que escribió sigue en esta pantalla.'
-const textoError = (e, porDefecto) => (e && e.estado === 401 ? MSG_SESION : (e && e.message) || porDefecto)
+const textoError = (e, porDefecto) => (e && e.estado === 401 ? MSG_SESION : e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? 'No hay conexión con Praxia. Revise su internet e inténtelo de nuevo.' : (e && e.message) || porDefecto)
 const CLAVE_DISTRIBUCION = 'praxia.editor.distribucion'
 const NOMBRE_PARTE = { recurso: 'Recurso', actividad: 'Actividad', bibliografia: 'Bibliografía' }
 // Imagen principal («imagen_url» de primer nivel): la del recurso en el servidor no cambia hasta «Guardar cambios»; principalGuardada recuerda la última guardada.

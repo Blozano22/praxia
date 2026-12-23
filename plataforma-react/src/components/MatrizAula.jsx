@@ -99,7 +99,7 @@ export default function MatrizAula({ lista }) {
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
       setHecho(nombre)
-    } catch (e) { setError({ texto: e.message, otra: false, descarga: reintentable(e.estado) }) } finally { setBajando(false) }
+    } catch (e) { const sinRed = e instanceof TypeError; setError({ texto: sinRed ? 'No hay conexión con Praxia. Revise su internet e inténtelo de nuevo.' : e.message, otra: false, descarga: sinRed || reintentable(e.estado) }) } finally { setBajando(false) }
   }
 
   const stats = useMemo(() => estadisticasDe(est), [est])

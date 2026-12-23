@@ -160,21 +160,22 @@ async function entregar({ url, cuerpo, minutos, trabajoId, publicarFn, nombre })
   const olvidar = () => sinUsuario(Q.pipeOrigenBorrar, [trabajoId]).catch(() => {})
   try {
     const r = await publicarFn(url, cuerpo, minutos)
-    if (r.estado === 409) { await olvidar(); return falla(409, 'n8n ya está generando ' + nombre + ' en la carpeta de este curso.', { ya: true }) }
+    if (r.estado === 409) { await olvidar(); return falla(409, 'Ya hay una generación en curso (' + nombre + ') en la carpeta de este curso. Espere a que termine.', { ya: true }) }
     if (r.estado === 400) {
       await olvidar()
       let motivo = ''
       // n8n responde { ok:false, errores:[...] } cuando la orden no pasa su validación.
       try { const j = JSON.parse(r.texto); motivo = texto(j.error || j.motivo || j.message || j.mensaje || (Array.isArray(j.errores) ? j.errores.join('; ') : ''), 300) } catch { motivo = texto(String(r.texto || '').replace(/\s+/g, ' '), 300) }
-      return falla(400, 'n8n rechazó la orden' + (motivo ? ': ' + motivo : '.'))
+      return falla(400, 'El generador rechazó la orden' + (motivo ? ': ' + motivo : '.'))
     }
-    if (r.estado < 200 || r.estado >= 300) { await olvidar(); return falla(502, 'n8n no aceptó la orden (HTTP ' + r.estado + ').') }
+    if (r.estado < 200 || r.estado >= 300) { await olvidar(); return falla(502, 'El generador no aceptó la orden (código ' + r.estado + '). Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.') }
     let ack = null
     try { ack = JSON.parse(r.texto) } catch { /* el ack puede venir sin cuerpo */ }
     return { codigo: 202, ack }
   } catch (e) {
     await olvidar()
-    return falla(502, 'No se pudo avisar a n8n: ' + ((e && (e.code || e.message)) || 'error').toString().slice(0, 200))
+    console.error('[pipeline] n8n no respondió:', (e && (e.code || e.message)) || 'error')
+    return falla(502, 'El generador no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.')
   }
 }
 

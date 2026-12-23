@@ -240,7 +240,7 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           n += (await c.query(Q.pipeRecursoOmitir, [P, Y, clave, om.motivo, fecha, sec])).rowCount
           // «regenerar» que n8n omitió: la fila no se va a procesar, vuelve a lo que era
           if (!aGenerar.has(clave)) {
-            const r = await c.query(Q.pipeRegenerarRestaurar, [P, Y, [clave], 'No se regeneró: n8n lo omitió (' + om.motivo + ')', fecha])
+            const r = await c.query(Q.pipeRegenerarRestaurar, [P, Y, [clave], 'No se regeneró: el generador lo omitió (' + String(om.motivo || '').replace(/_/g, ' ') + ')', fecha])
             n += r.rowCount
             // superó el máximo de n8n: vuelve a la cola para la siguiente corrida
             const cod = om.codigo || (r.rows[0] && r.rows[0].codigo)

@@ -812,7 +812,7 @@ test('regenerar ignorado por n8n: la fila vuelve a su estado previo con observac
     ['EN_PROCESO/POR_REVISAR', 'EN_PROCESO/GENERADO', 'EN_PROCESO/POR_REVISAR', 'EN_PROCESO/ERROR', 'EN_PROCESO/POR_REVISAR'])
   // inicio: ra omitida (vuelve), rb en a_generar (no se toca), rc/rd/re sin mencionar (siguen)
   await enviar(av('h5p_inicio', { ejecucion_id: 'rg1', plan: { a_generar: [{ id: 'rb', codigo: 'U7-rb' }, { id: 'rd', codigo: 'U7-rd' }], omitidas: [{ id: 'ra', codigo: 'U7-ra', motivo: 'estado_no_pendiente' }] } }, 10))
-  let r = await est('ra'); assert.equal(r.estado, 'POR_REVISAR'); assert.equal(r.estado_previo, null); assert.equal(r.observaciones, 'No se regeneró: n8n lo omitió (estado_no_pendiente)')
+  let r = await est('ra'); assert.equal(r.estado, 'POR_REVISAR'); assert.equal(r.estado_previo, null); assert.equal(r.observaciones, 'No se regeneró: el generador lo omitió (estado no pendiente)')
   r = await est('rb'); assert.equal(r.estado, 'EN_PROCESO'); assert.equal(r.estado_previo, 'GENERADO')
   // un aviso viejo (anterior al marcado) no revierte
   // fin: rc y re no estaban en a_generar -> vuelven; rb/rd (en el plan) no se tocan

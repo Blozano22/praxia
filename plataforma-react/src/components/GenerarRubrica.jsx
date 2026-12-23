@@ -137,7 +137,7 @@ export default function GenerarRubrica() {
         <p className="lead">Cree la rúbrica de evaluación de una asignatura en Google Sheets a partir de los documentos de sus unidades.</p>
       </Titulo>
 
-      {configurada === false && <div className="msg warn" role="status">La generación de rúbricas todavía no está conectada: la administración debe guardar la dirección del flujo en «Conexión con n8n».</div>}
+      {configurada === false && <div className="msg warn" role="status">La generación de rúbricas todavía no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).</div>}
 
       <div className="rb-cuerpo">
         <form className="card rb-form" onSubmit={generar} noValidate>

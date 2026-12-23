@@ -103,7 +103,8 @@ async function llamarPreparacion({ usuario, proyectoId, url, datos, formacion, f
   const cuerpo = { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: carpeta, curso: texto(datos.curso, 200), formacion, ...(RE_DOC.test(syllabus) ? { syllabus_url: syllabus } : {}), ...(config.praxiaUrlPublica ? { praxia_url: config.praxiaUrlPublica } : {}), unidades_detalle: unidades, forzar, ...(pruebas ? { modo_pruebas: true } : {}) }
   let r
   try { r = await publicarFn(url, cuerpo, Math.min(20, config.n8nMinutosMaximo)) } catch (e) {
-    throw new ErrorPropio(('No se pudo completar la preparación del curso con n8n: ' + ((e && (e.code || e.message)) || 'error')).slice(0, 580))
+    console.error('[preparacion] n8n no respondió:', (e && (e.code || e.message)) || 'error')
+    throw new ErrorPropio('No se pudo completar la preparación del curso: el generador no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.')
   }
   if (r.estado < 200 || r.estado >= 300) {
     let motivo = ''

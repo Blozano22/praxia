@@ -48,7 +48,7 @@ export function crearRutasAuditor({ antes = [exigirSesion, exigirPermiso(PERMISO
   r.post('/', limite(10), async (req, res, next) => {
     try {
       const url = await direccion()
-      if (!url) return res.status(503).json({ ok: false, errores: ['El auditor no está configurado: falta la dirección del flujo en «Conexión con n8n».'] })
+      if (!url) return res.status(503).json({ ok: false, errores: ['El auditor no está activo: avise a la administración de la plataforma (se conecta en «Conexión n8n»).'] })
       const b = req.body && typeof req.body === 'object' ? req.body : {}
       const campo = (k, max) => (typeof b[k] === 'string' ? b[k].trim().slice(0, max + 1) : '')
       const carpeta = campo('carpeta_url', 600), syllabus = campo('syllabus_url', 600), estructura = campo('estructura_url', 600), correo = campo('correo', 254)
@@ -68,11 +68,14 @@ export function crearRutasAuditor({ antes = [exigirSesion, exigirPermiso(PERMISO
       try {
         resp = await llamar(url, { method: 'POST', body: salida, signal: AbortSignal.timeout(TIEMPO_ENVIO_MS), redirect: 'error' })
         try { datos = JSON.parse(await resp.text()) || {} } catch { datos = {} }
-      } catch { return res.status(502).json({ ok: false, errores: ['No hubo conexión con el flujo de n8n. Verifique que esté activo.'] }) }
+      } catch (e) {
+        console.error('[auditor] n8n no respondió:', e && e.message)
+        return res.status(502).json({ ok: false, errores: ['El servicio que revisa los guiones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.'] })
+      }
       const job = typeof datos.job_id === 'string' || typeof datos.job_id === 'number' ? String(datos.job_id) : ''
       if (!resp.ok || datos.ok === false || !ID_JOB.test(job)) {
         const e = Array.isArray(datos.errores) ? datos.errores.map((x) => String(x).slice(0, 300)).slice(0, 10) : []
-        return res.status(502).json({ ok: false, errores: e.length ? e : ['El flujo no aceptó la evaluación (código ' + (resp.status || '?') + ').'] })
+        return res.status(502).json({ ok: false, errores: e.length ? e : ['El servicio que revisa los guiones no aceptó la evaluación (código ' + (resp.status || '?') + '). Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.'] })
       }
       limpiar()
       trabajos.set(job, { usuarioId: req.usuario.id, inicio: Date.now() })
@@ -87,7 +90,7 @@ export function crearRutasAuditor({ antes = [exigirSesion, exigirPermiso(PERMISO
       const t = ID_JOB.test(job) ? trabajos.get(job) : null
       if (!t || t.usuarioId !== req.usuario.id) return res.status(404).json({ error: 'No existe esa evaluación (puede haber vencido o el servidor se reinició). Revise la carpeta del curso en Drive.' })
       const url = await direccion()
-      if (!url) return res.status(503).json({ error: 'El auditor no está configurado.' })
+      if (!url) return res.status(503).json({ error: 'El auditor no está activo: avise a la administración de la plataforma.' })
       res.set('Cache-Control', 'no-store')
       let d
       try {
@@ -95,7 +98,7 @@ export function crearRutasAuditor({ antes = [exigirSesion, exigirPermiso(PERMISO
         d = JSON.parse(await resp.text())
       } catch { return res.json({ estado: 'en_curso', mensaje: '' }) } // un fallo momentáneo no cancela la evaluación: la pantalla sigue preguntando
       const cad = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
-      if (d && d.estado === 'error') return res.json({ estado: 'error', mensaje: cad(d.mensaje, 500) || 'El flujo terminó con un error.' })
+      if (d && d.estado === 'error') return res.json({ estado: 'error', mensaje: cad(d.mensaje, 500) || 'La evaluación terminó con un error.' })
       if (d && d.estado === 'listo') {
         const enlace = typeof d.doc_url === 'string' && /^https:\/\//.test(d.doc_url) ? d.doc_url.slice(0, 600) : ''
         const resumen = typeof d.resumen === 'string' ? d.resumen.slice(0, 30000) : (d.resumen && typeof d.resumen === 'object' ? JSON.stringify(d.resumen).slice(0, 30000) : '')

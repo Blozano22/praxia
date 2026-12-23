@@ -223,7 +223,7 @@ async function enviar({ fila, recurso, carpeta, proyecto, propietario, solicitad
 rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsCurso, 'params'),
   validar(z.object({ recursos: z.array(z.string().min(1).max(100)).min(1).max(MAX_POR_PEDIDO), formato_video: z.string().max(10).optional(), voz: z.string().max(100).optional(), revision: z.boolean().optional(), editables: z.boolean().optional(), repetir: z.boolean().optional() }), 'body'), async (req, res, next) => {
     try {
-      if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+      if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
       if (!configurado()) { console.error('[videos] falta SERVICIO_VIDEOS_CLAVE'); return res.status(503).json({ error: 'La generación de videos no está activa en este servidor: avise a la administración de la plataforma.' }) }
       const propietario = req.pipe.propietarioId, proyecto = req.paramsOk.id, p = [propietario, proyecto]
       // proyectos tiene RLS: la autorización ya la dio pipelineCurso (dueño o diseñador asignado); se lee como en asignar-diseno.js (ver_todos solo para esta consulta).
@@ -265,7 +265,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
 
 rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
-    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
     const accion = req.params.accion
@@ -291,7 +291,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar)', exig
 // archivo), y en Praxia el recurso vuelve a «Sin generar». Solo si ya terminó; uno en curso se cancela primero.
 rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
-    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
     if (!ESTADOS_FINALES.has(t.estado)) return res.status(409).json({ error: 'Ese video sigue en curso: cancélelo primero.' })
@@ -313,7 +313,7 @@ const errorServicio = (res, next) => (err) => (err && err.status ? res.status(er
 
 rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCurso('proyectos.crear'), validar(ParamsTrabajo, 'params'), async (req, res, next) => {
   try {
-    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada (se enciende en «Conexión n8n»).' })
+    if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     const llave = t && (await sinUsuario(Q.videosHistorial, [req.pipe.propietarioId, req.paramsOk.id])).rows.find((x) => x.id === t.id)
     if (!t || !llave || t.estado !== 'en_revision' || !t.trabajoId || !llave.revisionToken) return res.status(409).json({ error: 'Ese video no está esperando aprobación.' })

@@ -10,6 +10,7 @@ import { useConfirmar, IconoAviso, IconoEditar } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
+import { mensajeDeError } from '../lib/syllabus.js'
 import './matrices.css'
 
 // Paso «Matrices y H5P» del curso: muestra lo que n8n AVISÓ a Praxia (la matriz de cada unidad, sus recursos y las corridas de H5P).
@@ -168,7 +169,7 @@ function FilaEntregable({ r, k, texto, abierto }) {
   const bajar = async () => {
     if (!descargaEntregable) return
     setBus(true); setErr('')
-    try { await descargaEntregable(r) } catch (e) { setErr(e.message || 'No se pudo descargar el entregable.') } finally { setBus(false) }
+    try { await descargaEntregable(r) } catch (e) { setErr(mensajeDeError(e)) } finally { setBus(false) }
   }
   return (
     <li className={'mx4-entw' + (abierto ? ' abierto' : '')} aria-hidden={!abierto}>
@@ -631,7 +632,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       await cargar()
     } catch (e) {
       // 409 con «preparacion: error»: no se pudieron asignar las plantillas y la matriz no se generó (se explica cuáles faltan)
-      if (e && e.datos && (e.datos.preparacion === 'error' || e.datos.h5p_en_curso)) setError(e.message)
+      if (e && e.datos && (e.datos.preparacion === 'error' || e.datos.h5p_en_curso)) setError(mensajeDeError(e))
       else if (e && (e.estado === 409 || /ya se est/i.test(e.message || ''))) { const us = (e.datos && e.datos.unidades) || nums; setPedidasU((p) => ({ ...p, ...Object.fromEntries(us.map((n) => [n, Date.now()])) })); setAviso(e.message) } // no es un fallo: esa unidad ya está en marcha (las demás se pueden pedir)
       else setError(e.message || 'No se pudo lanzar la generación')
     }

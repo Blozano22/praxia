@@ -50,7 +50,11 @@ export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMIS
       const enlace = typeof datos.url === 'string' && /^https:\/\//.test(datos.url) ? datos.url : ''
       if (!resp.ok || !enlace) {
         t.estado = 'error'
-        t.error = String(datos.message || datos.error || 'El flujo respondió con el código ' + resp.status + '.').slice(0, 400)
+        const dicho = String(datos.message || datos.error || '')
+        // Los avisos propios de n8n llegan en inglés («Error in workflow») o como página: a la persona se le dice en llano y el detalle queda en la consola.
+        const propio = !dicho || /workflow|webhook|<html|<!doctype/i.test(dicho)
+        if (propio) console.error('[rubricas] n8n respondió', resp.status, dicho.slice(0, 300))
+        t.error = propio ? 'El servicio que crea las rúbricas no respondió bien (código ' + resp.status + '). Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.' : dicho.slice(0, 400)
       } else {
         t.url = enlace
         t.log = (Array.isArray(datos.log) ? datos.log : []).map((l) => String(l).slice(0, 300)).slice(0, 100)
@@ -62,7 +66,8 @@ export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMIS
       }
     } catch (e) {
       t.estado = 'error'
-      t.error = e && e.name === 'TimeoutError' ? 'El flujo tardó demasiado en responder (más de 6 minutos). Revise la ejecución en n8n.' : 'No hubo conexión con el flujo de n8n. Verifique que esté activo.'
+      console.error('[rubricas] n8n no respondió:', e && e.message)
+      t.error = e && e.name === 'TimeoutError' ? 'La rúbrica tardó demasiado (más de 6 minutos). Revise la carpeta: puede que sí se haya creado; si no, genérela de nuevo.' : 'El servicio que crea las rúbricas no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.'
     }
     t.fin = Date.now()
   }
@@ -76,7 +81,7 @@ export function crearRutasRubricas({ antes = [exigirSesion, exigirPermiso(PERMIS
       const b = Nuevo.safeParse(req.body)
       if (!b.success) return res.status(400).json({ error: 'Cada línea debe ser el enlace de un Google Doc de una unidad, y la carpeta, el enlace de una carpeta de Drive.' })
       const url = await direccion()
-      if (!url) return res.status(503).json({ error: 'La generación de rúbricas no está configurada: falta la dirección del flujo en «Conexión con n8n».' })
+      if (!url) return res.status(503).json({ error: 'La generación de rúbricas no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).' })
       limpiar()
       const mias = [...trabajos.values()].filter((t) => t.usuarioId === req.usuario.id && t.estado === 'en_curso').length
       if (mias >= 1) return res.status(429).json({ error: 'Ya tiene una rúbrica generándose. Espere a que termine.' })

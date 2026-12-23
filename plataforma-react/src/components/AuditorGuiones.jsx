@@ -109,7 +109,7 @@ export default function AuditorGuiones() {
         <p className="lead">Evalúe todos los guiones de una carpeta de Drive contra los 46 criterios del Instrumento de validación; se guarda un instrumento diligenciado por guion en la carpeta del curso.</p>
       </Titulo>
 
-      {configurada === false && <div className="msg warn" role="status">El auditor todavía no está conectado: la administración debe guardar la dirección del flujo en «Conexión con n8n».</div>}
+      {configurada === false && <div className="msg warn" role="status">El auditor todavía no está activo: avise a la administración de la plataforma (se conecta en «Conexión n8n»).</div>}
 
       <div className="au-cuerpo">
         <form className="card au-form" onSubmit={enviar} noValidate>

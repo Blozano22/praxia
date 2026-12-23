@@ -109,7 +109,7 @@ export default function GenerarEvaluaciones() {
         <p className="lead">Cree los bancos de evaluación de una unidad que no está en sus cursos de Praxia, por ejemplo la de un compañero, a partir de su syllabus y sus guiones.</p>
       </Titulo>
 
-      {datos && !datos.configurada && <div className="msg warn" role="status">La generación de evaluaciones no está configurada: la administración debe guardar la dirección del flujo en «Conexión n8n».</div>}
+      {datos && !datos.configurada && <div className="msg warn" role="status">La generación de evaluaciones todavía no está activa: avise a la administración de la plataforma (se conecta en «Conexión n8n»).</div>}
       {errorCarga && <div className="msg warn" role="status">{errorCarga}</div>}
 
       <div className="ge-modos" role="tablist" aria-label="Cómo indicar los documentos">

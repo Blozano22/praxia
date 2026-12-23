@@ -254,7 +254,7 @@ test('matrices: la orden lleva formación y guiones por unidad; sin guiones no s
   assert.equal(recibidas.length, antes)
   respuestaN8n = { estado: 400, cuerpo: { error: 'Falta la lista de guiones de la unidad 2' } }
   const r400 = await ana('POST', '/proyectos/curso-g/pipeline/matrices', { unidades: [2] })
-  assert.equal(r400.status, 400); assert.match((await r400.json()).error, /n8n rechazó la orden: Falta la lista de guiones/)
+  assert.equal(r400.status, 400); assert.match((await r400.json()).error, /El generador rechazó la orden: Falta la lista de guiones/)
   assert.equal((await origenes('ana', 'curso-g')).length, 0) // no quedó bloqueado
   // la unidad 2 ya tiene una variante elegida por Praxia: viaja en la orden para que la matriz diga qué plantilla usa cada recurso
   await pool.query("INSERT INTO asignacion_variantes (propietario_id, proyecto_id, codigo, unidad, id_catalogo, id_base, categoria, formacion, plantilla, estado) VALUES ($1, 'curso-g', 'U2-T1-R1', 2, 'G-09-A', 'G-09', 'G-09', 'profesional', 'g-09-pro-v03', 'asignada')", [ids.ana])
