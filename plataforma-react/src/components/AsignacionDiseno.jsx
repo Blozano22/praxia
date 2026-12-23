@@ -449,7 +449,7 @@ export default function AsignacionDiseno() {
             return (
               <div className={'asd-fila asd-e-' + f.estado + (sel.includes(k) ? ' marcada' : '') + (hayCambio ? ' asd-cambio' : '')} style={{ '--i': Math.min(idx, 10) }} key={k}>
                 <label className="asd-sel"><input type="checkbox" checked={sel.includes(k)} onChange={() => marcar(f)} aria-label={'Marcar ' + nombreCurso} /></label>
-                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
+                <div className="asd-nom"><b title={nombreCurso}>{nombreCurso}</b>{f.programa && <small title={f.programa}>{f.programa}</small>}</div>
                 <div className="asd-doc" title={f.docente_correo}><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
                 <div className="asd-fecha"><span className="asd-lbl">Enviado</span><span className="asd-fecha-in">{ico(ICO_FECHA)}{fecha(f.enviado_en)}</span></div>
                 <div className="asd-est"><span className="asd-lbl">Estado</span><span className={'pill ' + cls}>{ICO_ESTADO[f.estado] && ico(ICO_ESTADO[f.estado], 13)}{txt}</span></div>

@@ -123,7 +123,7 @@
 .pi-fila-img{flex-direction:row}
 .pi-fila-img .pi-foto{flex:none;width:210px;height:auto;min-height:160px;border-bottom:0;border-right:1px solid var(--line)}
 .pi-fila-img .pi-datos{flex:1 1 0;min-width:0;width:auto}
-.pi-mas-der{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 90px);overflow:auto;min-width:0}
+.pi-mas-der{position:sticky;top:76px;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 90px);overflow:auto;min-width:0}
 .pi-mas-der .pi-mas-lado{position:static;max-height:260px;flex:none}
 .pi-mas-der .pi-mas-prev{grid-column:auto}
 .pi-mas-der .pi-mas-prev .pl2-caja{max-width:none}
@@ -148,7 +148,7 @@
 .pi-panel-sola{margin-top:0}
 .pi-por-lista .pl2-lista{padding:0}
 .pi-por-lista > h4{margin:0 0 4px;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
-.pi-por-lista{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.pi-por-lista{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .pi-por-lista > button{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-radius:11px;border:2px solid var(--line);background:#fff;cursor:pointer;text-align:left;color:var(--nav);font:inherit}
 .pi-por-lista > button:hover{border-color:var(--brand)}
 .pi-por-lista > button.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 9%,#fff)}

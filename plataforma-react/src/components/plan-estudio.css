@@ -1,4 +1,5 @@
 /* Plan de estudios: usa la tabla «sg2» de premium.css; aquí los títulos de columna se leen completos y, en pantallas angostas, cada curso es una tarjeta */
+.sg2-caja:has(>.pe-tabla){margin-top:16px}
 .pe-tabla{min-width:0}
 .pe-tabla thead th,.pe-tabla thead th:not(:has(button)){padding:10px 12px;font-size:.75rem;line-height:1.35;letter-spacing:.04em;white-space:normal;vertical-align:bottom}
 .pe-tabla tbody td{padding-left:12px;padding-right:12px}

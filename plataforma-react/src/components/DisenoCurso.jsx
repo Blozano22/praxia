@@ -23,14 +23,14 @@ export default function DisenoCurso({ propietario, proyecto, onVolver }) {
   return (
     <div className="wrapx fade dc-wrap">
       <div className="crumbs">
-        <button className="lnk" onClick={onVolver}>Cursos asignados</button> › <b>{(c && (c.curso || c.id)) || 'Curso'}</b>
+        <button className="lnk" onClick={onVolver}>Cursos asignados</button> <span aria-hidden="true">›</span> <b>{(c && (c.curso || c.id)) || 'Curso'}</b>
       </div>
       <div className="dc-cab-curso">
         <Titulo icono="inicio">
           <h1>{(c && (c.curso || c.id)) || 'Curso'}</h1>
           <p className="lead">{c ? c.programa + ' · Docente: ' + c.docente : 'Cargando…'}</p>
         </Titulo>
-        <button className="btn sec sm dc-volver" onClick={onVolver}>← Volver a cursos asignados</button>
+        <button className="btn sec dc-volver" onClick={onVolver}>← Volver a cursos asignados</button>
       </div>
       {error && <div className="msg err" role="alert">{error}</div>}
       {revision && <div className="msg" role="status"><b>En revisión del docente:</b> espere la corrección. Las acciones están deshabilitadas.</div>}
@@ -47,7 +47,7 @@ export default function DisenoCurso({ propietario, proyecto, onVolver }) {
                 <div><small>Unidades aprobadas</small><b>{aprobadas} de {docs.length}{docs.length > 0 && aprobadas === docs.length && <span className="pill ok">Completo</span>}</b></div>
               </div>
             </div>
-            {datos.carpetaUrl && <a className="btn sec sm" href={datos.carpetaUrl} target="_blank" rel="noreferrer"><Ico><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></Ico>Abrir carpeta de Drive</a>}
+            {datos.carpetaUrl && <a className="btn sec" href={datos.carpetaUrl} target="_blank" rel="noreferrer"><Ico><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></Ico>Abrir carpeta de Drive</a>}
           </section>
           <fieldset disabled={revision} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <MatricesH5P s={{ ...datos, syllabus: datos.syllabus || { documentos: [] } }} propietario={propietario} />

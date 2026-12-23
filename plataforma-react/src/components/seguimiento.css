@@ -1,15 +1,15 @@
 /* Seguimiento: filas que abren el curso en consulta y franja «Solo consulta» dentro de un curso. Reutiliza las clases sg2-* de premium.css. */
 .sup-aviso { margin: 0 0 14px; }
-/* La tabla cabe completa en portátil: anchos fijos, una línea por dato (completo al pasar el cursor) y filas de 72 px como mucho */
+/* La tabla cabe completa en portátil: anchos fijos, una línea por dato (el curso hasta dos; completo al pasar el cursor) y filas de 88 a 96 px */
 .sg-pag .sg2-tabla { min-width: 0; table-layout: fixed; }
-.sg-pag .sg2-c-doc { width: 14.4%; }
-.sg-pag .sg2-c-etapa { width: 114px; }
+.sg-pag .sg2-c-doc { width: 14%; }
+.sg-pag .sg2-c-etapa { width: 112px; }
 .sg-pag .sg2-tabla .sg2-etapa .sg-pasos i { width: 18px; }
-.sg-pag .sg2-c-avance { width: 180px; }
-.sg-pag .sg2-c-diseno { width: 196px; }
-.sg-pag .sg2-c-fecha { width: 116px; }
-.sg-pag .sg2-c-ver { width: 100px; }
-.sg-pag .sg2-tabla td { padding: 6px 10px; height: 68px; font-size: .84rem; }
+.sg-pag .sg2-c-avance { width: 186px; }
+.sg-pag .sg2-c-diseno { width: 186px; }
+.sg-pag .sg2-c-fecha { width: 114px; }
+.sg-pag .sg2-c-ver { width: 104px; }
+.sg-pag .sg2-tabla td { padding: 12px 10px; height: 88px; font-size: .84rem; }
 .sg-pag .sg2-tabla thead th:not(:has(button)) { padding: 12px 10px; }
 .sg-pag .sg2-tabla .sg2-th { padding: 12px 10px; font-size: .75rem; }
 .sg-pag .sg2-tabla th { font-size: .75rem; }
@@ -17,16 +17,16 @@
 .sg-pag .sg2-tabla td b { font-size: inherit; }
 .sg-pag .sg2-d-curso b,.sg-pag .sg2-d-curso small,.sg-pag .sg2-resp span:not(.sg2-av),.sg-pag .sg2-dis li > span:not(.sg2-av) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-pag .sg2-tabla .sg2-d-curso b { font-size: .9rem; color: var(--nav); }
-.sg-pag .sg2-tabla td small { display: block; color: var(--muted); margin-top: 2px; font-size: .78rem; }
+.sg-pag .sg2-tabla td small { display: block; color: var(--muted); margin-top: 4px; font-size: .78rem; }
 .sg-pag .sg2-tabla .sg2-resp { gap: 8px; }
 .sg-pag .sg2-tabla td .sg2-resp small,.sg-pag .sg2-tabla td .sg2-dis small { display: none; }
 .sg-pag .sg2-tabla .sg2-av { width: 30px; height: 30px; font-size: .75rem; }
 .sg-pag .sg2-tabla .sg2-etapa { font-size: .8rem; }
-.sg-pag .sg2-avance { margin: 0; font-size: .78rem; line-height: 1.4; }
+.sg-pag .sg2-avance { margin: 0; font-size: .78rem; line-height: 1.6; }
 .sg-pag .sg2-avance div { display: flex; gap: 6px; white-space: nowrap; }
 .sg-pag .sg2-avance dt { flex: none; width: 58px; color: var(--muted); }
 .sg-pag .sg2-avance dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.sg-pag .sg2-diseno { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.sg-pag .sg2-diseno { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .sg-pag .sg2-estado { display: flex; flex-wrap: wrap; gap: 4px; }
 .sg-pag .sg2-estado .pill { font-size: .75rem; white-space: nowrap; padding: 1px 7px; }
 /* Varios diseñadores: en la misma línea, recortados; la lista completa al pasar el cursor */
@@ -37,7 +37,20 @@
 .sg-pag .sg2-d-ver { text-align: right; }
 .sg-pag .sg2-d-ver .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 .sg-pag .sg2-filtros .pl2-busca { flex: 2 1 230px; }
+@media (min-width: 861px) { .sg-pag .sg2-filtros { row-gap: 12px; } }
 .sg-pag .sg2-filtros select { flex: 1 0 auto; font-size: .84rem; padding-left: 10px; padding-right: 10px; max-width: min(100%, 240px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1101px) { .sg-pag .sg2-tabla .sg2-d-curso b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; } }
+/* Portátil angosto: se aprietan las demás columnas para que el nombre del curso se lea en dos renglones */
+@media (min-width: 1101px) and (max-width: 1339px) {
+  .sg-pag .sg2-c-doc { width: 13%; }
+  .sg-pag .sg2-c-etapa { width: 106px; }
+  .sg-pag .sg2-c-avance { width: 176px; }
+  .sg-pag .sg2-c-diseno { width: 158px; }
+  .sg-pag .sg2-c-fecha { width: 112px; }
+  .sg-pag .sg2-c-ver { width: 96px; }
+  .sg-pag .sg2-tabla td,.sg-pag .sg2-tabla .sg2-th,.sg-pag .sg2-tabla thead th:not(:has(button)) { padding-left: 8px; padding-right: 8px; }
+  .sg-pag .sg2-avance dt { width: 54px; }
+}
 @media (max-width: 560px) { .sg-pag .sg2-filtros select { flex: 1 1 100%; max-width: 100%; } }
 
 /* Tableta y celular: cada curso es una tarjeta con sus datos rotulados; los encabezados que ordenan quedan como botones */

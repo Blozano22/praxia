@@ -122,7 +122,7 @@
 .cs-warn{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff1c9;color:#7a5600}
 .cs-tit{flex:1;min-width:0}.cs-tit b{display:block;font-size:1rem;color:var(--nav)}.cs-tit small{font-size:.82rem;color:var(--muted)}
 .cs-tit em{margin-left:6px;padding:2px 10px;border-radius:99px;background:#fff1c9;color:#6b4a00;font-size:.78rem;font-weight:800;font-style:normal}
-.cs-masiva{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 20px;background:#f7f9fc;border-top:1px solid #ecd98a;border-bottom:1px solid #e6ebf2}
+.cs-masiva{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;padding:12px 20px;background:#f7f9fc;border-top:1px solid #ecd98a;border-bottom:1px solid #e6ebf2}
 .cs-masiva>span{font-size:.82rem;font-weight:700;color:var(--nav)}.cs-masiva .cs-cw{flex:0 1 250px;min-width:170px}
 .cs-lista{list-style:none;margin:0;padding:6px 0 10px;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ecd98a}
 .cs-lista>li:nth-child(even){border-left:1px solid #dbe1ec}

@@ -2,3 +2,6 @@
 .card.ud .ud-cab{flex-wrap:wrap;row-gap:8px}
 .card.ud .ud-tt{flex:1 1 150px}
 .card.ud .ud-tt h3{white-space:nowrap}
+/* Documentos del curso: 14 px entre el enlace del documento, los pasos de revisión y los botones */
+@media(min-width:861px){.doc.dr .dr-cuerpo{gap:14px}}
+@media(min-width:861px){.docs:has(>.doc.dr){gap:14px}}

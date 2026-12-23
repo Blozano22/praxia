@@ -1,11 +1,11 @@
-.sd-sec{margin:0 0 12px}.sd-sec h2{font-size:1.05rem;margin:0 0 8px}
+.sd-sec{margin:0 0 16px}.sd-sec h2{font-size:1.05rem;margin:0 0 8px}
 /* Franja resumen «Enviados a diseño» */
 .sd-res{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:#fff}
 .sd-res-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--nav) 8%,#fff);color:var(--nav)}
 .sd-res-txt{flex:1 1 200px;min-width:0}.sd-res-txt h2{font-size:1rem;margin:0}.sd-res-txt p{margin:2px 0 0;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .sd-res-btn{min-height:40px}.sd-res-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 @media (max-width:520px){.sd-res-btn{width:100%}}
-.sd-curso{border:1px solid #e8b44a;border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;background:#fffaf0}
+.sd-curso{border:1px solid #e8b44a;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fffaf0}
 .sd-curso-cab{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;min-width:0}
 /* Una línea por curso: título y diseñadores se recortan (completos al pasar el cursor) */
 .sd-curso-cab>b,.sd-curso-cab>small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

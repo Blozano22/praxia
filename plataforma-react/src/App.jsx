@@ -680,6 +680,11 @@ export default function App() {
     const c = contenido.current
     if (c && !c.contains(document.activeElement)) c.focus({ preventScroll: true })
   }, [restaurado, vista, actualId, supSel])
+  // Con muchas opciones el menú se desplaza: la de la pantalla actual queda siempre a la vista.
+  useEffect(() => {
+    const b = menu.current && menu.current.querySelector('button.on')
+    if (b) b.scrollIntoView({ block: 'nearest' })
+  }, [restaurado, vista, menuAbierto])
 
   // Borra todo lo de la persona que sale (o de la anterior, si entra otra).
   const olvidarTodo = () => {

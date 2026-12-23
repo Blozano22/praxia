@@ -22,25 +22,31 @@
 .top .btn.salir{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:11px;border:1.5px solid rgba(255,255,255,.4);font-size:.88rem}
 
 /* ---------- Menú lateral ---------- */
-.shell{grid-template-columns:238px 1fr;min-height:calc(100vh - var(--alto-top))}
+.shell{grid-template-columns:250px 1fr;min-height:calc(100vh - var(--alto-top))}
 .shell.min{grid-template-columns:68px 1fr}
-.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));overflow-y:auto;overflow-x:hidden;padding:0 14px;gap:0;border-right:1px solid rgba(255,255,255,.1)}
+.rail{z-index:50;top:var(--alto-top);height:calc(100vh - var(--alto-top));--ola:120px;overflow-y:auto;overflow-x:hidden;padding:0 8px 0 12px;gap:2px;scroll-padding:40px 0 calc(var(--ola) + 46px);border-right:1px solid rgba(255,255,255,.1)}
 /* La ola va al final del flujo pero pegada (sticky) al borde inferior visible: no se mueve con el scroll,
    reserva su propio espacio al final de la lista y, al ser opaca (fondo del menú), tapa lo que pase por debajo. */
-/* La ola ocupa solo el alto que sobre: con muchas opciones se encoge antes que ellas. */
-.rail-ola{order:99;flex:0 1000 120px;min-height:0;position:sticky;bottom:0;z-index:3;margin:auto -14px 0;width:calc(100% + 28px);height:120px;pointer-events:none;background:var(--nav)}
+.rail-ola{order:99;flex:none;position:sticky;bottom:0;z-index:3;margin:auto -8px 0 -12px;width:calc(100% + 20px);height:var(--ola);pointer-events:none;background:var(--nav)}
+/* Con muchas opciones (varios roles) la ola baja para que se vean más; las opciones no bajan de 44 px. */
+@media(max-height:1100px){.rail:has(button:nth-of-type(13)){--ola:64px}}
 .rail>*:not(.rail-ola){position:relative}
-.rail .rail-tog{flex:0 1 50px;padding:0 14px;min-height:32px;margin-bottom:4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);color:#9fb0e6;font-size:.75rem;letter-spacing:.14em}
+/* Desvanecidos del menú: arriba (bajo la cabecera) y encima de la ola. No capturan clics. */
+.rail::before,.rail::after{content:"";flex:none;position:sticky;z-index:4;margin-left:-12px;margin-right:-8px;pointer-events:none}
+.rail::before{top:0;height:34px;margin-bottom:-6px;background:linear-gradient(var(--nav) 40%,rgba(0,0,0,0));background:linear-gradient(var(--nav) 40%,color-mix(in srgb,var(--nav) 0%,transparent))}
+.rail::after{order:98;bottom:var(--ola);height:46px;background:linear-gradient(color-mix(in srgb,var(--nav) 0%,transparent),var(--nav))}
+.rail .rail-tog{flex:none;padding:0 14px 14px;min-height:0;margin-bottom:10px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);color:#9fb0e6;font-size:.75rem;letter-spacing:.14em}
 .rail .rail-tog:hover{background:transparent;color:#fff}
-/* Con los nueve roles son 20 opciones: se aprietan hasta 32 px para verse todas en un portátil. */
-.rail button:not(.rail-tog){flex:0 1 46px;min-height:32px;border-radius:12px;padding:0 14px;color:#dbe3ff}
+.rail button:not(.rail-tog){border-radius:12px;padding:12px 6px 12px 14px;color:#dbe3ff}
 .rail button:not(.rail-tog):not(.on)::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:1px;background:rgba(255,255,255,.09)}
 .rail button:not(.rail-tog):hover{background:rgba(255,255,255,.08)}
 .rail button.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 4px 0 0 var(--lime)}
 .shell.min .rail{padding:0 10px}
-.shell.min .rail .rail-tog{padding:0}
+.shell.min .rail::before,.shell.min .rail::after{margin-left:-10px;margin-right:-10px}
+.shell.min .rail .rail-tog{padding:0 0 14px}
+.shell.min .rail button:not(.rail-tog){padding:12px 0}
 .shell.min .rail button:not(.rail-tog)::after{left:10px;right:10px}
-.shell.min .rail-ola{width:238px;margin-left:-10px;margin-right:0}
+.shell.min .rail-ola{width:250px;margin-left:-10px;margin-right:0}
 
 /* Celular y tableta: el menú es un panel lateral que se abre con el botón «Menú» de la cabecera. */
 .top .top-menu{display:none}
@@ -50,7 +56,7 @@
   .top-menu svg{flex:none}
   .rail,.shell.min .rail{display:none;position:fixed;top:var(--alto-top);bottom:0;left:0;height:auto;align-self:stretch;width:min(290px,86vw);padding:10px 12px 18px;gap:2px;z-index:80;overscroll-behavior:contain;box-shadow:18px 0 40px rgba(var(--sombra),.35)}
   .rail.abierto,.shell.min .rail.abierto{display:flex}
-  .rail .rail-ola,.rail .rail-tog{display:none}
+  .rail .rail-ola,.rail .rail-tog,.rail::before,.rail::after{display:none}
   .rail button:not(.rail-tog),.shell.min .rail button:not(.rail-tog){flex:none;min-height:44px;padding:0 14px;justify-content:flex-start}
   .shell.min .rail button span{opacity:1;width:auto}
   .menu-velo{position:fixed;left:0;right:0;bottom:0;top:var(--alto-top);z-index:79;background:rgba(var(--sombra),.5)}
@@ -72,4 +78,3 @@
   .top .btn.rv2-btn.hd{min-height:40px;padding:0 8px;gap:6px}
   .top .btn.rv2-btn.hd>svg,.top .btn.rv2-btn.hd .rv2-cuenta{display:none}
 }
-.rail button:not(.rail-tog):last-of-type{margin-bottom:6px}

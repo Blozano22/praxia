@@ -3,8 +3,9 @@
 .wrapx.db2-encurso{padding-bottom:0}
 .db2-cab{align-items:center;margin-bottom:12px}
 .db2-cab .lead{font-size:.86rem}
-.db2-progs{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;margin-bottom:10px;scrollbar-width:thin}
-.db2-progs>button{flex:none;white-space:nowrap}
+.db2-progs{gap:12px 10px;padding:4px 2px;margin-bottom:16px}
+/* Celular y tableta: los programas en una fila que se desliza */
+@media(max-width:860px){.db2-progs{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:thin}.db2-progs>button{flex:none;white-space:nowrap}}
 .db2-cara{width:26px;height:26px;font-size:.75rem}
 .db2-fila small,.db2-est .pill{font-size:.78rem}
 /* Celular y tableta angosta: cada syllabus es una tarjeta, sin desplazar de lado */

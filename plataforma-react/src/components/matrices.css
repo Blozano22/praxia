@@ -14,7 +14,7 @@
 .mx-cifras .g{background:var(--okbg,#e4f5ec);border-color:transparent}.mx-cifras .g b{color:#1b6a43}
 .mx-cifras .r{background:#fbe4e1;border-color:transparent}.mx-cifras .r b{color:#a32f24}
 
-.mx-corrida{margin-top:14px;padding:16px 18px}
+.mx-corrida{margin-top:20px;padding:16px 18px}
 .mx-corrida-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .mx-corrida-cab h3{margin:0}
 .mx-omitidas{margin-top:4px;font-size:.88rem}
@@ -136,13 +136,13 @@
 /* ---------- Matrices y H5P: qué hacer ahora y qué se está generando ---------- */
 .mx3-cab{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .mx3-cab h2{margin:0;font-size:1.75rem;letter-spacing:-.02em}.mx3-cab .help{margin:3px 0 0}
-.mx3-fases{display:flex;flex-wrap:wrap;margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mx3-fases{display:flex;flex-wrap:wrap;margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .mx3-fase{flex:1 1 280px;display:flex;align-items:center;gap:14px;padding:16px 20px;transition:background .3s,color .3s}
 .mx3-fase i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e8ecf7;color:#5b6783;font-style:normal;font-weight:800}
 .mx3-fase b{display:block;font-size:.95rem;color:var(--muted)}.mx3-fase small{font-size:.8rem;color:var(--muted)}
 .mx3-fase.on{background:var(--nav)}.mx3-fase.on i{background:#fff;color:var(--nav)}.mx3-fase.on b{color:#fff}.mx3-fase.on small{color:#c9d2ee}
 .mx3-fase.hecha i{background:#dff2ea;color:var(--brand)}.mx3-fase.hecha b{color:var(--nav)}
-.mx3-ahora{margin-top:18px;padding:26px 28px;background:#fff;border:2px solid var(--brand);border-radius:20px;box-shadow:0 16px 36px rgba(var(--sombra),.1);display:flex;flex-direction:column;gap:18px}
+.mx3-ahora{margin-top:20px;padding:26px 28px;background:#fff;border:2px solid var(--brand);border-radius:20px;box-shadow:0 16px 36px rgba(var(--sombra),.1);display:flex;flex-direction:column;gap:18px}
 .mx3-ahora.proceso{border-color:#e0b030}.mx3-ahora.listo{border-color:#bfe0d6;box-shadow:none}
 .mx3-ahora-fila{display:flex;flex-wrap:wrap;align-items:center;gap:18px 24px}
 .mx3-ahora-tx{flex:1 1 320px;min-width:0}
@@ -170,7 +170,7 @@
 .mx3-barra.chica{height:4px}
 @keyframes mx3barra{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 .mx3-h{margin:26px 0 10px}
-.mx3-lista{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-top:0}
+.mx3-lista{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin-top:0}
 .mx3-fila{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
 .mx3-fila.gen{background:#fffaea;border:1.5px solid #e0b030;animation:mx3latido 2s ease-in-out infinite}
 @keyframes mx3latido{0%,100%{box-shadow:0 0 0 0 rgba(224,160,0,.35)}50%{box-shadow:0 0 0 7px rgba(224,160,0,0)}}
@@ -214,7 +214,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-card.ok .mx4-cab{background:#f1faf5}
 .mx4-n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--nav);color:#fff;font-weight:800;font-size:1.1rem}
 .mx4-card.ok .mx4-n{background:var(--brand)}.mx4-card.bad .mx4-n{background:#c43b32}
-.mx4-tit{flex:1 1 220px;min-width:0}.mx4-tit h3{margin:0;font-size:1.1rem;color:var(--nav)}.mx4-tit small{font-size:.82rem;color:var(--muted)}
+.mx4-tit{flex:1 1 220px;min-width:0}.mx4-tit h3{margin:0;font-size:1.1rem;color:var(--nav);white-space:nowrap}.mx4-tit small{font-size:.82rem;color:var(--muted)}
 .mx4-chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border-radius:99px;background:#eef1f7;color:#44506b;font-weight:800;font-size:.85rem}
 .mx4-card.en .mx4-chip{background:#fff1c9;color:#6b4a00}
 .mx4-card.ok .mx4-chip{background:var(--brand);color:#fff}
@@ -256,7 +256,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-r.ok .mx4-re{color:#145c3b}.mx4-r.er .mx4-re{color:#8c2620}.mx4-r.en .mx4-re{color:#7a5600}
 .mx4-rl{display:flex;gap:12px;min-width:60px;justify-content:flex-end}.mx4-rl a{font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap}
 .mx4-img{display:inline-flex;grid-column:auto}.mx4-img img{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid #d6dbe3;background:#f3f5f8}.mx4-cons{font-size:.75rem;font-weight:700;color:#4a5568;white-space:nowrap}
-.mx4-consumo{margin:14px 0}.mx4-consumo-f{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem}.mx4-consumo small{display:block;margin-top:4px;color:#6b7280}
+.mx4-consumo{margin:20px 0}.mx4-consumo-f{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem}.mx4-consumo small{display:block;margin-top:4px;color:#6b7280}
 .mx4-nota{grid-column:3/-1;margin:2px 0 0;font-size:.8rem;line-height:1.4;color:#8c2620}
 @media(max-width:700px){.mx4-r{grid-template-columns:24px minmax(0,1fr) auto}.mx4-cod{grid-column:2}.mx4-rt{grid-column:2/-1;white-space:normal}.mx4-re{grid-column:3;grid-row:1}.mx4-rl{grid-column:2/-1;justify-content:flex-start}.mx4-nota{grid-column:2/-1}}
 
@@ -281,21 +281,15 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx-nada{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fff7e0;border:1px solid #ecd9a0;font-size:13.5px;line-height:1.45}
 
 /* ---------- Paso H5P: una sola tarjeta (generar + última corrida) ---------- */
-.mx6-card{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 14px 34px rgba(var(--sombra),.08)}
+.mx6-card{margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 14px 34px rgba(var(--sombra),.08)}
 .mx6-top{display:flex;flex-wrap:wrap;align-items:center;gap:18px 24px;padding:26px 28px 22px}
 .mx6-ico{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:#e4f5ec;color:var(--brand)}
 .mx6-tx{flex:1 1 320px;min-width:0}
 .mx6-etq{font-size:.75rem;font-weight:800;letter-spacing:.07em;color:var(--brand)}
 .mx6-tx h3{margin:3px 0 4px;font-size:1.35rem;color:var(--nav);letter-spacing:-.01em}.mx6-tx p{margin:0;font-size:.9rem;line-height:1.5;color:var(--muted)}
 .mx6-btns{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.mx6-gen{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border:0;border-radius:14px;background:var(--nav);color:#fff;font:inherit;font-weight:800;font-size:.95rem;cursor:pointer;box-shadow:0 10px 22px rgba(var(--sombra),.22)}
+.mx6-gen{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 26px;border:0;border-radius:14px;background:var(--nav);color:#fff;font:inherit;font-weight:800;font-size:.95rem;cursor:pointer;box-shadow:0 10px 22px rgba(var(--sombra),.22)}
 .mx6-gen:hover:not(:disabled){background:color-mix(in srgb,var(--nav) 84%,#fff)}.mx6-gen:disabled{opacity:.5;cursor:not-allowed}
-.mx6-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:0 28px 24px}
-.mx6-pend{padding:14px 16px;border-radius:14px;background:var(--nav);color:#fff;display:flex;flex-direction:column;gap:2px}
-.mx6-pend b{font-size:2.1rem;font-weight:800;letter-spacing:-.03em;line-height:1.1;color:#c9f26b}.mx6-pend span{font-size:.82rem;color:#d4dcf3}
-.mx6-u{padding:14px 16px;border-radius:14px;background:#f4f6fa;display:flex;flex-direction:column;gap:8px;justify-content:center}
-.mx6-u>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mx6-u b{font-size:.88rem;color:var(--nav)}.mx6-u span{font-size:.82rem;color:var(--muted)}.mx6-u strong{color:var(--nav)}
-.mx6-ub{height:8px;border-radius:99px;background:#dfe5ee;overflow:hidden}.mx6-ub i{display:block;height:100%;background:var(--brand)}
 .mx6-corr{border-top:1px solid #e6ebf2;background:#f9fafc}
 .mx6-corr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 28px}
 .mx6-corr-t{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:800;color:var(--nav)}
@@ -321,16 +315,8 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-card.prev .mx4-chip{background:#fff1c9;color:#6b4a00}
 .mx4-barra .prev{background:#e0a100}
 .mx4-cifra-rv{margin-left:8px;padding:2px 10px;border-radius:99px;background:#fff1c9;color:#6b4a00;font-style:normal;font-size:.76rem;font-weight:800;white-space:nowrap}
-.mx4-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:14px 22px 0;padding:14px 16px;border-radius:14px;background:#fff8e1;border:1.5px solid #f0dfa8}
-.mx4-cta-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#e0a100;color:#fff}
-.mx4-cta-ic svg{width:18px;height:18px}
-.mx4-cta-tx{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.mx4-cta-tx b{font-size:.95rem;color:#6b4a00}.mx4-cta-tx span{font-size:.82rem;line-height:1.5;color:#7a5d1a}
 .mx4-cta-b{flex:none;min-height:40px;padding:0 18px;border:0;border-radius:11px;background:var(--nav);color:#fff;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
 .mx4-cta-b:hover:not(:disabled){background:color-mix(in srgb,var(--nav) 84%,#fff)}.mx4-cta-b:disabled{background:#d8dde8;color:#5b6783;cursor:default}
-.mx6-rev{padding:14px 16px;border-radius:14px;background:#fff1c9;color:#6b4a00;display:flex;flex-direction:column;gap:2px;border:1.5px solid #e0b030}
-.mx6-rev b{font-size:2.1rem;font-weight:800;letter-spacing:-.03em;line-height:1.1;color:#6b4a00}.mx6-rev span{font-size:.85rem;font-weight:800}.mx6-rev small{font-size:.76rem;opacity:.85}
-.mx6-ub .prev{background:#e0a100}.mx6-u-rv{font-style:normal;color:#8a5d00;font-weight:700}
 
 /* ---------- Fila de recurso H5P: una línea compacta (código · título · estado · acciones) ---------- */
 .mx4-lista .mx4-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;min-height:0}
@@ -351,7 +337,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx3-anillo{display:grid;place-items:center;width:64px;height:56px}
 
 /* Botón general para abrir el editor de recursos */
-.mx7-ed{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:18px 0 0;padding:14px 18px;border-radius:16px;background:#fff;border:1.5px solid #d3dae8}
+.mx7-ed{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff;border:1.5px solid #d3dae8}
 .mx7-ed-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--nav) 9%,#fff);color:var(--nav)}
 .mx7-ed-tx{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mx7-ed-tx b{font-size:.95rem;color:var(--nav)}.mx7-ed-tx span{font-size:.82rem;color:var(--muted);line-height:1.45}
@@ -360,7 +346,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx7-ed.prev{background:#fff8e1;border-color:#f0dfa8}.mx7-ed.prev .mx7-ed-ic{background:#e0a100;color:#fff}.mx7-ed.prev .mx7-ed-tx b{color:#6b4a00}.mx7-ed.prev .mx7-ed-tx span{color:#7a5d1a}
 
 /* Avisos de la fase H5P: completar (acción recomendada) y regenerar (.adv, tono de advertencia) */
-.mx8-aviso{--c:var(--brand);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:18px 0 0;padding:14px 18px;border-radius:16px;background:color-mix(in srgb,var(--brand) 6%,#fff);border:1.5px solid color-mix(in srgb,var(--brand) 28%,#fff)}
+.mx8-aviso{--c:var(--brand);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:20px 0 0;padding:16px 20px;border-radius:16px;background:color-mix(in srgb,var(--brand) 6%,#fff);border:1.5px solid color-mix(in srgb,var(--brand) 28%,#fff)}
 .mx8-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--c);color:#fff}
 .mx8-tx{flex:1 1 260px;min-width:0}
 .mx8-tx b{display:block;font-size:.95rem;color:var(--nav)}
@@ -436,55 +422,75 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx-msgs .msg span{flex:1;white-space:pre-line}
 .mx-msgs .msg button{flex:none;border:0;background:none;color:inherit;font-size:1.2rem;line-height:1;cursor:pointer;padding:0 4px}
 
-/* Cabecera del paso, fases y tarjetas en versión baja: lo que se trabaja (las unidades) queda arriba */
-.mx .mx3-cab{align-items:center}
-.mx .mx3-cab h2{margin:0;font-size:1.2rem}
-.mx .mx3-cab .help{margin:0}
-.mx .mx3-fases{margin-top:8px;border-radius:12px}
-.mx .mx3-fase{padding:6px 14px;gap:10px}
-.mx .mx3-fase i{width:28px;height:28px}
-.mx .mx7-ed{margin-top:10px;padding:10px 14px}
-.mx .mx6-card{margin-top:10px;border-radius:14px}
-.mx .mx6-top{gap:10px 14px;padding:10px 14px}
-.mx .mx6-ico{width:40px;height:40px;border-radius:12px}
-.mx .mx6-tx{flex-basis:260px}
-.mx .mx6-tx h3{margin:0;font-size:1.02rem}
-.mx .mx6-tx p{font-size:.82rem;line-height:1.4}
-.mx6-etq{font-size:.75rem}
+/* Paso 2: botones de la tarjeta, nota del editor y fila «Unidades» */
+.mx6-btns .btn,.mx6-btns .mx7-ed-b{min-height:48px;border-radius:14px}
 .mx6-btns .mx7-ed-b.sec,.mx7-ed-b.sec{background:#fff;color:var(--nav);border:1px solid var(--line2)}
 .mx7-ed-b.sec:hover{background:var(--tint)}
-.mx .mx6-gen{min-height:44px;padding:0 20px;border-radius:12px;font-size:.88rem}
 .mx .mx6-gen.sec{background:#fff;color:var(--nav);border:1px solid var(--line2);box-shadow:none}
 .mx .mx6-gen.sec:hover:not(:disabled){background:var(--tint)}
-.mx6-nota{margin:0;padding:8px 14px;border-top:1px solid #f0dfa8;background:#fff8e1;color:#6b4a00;font-size:.82rem;line-height:1.45}
-.mx .mx6-corr-cab{padding:6px 14px}
-.mx .mx6-mot{padding:2px 14px 14px}
-.mx-uds{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.mx6-nota{margin:0;padding:14px 28px;border-top:1px solid #f0dfa8;background:#fff8e1;color:#6b4a00;font-size:.85rem;line-height:1.5}
+.mx-uds{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
 .mx-uds .mx3-h{margin:0}
-.mx-uds+.mx-grid{margin-top:8px}
-.mx .mx4-cab{padding:8px 16px;gap:8px 12px}
-.mx .mx4-tit h3{margin:0;white-space:nowrap}
-.mx .mx4-n,.mx .mx3-n{width:34px;height:34px;font-size:.95rem}
-.mx .mx4-chip{min-height:28px;padding:0 12px;font-size:.8rem}
-.mx .mx4-paso{padding:8px 16px}
-.mx .mx4-rec{gap:8px;padding-bottom:12px}
-.mx .mx4-cifra strong{font-size:1.1rem}
-.mx .mx4-cta-b{min-height:40px}
+.mx-uds .btn{min-height:40px}
+.mx-uds+.mx-grid{margin-top:14px}
+/* Computador: los botones van en su propia fila, alineados con el texto (icono 54 + separación 24) */
+@media(min-width:861px){.mx6-btns{flex-basis:100%;padding-left:78px}}
+/* Vista del docente: el aviso de arriba solo deja 10 px */
+.msg+.mx{margin-top:20px}
+/* Tableta y celular: piezas más bajas que en computador, con separación entre bloques */
+@media(max-width:860px){
+  .msg+.mx{margin-top:16px}
+  .mx .mx3-cab{align-items:center}
+  .mx .mx3-cab h2{margin:0;font-size:1.2rem}
+  .mx .mx3-cab .help{margin:0}
+  .mx .mx3-cab>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+  .mx .mx3-fases{margin-top:14px;border-radius:12px}
+  .mx .mx3-fase{padding:12px 16px;gap:10px}
+  .mx .mx3-fase i{width:28px;height:28px}
+  .mx .mx7-ed{padding:10px 14px}
+  .mx .mx7-ed,.mx .mx8-aviso,.mx .mx3-ahora,.mx .mx6-card,.mx .mx-corrida{margin-top:16px}
+  .mx .mx6-card{border-radius:14px}
+  .mx .mx6-top{gap:10px 14px;padding:16px 18px}
+  .mx .mx6-ico{width:40px;height:40px;border-radius:12px}
+  .mx .mx6-tx{flex-basis:260px}
+  .mx .mx6-tx h3{margin:0;font-size:1.02rem}
+  .mx .mx6-tx p{font-size:.82rem;line-height:1.4}
+  .mx .mx6-btns{gap:10px}
+  .mx .mx6-btns>button{min-height:44px;border-radius:12px}
+  .mx .mx6-gen{padding:0 20px;font-size:.88rem}
+  .mx .mx6-nota{padding:12px 18px;font-size:.82rem;line-height:1.45}
+  .mx .mx6-corr-cab{padding:10px 18px}
+  .mx .mx6-mot{padding:2px 14px 14px}
+  .mx .mx-uds{gap:8px;margin-top:18px}
+  .mx .mx-uds .btn{min-height:0}
+  .mx .mx-uds+.mx-grid{margin-top:12px}
+  .mx .mx3-lista{gap:14px}
+  .mx .mx4-cab{padding:12px 16px;gap:8px 12px}
+  .mx .mx4-n,.mx .mx3-n{width:34px;height:34px;font-size:.95rem}
+  .mx .mx4-chip{min-height:28px;padding:0 12px;font-size:.8rem}
+  .mx .mx4-paso{padding:12px 16px}
+  .mx .mx4-rec{gap:8px}
+  .mx .mx4-cifra strong{font-size:1.1rem}
+}
 @media(max-width:640px){.mx .mx6-tx{flex-basis:calc(100% - 54px)}.mx6-btns,.mx6-btns>button,.mx .mx7-ed>button{width:100%;justify-content:center}.mx .mx4-fila-h5p>button{flex:1 1 140px;justify-content:center}}
-.mx .mx3-cab>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
-.mx .mx6-btns{gap:8px}
-.mx .mx6-btns .btn{min-height:44px}
 /* Celular: las dos fases y los dos botones secundarios van de a dos, para llegar antes a las unidades */
 @media(max-width:560px){
   .mx .mx-act{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:8px}
   .mx .mx3-fases{flex-wrap:nowrap}
-  .mx .mx3-fase{flex:1 1 0;min-width:0;padding:6px 8px;gap:8px;line-height:1.3}
+  .mx .mx3-fase{flex:1 1 0;min-width:0;gap:8px;line-height:1.3}
   .mx .mx6-ico{display:none}
   .mx .mx6-tx{flex-basis:100%}
-  .mx .mx6-btns>button{width:auto;flex:1 1 calc(50% - 4px);min-width:0;padding:0 8px;gap:6px}
+  .mx .mx6-btns>button{width:auto;flex:1 1 calc(50% - 5px);min-width:0;padding:0 8px;gap:6px}
   .mx .mx6-btns>.mx7-ed-b{flex-basis:100%}
   .mx .mx6-corr-cab{gap:4px 10px}
   .mx .mx6-sp{display:none}
 }
-@media(max-width:560px){.mx .mx6-corr-cab>.mx6-ok,.mx .mx6-corr-cab>.pill{order:1;margin-left:auto}.mx .mx6-corr-f,.mx .mx6-res{order:2;flex-basis:100%}.mx .mx6-top{padding:8px 12px;gap:6px}}
-@media(max-width:560px){.mx .mx3-cab{gap:4px}.mx .mx3-fases{margin-top:6px}.mx .mx6-card{margin-top:8px}.mx .mx6-nota{padding:6px 12px;line-height:1.4}.mx .mx6-corr-cab{padding:4px 12px 8px}.mx-uds{margin-top:8px}}
+@media(max-width:560px){.mx .mx6-corr-cab>.mx6-ok,.mx .mx6-corr-cab>.pill{order:1;margin-left:auto}.mx .mx6-corr-f,.mx .mx6-res{order:2;flex-basis:100%}.mx .mx6-top{gap:6px}}
+@media(max-width:560px){.mx .mx3-cab{gap:4px}.mx .mx6-nota{line-height:1.4}}
+@media(max-width:620px){
+  .mx .mx7-ed,.mx .mx8-aviso,.mx .mx3-ahora,.mx .mx6-card,.mx .mx-corrida{margin-top:14px}
+  .mx .mx3-fase{padding:10px 12px}
+  .mx .mx6-top{padding:14px}
+  .mx .mx6-nota{padding:12px 14px}
+  .mx .mx6-corr-cab{padding:10px 14px}
+}
