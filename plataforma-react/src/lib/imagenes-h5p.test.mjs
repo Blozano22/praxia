@@ -33,6 +33,14 @@ test('la principal solo se pide si la plantilla la usa o si al contenido le falt
   assert.equal(pidePrincipal(principal, { titulo: 'T' }), true)
   assert.equal(pidePrincipal(propia.replace("(datos.items ||", "pinta('p', urlImagen(datos.imagen_proposito_url)); (datos.items ||"), contenido), true)
   assert.equal(pidePrincipal('<html></html>', contenido), false)
+  // caso real G-11: declara la imagen de ejemplo y tiene la función, pero no dibuja ninguna
+  const declara = `<html><body><script>var IMAGEN_EJEMPLO = '${EJ}'; function imagenEjemplo(d) { return { src: IMAGEN_EJEMPLO, alt: d }; } document.body.innerHTML = '<p>Texto</p>';</script></body></html>`
+  assert.equal(pidePrincipal(declara, { titulo: 'T' }), false)
+  // actividades: manda la identidad y el campo «imagen» del contenido
+  const act = (imagen) => `<html><script id="identidad" type="application/json">{"imagen":${imagen}}</script>` + principal.slice(6)
+  assert.equal(pidePrincipal(act(true), { titulo: 'T', imagen: '' }), true)
+  assert.equal(pidePrincipal(act(true), { titulo: 'T' }), false)
+  assert.equal(pidePrincipal(act(false), { titulo: 'T', imagen: '' }), false)
 })
 
 test('campos vacíos: solo los que están sin URL, con su descripción', () => {

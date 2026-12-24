@@ -229,14 +229,14 @@ test('regenerar por partes: la orden lleva el ítem objeto con «actual» (conte
     assert.equal((await ana('POST', '/proyectos/curso-partes/pipeline/h5p', { regenerar: [mal] })).status, 400, JSON.stringify(mal).slice(0, 80))
   }
   assert.equal(recibidas.length, antes)
-  const ok = await ana('POST', '/proyectos/curso-partes/pipeline/h5p', { regenerar: [{ codigo: 'U1-T1-R1', partes: ['imagenes', 'actividad'], imagenes: ['diapositivas[2].imagen.src', 'actividad:items[0].imagen', 'IMAGEN_EJEMPLO'] }, 'U1-T1-R2', { codigo: 'U1-T1-R3' }] })
+  const ok = await ana('POST', '/proyectos/curso-partes/pipeline/h5p', { regenerar: [{ codigo: 'U1-T1-R1', partes: ['imagenes', 'actividad'], imagenes: ['diapositivas[2].imagen.src', 'actividad:items[0].imagen', 'IMAGEN_EJEMPLO', 'actividad:IMAGEN_EJEMPLO'] }, 'U1-T1-R2', { codigo: 'U1-T1-R3' }] })
   assert.equal(ok.status, 202)
   const orden = recibidas.at(-1)
   assert.equal(orden.regenerar[1], 'U1-T1-R2')
   assert.equal(orden.regenerar[2], 'U1-T1-R3') // objeto sin partes = texto
   const it = orden.regenerar[0]
   assert.deepEqual(it.partes, ['imagenes', 'actividad'])
-  assert.deepEqual(it.imagenes, ['diapositivas[2].imagen.src', 'actividad:items[0].imagen', 'IMAGEN_EJEMPLO'])
+  assert.deepEqual(it.imagenes, ['diapositivas[2].imagen.src', 'actividad:items[0].imagen', 'IMAGEN_EJEMPLO', 'actividad:IMAGEN_EJEMPLO'])
   assert.deepEqual(it.actual.contenido, { v: 1, editado: true, diapositivas: [{}, {}, { imagen: { src: '' } }] })
   assert.deepEqual(it.actual.actividad, { plantilla: 'quiz', contenido: { pregunta: 'A', items: [{ imagen: '' }] } })
   assert.deepEqual(it.actual.bibliografia, { plantilla: 'biblio', contenido: { refs: ['x'] } })

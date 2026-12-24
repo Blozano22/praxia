@@ -1540,11 +1540,10 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [imgGuardada, setImgGuardada] = useState({}) // id → URL guardada en esta sesión (hasta que la lista del curso se refresque)
   const imgActual = actual.id in imgGuardada ? imgGuardada[actual.id] : actual.imagenUrl || ''
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
-  // La imagen principal también cuenta como faltante si la plantilla la usa (declara IMAGEN_EJEMPLO) y el recurso no tiene una válida: la vista muestra la de ejemplo.
-  const faltaPrincipal = estado === 'listo' && !!ref.current.partes.recurso && pidePrincipal(ref.current.partes.recurso.esqueleto, ref.current.partes.recurso.contenido)
-    && ((u) => !esUrlImagen(u) || rotas.has(u))(imagenVista('recurso', ref.current.partes.recurso, imgUrlRef.current))
+  // La imagen principal (del recurso o de la actividad) también cuenta como faltante si la plantilla la dibuja y no hay una que abra: la vista muestra la de ejemplo.
+  const faltaPrincipal = (k) => { const x = ref.current.partes[k], u = x && imagenVista(k, x, imgUrlRef.current); return !!x && (!esUrlImagen(u) || (rotas.has(u) && !esFotoBanco(u))) && pidePrincipal(x.esqueleto, x.contenido) }
   const rutasRotas = estado === 'listo' && rotas.size ? ['recurso', 'actividad'].flatMap((k) => (ref.current.partes[k] ? imagenesDelContenido(ref.current.partes[k].contenido, k === 'actividad' ? 'actividad:' : '') : [])).filter((x) => rotas.has(x.url) && !esFotoBanco(x.url)).map((x) => x.ruta) : []
-  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal ? ['IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta), ...rutasRotas] : []
+  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal('recurso') ? ['IMAGEN_EJEMPLO'] : []), ...(faltaPrincipal('actividad') ? ['actividad:IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta), ...rutasRotas] : []
   const imgDlgValida = dlgImg !== null && (dlgImg.trim() === '' || esUrlImagen(dlgImg.trim()))
   // Encuadre: se arrastra la imagen dentro de un marco con la forma del cuadro real (object-fit: cover + object-position).
   const urlEnc = dlgImg !== null ? dlgImg.trim() : ''

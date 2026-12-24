@@ -191,15 +191,26 @@ export function modoPlantilla(esqueleto, contenido) {
   return r
 }
 
-// ¿La imagen principal hace falta en este recurso? No, si la plantilla solo usa imágenes propias y el contenido ya trae todos esos campos. Si el contenido es viejo y le
+// ¿La plantilla de una sola imagen la dibuja de verdad? Muchas declaran IMAGEN_EJEMPLO y nunca la pintan (G-11). Igual que modoImagenes del servicio: con identidad manda
+// «imagen: true» más el campo «imagen» en el contenido; sin identidad, que el código que se ejecuta la use.
+function pintaPrincipal(html, contenido) {
+  const ident = identidadDe(html)
+  if (ident) return ident.imagen === true && esObj(contenido) && 'imagen' in contenido
+  const t = sinFunciones(codigoVivo(html).replace(RE_IMG_SERVICIO, ''), ['imagenEjemplo', 'urlImagen'])
+  return /\bimagenEjemplo\s*\(/.test(t) || /\bIMAGEN_EJEMPLO\b/.test(t)
+}
+
+// ¿La imagen principal hace falta en este recurso (o en esta actividad)? No, si la plantilla no la dibuja; tampoco si solo usa imágenes propias y el contenido ya trae todos esos campos. Si el contenido es viejo y le
 // falta alguno que la plantilla dibuja, sí: el servicio toma «la principal» como «cree y genere los campos que no están».
 export function pidePrincipal(esqueleto, contenido) {
   if (!RE_IMG_SERVICIO.test(String(esqueleto || ''))) return false
   const m = modoPlantilla(esqueleto, contenido)
-  if (!m.propias || m.mixta) return true
+  if (!m.propias) return pintaPrincipal(String(esqueleto), contenido)
+  if (m.mixta) return true
   const hay = new Set()
   recorrer(contenido, '', (p) => { if (p) hay.add(ultimo(p)) })
-  return (m.vivo.match(/\b[A-Za-z0-9_]+_url\b/g) || []).some((n) => STEM_IMG.test(n) && !hay.has(n.toLowerCase()))
+  // solo nombres propios de un campo (imagen_proposito_url): «imagen_url» a secas suele ser un nombre alternativo que la plantilla acepta, no un campo que falte
+  return (m.vivo.match(/\b(?:imagen|img|foto|figura)_[A-Za-z0-9_]+_url\b/gi) || []).some((n) => !hay.has(n.toLowerCase()))
 }
 
 // Campos de imagen propios que están VACÍOS en el contenido (los que en el .h5p salen como «Imagen pendiente»): [{ ruta, texto }] (texto = su descripción).

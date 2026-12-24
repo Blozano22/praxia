@@ -50,7 +50,9 @@ export function imagenesDelRecurso(c) {
   const principal = c && esUrlImagen(c.imagenUrl) ? c.imagenUrl : ''
   if (principal) lista.push({ ruta: 'IMAGEN_EJEMPLO', url: principal, etiqueta: 'Imagen principal' })
   if (c && c.contenido) lista.push(...imagenesDelContenido(c.contenido, '', principal).map((x, i) => ({ ...x, etiqueta: 'Imagen del recurso ' + (i + 1) })))
-  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesDelContenido(c.actividad.contenido, 'actividad:').map((x, i) => ({ ...x, etiqueta: 'Imagen de la actividad ' + (i + 1) })))
+  const deAct = c && c.actividad && c.actividad.contenido && esUrlImagen(c.actividad.imagen_url) ? c.actividad.imagen_url : '' // se guarda aparte del contenido
+  if (deAct) lista.push({ ruta: 'actividad:IMAGEN_EJEMPLO', url: deAct, etiqueta: 'Imagen principal de la actividad' })
+  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesDelContenido(c.actividad.contenido, 'actividad:', deAct).map((x, i) => ({ ...x, etiqueta: 'Imagen de la actividad ' + (i + 1) })))
   if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva sin generar ' + (i + 1) })))
   if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').map((x, i) => ({ ...x, etiqueta: 'Imagen nueva de la actividad ' + (i + 1) })))
   return lista
@@ -144,7 +146,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
                 {modoImg === 'elegir' && (vigente === null
                   ? <small className="rg-nota">Leyendo las imágenes del recurso…</small>
                   : imagenes.length === 0
-                    ? <small className="rg-nota">{errorCarga || 'Este recurso no tiene imágenes con enlace para elegir. Use «Solo las que faltan».'}</small>
+                    ? <small className="rg-nota">{errorCarga || 'Este recurso no tiene imágenes para elegir.'}</small>
                     : <ul className="rg-miniaturas">
                       {imagenes.map((im) => {
                         const banco = esFotoBanco(im.url) // las fotos del banco no se regeneran

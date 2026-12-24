@@ -56,11 +56,12 @@ export function normalizarRegenerar(lista) {
   return [...m.values()]
 }
 export const codigosDeRegenerar = (lista) => (lista || []).map((x) => (typeof x === 'string' ? x : x.codigo))
-// ¿La ruta de imagen existe (como texto) en lo vigente de la fila? IMAGEN_EJEMPLO es la imagen principal y siempre es válida; «actividad:» mira el contenido de la actividad.
+// ¿La ruta de imagen existe (como texto) en lo vigente de la fila? IMAGEN_EJEMPLO es la imagen principal y siempre es válida (la de la actividad, si hay actividad); «actividad:» mira el contenido de la actividad.
 function rutaImagenExiste(f, ruta) {
   if (ruta === 'IMAGEN_EJEMPLO') return true
   const act = ruta.startsWith('actividad:')
   let v = act ? f && f.actividad && f.actividad.contenido : f && f.contenido
+  if (ruta === 'actividad:IMAGEN_EJEMPLO') return !!v
   for (const k of (act ? ruta.slice(10) : ruta).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) {
     if (v === null || typeof v !== 'object' || !Object.prototype.hasOwnProperty.call(v, k)) return false
     v = v[k]
