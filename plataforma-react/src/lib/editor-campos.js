@@ -218,6 +218,7 @@
       for (var i = 0; h && i < todos.length; i++) {
         var e = todos[i]; if (/^(SCRIPT|STYLE)$/.test(e.tagName) || e.closest(PROPIO)) continue;
         var pr = textoPropio(e), r = pr ? buscarCampo(pr) : null;
+        if (!r && pr && h.plano.indexOf(plano(pr)) >= 0) { r = resolverPartes(e); if (r) e = r.elemento; }
         if (r && r.hoja.ruta === ruta) cand.push(e);
       }
     }
@@ -230,6 +231,41 @@
     emitir({ tipo: 'resaltado', ruta: ruta, encontrado: !!el });
   }
 
+  // Texto que la plantilla reparte en varios elementos (párrafos, etiquetas, pasos): el campo es aquel cuyos pedazos forman la mayor parte del bloque.
+  // Vale el bloque más pequeño alrededor del clic en el que aparece casi todo el campo; se edita el campo entero.
+  function pedazos(a, menos) {
+    var w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null), l = [];
+    for (var n = w.nextNode(); n; n = w.nextNode()) {
+      var h = n.parentElement; if (!h || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(h.tagName) || h.closest(PROPIO) || h === menos) continue;
+      var p = plano(n.nodeValue); if (p) l.push(p);
+    }
+    return l;
+  }
+  // Un rótulo fijo («Caso», «Ejemplo») cuya palabra también está en el texto no es un pedazo: los demás elementos ya muestran esa parte.
+  function esRotulo(p, h, a, el) {
+    var queda = h.plano;
+    pedazos(a, el).sort(function (x, y) { return y.length - x.length; }).forEach(function (x) { queda = queda.replace(x, '|'); });
+    return queda.indexOf(p) < 0;
+  }
+  function resolverPartes(el) {
+    var p = plano(textoPropio(el)), cand = est.hojas.filter(function (h) { return h.plano.length >= 25 && (!p || h.plano.indexOf(p) >= 0); });
+    if (!cand.length || p.length === 1) return null;
+    var minimo = p ? 0.7 : 0.9;                  // clic en el espacio entre pedazos: solo si el bloque es claramente ese campo
+    for (var i = 0, a = el; a && a !== document.body && i < 8; i++, a = a.parentElement) {
+      if (a.closest(PROPIO)) return null;
+      if (a.textContent.length > 20000) return null;
+      var l = pedazos(a), total = l.reduce(function (s, x) { return s + x.length; }, 0), mejor = null, cubre = 0, empate = false;
+      if (l.length < 2) continue;
+      cand.forEach(function (h) {
+        var c = l.reduce(function (s, x) { return s + (h.plano.indexOf(x) >= 0 ? x.length : 0); }, 0);
+        if (c < h.plano.length * minimo || c < total * minimo) return;
+        if (c > cubre) { mejor = h; cubre = c; empate = false; } else if (c === cubre) empate = true;
+      });
+      if (mejor && p && esRotulo(p, mejor, a, el)) return null;
+      if (mejor) return { elemento: a, hoja: mejor, tipo: 'partes', ambiguo: empate };
+    }
+    return null;
+  }
   function resolver(el, ev) {
     var viaMapa = resolverMapa(el, ev); if (viaMapa) return viaMapa;
     for (var i = 0, a = el; a && a !== document.body && i < 6; i++, a = a.parentElement) {
@@ -243,7 +279,7 @@
       }
       if (r) return { elemento: a, hoja: r.hoja, tipo: r.tipo, ambiguo: r.ambiguo };
     }
-    return null;
+    return resolverPartes(el);
   }
 
   // ---------- resalte y cuadro de edición ----------
@@ -403,6 +439,7 @@
       if (el.closest(PROPIO) || /^(SCRIPT|STYLE)$/.test(el.tagName)) continue;
       var propio = textoPropio(el), r = propio ? buscarCampo(propio) : null;
       if (!r && el.children.length >= 2) r = buscarExacto(el.textContent);                       // campo de varios párrafos dentro de un contenedor
+      if (!r && propio) r = resolverPartes(el);
       if (r) vistos[r.hoja.ruta] = true;
     }
     return vistos;
@@ -594,6 +631,8 @@
     anunciarPosicion();
   }
   function anotarClic(c) {
+    clearTimeout(est.tLista);                    // al abrir o cerrar una sección cambian los textos que están a la vista
+    est.tLista = setTimeout(function () { if (!est.restaurando) emitir({ tipo: 'lista', campos: listaCampos() }); }, 700);
     var ahora = Date.now(), previo = est.ultimoLabel;
     est.ultimoLabel = c.tagName === 'LABEL' ? { control: c.control, t: ahora } : null;
     if (previo && previo.control === c && ahora - previo.t < 60) return;   // el clic en un <label> dispara otro en su control: cuenta uno
