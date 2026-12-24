@@ -91,13 +91,32 @@ export function identidadDe(html) {
   if (!m) return null
   try { return JSON.parse(m[1]) } catch { return null }
 }
+// Condiciones que hacen opcional la figura: «IDENT.imagen» o «if (!desc …) return» (sin descripción no dibuja nada, no queda hueco: ACT-E-13 TEC P-V2).
+const CONDICION = /(^|[^!\w$.])IDENT\.imagen\b|\bif\s*\(\s*!\s*desc\b[^{}]*\breturn\b/
+// ¿La llamada que empieza en i está condicionada (misma instrucción, una anterior o el bloque que la contiene)? Entonces no cuenta.
+const tras = (t, i) => {
+  let n = 0, seg = ''
+  for (let k = i - 1; k >= 0; k--) {
+    const c = t[k]
+    if (c === '}') { n++; seg = '' } else if (n) { if (c === '{') n-- } else if (c === ';' || c === '{') { if (CONDICION.test(seg)) return true; seg = '' } else seg = c + seg
+  }
+  return CONDICION.test(seg)
+}
+// Igual que identidadImagen del servicio: si declara «imagen: false» pero dibuja una figura por su cuenta (ACT-G-05 y ACT-G-02 TEC P-V2), la declaración no vale (null).
+// ponerImagenActividad es la función común que sí respeta la declaración: no cuenta.
+function identidadImagen(html) {
+  const ident = identidadDe(html)
+  if (!ident || ident.imagen !== false || !RE_IMG_SERVICIO.test(html)) return ident
+  const t = sinFunciones(codigoVivo(html), ['imagenEjemplo', 'urlImagen', 'ponerImagenActividad'])
+  return [...t.matchAll(/\bimagenEjemplo\s*\(/g)].some((m) => !tras(t, m.index)) ? null : ident
+}
 const esIlustracion = (v) => esObj(v) && typeof v.descripcion === 'string' && typeof v.imagen_url === 'string'
 const pintaIlustraciones = (html) => /(^|[^\w$.])pintarIlustracion\s*\(/.test(sinFunciones(codigoVivo(html), ['pintarIlustracion']))
 
 // Campos de imagen que la plantilla pinta, en un contenido CONCRETO: [{ ruta (donde va la URL), desc (ruta del texto que la describe o null) }].
 // vivo / ilus: código vivo y «pinta ilustraciones» ya calculados (son lo caro).
 function camposDe(contenido, html, vivo, ilus) {
-  const ident = identidadDe(html)
+  const ident = identidadImagen(html)
   if (ident && ident.imagen === false) return []
   const lee = (nom) => new RegExp('(^|[^\\w$])' + nom + '(?![\\w$])').test(vivo)
   const objIlus = new Set()
@@ -176,7 +195,7 @@ export function modoPlantilla(esqueleto, contenido) {
   if (cacheModo.has(clave)) return cacheModo.get(clave)
   let r = { propias: false, mixta: false, html: s, vivo: '', ilus: false }
   try {
-    const ident = identidadDe(s)
+    const ident = identidadImagen(s)
     if (!(ident && ident.imagen === false) && forma) {
       const vivo = codigoVivo(s), ilus = pintaIlustraciones(s)
       const poblar = (v) => (Array.isArray(v) ? [poblar(v[0])] : esObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, poblar(x)])) : v)
@@ -194,7 +213,7 @@ export function modoPlantilla(esqueleto, contenido) {
 // ¿La plantilla de una sola imagen la dibuja de verdad? Muchas declaran IMAGEN_EJEMPLO y nunca la pintan (G-11). Igual que modoImagenes del servicio: con identidad manda
 // «imagen: true» más el campo «imagen» en el contenido; sin identidad, que el código que se ejecuta la use.
 function pintaPrincipal(html, contenido) {
-  const ident = identidadDe(html)
+  const ident = identidadImagen(html)
   if (ident) return ident.imagen === true && esObj(contenido) && 'imagen' in contenido
   const t = sinFunciones(codigoVivo(html).replace(RE_IMG_SERVICIO, ''), ['imagenEjemplo', 'urlImagen'])
   return /\bimagenEjemplo\s*\(/.test(t) || /\bIMAGEN_EJEMPLO\b/.test(t)

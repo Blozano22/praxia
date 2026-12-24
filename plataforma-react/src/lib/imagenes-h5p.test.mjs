@@ -43,6 +43,21 @@ test('la principal solo se pide si la plantilla la usa o si al contenido le falt
   assert.equal(pidePrincipal(act(false), { titulo: 'T', imagen: '' }), false)
 })
 
+// Caso real U2-T3-R4 (ACT-G-05 TEC P-V2): dice «imagen: false» pero dibuja una imagen de referencia; el editor decía que no faltaba nada.
+test('actividad que declara «sin imagen» y dibuja una: cuenta la que dibuja', () => {
+  const act = (extra) => `<html><script id="identidad" type="application/json">{"imagen":false}</script><body><script>var IMAGEN_EJEMPLO = '${EJ}';
+function urlImagen(u) { return /^https:/.test(u || '') ? u : IMAGEN_EJEMPLO; }
+function imagenEjemplo(d, o) { return urlImagen(o.src); }
+function ponerImagenActividad() { imagenEjemplo('x', { src: '' }); }
+ponerImagenActividad();${extra}</script></body></html>`
+  assert.equal(pidePrincipal(act(''), { titulo: 'T', imagen: '' }), false)
+  assert.equal(pidePrincipal(act("var ref = imagenEjemplo('Referencia', { src: datos.imagen_url });"), { titulo: 'T', imagen: '' }), true)
+  assert.equal(pidePrincipal(act("if (IDENT.imagen && datos.imagen) { var f = imagenEjemplo(datos.imagen, {}); }"), { titulo: 'T', imagen: '' }), false) // la condiciona a su declaración
+  assert.equal(pidePrincipal(act("(function () { var desc = datos.imagen; if (!desc) return; var f = imagenEjemplo(desc, {}); })();"), { titulo: 'T', imagen: '' }), false) // sin descripción no dibuja nada
+  const nodos = act("var f = imagenEjemplo('Caso', { src: datos.escenario.imagen_url });")
+  assert.deepEqual(camposVacios(nodos, { titulo: 'T', escenario: { imagen: 'El caso', imagen_url: '' } }), [{ ruta: 'escenario.imagen_url', texto: 'El caso' }])
+})
+
 test('campos vacíos: solo los que están sin URL, con su descripción', () => {
   assert.deepEqual(camposVacios(propia, contenido), [{ ruta: 'items[0].imagen_url', texto: 'Tres bloques conceptuales' }])
   assert.deepEqual(camposVacios(principal, { titulo: 'T' }), [])
