@@ -156,6 +156,15 @@ const I_RELOJ = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 
 // Una línea por recurso: generado (verde), por generar (círculo vacío), en proceso o con error.
 let descargaEntregable = null // la fija MatricesH5P (conoce el curso y el propietario)
+// HTML guardado en el S3 al publicar: su dirección es la que se pone en el iframe de Moodle.
+function EnlaceS3({ dato, ...resto }) {
+  if (!dato) return null
+  return <>
+    {dato.url && <a {...resto} href={dato.url} target="_blank" rel="noopener noreferrer" title="El HTML guardado en el S3: esta es la dirección para Moodle">HTML en S3 ↗</a>}
+    {dato.error && <span title={dato.error}>{dato.url ? 'El S3 tiene la versión anterior' : 'No se guardó en el S3'}</span>}
+  </>
+}
+
 function FilaEntregable({ r, k, texto, abierto }) {
   const [bus, setBus] = useState(false)
   const [err, setErr] = useState('')
@@ -173,6 +182,7 @@ function FilaEntregable({ r, k, texto, abierto }) {
           <span className="mx4-rt" title={nombre}>{nombre}</span>
           <span className="mx4-re">{r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta al publicar' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error al publicar' : texto}</span>
           {r.enlaceEntregable && <a className="mx4-ed" href={r.enlaceEntregable} target="_blank" rel="noopener noreferrer" tabIndex={abierto ? 0 : -1}>{r.entregableFormatoArchivo === 'html' ? 'Abrir HTML ↗' : 'Abrir en Drive'}</a>}
+          <EnlaceS3 dato={r.htmlS3 && r.htmlS3.entregable} className="mx4-ed" tabIndex={abierto ? 0 : -1} />
           <button type="button" className="mx4-ed" disabled={bus || !abierto} onClick={bajar}>{bus ? 'Armando…' : 'Descargar .html'}</button>
           {err && <p className="mx4-nota" role="alert">{err}</p>}
           {r.entregableEstado === 'ERROR' && r.entregableObservaciones && <p className="mx4-nota" role="alert">{r.entregableObservaciones}</p>}
@@ -222,6 +232,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title="Aprobar el contenido: se arma el H5P y se sube a Drive">Aprobar y publicar</button>}
         {r.plantilla && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title="Crear de nuevo con la misma plantilla">Regenerar</button>}
         {hecho && r.enlaceRecurso && <a href={r.enlaceRecurso} target="_blank" rel="noopener noreferrer">{r.formatoArchivo === 'html' ? 'Abrir HTML' : 'Recurso'} ↗</a>}
+        {hecho && <EnlaceS3 dato={r.htmlS3 && r.htmlS3.recurso} />}
         {r.enlaceGuion && <a href={r.enlaceGuion} target="_blank" rel="noopener noreferrer">Guion ↗</a>}
         {r.consumo && <span className="mx4-cons" title="Tokens de texto y costo estimado de este recurso">{miles(tokensDe(r.consumo))} tokens · {usd(costoDe(r.consumo))}{r.consumo.costo_parcial ? ' (parcial)' : ''}</span>}
         {hecho && r.revisionPendiente > 0 && <span title="Campos que el generador dejó para revisión humana">REVISAR {r.revisionPendiente} campo{r.revisionPendiente === 1 ? '' : 's'}</span>}

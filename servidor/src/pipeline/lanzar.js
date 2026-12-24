@@ -15,6 +15,7 @@ import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.j
 import { conVozUrl, prepararVoces, vozDe } from './voz.js'
 import { carpetaCurso } from '../carpetas-s3.js'
 import { ordenarAntesDePublicar } from '../orden-s3.js'
+import { guardarHtmlS3 } from './html-s3.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
 const RE_CODIGO = /^U\d{1,3}-(?:T\d{1,3}-R\d{1,3}|PRES)$/
@@ -411,14 +412,15 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   const trabajoId = randomUUID()
   const act = marcado.actividad
   const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
-  let entregable, r
+  let entregable, r, rutaCurso
   try {
     await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoId, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
     // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
     if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
     entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
+    rutaCurso = (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta
     // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
-    try { await prepararVoces({ fila: marcado, carpeta: (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta, usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
+    try { await prepararVoces({ fila: marcado, carpeta: rutaCurso, usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
     const cuerpoRecurso = cuerpoServicioH5p(marcado)
     if (entregable) delete cuerpoRecurso.actividad
     r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
@@ -427,6 +429,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
         ...(reemplazar && marcado.formatoArchivo === 'html' ? { enlace_es_html: true } : {}) } }) // solo cuando el enlace enviado apunta a un .html
   } catch (e) { await revertir(); throw e }
   if (r.codigo !== 202) { await revertir(); return r }
+  guardarHtmlS3({ fila: marcado, rutaCurso, entregable, usuarioId: usuario.id, proyectoId }).catch((e) => console.error('[html-s3] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e))) // la misma pieza, también al S3; no se espera
   let entregableEnviado = false
   if (entregable) {
     let enlaceEnt = null, formatoEnt = null

@@ -15,6 +15,7 @@ import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/pre
 import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
+import { htmlS3Curso } from './pipeline/html-s3.js'
 import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, actividadSeparada, categoriaActividad, nombreArchivo } from './pipeline/entregables.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
@@ -191,6 +192,9 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     // Voz de la indicación: resumen por recurso (una sola lectura y un solo cálculo de qué variantes tienen voz).
     const vozCurso = await resumenVozCurso(req.pipe.propietarioId, req.paramsOk.id)
     recursos = recursos.map((x) => (vozCurso.has(x.id) ? { ...x, voz: vozCurso.get(x.id) } : x))
+    // Dirección en el S3 del HTML de presentaciones y entregables (la que se pone en Moodle).
+    const htmlCurso = await htmlS3Curso(req.pipe.propietarioId, req.paramsOk.id)
+    recursos = recursos.map((x) => (htmlCurso.has(x.id) ? { ...x, htmlS3: htmlCurso.get(x.id) } : x))
     // Tokens y costos solo los ve un administrador.
     if (!req.usuario.roles.includes('admin')) {
       recursos = recursos.map(({ consumo, ...x }) => x)

@@ -625,9 +625,12 @@ export const Q = Object.freeze({
     UPDATE pipeline_recursos SET aprobado_en = now() FROM antes
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND contenido IS NOT NULL
        AND (aprobado_en IS NULL OR aprobado_en <= actualizado_en OR aprobado_en < now() - interval '15 minutes')
-    RETURNING id, codigo, unidad, plantilla, contenido, enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
+    RETURNING id, codigo, titulo, unidad, plantilla, contenido, to_jsonb(pipeline_recursos) -> 'html_s3' AS "htmlS3", enlace_recurso AS "enlaceRecurso", estado, imagen_url AS "imagenUrl", actividad, bibliografia,
               to_jsonb(pipeline_recursos) ->> 'formato_archivo' AS "formatoArchivo", to_jsonb(pipeline_recursos) -> 'voz' AS voz,
               (to_jsonb(pipeline_recursos) ->> 'actividad_separada')::boolean AS "separadaManual", antes.previo::text AS "aprobadoAntes"`, // sin la columna (migración 040, 052 o 055 pendiente) queda NULL
+  // ---- HTML en el S3 (sql/061): cada parte (recurso o entregable) se anota sin tocar la otra
+  htmlS3Leer: `SELECT id, html_s3 AS "htmlS3" FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND html_s3 IS NOT NULL`,
+  htmlS3Guardar: `UPDATE pipeline_recursos SET html_s3 = COALESCE(html_s3, '{}'::jsonb) || $4::jsonb WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // ---- voz de la indicación (sql/052)
   // Para la lista del curso: solo las filas que traen indicación; el texto sirve para saber si la voz está desactualizada.
   pipeVozResumen: `
