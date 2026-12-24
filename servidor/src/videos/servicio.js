@@ -65,7 +65,7 @@ export function ubicarVideo(revision, codigo) {
 }
 
 // Cuerpo multipart del pedido de UN video del guion (los demás videos del mismo guion se excluyen).
-export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, destino, referencia, clave, solicitadoPor, opciones = {} }) {
+export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, destino, referencia, clave, solicitadoPor, carpetaS3, opciones = {} }) {
   const f = new FormData()
   f.set('carpeta', carpeta)
   f.set('enlaces', guionUrl)
@@ -79,6 +79,7 @@ export function formularioLote({ carpeta, guionUrl, archivo, posicion, total, de
   f.set('destino', JSON.stringify({ [archivo]: { [String(posicion)]: destino } }))
   f.set('referencia', String(referencia || '').slice(0, 300))
   f.set('clave_idempotencia', String(clave || '').slice(0, 200))
+  if (carpetaS3) f.set('carpeta_s3', carpetaS3) // carpeta del recurso en el S3 (carpetas-s3.js): el servicio pone dentro Videos y Editables; mientras no la use, la ignora
   if (solicitadoPor) f.set('solicitado_por', String(solicitadoPor).slice(0, 200))
   return f
 }

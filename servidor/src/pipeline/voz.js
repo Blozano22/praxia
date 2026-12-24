@@ -6,6 +6,7 @@
 // vale mientras html_huella coincida con el HTML actual y exige voz true Y conectable. Sin revisión vigente se usa la detección por texto del HTML
 // (new Audio('x.mp3') propio o speechSynthesis) como «probable»; al publicar se revisa antes de generar.
 import { createHash } from 'node:crypto'
+import { carpetaRecurso } from '../carpetas-s3.js'
 import { config } from '../config.js'
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
@@ -184,17 +185,15 @@ async function pedirVoz({ texto, vozId, ruta, nombre }) {
 
 // Genera o reutiliza la voz de cada parte de la fila que tenga voz y texto. Nunca lanza por fallos del servicio (solo los anota en `error`).
 //   fila: lo que devuelve pipeAprobar / pipeLeerContenido (id, codigo, unidad, plantilla, contenido, actividad, voz). Se le actualiza fila.voz.
-//   curso: { programa?, curso? } (programaCurso de lanzar.js). regenerar: true = voz nueva si el texto cambió; false = se queda con la anterior.
+//   carpeta: la del curso en el S3 (carpetaCurso(…).ruta). regenerar: true = voz nueva si el texto cambió; false = se queda con la anterior.
 // Devuelve { recurso?: url, actividad?: url } con lo que quedó vigente.
-export async function prepararVoces({ fila, curso, usuarioId, proyectoId, regenerar = false }) {
+export async function prepararVoces({ fila, carpeta, usuarioId, proyectoId, regenerar = false }) {
   const partes = partesDe(fila)
   for (const p of partes) cacheDeteccion.delete(p.plantilla) // al publicar se compara con el HTML vigente (no con el de hace unos minutos): una variante recién reemplazada se revisa de nuevo
   const info = await infoVozPlantillas(partes.map((p) => p.plantilla))
   const revisadas = new Map() // plantilla → resultado de la revisión hecha en esta publicación
   const voz ={ ...((fila.voz && typeof fila.voz === 'object') ? fila.voz : {}) }
-  const base = curso && curso.programa && curso.curso ? curso.programa + '/' + curso.curso : 'Praxia/' + proyectoId
-  const unidad = fila.unidad ?? (/^U(\d+)/i.exec(String(fila.codigo || '')) || [])[1] ?? 'sin unidad' // pipeLeerContenido no trae «unidad»: sale del código (U1-T2-R3)
-  const rutaS3 = base + '/Audios/Unidad ' + unidad
+  const rutaS3 = carpetaRecurso(carpeta || 'Cursos/Sin-programa/' + proyectoId, fila.codigo, fila.unidad) + '/Audios'
   let cambio = false
   for (const p of partes) {
     const texto = textoIndicacion(p.contenido)

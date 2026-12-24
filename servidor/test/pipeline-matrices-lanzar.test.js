@@ -92,19 +92,6 @@ const firmado = async (obj) => {
 }
 const origenes = (persona, proyecto) => pool.query("SELECT * FROM pipeline_origen WHERE propietario_id = $1 AND proyecto_id = $2 AND etapa = 'matrices'", [ids[persona], proyecto]).then((r) => r.rows)
 
-test('programa y curso de la orden H5P: se sanean (sin \\ / : * ? " < > | # %, saltos ni espacios repetidos, ≤120) y no se mandan si faltan', async () => {
-  const { programaCurso } = await import('../src/pipeline/lanzar.js')
-  assert.deepEqual(programaCurso({ programa: '  Licenciatura:\n en  Educación/Física ', curso: 'Cálculo #1 <100%> "A|B"?*' }), { programa: 'Licenciatura en Educación Física', curso: 'Cálculo 1 100 A B' })
-  const largo = programaCurso({ programa: 'x'.repeat(300), curso: 'c' })
-  assert.equal(largo.programa.length, 120)
-  assert.deepEqual(programaCurso({ programa: '', curso: 5 }), {})
-  assert.deepEqual(programaCurso({ curso: 'Solo curso' }), { curso: 'Solo curso' })
-  assert.deepEqual(programaCurso(null), {})
-  // Rellenos de la pantalla y sufijo del documento de Google: se descartan; se prefiere lo del syllabus
-  assert.deepEqual(programaCurso({ programa: 'Sin programa', curso: 'Syllabus Derecho Penal - Google Docs' }), { curso: 'Syllabus Derecho Penal' })
-  assert.deepEqual(programaCurso({ programa: 'Sin programa', curso: 'Sin nombre', info: { programa: 'Derecho', nombre_de_la_asignatura: 'Derecho Penal y Actuaciones de Policía Judicial' } }), { programa: 'Derecho', curso: 'Derecho Penal y Actuaciones de Policía Judicial' })
-})
-
 test('lanzar: valida el curso y las unidades, entrega la orden a n8n con los identificadores y anota el origen', async () => {
   const ana = await entrar('ana@u.co')
   assert.equal((await ana('PUT', '/proyectos/curso-m', curso('curso-m'))).status, 200)
@@ -213,7 +200,7 @@ test('H5P: exige matrices listas, valida unidades y máximo, entrega la orden co
   const j = await r.json()
   assert.equal(j.ejecucion_id, 'ej-n8n-77')
   assert.equal(recibidas.length, antes + 1)
-  assert.deepEqual(recibidas.at(-1), { trabajo_id: j.trabajo_id, proyecto_id: 'curso-h', carpeta_raiz: CARPETA, programa: 'P', curso: 'Curso curso-h', maximo: 7, unidades: [1], reintentar_errores: true })
+  assert.deepEqual(recibidas.at(-1), { trabajo_id: j.trabajo_id, proyecto_id: 'curso-h', carpeta_raiz: CARPETA, programa: 'P', curso: 'Curso-curso-h', maximo: 7, unidades: [1], reintentar_errores: true })
   const o = await pool.query("SELECT etapa, carpeta_raiz FROM pipeline_origen WHERE trabajo_id = $1", [j.trabajo_id])
   assert.deepEqual(o.rows[0], { etapa: 'h5p', carpeta_raiz: CARPETA })
   respuestaN8n = { estado: 200, cuerpo: { ok: true } }
@@ -347,7 +334,7 @@ test('regenerar: la orden lleva solo «regenerar» (sin unidades), valida estado
   const ok = await ana('POST', '/proyectos/curso-rg/pipeline/h5p', { regenerar: ['U1-T1-R1', 'U1-T1-R2'] })
   assert.equal(ok.status, 202)
   const j = await ok.json()
-  assert.deepEqual(recibidas.at(-1), { trabajo_id: j.trabajo_id, proyecto_id: 'curso-rg', carpeta_raiz: CARPETA, programa: 'P', curso: 'Curso curso-rg', regenerar: ['U1-T1-R1', 'U1-T1-R2'], reintentar_errores: false })
+  assert.deepEqual(recibidas.at(-1), { trabajo_id: j.trabajo_id, proyecto_id: 'curso-rg', carpeta_raiz: CARPETA, programa: 'P', curso: 'Curso-curso-rg', regenerar: ['U1-T1-R1', 'U1-T1-R2'], reintentar_errores: false })
   const fila = async (id) => (await pool.query("SELECT estado, enlace_recurso, contenido, contenido_editado_en FROM pipeline_recursos WHERE proyecto_id = 'curso-rg' AND id = $1", [id])).rows[0]
   let r1 = await fila('r1')
   assert.equal(r1.estado, 'EN_PROCESO'); assert.equal(r1.enlace_recurso, ENL); assert.deepEqual(r1.contenido, { v: 'viejo' })

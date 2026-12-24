@@ -13,6 +13,8 @@ import { esUrlImagen } from './eventos.js'
 import { cargarEntregables, actividadSeparada } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
 import { conVozUrl, prepararVoces, vozDe } from './voz.js'
+import { carpetaCurso } from '../carpetas-s3.js'
+import { ordenarAntesDePublicar } from '../orden-s3.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
 const RE_CODIGO = /^U\d{1,3}-(?:T\d{1,3}-R\d{1,3}|PRES)$/
@@ -99,21 +101,6 @@ function detalleUnidad(datos, numero, asignadas = []) {
   const formacion = delGuion || texto(info.nivel, 120) || texto(info.nivel_de_formacion, 120)
   const asignaciones = asignadas.filter((f) => f.estado === 'asignada' && f.plantilla).map((f) => ({ codigo: f.codigo, categoria: f.categoria, id_catalogo: f.id_catalogo || null, formacion: f.formacion, plantilla: f.plantilla }))
   return { numero, formacion, guiones, asignaciones }
-}
-
-// Nombre legible del programa y del curso (mismos datos que muestra el Dashboard: datos.programa y datos.curso) para armar la ruta de las imágenes en S3.
-// Saneados: sin \ / : * ? " < > | # % ni saltos de línea, espacios colapsados, ≤120 caracteres. Si falta alguno, no se manda.
-export const nombreRuta = (v) => (typeof v === 'string' ? v.replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim() : '')
-export function programaCurso(datos) {
-  const d = datos || {}
-  const info = d.info || {}
-  // Se prefiere lo que trae el syllabus; se descartan los rellenos de la pantalla y el sufijo del título del documento de Google.
-  const relleno = (v) => /^\s*sin (programa|nombre)\s*$/i.test(String(v || ''))
-  const sinSufijo = (v) => typeof v !== 'string' ? v : v.replace(/\s*[-–]\s*(Google Docs|Documentos de Google)\s*$/i, '')
-  const pRaw = [info.programa, d.programa].find((v) => v && !relleno(v))
-  const cRaw = [info.nombre_de_la_asignatura, d.curso].find((v) => v && !relleno(v))
-  const p = nombreRuta(pRaw), c = nombreRuta(sinSufijo(cRaw))
-  return { ...(p ? { programa: p } : {}), ...(c ? { curso: c } : {}) }
 }
 
 // Valida que el curso sea de la persona y tenga carpeta; devuelve { datos, carpeta } o una falla.
@@ -313,8 +300,10 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     await sinUsuario(Q.pipeRegenerarPartes, [usuario.id, proyectoId, ids, filasReg.map((f) => JSON.stringify(partesDe.get(f.codigo) ?? null))]).catch(() => { /* sin la columna (migración 039 pendiente) */ })
   }
   // El orquestador responde después de planificar (lee las matrices): se le da más margen que a una simple confirmación.
+  // programa y curso: los de la carpeta del curso en el S3 (carpetas-s3.js); n8n solo los usa para la ruta de las imágenes.
+  const s3 = await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)
   const r = await entregar({ url, minutos: 5, trabajoId, publicarFn, nombre: 'recursos H5P',
-    cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, ...programaCurso(curso.datos), ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(ordenReg ? { regenerar: ordenReg } : {}), reintentar_errores: reintentarErrores, ...enlacePublico() } })
+    cuerpo: { trabajo_id: trabajoId, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, programa: s3.programa, curso: s3.curso, ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(ordenReg ? { regenerar: ordenReg } : {}), reintentar_errores: reintentarErrores, ...enlacePublico() } })
   if (r.codigo !== 202) {
     if (codigosReg) await sinUsuario(Q.pipeRegenerarRevertir, [usuario.id, proyectoId, filasReg.map((f) => f.id), filasReg.map((f) => f.estado), filasReg.map((f) => f.actualizadoEn)]).catch(() => {})
     if (r.codigo === 409 && r.cuerpo.ya && codigosReg && encolar) return ocupado() // n8n tiene su propio bloqueo por carpeta
@@ -412,6 +401,8 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
     if (!asig) return falla(409, `La plantilla guardada de este recurso es la de su actividad (${previo.plantilla}) y no se encontró la del recurso. Regenere el recurso o reasigne su variante.`)
     await sinUsuario(Q.pipePlantillaCorregir, [usuario.id, proyectoId, recursoId, asig.plantilla])
   }
+  // Antes de aprobar: sus imágenes y audios pasan a la carpeta ordenada del curso y el recurso queda con las direcciones nuevas (si falla, se publica con las de siempre).
+  await ordenarAntesDePublicar({ consulta: sinUsuario, transaccion: conTransaccion, propietarioId: usuario.id, proyectoId, recursoId, datos: curso.datos })
   const marcado = (await sinUsuario(Q.pipeAprobar, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!marcado) return falla(409, 'Este recurso ya se está publicando. Espere a que termine.', { ya: true })
   // Si la orden no sale (n8n no la acepta o algo falla antes), vuelve la aprobación que tenía: sin ella, todo lo editado alguna vez quedaría «sin aprobar».
@@ -426,7 +417,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
     if (act && act.contenido) await cargarEntregables() // la columna «Actividad / Entregable» de la matriz, al día
     entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
     // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
-    try { await prepararVoces({ fila: marcado, curso: programaCurso(curso.datos), usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
+    try { await prepararVoces({ fila: marcado, carpeta: (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta, usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
     const cuerpoRecurso = cuerpoServicioH5p(marcado)
     if (entregable) delete cuerpoRecurso.actividad
     r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',

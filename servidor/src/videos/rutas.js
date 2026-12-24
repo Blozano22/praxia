@@ -17,6 +17,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
+import { carpetaCurso, carpetaRecurso } from '../carpetas-s3.js'
 import { ENVIO, ESTADOS_FINALES, activo, conPaciencia, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, resumenGuardado, seReintenta,
   soloArchivos, tienePreparando, ubicarVideo, unir, urlRevision } from './servicio.js'
 
@@ -258,7 +259,7 @@ async function enviar({ fila, proyecto, envio }, revisiones) {
     if (u.error) return await fallo(u.error)
     const formulario = formularioLote({
       carpeta, guionUrl: recurso.enlaceGuion, archivo: u.archivo, posicion: u.posicion, total: u.total, destino: destinoDe(recurso),
-      referencia: JSON.stringify({ praxia: proyecto, recurso: recurso.id, codigo: recurso.codigo }), clave: 'praxia-' + fila, solicitadoPor, opciones,
+      referencia: JSON.stringify({ praxia: proyecto, recurso: recurso.id, codigo: recurso.codigo }), clave: 'praxia-' + fila, solicitadoPor, opciones, carpetaS3: envio.carpetaS3,
     })
     if (u.video && u.video.en_pausa) return await fallo(String(u.video.en_pausa)) // la matriz decía otro formato
     if (!(await sigue())) return
@@ -312,6 +313,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
       const lector = { id: req.usuario.id, permisos: new Set([...req.usuario.permisos, 'proyectos.ver_todos']) }
       const carpeta = ((await conUsuario(lector, (c) => c.query(Q.pipeCarpetaDeProyecto, p))).rows[0] || {}).carpeta
       if (!carpeta) return res.status(400).json({ error: 'El curso no tiene la carpeta de Drive registrada: allí se crea «Audiovisuales».' })
+      const s3 = await carpetaCurso(sinUsuario, propietario, proyecto, (await conUsuario(lector, (c) => c.query(Q.pipeProyectoDatos, p))).rows[0]?.datos)
       const recursos = new Map((await sinUsuario(Q.videosRecursos, p)).rows.filter(esVideo).map((r) => [r.id, r]))
       const solicitadoPor = 'Praxia · ' + (req.usuario.correo || req.usuario.nombre || req.usuario.id)
       const opciones = opcionesDe(req.bodyOk)
@@ -331,7 +333,7 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
           const d = destinoDe(r)
           if (!r.enlaceGuion) { no('El recurso no tiene el enlace a su guion.'); continue }
           if (!(d.unidad && d.tema && d.recurso)) { no('El código ' + (r.codigo || '') + ' no dice la unidad, el tema y el número de recurso.'); continue }
-          const envio = { tipo: ENVIO, carpeta, solicitadoPor, opciones, recurso: { id, codigo: r.codigo, unidad: r.unidad, tema: r.tema, enlaceGuion: r.enlaceGuion } }
+          const envio = { tipo: ENVIO, carpeta, carpetaS3: carpetaRecurso(s3.ruta, r.codigo, r.unidad), solicitadoPor, opciones, recurso: { id, codigo: r.codigo, unidad: r.unidad, tema: r.tema, enlaceGuion: r.enlaceGuion } }
           try {
             const fila = (await sinUsuario(Q.videosCrear, [propietario, proyecto, id, r.codigo || null, r.titulo || null, req.usuario.id, JSON.stringify([envio])])).rows[0].id
             ENVIANDO.add(fila)

@@ -105,7 +105,7 @@ const insertar = (id, actividad, extra = {}) => pool.query(
 const leer = async (id) => (await sinUsuario(Q.pipeLeerContenido, [ana, 'curso-a', id])).rows[0]
 const act = (indicacion, plantilla = 'act-test-con-voz') => ({ plantilla, contenido: { titulo: 'Actividad', indicacion } })
 const guardarRevision = (nombre, r, htmlHuella) => pool.query(Q.vozRevisionGuardar, [nombre, r.voz, !!r.conectable, r.tipo || null, r.ruta || null, r.boton || null, r.motivo || null, htmlHuella ?? voz.huellaTexto(HTMLS[nombre]), r.error || null])
-const preparar = async (id, regenerar = false, curso = { programa: 'Prog', curso: 'Cur' }) => { const fila = await leer(id); const urls = await voz.prepararVoces({ fila, curso, usuarioId: ana, proyectoId: 'curso-a', regenerar }); return { fila, urls } }
+const preparar = async (id, regenerar = false, carpeta = 'Cursos/Prog/Cur') => { const fila = await leer(id); const urls = await voz.prepararVoces({ fila, carpeta, usuarioId: ana, proyectoId: 'curso-a', regenerar }); return { fila, urls } }
 
 test('detección por texto: audio propio .mp3 o speechSynthesis cuentan; un mp3 de internet o data: no', () => {
   assert.equal(voz.htmlTieneVoz("new Audio('indicacion.mp3')"), true)
@@ -166,7 +166,7 @@ test('prepararVoces: revisa primero, genera una vez, reutiliza, respeta «regene
   assert.equal(llamadasVoz.length, 1)
   assert.equal(llamadasVoz[0].texto, 'Lee & responde')
   assert.equal('voz_id' in llamadasVoz[0], false)
-  assert.deepEqual(llamadasVoz[0].almacenamiento, { ruta: 'Prog/Cur/Audios/Unidad 1', nombre: 'U1-T1-R1-actividad' })
+  assert.deepEqual(llamadasVoz[0].almacenamiento, { ruta: 'Cursos/Prog/Cur/Unidad-1/Tema-1/Audios', nombre: 'U1-T1-R1-actividad' })
   assert.deepEqual(Object.keys(r.urls), ['actividad'])
   const url1 = r.urls.actividad
   let guardada = (await leer('v1')).voz.actividad
@@ -230,8 +230,8 @@ test('prepararVoces: revisión dice «sin voz» → no genera ni hay error; revi
   assert.equal(llamadasRevisar.length, 3); assert.equal(llamadasVoz.length, 0)
   // sin datos de programa/curso la ruta cae en Praxia/<proyecto>
   await insertar('v-ruta', act('Texto de ruta'), { codigo: 'U1-T1-R6' })
-  await preparar('v-ruta', false, {})
-  assert.equal(llamadasVoz[0].almacenamiento.ruta, 'Praxia/curso-a/Audios/Unidad 1')
+  await preparar('v-ruta', false, '')
+  assert.equal(llamadasVoz[0].almacenamiento.ruta, 'Cursos/Sin-programa/curso-a/Unidad-1/Tema-1/Audios')
   delete revisiones['act-test-sintesis']; delete revisiones['act-test-falla']
 })
 
@@ -302,7 +302,7 @@ test('lista del curso, estado, revisión y publicar: voz_url y voz_ruta viajan a
   const ok = await fetch(base + '/api/proyectos/curso-a/pipeline/recursos/v2/aprobar', { method: 'POST', headers: h })
   assert.equal(ok.status, 202)
   assert.equal(llamadasRevisar.length, 0); assert.equal(llamadasVoz.length, 1)
-  assert.equal(llamadasVoz[0].almacenamiento.ruta, 'Programa X/Curso A/Audios/Unidad 1')
+  assert.equal(llamadasVoz[0].almacenamiento.ruta, 'Cursos/Programa-X/Curso-A/Unidad-1/Tema-1/Audios')
   const url = (await leer('v2')).voz.actividad.url
   assert.equal(ordenesPublicar.length, 1)
   assert.equal(ordenesPublicar[0].actividad.contenido.voz_url, url); assert.equal(ordenesPublicar[0].actividad.contenido.voz_ruta, 'AUDIOS/a.mp3')
