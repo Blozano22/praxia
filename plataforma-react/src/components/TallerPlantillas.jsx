@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../lib/api.js'
+import { api, conPropietario } from '../lib/api.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { cambioDe } from './CategoriasPlantillas.jsx'
 import VistaPlantilla from './VistaPlantilla.jsx'
@@ -53,9 +53,11 @@ const ATAJOS = [
 // la vista del recurso se arma en el momento con la plantilla vigente + su contenido guardado, así que ya se ve con el diseño nuevo. Regenerar (n8n) volvía a
 // escribir el contenido con la IA y se perdían las imágenes generadas y los ajustes. Usa las rutas del curso (permisos y bloqueos incluidos).
 // Un fallo aquí no deshace el reemplazo de la plantilla: se avisa qué falta.
-async function actualizarRecurso(rec) {
+// propietario: dueño del curso cuando lo trabaja el diseñador asignado (fase 3). Sin él, el servidor buscaría el recurso entre los cursos de quien aprueba y
+// respondería que no tiene contenido. Viene del borrador; en borradores anteriores a este dato, de lo que recordó este navegador al abrir el taller (respaldo).
+async function actualizarRecurso(rec, respaldo = null) {
   const cod = rec.codigo || rec.id
-  const base = '/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/recursos/' + encodeURIComponent(rec.id) + '/contenido'
+  const base = conPropietario('/proyectos/' + encodeURIComponent(rec.proyecto) + '/pipeline/recursos/' + encodeURIComponent(rec.id) + '/contenido', rec.propietario || respaldo)
   let guardado = ''
   try {
     if (rec.contenido) {
@@ -76,7 +78,7 @@ async function actualizarRecurso(rec) {
   return 'Plantilla reemplazada.' + guardado + ' El recurso ' + cod + ' ya se ve con la plantilla nueva, con su contenido e imágenes. Si ya estaba publicado, vuelva a publicarlo para que el enlace muestre el diseño nuevo.'
 }
 
-function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
+function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null, propietario = null }) {
   const [b, setB] = useState(null)
   const [texto, setTexto] = useState('')
   const [espera, setEspera] = useState(false)
@@ -112,7 +114,7 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
       }
       setB((x) => ({ ...x, aprobadaEn: new Date().toISOString(), aplicadaEn: new Date().toISOString() }))
       const revisar = r && r.porRevisar ? 'La plantilla estaba aprobada: quedó por revisar de nuevo.' : ''
-      const delRecurso = r && r.recurso ? await actualizarRecurso(r.recurso) : ''
+      const delRecurso = r && r.recurso ? await actualizarRecurso(r.recurso, propietario) : ''
       setAviso([revisar, delRecurso].filter(Boolean).join(' '))
     } catch (er) { setError(msg(er)) }
     setAplicando(false)
@@ -157,6 +159,18 @@ function Chat({ id, onVolver, etiqueta = 'Volver', irCurso = null }) {
   )
 }
 
+// Dueño del curso desde el que se abrió el taller, según lo que recordó este navegador: el dato guardado o, en lo recordado antes de guardarlo, la dirección
+// del curso del diseñador (#/mis-cursos-diseno?p=… o #/seguimiento/<dueño>/…).
+const RE_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+function propietarioDe(ret) {
+  if (!ret) return null
+  if (ret.propietario) return ret.propietario
+  const h = String(ret.hash || '')
+  const m = /[?&]p=([^&]+)/.exec(h) || /^#\/seguimiento\/([^/]+)\//.exec(h)
+  const v = m ? decodeURIComponent(m[1]) : ''
+  return RE_UUID.test(v) ? v : null
+}
+
 export default function TallerPlantillas({ abrir = null, retornoDe = null, irAlCurso = null }) {
   const [datos, setDatos] = useState(null)
   const [abierto, setAbierto] = useState(abrir ? abrir.id : null)
@@ -177,10 +191,11 @@ export default function TallerPlantillas({ abrir = null, retornoDe = null, irAlC
   if (abierto) {
     const hayCurso = Boolean(retornoDe && irAlCurso && retornoDe(abierto))
     const alCurso = hayCurso ? () => irAlCurso(abierto) : null
+    const propietario = propietarioDe(retornoDe ? retornoDe(abierto) : null)
     // Recién abierto desde un recurso: «Volver» regresa a él. Abierto desde la lista: «Volver» va a la lista y aparte hay «Ir al curso del recurso».
     return abrir && alCurso
-      ? <Chat id={abierto} etiqueta="Volver al recurso" onVolver={alCurso} />
-      : <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} irCurso={alCurso} />
+      ? <Chat id={abierto} etiqueta="Volver al recurso" onVolver={alCurso} propietario={propietario} />
+      : <Chat id={abierto} onVolver={() => { setAbierto(null); cargar() }} irCurso={alCurso} propietario={propietario} />
   }
   if (!datos) return <div className="tp-lista">{error ? <p className="tp-error" role="alert">{error}</p> : <p className="tp-nota">Cargando…</p>}</div>
   return <><Lista datos={datos} onAbrir={setAbierto} onCrear={crear} onEliminar={eliminar} error={error} ocupado={ocupado} />{dialogo}</>

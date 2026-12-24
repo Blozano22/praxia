@@ -322,7 +322,7 @@ export default function App() {
   const vistaAhora = useRef(vista); vistaAhora.current = vista
   // shortcut: el retorno vive en este navegador (localStorage); un borrador abierto en otro equipo o creado antes no lo tiene.
   const retornoDe = (id) => { try { return JSON.parse(localStorage.getItem('praxia:taller-ret:' + id)) } catch { return null } }
-  useEffect(() => { const f = (e) => { try { localStorage.setItem('praxia:taller-ret:' + e.detail.id, JSON.stringify({ vista: vistaAhora.current, hash: location.hash })) } catch { /* sin almacenamiento: no habrá botón de regreso */ } setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
+  useEffect(() => { const f = (e) => { try { localStorage.setItem('praxia:taller-ret:' + e.detail.id, JSON.stringify({ vista: vistaAhora.current, hash: location.hash, propietario: e.detail.propietario || null })) } catch { /* sin almacenamiento: no habrá botón de regreso */ } setTallerAbrir(e.detail); setVista('taller-plantillas') }; window.addEventListener('praxia:taller', f); return () => window.removeEventListener('praxia:taller', f) }, [])
   const irAlCurso = (id) => { const r = retornoDe(id); if (r) { setTallerAbrir(null); history.pushState(null, '', r.hash); setVista(r.vista) } }
 
   const ponerLista = (l) => { ref.current = l; setLista(l) }

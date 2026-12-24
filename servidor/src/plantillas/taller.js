@@ -144,7 +144,7 @@ rutasTaller.get('/', async (req, res, next) => {
 
 rutasTaller.post('/', async (req, res, next) => {
   try {
-    const p = z.object({ nombre: z.string().trim().min(1).max(80), base: z.string().regex(/^[a-z0-9-]{1,80}$/), recurso: z.string().max(100).optional(), contenido: z.record(z.string(), z.any()).optional(), proyecto: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(), recursoId: z.string().min(1).max(100).optional(), parte: z.enum(['recurso', 'actividad']).optional(), version: z.object({ actualizadoEn: z.string().max(64).nullable().optional(), editadoEn: z.string().max(64).nullable().optional() }).strict().optional() }).strict().safeParse(req.body)
+    const p = z.object({ nombre: z.string().trim().min(1).max(80), base: z.string().regex(/^[a-z0-9-]{1,80}$/), recurso: z.string().max(100).optional(), contenido: z.record(z.string(), z.any()).optional(), proyecto: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(), recursoId: z.string().min(1).max(100).optional(), parte: z.enum(['recurso', 'actividad']).optional(), propietario: z.string().uuid().optional(), version: z.object({ actualizadoEn: z.string().max(64).nullable().optional(), editadoEn: z.string().max(64).nullable().optional() }).strict().optional() }).strict().safeParse(req.body)
     if (!p.success) return res.status(400).json({ error: 'Escriba un nombre y elija la plantilla de partida.' })
     const f = (await sinUsuario(Q.subidaCrudo, [p.data.base])).rows[0]
     if (!f || !f.html_crudo) return res.status(404).json({ error: 'Esa plantilla no está disponible para copiar.' })
@@ -160,7 +160,9 @@ rutasTaller.post('/', async (req, res, next) => {
     // De qué recurso del curso salió (para actualizarlo al aprobar). Si falta la migración 053, el borrador funciona igual, solo que sin esa función.
     // Se guarda también la versión del recurso y una huella de su contenido de entonces: al aprobar solo se escribe en el recurso si no cambió desde que se abrió el taller.
     if (p.data.proyecto && p.data.recursoId) {
-      const version = { actualizadoEn: p.data.version ? p.data.version.actualizadoEn ?? null : null, editadoEn: p.data.version ? p.data.version.editadoEn ?? null : null, huella: p.data.contenido ? huella(p.data.contenido) : null, conVersion: Boolean(p.data.version) }
+      const version = { actualizadoEn: p.data.version ? p.data.version.actualizadoEn ?? null : null, editadoEn: p.data.version ? p.data.version.editadoEn ?? null : null, huella: p.data.contenido ? huella(p.data.contenido) : null, conVersion: Boolean(p.data.version),
+        // Dueño del curso cuando quien abre el taller es el diseñador asignado (fase 3): sin él, al aprobar se buscaría el recurso entre los cursos del diseñador y no se encontraría.
+        ...(p.data.propietario ? { propietario: p.data.propietario.toLowerCase() } : {}) }
       await sinUsuario(Q.borradorRecursoMarcar, [req.usuario.id, id, p.data.proyecto, p.data.recursoId, p.data.parte || 'recurso', JSON.stringify(version)]).catch((e) => { if (e && e.code !== '42703') console.error('[taller] no se pudo marcar el recurso de origen del borrador:', e.message) })
     }
     res.status(201).json({ id })
@@ -244,7 +246,7 @@ rutasTaller.post('/:id/aplicar', async (req, res, next) => {
       const v = f.version && typeof f.version === 'object' ? f.version : null
       // Si el contenido es el mismo con el que se abrió el taller, no hay nada que guardar en el recurso (solo se regenera con la plantilla nueva).
       if (contenido && v && v.huella && huella(contenido) === v.huella) contenido = null
-      recurso = { proyecto: f.proyecto, id: f.recursoId, codigo: f.recurso, parte: f.parte === 'actividad' ? 'actividad' : 'recurso', contenido, version: v && v.conVersion ? { actualizadoEn: v.actualizadoEn ?? null, editadoEn: v.editadoEn ?? null } : null }
+      recurso = { proyecto: f.proyecto, propietario: (v && typeof v.propietario === 'string' && v.propietario) || null, id: f.recursoId, codigo: f.recurso, parte: f.parte === 'actividad' ? 'actividad' : 'recurso', contenido, version: v && v.conVersion ? { actualizadoEn: v.actualizadoEn ?? null, editadoEn: v.editadoEn ?? null } : null }
     }
     res.json({ ok: true, plantilla: f.base, recurso, porRevisar: r.porRevisar })
   } catch (err) { next(err) }

@@ -481,8 +481,8 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
       const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
       const act = parte === 'actividad' && c.actividad && c.actividad.plantilla && c.actividad.contenido ? c.actividad : null // desde la pestaña Actividad se rediseña el entregable, con su propia plantilla
-      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + (act ? '.1 Entregable' : '') + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: act ? act.plantilla : r.plantilla, recurso: r.codigo, contenido: act ? act.contenido : c.contenido, proyecto: s.id, recursoId: r.id, parte: act ? 'actividad' : 'recurso', version: { actualizadoEn: c.actualizadoEn ? String(c.actualizadoEn) : null, editadoEn: (act ? c.actividadEditadoEn : c.editadoEn) || '' } })
-      window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id } }))
+      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + (act ? '.1 Entregable' : '') + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: act ? act.plantilla : r.plantilla, recurso: r.codigo, contenido: act ? act.contenido : c.contenido, proyecto: s.id, recursoId: r.id, parte: act ? 'actividad' : 'recurso', ...(propietario ? { propietario } : {}), version: { actualizadoEn: c.actualizadoEn ? String(c.actualizadoEn) : null, editadoEn: (act ? c.actividadEditadoEn : c.editadoEn) || '' } })
+      window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id, propietario: propietario || null } }))
       return false
     }
     const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: [itemRegenerar(r.codigo, sel)] })
