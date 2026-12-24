@@ -120,7 +120,9 @@
     }
     return { contenido: ir(contenido, ''), rutas: rutas };
   }
-  function caminoDe(el) { var c = []; for (var a = el; a && a !== document.body; a = a.parentElement) { if (!a.parentElement) return null; c.unshift(Array.prototype.indexOf.call(a.parentElement.children, a)); } return c; }
+  // Los hijos sin los elementos del editor (que pueden estar en <body> o dentro de una ventana de la plantilla): así no corren las posiciones.
+  function hijos(a) { return est.caja && est.caja.parentElement === a ? Array.prototype.filter.call(a.children, function (h) { return h !== est.caja && h !== est.lapiz && h !== est.resalte; }) : a.children; }
+  function caminoDe(el) { var c = []; for (var a = el; a && a !== document.body; a = a.parentElement) { if (!a.parentElement) return null; c.unshift(Array.prototype.indexOf.call(hijos(a.parentElement), a)); } return c; }
   // En la página marcada: recorre el DOM ya pintado y envía el mapa. Si la plantilla dio error de JS no hay mapa (el visible usa el respaldo por texto).
   function mapear(op) {
     var rutas = (op && op.rutas) || [], hecho = false;
@@ -160,7 +162,7 @@
   function enlazar(en) {                         // resuelve el elemento/nodo de la entrada en el DOM actual y comprueba que sigue siendo ese texto
     var a = document.body, h = hojaDe(en.ruta);
     en.ok = false; en.el = null; en.nd = null;
-    for (var i = 0; a && i < en.camino.length; i++) a = a.children[en.camino[i]];
+    for (var i = 0; a && i < en.camino.length; i++) a = hijos(a)[en.camino[i]];
     if (!a || !h) return false;
     en.el = a;
     var p = plano(h.valor).slice(0, 12), actual;
@@ -248,8 +250,8 @@
   function css() {
     if (document.getElementById('praxia-editor-estilo')) return;
     var s = document.createElement('style'); s.id = 'praxia-editor-estilo';
-    s.textContent = '#praxia-editor-resalte{position:fixed;z-index:2147483646;pointer-events:none;border:2px dashed #00A6A0;border-radius:4px;background:rgba(0,166,160,.08);display:none}' +
-      '#praxia-editor-caja{position:fixed;z-index:2147483647;background:#fff;color:#142749;border:1px solid #C8C8C8;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;font:14px/1.4 system-ui,sans-serif;display:none}' +
+    s.textContent = '#praxia-editor-resalte{position:fixed;inset:auto;margin:0;padding:0;overflow:visible;box-sizing:border-box;z-index:2147483646;pointer-events:none;border:2px dashed #00A6A0;border-radius:4px;background:rgba(0,166,160,.08);display:none}' +
+      '#praxia-editor-caja{position:fixed;inset:auto;margin:0;height:auto;max-width:none;max-height:none;overflow:visible;text-align:left;z-index:2147483647;background:#fff;color:#142749;border:1px solid #C8C8C8;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;font:14px/1.4 system-ui,sans-serif;display:none}' +
       '#praxia-editor-caja small{display:block;color:#5b6b85;margin-bottom:6px;word-break:break-all}' +
       '#praxia-editor-caja textarea{width:100%;box-sizing:border-box;min-height:90px;font:inherit;border:1px solid #9fb0c8;border-radius:6px;padding:8px;resize:vertical;outline:none;box-shadow:none}' +
       '#praxia-editor-caja textarea:focus{outline:none;box-shadow:none;border-color:#00665F}' +
@@ -257,7 +259,7 @@
       '#praxia-editor-caja button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid #00665F;background:#fff;color:#00665F;cursor:pointer}' +
       '#praxia-editor-caja button.guardar{background:#00665F;color:#fff}' +
       '#praxia-editor-caja .ayuda{font-size:12px;color:#5b6b85;margin-top:4px}' +
-      '#praxia-editor-lapiz{position:fixed;z-index:2147483647;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #fff;border-radius:6px;background:#00665F;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}' +
+      '#praxia-editor-lapiz{position:fixed;inset:auto;z-index:2147483647;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #fff;border-radius:6px;background:#00665F;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}' +
       '#praxia-editor-lapiz svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
       '#praxia-editor-caja button:focus-visible,#praxia-editor-lapiz:focus-visible{outline:3px solid #142749;outline-offset:2px}';
     document.head.appendChild(s);
@@ -271,16 +273,34 @@
     c.querySelector('.cancelar').addEventListener('click', cerrar);
     c.querySelector('.guardar').addEventListener('click', guardar);
     c.querySelector('textarea').addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); cerrar(); }
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardar(); }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardar(); }
     });
     c.querySelector('textarea').addEventListener('input', avisarEdicion);
     var l = document.createElement('button'); l.type = 'button'; l.id = 'praxia-editor-lapiz'; l.setAttribute('aria-label', 'Editar este texto'); l.title = 'Editar este texto';
     l.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     document.body.appendChild(l); est.lapiz = l;
+    // Dentro de una ventana, lo que se hace en el cuadro no debe llegarle a ella (se cerraría o cambiaría de pestaña).
+    ['click', 'mousedown', 'pointerdown', 'keydown', 'keyup'].forEach(function (n) { [c, l].forEach(function (x) { x.addEventListener(n, function (e) { e.stopPropagation(); }); }); });
     l.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var res = est.lapizRes; if (res && res.elemento.isConnected) abrir(res); else ocultarLapiz(); });
   }
-  function mostrarLapiz(res) { est.lapizRes = res; colocarLapiz(); }
+  // Ventanas de la plantilla (<dialog> modal, popover, aria-modal, pantalla completa): lo que está fuera de ellas queda tapado y sin poder recibir el foco.
+  // El editor se pasa DENTRO de la ventana del texto y se muestra como popover, para que no lo recorten ni lo muevan sus estilos; fuera de ellas vive en <body>.
+  function ventanaDe(el) {
+    for (var a = el; a && a !== document.body; a = a.parentElement) {
+      if (a === document.fullscreenElement || (a.tagName === 'DIALOG' && a.open) || a.getAttribute('aria-modal') === 'true') return a;
+      try { if (a.matches(':popover-open')) return a; } catch (e) { /* navegador sin popover */ }
+    }
+    return document.body;
+  }
+  function hospedar(el) {
+    var v = ventanaDe(el); if (est.caja.parentElement === v) return;
+    [est.resalte, est.lapiz, est.caja].forEach(function (x) { x.removeAttribute('popover'); v.appendChild(x); if (v !== document.body && x.showPopover) x.setAttribute('popover', 'manual'); });
+  }
+  function alFrente(x) {                          // vuelve a ponerlo encima: una ventana que se cierra y se abre otra vez lo taparía
+    if (!x.hasAttribute('popover')) return;
+    try { if (x.matches(':popover-open')) x.hidePopover(); x.showPopover(); } catch (e) { /* se queda como está */ }
+  }
+  function mostrarLapiz(res) { var otro = !est.lapizRes || est.lapizRes.elemento !== res.elemento; est.lapizRes = res; hospedar(res.elemento); if (otro) alFrente(est.lapiz); colocarLapiz(); }
   function ocultarLapiz() { est.lapizRes = null; if (est.lapiz) est.lapiz.style.display = 'none'; }
   function colocarLapiz() {                       // montado en la esquina superior derecha del resalte, solapándolo para llegar a él sin salirse
     var res = est.lapizRes; if (!res) return;
@@ -294,6 +314,7 @@
   function resaltar(el) {
     if (est.lapizRes && est.lapizRes.elemento !== el) ocultarLapiz();
     if (!el) { est.resalte.style.display = 'none'; est.resalteEl = null; return; }
+    hospedar(el); if (est.resalteEl !== el) alFrente(est.resalte);
     est.resalteEl = el;
     var r = el.getBoundingClientRect();
     est.resalte.style.cssText = 'display:block;left:' + (r.left - 3) + 'px;top:' + (r.top - 3) + 'px;width:' + (r.width + 6) + 'px;height:' + (r.height + 6) + 'px';
@@ -314,7 +335,7 @@
     c.querySelector('small').textContent = etiqueta(res.hoja.ruta) + (res.ambiguo ? ' (el mismo texto aparece en más de un campo)' : '');
     var ta = c.querySelector('textarea'); ta.value = leer(res.hoja.ruta);
     est.inicial = ta.value;                      // ya normalizado por el navegador (\r\n → \n): así no cuenta como cambio
-    c.style.display = 'block'; colocarCaja(); ta.focus(); ta.select();
+    c.style.display = 'block'; alFrente(c); colocarCaja(); ta.focus(); ta.select();
     avisarEdicion();
   }
   function avisarEdicion() {
@@ -540,8 +561,12 @@
     if (im) { e.preventDefault(); e.stopPropagation(); emitir({ tipo: 'imagen_clic', url: im.url }); return; }
     if (c) { anotarClic(c); return; }
     var r = resolver(e.target, e);
-    if (!r) { var t = norm(e.target && e.target.textContent).slice(0, 120); if (t && !habia) emitir({ tipo: 'sin_campo', texto: t }); return; }
+    if (!r) { var t = e.target ? textoPropio(e.target).slice(0, 120) : ''; /* espacio en blanco junto a un texto: sin aviso */ if (t && !habia) emitir({ tipo: 'sin_campo', texto: t }); return; }
     e.preventDefault(); e.stopPropagation(); abrir(r);
+  }
+  function alEsc(e) {                             // Esc en el cuadro solo cierra el cuadro: va antes que la plantilla, que con esa tecla cerraría su ventana
+    if (e.key !== 'Escape' || !est.elemento || !esPropio(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); cerrar();
   }
   function alTecla(e) {
     if (!e.isTrusted || est.elemento || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'z') return;
@@ -551,7 +576,7 @@
   }
 
   // ---------- posición (para dejar la vista igual después de repintar) ----------
-  function porCamino(camino) { var a = document.body; for (var i = 0; a && i < camino.length; i++) a = a.children[camino[i]]; return a || null; }
+  function porCamino(camino) { var a = document.body; for (var i = 0; a && i < camino.length; i++) a = hijos(a)[camino[i]]; return a || null; }
   function anunciarPosicion() {
     clearTimeout(est.tPos);
     if (est.restaurando) return;
@@ -655,6 +680,7 @@
       vigilarMarcas();
       document.addEventListener('mousemove', alMover, true);
       document.addEventListener('click', alClic, true);
+      global.addEventListener('keydown', alEsc, true);
       document.addEventListener('keydown', alTecla, true);
       document.addEventListener('scroll', anotarScroll, true);
       global.addEventListener('scroll', alDesplazar, true);
