@@ -8,7 +8,7 @@ import { conUsuario, conTransaccion, sinUsuario } from './db.js'
 import { Q } from './consultas.js'
 import { config } from './config.js'
 import { extraerEnlaces } from './enlaces.js'
-import { armarSubida, compararEsquemas, esquemaDe, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
+import { armarSubida, compararEsquemas, esquemaDe, sobranSinImagenes, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
 import { crearZip, sanear } from './plantillas/zip.js'
 import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
@@ -276,6 +276,11 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       // Única excepción: «imagen» (texto) de primer nivel es la descripción de la imagen principal (el servicio la lee para generarla). Hay plantillas
       // cuyo contenido no la trae; el editor la agrega al pedir «Generar imagen nueva». Se acepta solo si no existía.
       if (actual.imagen == null || actual.imagen === '') { cmp.sobran = cmp.sobran.filter((x) => x !== 'imagen:texto'); cmp.coincide = !cmp.faltan.length && !cmp.sobran.length }
+      // Campos de imagen que la plantilla tiene y el contenido guardado no traía: el editor los agrega para poder elegirles foto.
+      if (cmp.sobran.length) {
+        const e = (await sinUsuario(Q.subidaEsquema, [parte === 'recurso' ? f.plantilla : f[parte].plantilla])).rows[0]
+        cmp.sobran = sobranSinImagenes(cmp.sobran, e && e.esquema); cmp.coincide = !cmp.faltan.length && !cmp.sobran.length
+      }
       if (!cmp.coincide) return res.status(400).json({ error: 'Solo se pueden editar textos: el contenido cambió de estructura (' + [...cmp.faltan.map((x) => 'falta ' + x.split(':')[0]), ...cmp.sobran.map((x) => 'sobra ' + x.split(':')[0])].slice(0, 5).join(', ') + ').' })
       // Se está regenerando (EN_PROCESO) o espera en la cola de regenerar: guardar ahora se perdería o pisaría el resultado nuevo.
       let enCola = false

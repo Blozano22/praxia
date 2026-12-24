@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modoPlantilla, camposVacios, pidePrincipal } from './imagenes-h5p.js'
+import { modoPlantilla, camposVacios, pidePrincipal, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO } from './imagenes-h5p.js'
 
 const EJ = "https://drive.google.com/thumbnail?id=EJEMPLO"
 // Plantilla con imagen propia por elemento (items[].imagen_url) y respaldo a la de ejemplo.
@@ -79,4 +79,41 @@ test('modoPlantilla usa la caché: misma plantilla y misma forma, el mismo objet
   assert.equal(modoPlantilla(propia, contenido), a)
   assert.equal(modoPlantilla(propia, otraURL), a)
   assert.notEqual(modoPlantilla(propia, { titulo: 'T', texto: 'x' }), a)
+})
+
+// Caso real U2-T1-R4 (ACT-G-02 TEC P-V2): el contenido no traía los campos de foto; Praxia mostraba la principal y el .h5p, «Imagen pendiente».
+const g02 = `<html><body><script>var IMAGEN_EJEMPLO = '${EJ}';
+function urlImagen(u) { return /^https:/.test(u || '') ? u : IMAGEN_EJEMPLO; }
+function imagenEjemplo(d, o) { document.body.innerHTML += '<img src="' + urlImagen(o.src) + '">'; }
+var esc = datos.escenario, n0 = datos.nodos[0]; imagenEjemplo(esc.imagen, { src: esc.imagen_url }); imagenEjemplo(n0.imagen, { src: n0.imagen_url });
+</script></body></html>`
+const esquemaG02 = ['titulo', 'imagen_url', 'escenario.titulo', 'escenario.imagen', 'escenario.imagen_url', 'nodos[].id', 'nodos[].imagen_url', 'entrega.imagen', 'entrega.imagen_url', 'cierre.imagen_url', 'enlace_url'].map((ruta) => ({ ruta, tipo: 'texto' }))
+const viejo = { titulo: 'T', escenario: { titulo: 'E' }, nodos: [{ id: '1' }, { id: '2' }], entrega: { titulo: 'F' } }
+
+test('campos de foto que faltan: los del esquema, solo donde ya hay objeto o elemento; la principal y otros enlaces no cuentan', () => {
+  assert.deepEqual(camposQueFaltan(g02, viejo, esquemaG02), [
+    { ruta: 'escenario.imagen_url', desc: 'escenario.imagen' }, { ruta: 'nodos[0].imagen_url', desc: null }, { ruta: 'nodos[1].imagen_url', desc: null }, { ruta: 'entrega.imagen_url', desc: 'entrega.imagen' }])
+  assert.deepEqual(camposQueFaltan(g02, viejo, null), []) // sin esquema publicado: como antes
+  assert.deepEqual(camposQueFaltan(principal, { titulo: 'T' }, [{ ruta: 'foto_url', tipo: 'texto' }]), []) // la plantilla no lee ese campo
+  assert.deepEqual(camposQueFaltan(propia, contenido, [{ ruta: 'items[].imagen_url', tipo: 'texto' }]), []) // no falta ninguno
+})
+
+test('solo se agregan los que hoy dejan un hueco y la plantilla dibuja; así la vista los trata como el .h5p', () => {
+  const faltan = camposQueFaltan(g02, viejo, esquemaG02)
+  assert.deepEqual(conHueco(faltan, { ejemplo: 2, marcas: [] }, { ejemplo: 0, marcas: [0, 1] }).map((c) => c.ruta), ['escenario.imagen_url', 'nodos[0].imagen_url'])
+  assert.deepEqual(conHueco(faltan, { ejemplo: 0, marcas: [] }, { ejemplo: 0, marcas: [0] }), []) // hoy no se ve ningún hueco
+  assert.deepEqual(conHueco(faltan, { ejemplo: 1, marcas: [] }, { ejemplo: 1, marcas: [0] }), []) // el hueco es de otra figura (mixta)
+  assert.deepEqual(conHueco(faltan, null, { ejemplo: 0, marcas: [0] }), [])
+  assert.equal(modoPlantilla(g02, viejo).propias, false)
+  const listo = conCampos(viejo, faltan.slice(0, 2))
+  assert.equal(viejo.escenario.imagen_url, undefined) // no toca el original
+  assert.equal(modoPlantilla(g02, listo).propias, true)
+  assert.deepEqual(camposVacios(g02, listo).map((c) => c.ruta), ['escenario.imagen_url', 'nodos[0].imagen_url'])
+})
+
+test('contenidos de prueba: marca en cada campo que falta y otra en los que ya estaban vacíos', () => {
+  const a = { ...viejo, nodos: [{ id: '1', imagen_url: '' }] }, faltan = camposQueFaltan(g02, a, esquemaG02)
+  const { antes, despues } = contenidosDePrueba(g02, a, faltan)
+  assert.equal(antes.nodos[0].imagen_url, MARCA_DIBUJO + 'vacio.png'); assert.equal(antes.escenario.imagen_url, undefined)
+  assert.equal(despues.escenario.imagen_url, MARCA_DIBUJO + 'c0.png'); assert.equal(despues.escenario.imagen, 'Imagen')
 })

@@ -391,6 +391,13 @@ test('editar el contenido de un recurso: solo textos, solo el propio curso; y el
   assert.equal((await (await fetch(base + url, { headers: ana })).json()).contenido.imagen, 'Dos policías en una oficina')
   assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], imagen: 'Otra descripción' } })).status, 200) // ya existe: cambiar el texto es una edición normal
   await pool.query("UPDATE pipeline_recursos SET contenido = contenido - 'imagen' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana]) // lo que sigue usa la estructura sin «imagen»
+  // campos de imagen que la plantilla tiene en su esquema y el contenido guardado no traía (caso real U2-T1-R4): se pueden agregar; lo demás del esquema, no
+  await pool.query("INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre, esquema) VALUES ('g-11-doc-v01', 'x', 'x', 'prueba', $1::jsonb)", [JSON.stringify(['titulo:texto', 'bloques:[]', 'foto_url:texto', 'foto:texto', 'nota:texto', 'enlace_url:texto'])])
+  const previo = (await pool.query("SELECT contenido FROM pipeline_recursos WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])).rows[0].contenido
+  for (const extra of [{ nota: 'x' }, { enlace_url: 'https://x.test/a' }, { otra_foto_url: '' }, { foto_url: 5 }]) assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], ...extra } })).status, 400, JSON.stringify(extra))
+  assert.equal((await put(ana, { contenido: { titulo: 'Con la nueva', bloques: [], foto: '', foto_url: '' } })).status, 200)
+  await pool.query("UPDATE pipeline_recursos SET contenido = $2 WHERE propietario_id = $1 AND id = 'f1'", [ids.ana, previo])
+  await pool.query("DELETE FROM plantilla_subidas WHERE nombre = 'g-11-doc-v01'")
   // en proceso: no se guarda
   await pool.query("UPDATE pipeline_recursos SET estado = 'EN_PROCESO' WHERE propietario_id = $1 AND id = 'f1'", [ids.ana])
   const enProceso = await put(ana, { contenido: { titulo: 'Durante', bloques: [] } })

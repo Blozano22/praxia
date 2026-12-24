@@ -103,6 +103,15 @@ export function compararEsquemas(referencia, nuevo) {
   return { coincide: !faltan.length && !sobran.length, faltan, sobran }
 }
 
+// De lo que «sobra» en un contenido frente a lo guardado, lo que NO se acepta. Sí se aceptan los campos de imagen que la plantilla tiene en su esquema y el contenido
+// guardado no traía (generado con una versión anterior): el editor los agrega vacíos para poder ponerles foto. Vale el campo «…_url» y su descripción al lado.
+const RE_CAMPO_IMAGEN = /(?:^|\.)[A-Za-z0-9_]*(?:img|imagen|foto|figura)[A-Za-z0-9_]*_url:texto$/i
+export function sobranSinImagenes(sobran, esquemaPlantilla) {
+  const e = new Set(Array.isArray(esquemaPlantilla) ? esquemaPlantilla : [])
+  const esImagen = (x) => e.has(x) && RE_CAMPO_IMAGEN.test(x)
+  return sobran.filter((x) => !esImagen(x) && !(e.has(x) && /:texto$/.test(x) && esImagen(x.replace(/:texto$/, '_url:texto'))))
+}
+
 // Cabeceras con las que se entrega una plantilla subida: aislada del resto de la plataforma.
 export const CABECERAS_AISLADAS = {
   'Content-Type': 'text/html; charset=utf-8',

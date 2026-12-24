@@ -12,7 +12,7 @@ import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { ChipVideo, EtiquetaVideo, IconoVideo, LineaVideo, SinActividadVideo } from './ActividadVideo.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
-import { modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO } from '../lib/imagenes-h5p.js'
+import { modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
@@ -63,6 +63,31 @@ const principalSinGuardar = (p) => urlPrincipal(p.contenido) !== undefined && ur
 const parteLimpia = (p) => JSON.stringify(p.contenido) === p.guardado && !principalSinGuardar(p)
 // La imagen que se le pasa a la vista: la del contenido si se cambió y no se ha guardado (también si quedó vacía); si no, la guardada de la parte.
 const imagenVista = (k, p, delRecurso) => (principalSinGuardar(p) ? (esUrlImagen(p.contenido.imagen_url) ? p.contenido.imagen_url : '') : k === 'recurso' ? delRecurso : p.imagenUrl)
+
+// Pinta una página en un marco oculto y aislado y espera lo que diga su sonda; null si no responde.
+const sondear = (html, token) => new Promise((listo) => {
+  const f = document.createElement('iframe')
+  let reloj = 0
+  const fin = (d) => { clearTimeout(reloj); window.removeEventListener('message', oir); f.remove(); listo(d) }
+  const oir = (e) => { if (e.source === f.contentWindow && e.data && e.data.fuente === 'praxia-dibujo' && e.data.token === token) fin({ ejemplo: Number(e.data.ejemplo) || 0, marcas: Array.isArray(e.data.marcas) ? e.data.marcas : [] }) }
+  f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1
+  f.style.cssText = 'position:absolute;left:-10000px;top:0;width:1024px;height:768px;border:0;visibility:hidden;pointer-events:none'
+  window.addEventListener('message', oir); reloj = setTimeout(() => fin(null), 6000)
+  f.srcdoc = html; document.body.appendChild(f)
+})
+// Contenido generado sin los campos de foto que su plantilla tiene: se le agregan vacíos los que dejan un hueco, y así la vista muestra «Imagen pendiente» igual que el .h5p
+// y se puede elegir una foto para cada uno. Devuelve { contenido, agregados }; ante cualquier duda, el mismo contenido.
+async function completarFotos(esqueleto, contenido, esquema, titulo, formacion) {
+  const igual = { contenido, agregados: 0 }
+  try {
+    const faltan = camposQueFaltan(esqueleto, contenido, esquema)
+    if (!faltan.length) return igual
+    const { antes, despues } = contenidosDePrueba(esqueleto, contenido, faltan)
+    const probar = (c, sonda) => { const t = 'd' + (++secToken); return sondear(armarPagina(esqueleto, c, titulo, formacion, false, '', { sonda }, t), t) }
+    const poner = conHueco(faltan, ...(await Promise.all([probar(antes, 0), probar(despues, faltan.length)])))
+    return poner.length ? { contenido: conCampos(contenido, poner), agregados: poner.length } : igual
+  } catch { return igual }
+}
 
 // Ventana del editor que encierra el foco (ver lib/foco.js).
 function DialogoFoco({ como: Como = 'div', children, ...props }) {
@@ -129,6 +154,10 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   if (usar && original !== undefined && !modo.propias) { const est = '<style>.figura-marca{display:none !important}</style>'; h = /<\/head>/i.test(h) ? h.replace(/<\/head>/i,() => est + '</head>') : est + h } // con imagen reemplazada no se muestra el rótulo «Imagen de ejemplo»
   if (modo.propias && original) { const g = '<script>(' + GUARDIA_ROTULO + ')(' + JSON.stringify(original).split('</').join('<\\/') + ',true)</script>'; h = /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => g + '</body>') : h + g } // campo de imagen vacío → «Imagen pendiente», como en el .h5p
   if (marca) h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + marca) : marca + h
+  if (marcado && marcado.sonda !== undefined) { // página de prueba de completarFotos
+    const sonda = '<script>(' + SONDA_DIBUJO + ')(' + json(original || '') + ',' + json(MARCA_DIBUJO) + ',' + marcado.sonda + ',' + json(token) + ')</script>'
+    return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => sonda + '</body>') : h + sonda
+  }
   if (marcado) {
     const err = '<script>window.__praxiaErr=0;window.addEventListener("error",function(){window.__praxiaErr++});window.addEventListener("unhandledrejection",function(){window.__praxiaErr++})</script>'
     h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + err) : err + h
@@ -887,6 +916,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const base = RUTA_API.replace(/\/api$/, '') + '/plantillas-html/'
         const noExiste = new Set() // plantillas que el servidor respondió 404
         const bajar = (nombre) => fetch(base + encodeURIComponent(nombre) + '.html').then((r) => { if (r.status === 404) noExiste.add(nombre); return r.ok ? r.text() : null }).catch(() => null)
+        const bajarEsquema = (nombre) => fetch(base + encodeURIComponent(nombre) + '.schema.json', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).then((j) => j && j.esquema).catch(() => null) // sin esquema publicado: null
         const prevista = actualRef.current[propia === 'actividad' ? 'actividadPlantilla' : 'plantilla']
         const previa = prevista ? bajar(prevista) : null // la plantilla se pide a la vez que el contenido
         const c = await api('GET', ruta)
@@ -904,14 +934,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         ref.current.parte = fuentes[parteDeseada.current] ? parteDeseada.current : primera
         parteDeseada.current = ''
         setParte(ref.current.parte); setPartesDisp(disp); setPartesCargando(disp)
-        const llego = (k, html) => {
+        const llego = (k, html, fotos) => {
           if (!vivo) return
-          const r = ref.current, x = fuentes[k]
+          const r = ref.current, x = fotos ? { ...fuentes[k], contenido: fotos.contenido } : fuentes[k]
           if (html === null) {
             disp = disp.filter((y) => y !== k)
             faltan.push(k === 'recurso' ? 'del recurso' : k === 'actividad' ? 'de la actividad' : 'de la bibliografía')
           } else {
-            r.partes[k] = { plantilla: x.plantilla, contenido: x.contenido, guardado: JSON.stringify(x.contenido), principalGuardada: urlPrincipal(x.contenido), esqueleto: html, titulo: (x.contenido && x.contenido.titulo) || c.titulo }
+            r.partes[k] = { plantilla: x.plantilla, contenido: x.contenido, guardado: JSON.stringify(x.contenido), principalGuardada: urlPrincipal(x.contenido), esqueleto: html, titulo: (x.contenido && x.contenido.titulo) || c.titulo, fotosAgregadas: (fotos && fotos.agregados) || 0 }
             if (k !== 'recurso') r.partes[k].imagenUrl = typeof x.imagen_url === 'string' ? x.imagen_url : (x.contenido && x.contenido.imagen_url) || ''
           }
           setPartesDisp(disp); setPartesCargando((l) => l.filter((y) => y !== k))
@@ -925,7 +955,11 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           } else if (pintado && k === parteDeseada.current && r.partes[k]) { parteDeseada.current = ''; cambiarParte(k) } // se pidió antes de que llegara
         }
         const principal = async () => (previa && plantilla === prevista ? await previa : null) ?? (await bajar(plantilla))
-        await Promise.all(disp.map(async (k) => llego(k, await (k === primera ? principal() : bajar(fuentes[k].plantilla)))))
+        await Promise.all(disp.map(async (k) => {
+          const x = fuentes[k]
+          const [html, esquema] = await Promise.all([k === primera ? principal() : bajar(x.plantilla), k === 'bibliografia' ? null : bajarEsquema(x.plantilla)])
+          llego(k, html, vivo && html !== null && esquema ? await completarFotos(html, x.contenido, esquema, (x.contenido && x.contenido.titulo) || c.titulo, c.formacion) : null)
+        }))
         if (!vivo) return
         if (!pintado) throw Object.assign(new Error('No se pudo cargar la plantilla ' + plantilla.toUpperCase() + '. Revise la conexión y vuelva a abrir el recurso.'), noExiste.has(plantilla) ? { sinPlantilla: plantilla } : {})
         if (faltan.length) setMsg({ tipo: 'warn', texto: 'No se encontró la plantilla ' + faltan.join(' ni ') + ': esa parte no se puede editar aquí.',
@@ -1185,7 +1219,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const resp = await api('PUT', dir, cuerpo)
         if (resp && resp.editadoEn !== undefined) v.partes[k] = resp.editadoEn || ''
         if (forzar) p.contenido = conSusImagenes(p.contenido) // el de este momento: puede haber algo escrito mientras tanto
-        p.guardado = JSON.stringify(contenido)
+        p.guardado = JSON.stringify(contenido); p.fotosAgregadas = 0
         const h = r.historia[k], i = h && ultima ? h.indexOf(ultima) : -1 // lo anotado hasta el envío ya no se deshace
         if (i >= 0) r.historia[k] = h.slice(i + 1)
         const u = urlPrincipal(contenido)
@@ -1217,6 +1251,13 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       }
       return false
     } finally { setOcupado('') }
+  }
+  // Generar imágenes se pide por ruta y el servidor las busca en lo guardado: los campos de foto agregados al abrir se guardan primero aunque no haya otro cambio.
+  const guardarParaImagenes = async () => {
+    confirmarBorradores()
+    const r = ref.current
+    for (const k of Object.keys(r.partes)) if (r.partes[k].fotosAgregadas) r.sucias.add(k)
+    return r.sucias.size || hayPendiente() ? guardar() : true
   }
   const guardar = async () => {
     confirmarBorradores()
@@ -1454,8 +1495,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // Imágenes vacías (elementos nuevos): se piden por ruta; el servidor arma lo vigente desde lo guardado, así que primero se guardan los cambios.
   const generarImagenesFaltan = async () => {
     if (!(await confirmar({ titulo: 'Generar imágenes que faltan (' + rutasVacias.length + ')?', texto: 'Se generarán solo las imágenes vacías' + (rutasRotas.length ? ' y las que ya no abren' : '') + (hayPendiente() ? ' (antes se guardan los cambios)' : '') + '; las demás no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
-    confirmarBorradores()
-    if (hayPendiente() && !(await guardar())) return
+    if (!(await guardarParaImagenes())) return
     setOcupado('regenerar'); setMsg(null)
     try { const hecho = await onRegenerar(actual, { partes: ['imagenes'], imagenes: rutasVacias }); if (hecho) setMsg({ tipo: 'ok', texto: 'Generando imágenes… el recurso aparecerá como «Por revisar».' }) }
     catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, 'No se pudieron generar las imágenes.') }) }
@@ -1663,7 +1703,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
       if (eraBanco && rutaImg) ponerRuta(x.contenido, rutaImg, '') // foto del banco: URL vacía para que se genere
     })
     setDlgImg(null); setDlgImgRuta(''); setDlgImgOpciones([])
-    if (!(await guardar())) return
+    if (!(await guardarParaImagenes())) return
     if (eraBanco && !rutaImg) { // imagen principal sin campo: se vacía recién con lo demás ya guardado
       try { await igualarPrincipal('recurso', id, '') }
       catch (e) { setMsg({ tipo: 'bad', texto: 'No se pudo dejar vacía la foto del banco: ' + textoError(e, 'error') }); return }

@@ -241,6 +241,73 @@ export function camposVacios(esqueleto, contenido) {
     .map((c) => { const d = c.desc ? leer(contenido, c.desc) : ''; const pa = leer(contenido, padreRuta(c.ruta)); const tit = esObj(pa) ? (pa.titulo || pa.nombre || '') : ''; return { ruta: c.ruta, texto: String((typeof d === 'string' && d.trim()) || tit || '').slice(0, 120) } })
 }
 
+const ponerEn = (o, p, v) => { const ks = p.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean); let a = o; for (const k of ks.slice(0, -1)) a = a[k]; a[ks[ks.length - 1]] = v }
+
+// Campos de imagen que la plantilla tiene en su esquema ([{ ruta: 'nodos[].imagen_url', tipo: 'texto' }]) y a este contenido le FALTAN (se generó sin ellos):
+// [{ ruta, desc }] (desc: su descripción, si también falta). Solo en objetos y elementos que ya existen. Sin ellos la vista creía que la plantilla era de una sola
+// imagen y mostraba la principal en cada hueco, pero el .h5p salía con «Imagen pendiente» (U2-T1-R4, ACT-G-02). «imagen_url» de primer nivel es la principal: no cuenta.
+export function camposQueFaltan(esqueleto, contenido, esquema) {
+  if (!esObj(contenido) || !Array.isArray(esquema) || !RE_IMG_SERVICIO.test(String(esqueleto || ''))) return []
+  const textos = new Set(esquema.filter((x) => x && x.tipo === 'texto').map((x) => String(x.ruta)))
+  const lista = []
+  const baja = (o, ks, pre, generica) => {
+    if (!esObj(o)) return
+    const [k, ...resto] = ks
+    if (!resto.length) {
+      if (o[k] !== undefined) return
+      const base = k.replace(/_url$/, '')
+      lista.push({ ruta: pre + k, desc: textos.has(generica.replace(/_url$/, '')) && o[base] === undefined ? pre + base : null })
+      return
+    }
+    const n = k.replace(/\[\]$/, '')
+    if (n === k) baja(o[n], resto, pre + n + '.', generica)
+    else if (Array.isArray(o[n])) o[n].forEach((x, i) => baja(x, resto, pre + n + '[' + i + '].', generica))
+  }
+  for (const g of textos) { const m = /^(.*)_url$/.exec(ultimo(g)); if (m && g !== 'imagen_url' && STEM_IMG.test(m[1])) baja(contenido, g.split('.'), '', g) }
+  if (!lista.length) return []
+  const lleno = conCampos(contenido, lista), modo = modoPlantilla(esqueleto, lleno)
+  if (!modo.propias) return []
+  const lee = new Set(camposDe(lleno, modo.html, modo.vivo, modo.ilus).map((c) => c.ruta))
+  return lista.filter((c) => lee.has(c.ruta))
+}
+// Copia del contenido con esos campos puestos. valor(i): lo que va en el campo i (vacío si no se da); texto: lo que va en las descripciones que falten.
+export function conCampos(contenido, campos, valor = () => '', texto = '') {
+  const c = JSON.parse(JSON.stringify(contenido))
+  campos.forEach((x, i) => { ponerEn(c, x.ruta, valor(i)); if (x.desc) ponerEn(c, x.desc, texto) })
+  return c
+}
+
+// Que un campo esté en el esquema no quiere decir que la plantilla lo dibuje (entrega.imagen_url de ACT-G-02) ni que se note su falta. Se comprueba pintando la página
+// dos veces en un marco oculto: tal cual y con una dirección de marca en cada campo. Los campos que ya existen vacíos llevan otra marca para que no cuenten.
+export const MARCA_DIBUJO = 'https://praxia-comprobacion.invalid/'
+export function contenidosDePrueba(esqueleto, contenido, faltan) {
+  const lleno = conCampos(contenido, faltan), modo = modoPlantilla(esqueleto, lleno), nuevos = new Set(faltan.map((c) => c.ruta))
+  const vacios = camposDe(lleno, modo.html, modo.vivo, modo.ilus).filter((c) => { const v = leer(lleno, c.ruta); return !nuevos.has(c.ruta) && typeof v === 'string' && !v.trim() })
+  const base = conCampos(contenido, vacios.map((c) => ({ ruta: c.ruta })), () => MARCA_DIBUJO + 'vacio.png')
+  return { antes: base, despues: conCampos(base, faltan, (i) => MARCA_DIBUJO + 'c' + i + '.png', 'Imagen') }
+}
+// antes / despues: { ejemplo: cuántas veces se ve la imagen de ejemplo, marcas: [i…] } de cada página; null = no respondió (no se agrega nada).
+export function conHueco(faltan, antes, despues) {
+  if (!antes || !despues || !(antes.ejemplo > 0) || !(despues.ejemplo < antes.ejemplo)) return []
+  return faltan.filter((c, i) => despues.marcas.includes(i))
+}
+// Código que corre en la página de prueba: dice qué marcas y cuántas veces la imagen de ejemplo hay en lo que se dibuja. Mira varias veces y se queda con la primera cuenta:
+// hay plantillas que, cuando una foto no abre (y las marcas no abren), la cambian enseguida por la de ejemplo.
+export const SONDA_DIBUJO = function sondaDibujo(orig, marca, n, token) {
+  var vistas = {}, ejemplo = null
+  function mirar() {
+    var c = document.documentElement.cloneNode(true)
+    c.querySelectorAll('script,style,template,noscript').forEach(function (x) { x.remove() })
+    var t = c.outerHTML.split('&amp;').join('&'), hay = orig ? t.split(orig).length - 1 : 0
+    for (var i = 0; i < n; i++) if (t.indexOf(marca + 'c' + i + '.png') >= 0) vistas[i] = 1
+    if (ejemplo === null && (hay || Object.keys(vistas).length)) ejemplo = hay
+  }
+  function fin() { mirar(); parent.postMessage({ fuente: 'praxia-dibujo', token: token, ejemplo: ejemplo || 0, marcas: Object.keys(vistas).map(Number) }, '*') }
+  mirar()
+  document.addEventListener('DOMContentLoaded', mirar)
+  window.addEventListener('load', function () { mirar(); setTimeout(fin, 400) })
+}.toString()
+
 // Código que corre en la página (copia de guardiaRotulo del servicio): figura cuyo <img> es la imagen de ejemplo original → «Imagen pendiente».
 export const GUARDIA_ROTULO = function guardiaRotulo(orig, pendiente) {
   function ok(img) {
