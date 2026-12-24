@@ -5,6 +5,7 @@
 //   npm run ordenar:s3 -- --curso <id>              informa de un solo curso
 //   npm run ordenar:s3 -- --aplicar [--curso <id>]  copia y cambia (guarda un respaldo en servidor/data/)
 //   npm run ordenar:s3 -- --banco [--aplicar]       el banco de fotos («Banco Imagenes DIEPO»)
+//   npm run ordenar:s3 -- --videos [--aplicar] [--curso <id>]  los videos ya hechos (los copia el servicio de videos, sin volver a producirlos)
 //   npm run ordenar:s3 -- --deshacer <respaldo>     vuelve a poner las direcciones de antes
 import 'dotenv/config'
 import fs from 'node:fs'
@@ -13,6 +14,8 @@ import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { config } from '../src/config.js'
 import { carpetaCurso } from '../src/carpetas-s3.js'
+import { ordenarVideos, deshacerVideos } from '../src/orden-videos.js'
+import { conPaciencia, llamar } from '../src/videos/servicio.js'
 import { ordenarRecurso, pedirCopias, resolver, deshacer, CARPETA_BANCO } from '../src/orden-s3.js'
 
 const args = process.argv.slice(2)
@@ -21,12 +24,14 @@ const hacer = args.includes('--aplicar')
 const curso = valor('--curso')
 const respaldo = valor('--deshacer')
 const salir = (m) => { console.error(m); process.exit(1) }
-const desconocido = args.find((a, i) => !['--aplicar', '--banco', '--curso', '--deshacer'].includes(a) && !['--curso', '--deshacer'].includes(args[i - 1]))
+const desconocido = args.find((a, i) => !['--aplicar', '--banco', '--videos', '--curso', '--deshacer'].includes(a) && !['--curso', '--deshacer'].includes(args[i - 1]))
 if (desconocido) salir('No conozco la opción «' + desconocido + '».')
 if (curso === '') salir('Falta el id del curso después de --curso.')
 if (respaldo === '') salir('Falta el archivo de respaldo después de --deshacer.')
 if (!process.env.DATABASE_URL) salir('Falta DATABASE_URL en servidor/.env.')
-if (!config.servicioPlantillasClave && respaldo === null) salir('Falta SERVICIO_PLANTILLAS_CLAVE en servidor/.env.')
+const deVideos = args.includes('--videos')
+if (deVideos && !config.servicioVideosClave) salir('Falta SERVICIO_VIDEOS_CLAVE en servidor/.env.')
+if (!deVideos && !config.servicioPlantillasClave && respaldo === null) salir('Falta SERVICIO_PLANTILLAS_CLAVE en servidor/.env.')
 
 const pedir = async (urls) => {
   try { return await pedirCopias(urls, { simular: !hacer, tiempoMs: 10 * 60 * 1000 }) } catch (e) { if (/todavía no tiene esta función/.test(e.message)) salir(e.message); throw e }
@@ -62,15 +67,35 @@ const transaccion = async (trabajo) => {
 try {
   await cliente.query("SELECT set_config('app.ver_todos', 'on', false)")
   if (respaldo !== null) {
-    const r = await deshacer(transaccion, fs.readFileSync(respaldo, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)))
-    console.log('Direcciones de antes puestas de nuevo en ' + r.hechas + ' recursos. Sin tocar porque cambiaron después: ' + r.distintas + '.')
+    const lineas = fs.readFileSync(respaldo, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), dv = lineas.filter((l) => l.video)
+    if (dv.length) { const v = await deshacerVideos(consulta, dv); console.log('Direcciones de antes puestas de nuevo en ' + v.hechas + ' videos. Sin tocar porque cambiaron después: ' + v.distintas + '.') }
+    const r = await deshacer(transaccion, lineas.filter((l) => !l.video))
+    if (!dv.length) console.log('Direcciones de antes puestas de nuevo en ' + r.hechas + ' recursos. Sin tocar porque cambiaron después: ' + r.distintas + '.')
   } else {
     const cursos = (await consulta('SELECT propietario_id, id, datos, curso FROM proyectos WHERE $1::text IS NULL OR id = $1 ORDER BY curso, id', [curso])).rows
     if (curso !== null && !cursos.length) salir('No hay un curso con ese id.')
     console.log(hacer ? 'APLICANDO' : 'SOLO INFORME (no se cambia nada)')
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data')
-    const archivo = path.join(dir, 'orden-s3-' + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl')
+    const archivo = path.join(dir, (deVideos ? 'orden-videos-' : 'orden-s3-') + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl')
     const anotar = (l) => { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(archivo, JSON.stringify(l) + '\n') }
+    if (deVideos) {
+      const cuenta = {}; let mb = 0, ejemplo = null
+      for (const p of cursos) {
+        if (!(await consulta("SELECT 1 FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'subido' LIMIT 1", [p.propietario_id, p.id])).rows.length) continue
+        const { ruta } = await carpetaCurso(consulta, p.propietario_id, p.id, { curso: p.curso, ...p.datos })
+        console.log('- ' + p.curso + ' [' + p.id + '] → ' + ruta)
+        // De a uno: cada video puede tardar varios minutos en copiarse. Un tropiezo pasajero se repite (lo ya copiado no se copia otra vez).
+        await ordenarVideos({ consulta, clave: [p.propietario_id, p.id], rutaCurso: ruta, simular: !hacer, anotar, pedir: (json) => conPaciencia(() => llamar('POST', '/publicados/ordenar', undefined, { json, tiempoMs: 10 * 60 * 1000 }), [5000, 20000]),
+          avance: (x) => {
+            cuenta[x.estado] = (cuenta[x.estado] || 0) + 1; mb += x.mb || 0; if (x.despues) ejemplo ||= x
+            if (x.motivo || x.estado === 'ordenado') console.log('  ' + (x.estado === 'error' ? '! ' : '') + x.codigo + ': ' + x.estado + (x.motivo ? ' (' + x.motivo + ')' : ''))
+          } })
+      }
+      const n = (e) => cuenta[e] || 0
+      console.log('Videos: ' + (hacer ? 'pasados: ' + n('ordenado') + ' · cambiaron mientras tanto (repita el comando): ' + n('cambio') : 'por pasar: ' + n('pendiente')) + ' · ya en su carpeta: ' + n('en_su_sitio') + ' · no se tocan: ' + n('omitido') + ' · con problema: ' + n('error') + ' · ' + Math.round(mb) + ' MB')
+      if (ejemplo) console.log('Ejemplo:\n  antes:  ' + ejemplo.antes + '\n  después: ' + ejemplo.despues)
+      if (n('ordenado')) console.log('Respaldo: ' + archivo)
+    } else {
     const todas = new Map(); let cambiados = 0, mientras = 0
     for (const p of cursos) {
       const recursos = (await consulta("SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND to_jsonb(pipeline_recursos)::text LIKE '%digitaloceanspaces.com/%' ORDER BY id", [p.propietario_id, p.id])).rows
@@ -89,5 +114,6 @@ try {
       console.log('Recursos cambiados en Praxia: ' + cambiados + ' · editados mientras tanto (repita el comando): ' + mientras)
       if (cambiados) console.log('Respaldo: ' + archivo + '\nAhora, en Praxia, «Volver a publicar lo aprobado» en esos cursos.')
     }
+    }
   }
-} finally { await cliente.end() }
+} catch (e) { console.error(e.message || e); process.exitCode = 1 } finally { await cliente.end() }

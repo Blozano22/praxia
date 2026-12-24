@@ -19,6 +19,10 @@ const COLUMNAS = { imagen_url: 'text', contenido: 'jsonb', actividad: 'jsonb', a
 const AJENA = /^(moodle|syllabus|Bienvenida_Fundamentos|Recursos Bancos de preguntas|Tecnologia_en_Gestion_del_Servicio_de_Policia|Videos)\//i
 const DE_PRAXIA = /(^|\/)(Imagenes|Audiovisuales|Audios)\/|^sin-clasificar\//
 
+// Ruta dentro del S3 de una dirección (sin %20 y compañía), o null si no es del S3 de la DIEPO.
+export const claveS3 = (url) => { try { return RE_BASE.test(url) ? decodeURIComponent(url.replace(RE_BASE, '').replace(/[?#].*$/, '')) : null } catch { return null } }
+export const esAjena = (clave) => AJENA.test(clave)
+
 export const urlsDe = (texto) => [...new Set((String(texto || '').match(RE_URL) || []).map((u) => u.replace(/[.,;:!]+$/, '')))]
 export const cambiarUrls = (texto, mapa) => String(texto).replace(RE_URL, (m) => { const u = m.replace(/[.,;:!]+$/, ''); return (mapa.get(u) || u) + m.slice(u.length) })
 
