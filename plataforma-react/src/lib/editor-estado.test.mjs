@@ -30,11 +30,15 @@ test('pasaFiltro y coincide', () => {
   assert.equal(pasaFiltro({ estado: 'PENDIENTE' }, 'con'), false)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', enCola: true }, 'con'), true)
   assert.equal(pasaFiltro({ estado: 'GENERADO' }, 'revisar'), false)
+  assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'con'), true)
+  assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'revisar'), false)
   const r = { codigo: 'U1-T2-R3', titulo: 'Introducción a la Gestión' }
   assert.equal(coincide(r, ''), true)
   assert.equal(coincide(r, 'gestion INTRODUCCION'), true)
   assert.equal(coincide(r, 't2-r3'), true)
   assert.equal(coincide(r, 'gestion finanzas'), false)
+  assert.equal(coincide(r, 'video'), false)
+  assert.equal(coincide({ ...r, actividadVideo: true }, 'video gestión'), true)
 })
 
 test('temaDe', () => {
@@ -52,6 +56,8 @@ test('vecinos: orden numérico, solo los que se abren y pasan el filtro', () => 
   assert.deepEqual(ids(vecinos(lista, 'U1-T1-R1', 'revisar', '')), [null, 'U1-T1-R2'])
   assert.deepEqual(ids(vecinos(lista, 'U1-T1-R1', 'todos', 'r10')), [null, 'U1-T1-R10'])
   assert.deepEqual(ids(vecinos(lista, 'no-esta', 'todos', '')), [null, null])
+  const conVideo = lista.map((x) => (x.id === 'U1-T1-R3' ? { ...x, actividadVideo: true } : x)) // la actividad de un video se abre aunque no se haya generado
+  assert.deepEqual(ids(vecinos(conVideo, 'U1-T1-R2', 'con', '')), ['U1-T1-R1', 'U1-T1-R3'])
 })
 
 test('esMasNueva', () => {

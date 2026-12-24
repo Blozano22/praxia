@@ -6,12 +6,14 @@ import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
 import CargaRecurso from './CargaRecurso.jsx'
 import VideosCurso from './VideosCurso.jsx'
+import { ChipVideo, EtiquetaVideo } from './ActividadVideo.jsx'
 import { useConfirmar, IconoAviso, IconoEditar } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
 import { mensajeDeError } from '../lib/syllabus.js'
 import { pendientesPorTope, omitidasDe, soloDesactualizados, detalleFaltantes } from '../lib/avisos-h5p.js'
+import { enEditor, enlacePublicado } from '../lib/actividad-video.js'
 import './matrices.css'
 
 // Paso «Matrices y H5P» del curso: muestra lo que n8n AVISÓ a Praxia (la matriz de cada unidad, sus recursos y las corridas de H5P).
@@ -30,7 +32,7 @@ const RECURSO = { PENDIENTE: ['', 'Pendiente'], EN_PROCESO: ['warn', 'En proceso
 // Por qué una corrida de H5P dejó fuera un recurso (lo dice n8n en el plan).
 const MOTIVO = {
   sin_plantilla: 'Todavía no hay una plantilla H5P para este tipo de recurso',
-  generador_no_h5p: 'Lo genera otro generador (por ejemplo, Videos), no H5P',
+  generador_no_h5p: 'Lo hace otro generador (por ejemplo, Videos), no H5P; la actividad de un video se genera aparte',
   estado_no_pendiente: 'Ya estaba generado o en proceso',
   sin_lector: 'Todavía no hay lector del guion para este tipo de recurso',
   sin_variante_disponible: 'No queda una variante libre de este tipo: se reintenta sola en la siguiente corrida',
@@ -203,17 +205,21 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
   const enColaPub = !!r.enColaPublicar && !(r.publicando && !r.publicandoSinRespuesta) // «Volver a publicar lo aprobado»: aún no sale su orden
   const publicando = (!!r.publicando && !r.publicandoSinRespuesta) || enColaPub
   const k = publicando ? 'en' : hecho ? 'ok' : mal ? 'er' : porRevisar ? 'prev' : r.estado === 'EN_PROCESO' ? 'en' : 'pe'
-  const texto = enColaPub ? 'En cola para publicar' : publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? 'En cola para regenerar' : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : hecho ? 'Aprobado' : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
+  const texto = enColaPub ? 'En cola para publicar' : publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : hecho ? 'Aprobado' : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
+  const av = !!r.actividadVideo // la actividad de un video: se genera sin plantilla de recurso y su archivo publicado es el de aparte
+  const plantilla = r.plantilla || (av ? r.actividadPlantilla || r.actividadAsignada : '')
   const nota = porRevisar ? '' : r.estado === 'ERROR' ? r.observaciones : r.omision ? 'Se omitió: ' + motivoTexto(r.omision) : hecho ? '' : r.observaciones
   return (
     <>
-    <li className={'mx4-r ' + k + (hija ? ' hija' : '') + (r.entregable ? ' conent' : '')}>
+    <li className={'mx4-r ' + k + (hija ? ' hija' : '') + (r.entregable ? ' conent' : '') + (av ? ' vid' : '')}>
       <span className={'mx4-pt ' + k} aria-hidden="true">{hecho ? I_CHECK : mal ? I_ALERTA : null}</span>
       <span className="mx4-cod">{r.codigo || r.id}</span>
       {esUrlImagen(r.imagenUrl) && <a className="mx4-img" href={r.imagenUrl} target="_blank" rel="noopener noreferrer" title="Imagen del recurso (abrir)"><img src={r.imagenUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /></a>}
       {etiqueta && <span className="mx4-act">Actividad</span>}
+      {av && <EtiquetaVideo r={r} />}
       <span className="mx4-rt" title={r.titulo || ''}>{r.titulo || 'Sin título'}</span>
       <span className="mx4-re">{texto}</span>
+      {av && <ChipVideo r={r} />}
       {r.entregable && <span className="mx4-chipent">Con entregable</span>}
       {r.voz && r.voz.aplica && (() => {
         const v = r.voz
@@ -228,15 +234,15 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       {r.alertaActividad && <span className="mx4-alerta" title={r.alertaActividad}>Alerta de actividad</span>}
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
       <span className="mx4-rl">
-        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? 'Ver recurso' : 'Editar textos'}</button>}
-        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title="Aprobar el contenido: se arma el H5P y se sube a Drive">Aprobar y publicar</button>}
-        {r.plantilla && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title="Crear de nuevo con la misma plantilla">Regenerar</button>}
-        {hecho && r.enlaceRecurso && <a href={r.enlaceRecurso} target="_blank" rel="noopener noreferrer">{r.formatoArchivo === 'html' ? 'Abrir HTML' : 'Recurso'} ↗</a>}
-        {hecho && <EnlaceS3 dato={r.htmlS3 && r.htmlS3.recurso} />}
+        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? (av ? 'Ver actividad' : 'Ver recurso') : 'Editar textos'}</button>}
+        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title={av ? 'Aprobar la actividad: se arma su archivo HTML y se sube a Drive. El video no se toca.' : 'Aprobar el contenido: se arma el H5P y se sube a Drive'}>Aprobar y publicar</button>}
+        {(r.plantilla || av) && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta || (av && r.estado === 'PENDIENTE')) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title={av && !r.conContenido ? 'Generar la actividad con el guion del video' : 'Crear de nuevo con la misma plantilla'}>{av && !r.conContenido ? 'Generar actividad' : 'Regenerar'}</button>}
+        {hecho && enlacePublicado(r) && <a href={enlacePublicado(r)} target="_blank" rel="noopener noreferrer">{av || r.formatoArchivo === 'html' ? 'Abrir HTML' : 'Recurso'} ↗</a>}
+        {hecho && <EnlaceS3 dato={r.htmlS3 && r.htmlS3[av ? 'entregable' : 'recurso']} />}
         {r.enlaceGuion && <a href={r.enlaceGuion} target="_blank" rel="noopener noreferrer">Guion ↗</a>}
         {r.consumo && <span className="mx4-cons" title="Tokens de texto y costo estimado de este recurso">{miles(tokensDe(r.consumo))} tokens · {usd(costoDe(r.consumo))}{r.consumo.costo_parcial ? ' (parcial)' : ''}</span>}
         {hecho && r.revisionPendiente > 0 && <span title="Campos que el generador dejó para revisión humana">REVISAR {r.revisionPendiente} campo{r.revisionPendiente === 1 ? '' : 's'}</span>}
-        {r.plantilla && <a href={'https://proyectos.americana.edu.co/praxia/plantillas-html/ver/' + encodeURIComponent(r.plantilla)} target="_blank" rel="noopener noreferrer" title="Plantilla con la que se genera este recurso">{r.plantilla.toUpperCase()} ↗</a>}
+        {plantilla && <a href={'https://proyectos.americana.edu.co/praxia/plantillas-html/ver/' + encodeURIComponent(plantilla)} target="_blank" rel="noopener noreferrer" title={'Plantilla con la que se genera ' + (av ? 'esta actividad' : 'este recurso')}>{plantilla.toUpperCase()} ↗</a>}
       </span>
       {nota && <p className="mx4-nota">{nota}</p>}
     </li>
@@ -267,7 +273,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
   const [confirmar, setConfirmar] = useState(false)
   const [actualizando, setActualizando] = useState(false)
   const conteo = useMemo(() => {
-    const c = { total: recursos.length, actividades: recursos.filter((r) => /-T\d+-A\d+$/i.test(String(r.codigo || ''))).length, PENDIENTE: 0, EN_PROCESO: 0, GENERADO: 0, ERROR: 0, enCola: 0, h5p: 0, otros: 0 }
+    const c = { total: recursos.length, deVideo: recursos.filter((r) => r.actividadVideo).length, actividades: recursos.filter((r) => /-T\d+-A\d+$/i.test(String(r.codigo || ''))).length, PENDIENTE: 0, EN_PROCESO: 0, GENERADO: 0, ERROR: 0, enCola: 0, h5p: 0, otros: 0 }
     recursos.forEach((r) => { c[r.estado] = (c[r.estado] || 0) + 1; if (r.enCola) c.enCola++; if (String(r.generador || '').toUpperCase() === 'H5P') c.h5p++; else c.otros++ })
     return c
   }, [recursos])
@@ -362,7 +368,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
             <span className={'mx4-ic ' + (completa ? 'ok' : 'n')} aria-hidden="true">2</span>
             <div className="mx4-paso-tx">
               <b>Recursos H5P</b>
-              <span className="mx4-cifra" role="status"><strong>{generados}</strong> de {conteo.total} generados{conteo.GENERADO > 0 && <em className="mx4-cifra-rv">{conteo.GENERADO} {conteo.GENERADO === 1 ? 'aprobado' : 'aprobados'}</em>}{conteo.actividades > 0 && <em className="mx4-cifra-rv">{conteo.actividades} son actividades</em>}{nRev > 0 && <em className="mx4-cifra-rv">{nRev} por revisar</em>}{conteo.enCola > 0 && <em className="mx4-cifra-rv">{conteo.enCola} en cola</em>}{conteo.ERROR > 0 ? ' · ' + conteo.ERROR + ' con error' : ''}</span>
+              <span className="mx4-cifra" role="status"><strong>{generados}</strong> de {conteo.total} generados{conteo.GENERADO > 0 && <em className="mx4-cifra-rv">{conteo.GENERADO} {conteo.GENERADO === 1 ? 'aprobado' : 'aprobados'}</em>}{conteo.actividades > 0 && <em className="mx4-cifra-rv">{conteo.actividades} son actividades</em>}{conteo.deVideo > 0 && <em className="mx4-cifra-rv vid">{conteo.deVideo} {conteo.deVideo === 1 ? 'es actividad de un video' : 'son actividades de videos'}</em>}{nRev > 0 && <em className="mx4-cifra-rv">{nRev} por revisar</em>}{conteo.enCola > 0 && <em className="mx4-cifra-rv">{conteo.enCola} en cola</em>}{conteo.ERROR > 0 ? ' · ' + conteo.ERROR + ' con error' : ''}</span>
             </div>
             {nRev > 0 && <button type="button" className="mx4-cta-b" disabled={todos && filtro === 'revisar'} onClick={() => { setTodos(true); setFiltro('revisar') }} title="Los textos ya se generaron y están en Praxia, todavía sin publicar. Revíselos, corrija lo que haga falta con «Editar textos» y apruebe para publicarlos en Drive.">{todos && filtro === 'revisar' ? 'Están aquí abajo ↓' : 'Revisar ahora'}</button>}
             <button type="button" className="mx4-ver" aria-expanded={todos} onClick={() => setTodos(!todos)}>
@@ -463,33 +469,33 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const [pedidasU, setPedidasU] = useState({})
   // Aprobar = pedir a n8n que arme el .h5p y lo suba a Drive; si ya estaba publicado, reemplaza el contenido del mismo archivo. Lanza el error para que quien llama lo muestre.
   const aprobarRecurso = async (r) => {
-    if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: 'Este recurso ya está publicado en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
+    if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: (r.actividadVideo ? 'La actividad de este video' : 'Este recurso') + ' ya se publicó en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
     // Voz de la indicación: si el texto cambió desde que se generó su voz, se pregunta si se genera de nuevo (gasta ElevenLabs) o se publica con la anterior.
     // Se consulta el estado vigente (el de la lista puede ser anterior a una edición recién guardada).
     const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
     const regenerarVoz = !!((vozVigente && vozVigente.resumen ? vozVigente.resumen.cambio : r.voz && r.voz.cambio)) && (await confirmar({ titulo: '¿Generar de nuevo la voz?', texto: 'La indicación de la actividad cambió desde que se generó su voz con ElevenLabs. Puede generarla de nuevo con el texto actual o publicar con la voz anterior (que leerá el texto viejo).', tono: 'aviso', textoConfirmar: 'Generar la voz de nuevo', textoCancelar: 'Usar la voz anterior' })) === true
     await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/aprobar', { regenerar_voz: regenerarVoz })
-    setAviso('Se aprobó ' + (r.codigo || r.id) + '. Se está armando el H5P y subiéndolo a Drive; aparecerá como Aprobado en unos instantes.')
+    setAviso('Se aprobó ' + (r.actividadVideo ? 'la actividad de ' : '') + (r.codigo || r.id) + '. Se está armando el ' + (r.actividadVideo ? 'HTML' : 'H5P') + ' y subiéndolo a Drive; aparecerá como Aprobado en unos instantes.')
     cargar()
     return true
   }
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
-  const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: true, sinRespuesta: false }) : r)) }))
+  const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: r.actividadVideo ? r.conContenido : true, sinRespuesta: false }) : r)) }))
   const regenerarRecurso = async (r, selFijo, parte) => {
-    const sel = selFijo !== undefined ? selFijo : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), true) // undefined = canceló; null = todo
+    const sel = selFijo !== undefined ? selFijo : r.actividadVideo && !r.conContenido ? null : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), true) // undefined = canceló; null = todo (la actividad de un video que aún no existe se pide completa, sin preguntar)
     if (sel === undefined) return false
     if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
       const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
-      const act = parte === 'actividad' && c.actividad && c.actividad.plantilla && c.actividad.contenido ? c.actividad : null // desde la pestaña Actividad se rediseña el entregable, con su propia plantilla
-      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + (act ? '.1 Entregable' : '') + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: act ? act.plantilla : r.plantilla, recurso: r.codigo, contenido: act ? act.contenido : c.contenido, proyecto: s.id, recursoId: r.id, parte: act ? 'actividad' : 'recurso', ...(propietario ? { propietario } : {}), version: { actualizadoEn: c.actualizadoEn ? String(c.actualizadoEn) : null, editadoEn: (act ? c.actividadEditadoEn : c.editadoEn) || '' } })
+      const act = (parte === 'actividad' || r.actividadVideo) && c.actividad && c.actividad.plantilla && c.actividad.contenido ? c.actividad : null // desde la pestaña Actividad se rediseña el entregable, con su propia plantilla
+      const t = await api('POST', '/taller-plantillas', { nombre: r.codigo + (act ? '.1 ' + (r.actividadVideo && !r.actividadEntregable ? 'Actividad' : 'Entregable') : '') + ' · ' + (r.titulo || 'recurso').slice(0, 50), base: act ? act.plantilla : r.plantilla, recurso: r.codigo, contenido: act ? act.contenido : c.contenido, proyecto: s.id, recursoId: r.id, parte: act ? 'actividad' : 'recurso', ...(propietario ? { propietario } : {}), version: { actualizadoEn: c.actualizadoEn ? String(c.actualizadoEn) : null, editadoEn: (act ? c.actividadEditadoEn : c.editadoEn) || '' } })
       window.dispatchEvent(new CustomEvent('praxia:taller', { detail: { id: t.id, propietario: propietario || null } }))
       return false
     }
     const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { regenerar: [itemRegenerar(r.codigo, sel)] })
-    if (resp && resp.encolado) setAviso(r.codigo + ' quedó en cola para regenerar: empieza apenas termine la corrida en curso (' + resp.en_cola + (resp.en_cola === 1 ? ' recurso' : ' recursos') + ' en cola).')
+    if (resp && resp.encolado) setAviso((r.actividadVideo ? 'La actividad de ' : '') + r.codigo + ' quedó en cola para ' + (r.actividadVideo && !r.conContenido ? 'generar' : 'regenerar') + ': empieza apenas termine la corrida en curso (' + resp.en_cola + (resp.en_cola === 1 ? ' recurso' : ' recursos') + ' en cola).')
     else {
       setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([])
-      setAviso('Regenerando… ' + r.codigo + ' aparecerá como «Por revisar» cuando termine.')
+      setAviso((r.actividadVideo ? 'Generando la actividad… ' : 'Regenerando… ') + r.codigo + ' aparecerá como «Por revisar» cuando termine.')
     }
     marcarRegenerando([r.codigo], !!(resp && resp.encolado))
     cargar()
@@ -533,7 +539,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     const lista = (d && d.completar) || []
     if (!lista.length) return
     const rot = { actividad: 'actividad', bibliografia: 'bibliografía' }
-    const items = lista.slice(0, 40).map((x) => x.codigo + ': falta ' + x.falta.map((p) => rot[p] || p).join(' y '))
+    const items = lista.slice(0, 40).map((x) => x.codigo + ': falta ' + x.falta.map((p) => rot[p] || p).join(' y ') + (x.video ? ' (es un video)' : ''))
     if (lista.length > 40) items.push('… y ' + (lista.length - 40) + ' más')
     if (!(await confirmar({ titulo: '¿Completar actividades y bibliografías?', texto: 'Es para todo el curso (' + porUnidad(lista) + ').\nSe generará solo lo que falta en ' + lista.length + (lista.length === 1 ? ' recurso' : ' recursos') + '. El texto y las imágenes no cambian.\nAl terminar, cada recurso quedará «Por revisar» y deberá aprobarlo de nuevo para publicarlo.', items, textoConfirmar: 'Completar' }))) return
     setError('')
@@ -556,7 +562,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       // Se consulta antes de preguntar: otra persona pudo editar un recurso desde que se cargó esta pantalla.
       const x = marcarEnCola(await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline'))
       setD(x)
-      const publicados = x.recursos.filter((r) => r.estado === 'GENERADO' && r.enlaceRecurso)
+      const publicados = x.recursos.filter((r) => r.estado === 'GENERADO' && enlacePublicado(r))
       const fuera = publicados.filter((r) => r.cambiosSinAprobar).map((r) => r.codigo || r.id)
       const n = publicados.length - fuera.length
       if (!n) { if (fuera.length) setAviso('No hay nada para volver a publicar: lo publicado tiene cambios sin aprobar (' + fuera.join(', ') + ').'); return }
@@ -572,7 +578,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const aprobarDesdeFila = async (r) => {
     setError('')
     if (r.alertaActividad) {
-      const dec = await confirmar({ titulo: 'Este recurso tiene una alerta', texto: r.alertaActividad + '\nSi lo aprueba ahora, se publicará sin actividad. Lo recomendable es pedir la corrección al docente.', tono: 'aviso', textoConfirmar: 'Abrir el recurso para pedir corrección', textoSecundario: 'Aprobar de todas formas' })
+      const dec = await confirmar({ titulo: r.actividadVideo ? 'Esta actividad tiene una alerta' : 'Este recurso tiene una alerta', texto: r.alertaActividad + (r.actividadVideo ? '\nSi la aprueba ahora, se publicará la actividad que ya tenía. Lo' : '\nSi lo aprueba ahora, se publicará sin actividad. Lo') + ' recomendable es pedir la corrección al docente.', tono: 'aviso', textoConfirmar: 'Abrir el recurso para pedir corrección', textoSecundario: 'Aprobar de todas formas' })
       if (!dec) return
       if (dec === true) { setEditando(r); return }
     }
@@ -585,7 +591,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     if (hashLeido.current || !d) return
     hashLeido.current = true
     const k = leerHash('r')
-    const r = k && d.recursos.find((x) => (x.codigo || x.id) === k && String(x.generador || '').toUpperCase() === 'H5P')
+    const r = k && d.recursos.find((x) => (x.codigo || x.id) === k && enEditor(x))
     if (r) setEditando(r); else if (k) ponerHash({ r: '', parte: '' })
   }, [d])
   useEffect(() => {
@@ -686,13 +692,14 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   }
 
   const lanzarH5p = async (reintentar) => {
-    const lista = d.recursos.filter((r) => (reintentar ? r.estado === 'ERROR' : r.estado === 'PENDIENTE' && String(r.generador || '').toUpperCase() === 'H5P'))
+    const lista = d.recursos.filter((r) => (reintentar ? r.estado === 'ERROR' : r.estado === 'PENDIENTE' && enEditor(r)))
     if (!(await confirmar({ titulo: reintentar ? '¿Reintentar los recursos con error de todo el curso?' : '¿Generar los recursos H5P de todo el curso?', texto: 'Es para todo el curso, también las unidades que esté trabajando otra persona.' + (lista.length ? '\n' + (reintentar ? 'Con error' : 'Por generar') + ': ' + porUnidad(lista) + '.' : ''), tono: 'aviso', textoConfirmar: reintentar ? 'Reintentar' : 'Generar H5P' }))) return
     setLanzando(true); setError(''); setAviso('')
     try {
-      await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { reintentarErrores: reintentar })
+      const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { reintentarErrores: reintentar })
+      const deVideos = (resp && resp.actividadesVideo) || 0 // las de los videos esperan a que termine esta corrida; si no quedaba ningún H5P, el servidor ya pidió solo esas (regenerar)
       setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]); setFaseSel(2)
-      setAviso((reintentar ? 'Se pidió reintentar los recursos con error.' : 'Se pidió generar los recursos H5P.') + ' Se está planificando la corrida; el avance aparece aquí y se actualiza solo.')
+      setAviso((resp && resp.regenerar ? 'Se pidieron las actividades de los videos (' + resp.regenerar.length + ').' : reintentar ? 'Se pidió reintentar los recursos con error.' : 'Se pidió generar los recursos H5P.') + ' Se está planificando la corrida; el avance aparece aquí y se actualiza solo.' + (deVideos ? ' Las actividades de los videos (' + deVideos + ') se generan al terminar esta corrida.' : ''))
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo lanzar la generación de H5P') }
     setLanzando(false)
@@ -708,7 +715,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const resumen = useMemo(() => {
     if (!d) return null
     const creadas = d.matrices.filter((m) => ['creada', 'omitida', 'reemplazada', 'actualizada'].includes(m.estado)).length
-    const h5p = d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P')
+    const h5p = d.recursos.filter(enEditor)
     return { creadas, unidades: unidades.length, h5p: h5p.length, generados: h5p.filter((r) => r.estado === 'GENERADO').length, errores: d.recursos.filter((r) => r.estado === 'ERROR').length }
   }, [d, unidades.length])
   const ultimaH5P = d && d.ejecuciones.find((e) => e.etapa === 'h5p')
@@ -729,13 +736,14 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const h5pCorriendo = lanzando || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
   const h5pOcupado = lanzando ||lanzandoU.length > 0 || (lanzadoReciente && !corridaNueva) || !!(d && d.ejecuciones.some((e) => e.etapa === 'h5p' && e.estado === 'en_curso' && !e.sinRespuesta))
   const conError = d ? d.recursos.filter((r) => r.estado === 'ERROR').length : 0
-  const porRevisarTotal = d ? d.recursos.filter((r) => r.estado === 'POR_REVISAR' && String(r.generador || '').toUpperCase() === 'H5P').length : 0 // solo H5P, como «aprobados» y el editor
-  // Recursos H5P con contenido que ya se puede abrir en el editor: primero los por revisar, luego los que dieron error y al final los publicados
-  const editables = d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P' && r.conContenido && ['POR_REVISAR', 'ERROR', 'GENERADO'].includes(r.estado)).sort((a, b) => ({ POR_REVISAR: 0, ERROR: 1, GENERADO: 2 }[a.estado] - { POR_REVISAR: 0, ERROR: 1, GENERADO: 2 }[b.estado]) || (a.unidad || 0) - (b.unidad || 0) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id))) : []
-  const h5pActivo = !!d && (lanzadoReciente || d.recursos.some((r) => String(r.generador || '').toUpperCase() === 'H5P' && (r.estado === 'EN_PROCESO' || r.enCola)))
+  const porRevisarTotal = d ? d.recursos.filter((r) => r.estado === 'POR_REVISAR' && enEditor(r)).length : 0 // lo mismo que cuentan «aprobados» y el editor
+  // Recursos (y actividades de videos) con contenido que ya se puede abrir en el editor: primero los por revisar, luego los que dieron error y al final los publicados
+  const editables = d ? d.recursos.filter((r) => enEditor(r) && r.conContenido && ['POR_REVISAR', 'ERROR', 'GENERADO'].includes(r.estado)).sort((a, b) => ({ POR_REVISAR: 0, ERROR: 1, GENERADO: 2 }[a.estado] - { POR_REVISAR: 0, ERROR: 1, GENERADO: 2 }[b.estado]) || (a.unidad || 0) - (b.unidad || 0) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id))) : []
+  const h5pActivo = !!d && (lanzadoReciente || d.recursos.some((r) => enEditor(r) && (r.estado === 'EN_PROCESO' || r.enCola)))
   const ESPERA = { id: '__espera', codigo: 'Editor de recursos', titulo: 'Esperando que se genere el primero', conContenido: false, estado: 'PENDIENTE', esperando: true }
   useEffect(() => { if (editando && editando.esperando && editables.length > 0) setEditando(editables[0]) }, [editando, editables.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pendientes = d ? d.recursos.filter((r) => r.estado === 'PENDIENTE' && String(r.generador || '').toUpperCase() === 'H5P').length : 0
+  const porHacer = d ? d.recursos.filter((r) => r.estado === 'PENDIENTE' && enEditor(r)) : []
+  const pendientes = porHacer.length, pendientesVideo = porHacer.filter((r) => r.actividadVideo).length
   const aprobadas = new Set((s.syllabus.documentos || []).filter((x) => x.aprobado).map((x) => x.unidad))
   const faltan = d ? unidades.map((u) => u.unidad).filter((n) => aprobadas.has(n) && (() => { const m = d.matrices.find((x) => x.unidad === n); return !m || m.estado === 'error' || m.sinRespuesta })()) : []
 
@@ -855,7 +863,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
             <div className="mx6-tx">
               <span className="mx6-etq">PASO 2 · RECURSOS H5P</span>
               <h3>Genere los recursos interactivos</h3>
-              <p>Se arma un recurso H5P por cada guion de las matrices listas. <b>{pendientes}</b> {pendientes === 1 ? 'recurso por generar' : 'recursos por generar'}.</p>
+              <p>Se arma un recurso H5P por cada guion de las matrices listas. <b>{pendientes}</b> {pendientes === 1 ? 'recurso por generar' : 'recursos por generar'}{pendientesVideo > 0 && ' (' + (pendientesVideo === pendientes ? (pendientes === 1 ? 'es la actividad de un video' : 'son actividades de videos') : pendientesVideo === 1 ? '1 es la actividad de un video' : pendientesVideo + ' son actividades de videos') + ')'}.</p>
             </div>
             <div className="mx6-btns">
               {conEditor && botonEditor}
@@ -916,7 +924,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         <>
           <div className="mx-uds">
             <h4 className="mx2-h mx3-h">Unidades</h4>
-            {fase === 2 && puedeH5p && puedePublicar && d.recursos.some((r) => r.estado === 'GENERADO' && r.enlaceRecurso) && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+            {fase === 2 && puedeH5p && puedePublicar && d.recursos.some((r) => r.estado === 'GENERADO' && enlacePublicado(r)) && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
               <button type="button" className="btn sec sm" disabled={republicando || h5pOcupado || (d && d.republicandoPendientes > 0)} onClick={republicarTodo} title="Reenvía a Drive los recursos ya aprobados y sus entregables">{republicando ? 'Enviando…' : d && d.republicandoPendientes > 0 ? 'Publicando… faltan ' + d.republicandoPendientes : 'Volver a publicar lo aprobado'}</button>
             )}
           </div>
@@ -928,7 +936,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         </>
       )}
       {d && (() => {
-        const rs = d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P')
+        const rs = d.recursos.filter(enEditor)
         const c = resumenConsumo(rs)
         if (!c.conConsumo) return null
         return (
@@ -951,7 +959,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           {aviso && <div className="msg ok" role="status"><span>{aviso}</span><button type="button" aria-label="Cerrar el aviso" onClick={() => setAviso('')}>×</button></div>}
         </div>
       )}
-      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter((r) => String(r.generador || '').toUpperCase() === 'H5P') : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { setEditando(null); cargar() }} />}
+      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
     </div>
   )
 }

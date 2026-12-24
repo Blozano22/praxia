@@ -39,15 +39,16 @@ export function leerDistribucion(texto) {
   }
 }
 
+// La actividad de un video sale siempre (aún sin generar): ahí se ve en qué va su video y desde ahí se pide.
 export function pasaFiltro(r, filtro) {
   if (filtro === 'todos') return true
   if (filtro === 'revisar') return r.estado === 'POR_REVISAR'
-  return r.estado !== 'PENDIENTE' || !!r.enCola
+  return r.estado !== 'PENDIENTE' || !!r.enCola || !!r.actividadVideo
 }
 
 const plano = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 export function coincide(r, busqueda) {
-  const donde = plano((r.codigo || '') + ' ' + (r.titulo || ''))
+  const donde = plano((r.codigo || '') + ' ' + (r.titulo || '') + (r.actividadVideo ? ' actividad de video' : ''))
   return plano(busqueda).split(/\s+/).filter(Boolean).every((p) => donde.includes(p))
 }
 
@@ -57,7 +58,7 @@ export const temaDe = (r) => { if (r.tema != null && Number.isFinite(Number(r.te
 // Recurso anterior y siguiente (por unidad, tema y código) entre los que se pueden abrir y pasan el filtro y la búsqueda; el actual siempre cuenta.
 export function vecinos(recursos, id, filtro, busqueda) {
   const orden = (a, b) => (a.unidad || 0) - (b.unidad || 0) || temaDe(a) - temaDe(b) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })
-  const lista = recursos.filter((r) => r.id === id || ((r.conContenido || r.estado === 'ERROR') && pasaFiltro(r, filtro) && coincide(r, busqueda))).sort(orden)
+  const lista = recursos.filter((r) => r.id === id || ((r.conContenido || r.estado === 'ERROR' || r.actividadVideo) && pasaFiltro(r, filtro) && coincide(r, busqueda))).sort(orden)
   const i = lista.findIndex((r) => r.id === id)
   return { anterior: i > 0 ? lista[i - 1] : null, siguiente: i >= 0 && i < lista.length - 1 ? lista[i + 1] : null }
 }

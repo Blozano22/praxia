@@ -12,6 +12,8 @@ import { config } from '../config.js'
 import { conTransaccion, sinUsuario } from '../db.js'
 import { Q, QConservar } from '../consultas.js'
 import { urlsImagenesRecurso, sinFragmento, borrarImagenes, leerImagenesFila, imagenesParaBorrar } from './imagenes-publicadas.js'
+import { esVideo } from '../videos/servicio.js'
+import { avisoDeVideo, conActividadDeVideo, esPublicacionDeVideo, notaOmitida } from './actividad-video.js'
 
 const VENTANA_S = 300 // un aviso con más de 5 minutos de diferencia respecto a la hora del servidor se rechaza (evita repeticiones)
 const MAX_AVISOS = 50
@@ -220,8 +222,10 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           const claves = r.filas.map((f) => f.codigo || f.id)
           for (const [k, f] of r.filas.entries()) {
             // «actualizada»: n8n conservó la hoja; sus filas no deben degradar lo que Praxia ya tiene (variante «no degradar»)
-            await c.query(estado === 'actualizada' ? QConservar : Q.pipeRecursoGuardar, [P, Y, claves[k], r.unidad, f.id_base || null, f.variante || null, f.alcance || null, f.tema ?? null, f.codigo || null, f.formato || null, f.titulo || null,
-              f.con_actividad ?? null, f.generador || null, f.estado, f.observaciones || null, f.enlace_guion || null, f.enlace_recurso || null, null, fecha, sec, f.plantilla || null, null, null, null, null, null, null, null, null, null, false])
+            // Fila de un video con actividad (actividad-video.js): el estado de la hoja lo escribe el equipo y es el del video, no el de su actividad. Aquí solo empieza pendiente.
+            const actVideo = conActividadDeVideo({ ...f, unidad: r.unidad, conActividad: f.con_actividad })
+            await c.query(estado === 'actualizada' || (actVideo && estado === 'omitida') ? QConservar : Q.pipeRecursoGuardar, [P, Y, claves[k], r.unidad, f.id_base || null, f.variante || null, f.alcance || null, f.tema ?? null, f.codigo || null, f.formato || null, f.titulo || null,
+              f.con_actividad ?? null, f.generador || null, actVideo ? 'PENDIENTE' : f.estado, (!actVideo && f.observaciones) || null, f.enlace_guion || null, f.enlace_recurso || null, null, fecha, sec, f.plantilla || null, null, null, null, null, null, null, null, null, null, false])
           }
           await c.query(Q.pipeRecursosQuitarSobrantes, [P, Y, r.unidad, claves, fecha])
         }
@@ -235,38 +239,44 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
       {
         const aGenerar = new Set()
         for (const g of ev.plan.a_generar) aGenerar.add(await claveFila(c, P, Y, g.id, g.codigo))
+        const pedidas = new Set((await c.query(Q.pipeRegenerarPendientes, [P, Y])).rows.map((x) => x.id)) // las que esta orden de «regenerar» marcó en proceso
+        const videos = new Set((await c.query(Q.actVideoFilas, [P, Y, null])).rows.filter(conActividadDeVideo).map((x) => x.id))
         for (const om of ev.plan.omitidas) {
           const clave = await claveFila(c, P, Y, om.id, om.codigo)
-          n += (await c.query(Q.pipeRecursoOmitir, [P, Y, clave, om.motivo, fecha, sec])).rowCount
+          // Lo que pasa del tope no se omite: n8n lo hace en el lote siguiente de esta misma corrida (si al final no lo hizo, h5p_fin lo devuelve a lo que era).
+          if (om.motivo === 'supera_maximo' && pedidas.has(clave)) continue
+          // En una corrida normal n8n salta los videos: eso no es una novedad de su actividad (mover su fecha la haría ver como una versión nueva).
+          if (!(videos.has(clave) && om.motivo === 'generador_no_h5p')) n += (await c.query(Q.pipeRecursoOmitir, [P, Y, clave, om.motivo, fecha, sec])).rowCount
           // «regenerar» que n8n omitió: la fila no se va a procesar, vuelve a lo que era
           if (!aGenerar.has(clave)) {
-            const r = await c.query(Q.pipeRegenerarRestaurar, [P, Y, [clave], 'No se regeneró: el generador lo omitió (' + String(om.motivo || '').replace(/_/g, ' ') + ')', fecha])
-            n += r.rowCount
-            // superó el máximo de n8n: vuelve a la cola para la siguiente corrida
-            const cod = om.codigo || (r.rows[0] && r.rows[0].codigo)
-            if (r.rowCount && om.motivo === 'supera_maximo' && cod) await c.query(Q.colaAgregar, [P, Y, [cod], null])
+            const nota = videos.has(clave) ? notaOmitida(om.motivo) : 'No se regeneró: el generador lo omitió (' + String(om.motivo || '').replace(/_/g, ' ') + ')'
+            n += (await c.query(Q.pipeRegenerarRestaurar, [P, Y, [clave], nota, fecha])).rowCount
           }
         }
       }
       return n
     case 'h5p_recurso': {
       const claveR = await claveFila(c, P, Y, ev.id, ev.codigo)
+      // Fila de un video: todo aviso habla de su actividad (actividad-video.js). El de publicar anota el archivo Y mueve el estado, que aquí es el de la actividad.
+      const video = (await c.query(Q.actVideoFila, [P, Y, claveR])).rows.find(esVideo)
+      const enlace = ev.enlace_recurso || null
       // H5P aparte de la actividad entregable: solo sus columnas (migración 037). Red de seguridad: si el aviso no trae «parte» pero es evidentemente del entregable
       // (plantilla de actividad u observaciones propias del entregable), tampoco debe tocar plantilla/enlace/estado del recurso.
-      const esAvisoEntregable = ev.parte === 'entregable' || /^act-/.test(ev.plantilla || '')
+      const esAvisoEntregable = video ? esPublicacionDeVideo(ev) : ev.parte === 'entregable' || /^act-/.test(ev.plantilla || '')
         || /^(Entregable |Error al publicar el entregable|Error al generar el H5P del entregable)/.test(ev.observaciones || '')
       if (esAvisoEntregable) {
-        const re = await c.query(Q.pipeEntregableGuardar, [P, Y, claveR, ev.estado, ev.enlace_recurso || null, ev.observaciones || null])
+        const re = await c.query(Q.pipeEntregableGuardar, [P, Y, claveR, ev.estado, enlace, ev.observaciones || null])
         // Formato del archivo del entregable (migración 042): solo si el aviso lo trae junto con un enlace. Sin la columna se ignora.
-        if (re.rowCount && ev.formato && ev.enlace_recurso) {
+        if (re.rowCount && ev.formato && enlace) {
           await c.query('SAVEPOINT formato_entregable')
           try { await c.query(Q.pipeEntregableFormatoGuardar, [P, Y, claveR, ev.formato]); await c.query('RELEASE SAVEPOINT formato_entregable') } catch (e) {
             await c.query('ROLLBACK TO SAVEPOINT formato_entregable')
             if (!e || e.code !== '42703') throw e
           }
         }
-        return re.rowCount
+        if (!video || !['GENERADO', 'ERROR'].includes(ev.estado)) return re.rowCount
       }
+      if (video) ev = avisoDeVideo(ev, video.tieneActividad)
       // ¿El aviso REGENERA la imagen? (por revisar con la parte «imagenes», o generación completa: sin partes y con contenido). Solo entonces pisa una imagen elegida a mano.
       const partesR = Array.isArray(ev.partes_regeneradas) ? ev.partes_regeneradas : []
       const regeneraImagen = ev.estado === 'POR_REVISAR' && (partesR.includes('imagenes') || (!partesR.length && Boolean(ev.contenido)))
@@ -314,7 +324,7 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
       // Publicación terminada (GENERADO con enlace): se SUMAN las imágenes de esta versión a las ya publicadas. Una imagen que estuvo en algo publicado
       // NUNCA se borra del bucket: el .h5p o el HTML solo apuntan a ella y una copia vieja puede seguir montada en Moodle (decisión DIEPO, 21-12-2026).
       // Lo que se reemplaza y nunca se publicó sí se borra (bloque «imagenes_descartadas», arriba). Sin la columna (migración 041 pendiente) se ignora.
-      if (r.rowCount && ev.estado === 'GENERADO' && ev.enlace_recurso) {
+      if (r.rowCount && ev.estado === 'GENERADO' && enlace) {
         await c.query('SAVEPOINT imagenes_publicadas')
         try {
           const fr = (await c.query(Q.pipeImagenesLeer, [P, Y, claveR])).rows[0]

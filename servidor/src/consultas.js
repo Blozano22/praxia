@@ -26,6 +26,10 @@ const ACTIVIDAD_SIN_PUBLICAR = `COALESCE(actividad_cambiada_en > entregable_actu
 const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en,
               CASE WHEN aprobado_en IS NOT NULL OR ` + ACTIVIDAD_SIN_PUBLICAR + ` THEN actividad_cambiada_en END) > coalesce(aprobado_en, '-infinity'), false))`
 
+// Fragmento FIJO: la plantilla de actividad que la preparación asignó al recurso «r» (U1-T2-R3 ↔ U1-T2-A3 en asignacion_variantes), o NULL.
+const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.estado = 'asignada' AND a.plantilla IS NOT NULL
+              AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1') LIMIT 1)`
+
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -534,6 +538,7 @@ export const Q = Object.freeze({
            ` + ACTIVIDAD_SIN_PUBLICAR + ` AS "actividadSinPublicar", alerta_actividad AS "alertaActividad", bibliografia IS NOT NULL AS "tieneBibliografia",
            (r.id ~ '-A$' OR EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id
               AND a.estado = 'asignada' AND a.plantilla IS NOT NULL AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1'))) AS "aplicaActividad",
+           con_actividad AS "conActividad", CASE WHEN upper(coalesce(generador, '')) <> 'H5P' THEN ` + ACTIVIDAD_ASIGNADA + ` END AS "actividadAsignada", -- para la actividad de un video (pipeline/actividad-video.js)
            aprobado_en AS "aprobadoEn",
            COALESCE(aprobado_en > actualizado_en, false) AS publicando,
            COALESCE(aprobado_en > actualizado_en AND aprobado_en < now() - interval '15 minutes', false) AS "publicandoSinRespuesta", revision_pendiente AS "revisionPendiente", actualizado_en AS "actualizadoEn",
@@ -579,11 +584,12 @@ export const Q = Object.freeze({
   // El contenido (JSON) de UN recurso, para editarlo: solo de esa persona y ese curso.
   pipeLeerContenido: `
     SELECT id, codigo, titulo, plantilla, estado, enlace_recurso AS "enlaceRecurso", imagen_url AS "imagenUrl", to_jsonb(r) -> 'contenido' AS contenido, actualizado_en AS "actualizadoEn",
+           unidad, tema, formato, generador, -- con esto se sabe si la fila es de un video (esVideo)
            to_jsonb(r) ->> 'contenido_editado_en' AS "editadoEn",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad, bibliografia,
            to_jsonb(r) -> 'voz' AS voz, -- sql/052; sin la columna queda NULL
            (to_jsonb(r) ->> 'actividad_separada')::boolean AS "separadaManual", -- sql/055: NULL = sigue la matriz; true = dividida; false = unida
-           alerta_actividad AS "alertaActividad", actividad_editado_en AS "actividadEditadoEn", bibliografia_editado_en AS "bibliografiaEditadoEn", (SELECT s.formacion FROM plantilla_subidas s WHERE s.nombre = r.plantilla) AS formacion
+           alerta_actividad AS "alertaActividad", actividad_editado_en AS "actividadEditadoEn", bibliografia_editado_en AS "bibliografiaEditadoEn", (SELECT s.formacion FROM plantilla_subidas s WHERE s.nombre = coalesce(r.plantilla, r.actividad ->> 'plantilla')) AS formacion
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Guarda el contenido editado a mano (solo si el recurso ya tenía contenido y no está en proceso). $5 = versión esperada (editado_en como texto; '' = nunca editado; NULL = sin control): si no coincide no actualiza. No toca actualizado_en/secuencia: eso es del orden de los avisos de n8n.
   pipeContenidoGuardar: `
@@ -668,8 +674,32 @@ export const Q = Object.freeze({
   pipeRegenerarLeer: `
     SELECT id, codigo, unidad, estado, plantilla, actualizado_en AS "actualizadoEn",
            (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS vencida,
-           to_jsonb(r) ->> 'plantilla_pendiente' AS "plantillaPendiente" -- sin la columna (migración 035 pendiente) queda NULL
+           to_jsonb(r) ->> 'plantilla_pendiente' AS "plantillaPendiente", -- sin la columna (migración 035 pendiente) queda NULL
+           tema, formato, generador, con_actividad AS "conActividad", actividad IS NOT NULL AS "tieneActividad", estado_previo AS "estadoPrevio", ` + ACTIVIDAD_ASIGNADA + ` AS "actividadAsignada"
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
+  // ---- la actividad de los videos (pipeline/actividad-video.js): su fila no es de H5P; el estado es el de la actividad y el del video está en videos_trabajos
+  // Las filas del curso que no hace H5P (cuáles son videos con actividad lo decide el módulo). $3 = unidades (NULL = todas).
+  actVideoFilas: `
+    SELECT id, codigo, unidad, tema, formato, generador, estado, estado_previo AS "estadoPrevio", con_actividad AS "conActividad", actividad IS NOT NULL AS "tieneActividad", ` + ACTIVIDAD_ASIGNADA + ` AS "actividadAsignada"
+      FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo IS NOT NULL AND upper(coalesce(generador, '')) <> 'H5P' AND ($3::int[] IS NULL OR unidad = ANY($3::int[]))
+     ORDER BY unidad NULLS LAST, tema NULLS LAST, codigo`,
+  // Una sola, para saber si un aviso de n8n habla de la actividad de un video.
+  actVideoFila: `
+    SELECT id, codigo, unidad, tema, formato, generador, actividad IS NOT NULL AS "tieneActividad"
+      FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND upper(coalesce(generador, '')) <> 'H5P'`,
+  // ¿Queda algún recurso H5P por generar en esas unidades (o ninguna fila conocida, que n8n sí puede tener en la hoja)? $3 = unidades (NULL = todas), $4 = también los que fallaron.
+  actVideoHayH5p: `
+    SELECT (count(*) = 0 OR count(*) FILTER (WHERE estado IN ('PENDIENTE', 'EN_PROCESO') OR ($4::boolean AND estado = 'ERROR')) > 0) AS hay
+      FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND upper(coalesce(generador, '')) = 'H5P' AND ($3::int[] IS NULL OR unidad = ANY($3::int[]))`,
+  // Marca EN_PROCESO la actividad de unos videos (como pipeRegenerarMarcar, pero vale también la que nunca se ha generado) y guarda a qué estado vuelve si no se hace.
+  actVideoMarcar: `
+    UPDATE pipeline_recursos SET estado_previo = CASE WHEN estado = 'EN_PROCESO' AND estado_previo IS NOT NULL THEN estado_previo
+                                                      WHEN actividad IS NULL THEN CASE WHEN estado = 'ERROR' THEN 'ERROR' ELSE 'PENDIENTE' END
+                                                      WHEN estado IN ('PENDIENTE', 'POR_REVISAR', 'GENERADO', 'ERROR') THEN estado ELSE 'POR_REVISAR' END,
+           estado = 'EN_PROCESO', omision = NULL, actualizado_en = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND id = ANY($3::text[])
+       AND (estado <> 'EN_PROCESO' OR estado_previo IS NULL OR actualizado_en < now() - interval '30 minutes')
+    RETURNING id`,
   // «Cambiar variante» (sql/035): estado de los recursos que se van a cambiar, la marca de plantilla pendiente y su limpieza cuando n8n confirma la plantilla nueva.
   varRecursosDe: `
     SELECT codigo, id, estado, plantilla,
@@ -1175,3 +1205,6 @@ export const Q = Object.freeze({
 // (aviso matrices_fin «actualizada»: n8n conservó la matriz y solo agregó una columna).
 const _donde = 'WHERE (pipeline_recursos.actualizado_en, pipeline_recursos.secuencia) <= (EXCLUDED.actualizado_en, EXCLUDED.secuencia)'
 export const QConservar = Q.pipeRecursoGuardar.replace(_donde, _donde + " AND NOT (EXCLUDED.estado IN ('PENDIENTE','EN_PROCESO') AND pipeline_recursos.estado <> 'PENDIENTE')")
+
+// Aprobar la actividad de un video: la misma marca atómica, pero la fila no tiene contenido propio (pipeline/actividad-video.js).
+export const QAprobarActividad = Q.pipeAprobar.replace('AND contenido IS NOT NULL', 'AND actividad IS NOT NULL')

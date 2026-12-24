@@ -31,7 +31,7 @@ export function detalleFaltantes(completar, recursos) {
   return (completar || []).map((x) => {
     const falta = x.falta.map((p) => (p === 'bibliografia' ? 'la bibliografía' : p === 'actividad' ? 'la actividad' : p)).join(' y ')
     const motivo = x.falta.includes('actividad') ? motivoAlerta((porCodigo.get(x.codigo) || {}).alertaActividad) : ''
-    return { codigo: x.codigo, falta: 'Falta ' + falta, motivo: motivo && 'Actividad: ' + motivo }
+    return { codigo: x.codigo, falta: 'Falta ' + falta + (x.video ? ' de este video' : ''), motivo: motivo && 'Actividad: ' + motivo }
   })
 }
 

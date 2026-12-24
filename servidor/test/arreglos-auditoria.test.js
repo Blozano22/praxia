@@ -174,7 +174,7 @@ test('las consultas que leen las columnas directamente devuelven lo mismo que an
     const vieja = (await pool.query(antes[nombre], params)).rows
     const nueva = (await pool.query(Q[nombre], params)).rows
     assert.ok(vieja.length >= 2 || nombre === 'pipeVozResumen', nombre + ' tiene filas')
-    assert.deepStrictEqual(nueva.map(({ cambiosSinAprobar, ...f }) => f), vieja, nombre)
+    assert.deepStrictEqual(nueva.map(({ cambiosSinAprobar, conActividad, actividadAsignada, ...f }) => f), vieja, nombre)
   }
   await dueno.query(`INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre, esquema, formacion, calificable) VALUES ('zz-v03', 'c /*FIN-CONTENIDO*/', 'c', 'Edi', '["b:texto"]', 'doctorado', false)`)
   await dueno.query("INSERT INTO plantilla_categoria (plantilla, categoria) VALUES ('zz-v01', 'G-10'), ('zz-v02', 'G-10'), ('zz-v03', 'G-10')")

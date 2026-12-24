@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { config } from '../config.js'
 import { conTransaccion, conUsuario, sinUsuario } from '../db.js'
-import { Q } from '../consultas.js'
+import { Q, QAprobarActividad } from '../consultas.js'
 import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
 import { cargarEntregables, actividadSeparada } from './entregables.js'
@@ -16,6 +16,8 @@ import { conVozUrl, prepararVoces, vozDe } from './voz.js'
 import { carpetaCurso } from '../carpetas-s3.js'
 import { ordenarAntesDePublicar } from '../orden-s3.js'
 import { guardarHtmlS3 } from './html-s3.js'
+import { esVideo } from '../videos/servicio.js'
+import { actividadesDeVideo, conActividadDeVideo, estadoActividad, itemDeVideo, ordenDeVideo, porGenerarDeVideo, rotuloActividad, soloActividad } from './actividad-video.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
 const RE_CODIGO = /^U\d{1,3}-(?:T\d{1,3}-R\d{1,3}|PRES)$/
@@ -238,21 +240,30 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
   const curso = await leerCurso(usuario, proyectoId)
   if (curso.codigo) return curso
 
-  // Regenerar: solo filas ya creadas del curso, por revisar / generadas / con error y con plantilla asignada (la plantilla nunca cambia).
+  // Regenerar: solo filas ya creadas del curso, por revisar / generadas / con error y con plantilla asignada (la plantilla nunca cambia). La actividad de un video
+  // (actividad-video.js) se pide siempre por aquí, también la primera vez: vale pendiente y sin plantilla del recurso.
   let codigosReg = null
   let filasReg = []
   let itemsReg = []
+  const deVideo = new Map() // código → fila de video cuya actividad se pide
   if (regenerar && regenerar.length) {
     itemsReg = normalizarRegenerar(regenerar)
     codigosReg = itemsReg.map((x) => x.codigo)
     filasReg = (await sinUsuario(Q.pipeRegenerarLeer, [usuario.id, proyectoId, codigosReg])).rows
     const porCodigo = new Map(filasReg.map((f) => [f.codigo, f]))
-    const invalidos = codigosReg.filter((c) => { const f = porCodigo.get(c); return !f || !(['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) || !f.plantilla })
+    for (const f of filasReg) if (conActividadDeVideo(f)) deVideo.set(f.codigo, f)
+    const sePuede = (f) => (deVideo.has(f.codigo) ? estadoActividad(f) !== 'EN_PROCESO' || f.vencida : (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) && f.plantilla)
+    const invalidos = codigosReg.filter((c) => { const f = porCodigo.get(c); return !f || !sePuede(f) })
     if (invalidos.length) return falla(409, 'No se pueden regenerar estos recursos (no existen en el curso, siguen pendientes o en proceso, o no tienen plantilla): ' + invalidos.join(', ') + '.', { invalidos })
     // Variante cambiada (plantilla_pendiente): la hoja aún tiene la anterior, así que el ítem va COMPLETO y con la plantilla ({codigo, plantilla}): con otra plantilla cambia la estructura
     // del contenido, no se puede regenerar por partes ni conservar contenido o imágenes. Vale también para lo que venía por partes o desde la cola.
     const pendiente = new Map(filasReg.filter((f) => f.plantillaPendiente).map((f) => [f.codigo, f.plantillaPendiente]))
     if (pendiente.size) itemsReg = itemsReg.map((x) => (pendiente.has(x.codigo) ? { codigo: x.codigo, partes: null, imagenes: null, plantilla: pendiente.get(x.codigo) } : x))
+    if (deVideo.size) {
+      itemsReg = itemsReg.map((x) => (deVideo.has(x.codigo) ? itemDeVideo(x) : x))
+      const sinElegir = itemsReg.filter((x) => deVideo.has(x.codigo) && x.partes[0] === 'imagenes' && !x.imagenes).map((x) => x.codigo)
+      if (sinElegir.length) return falla(400, 'Elija cuáles imágenes de la actividad se vuelven a generar: ' + sinElegir.join(', ') + '.')
+    }
     const conImg = itemsReg.filter((x) => x.imagenes)
     if (conImg.length) {
       const vig = new Map((await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conImg.map((x) => x.codigo)])).rows.map((f) => [f.codigo, f]))
@@ -273,6 +284,17 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     if (sin.length) return falla(400, 'Estas unidades no tienen una matriz lista: ' + sin.join(', ') + '.')
   }
 
+  // «Generar» incluye las actividades de los videos de esas unidades. n8n solo las hace por «regenerar»: esperan en la cola a que termine esta corrida y, si ya no
+  // queda ningún H5P por generar, salen de una vez.
+  let actividades = []
+  if (!codigosReg) {
+    const deUnidades = pedidas || [...listas]
+    actividades = (await actividadesDeVideo(usuario.id, proyectoId, deUnidades)).filter((f) => porGenerarDeVideo(f, reintentarErrores)).map((f) => f.codigo)
+    if (actividades.length && !(await sinUsuario(Q.actVideoHayH5p, [usuario.id, proyectoId, deUnidades, reintentarErrores === true])).rows[0].hay) {
+      return lanzarH5p({ usuario, proyectoId, regenerar: actividades, encolar: true, pedidoPor, publicarFn })
+    }
+  }
+
   // Con una corrida en curso: pedir «regenerar» (encolar) no falla, deja los códigos esperando al aviso h5p_fin.
   const ocupado = async () => {
     if (!(codigosReg && encolar)) return falla(409, 'Ya se están generando los recursos H5P de este curso. Espere a que termine.', { ya: true })
@@ -290,13 +312,16 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     const conPartes = itemsReg.filter((x) => x.partes).map((x) => x.codigo)
     const actuales = new Map(conPartes.length ? (await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conPartes])).rows.map((f) => [f.codigo, f]) : [])
     ordenReg = itemsReg.map((x) => {
+      if (deVideo.has(x.codigo)) return ordenDeVideo(x, deVideo.get(x.codigo).actividadAsignada, (actuales.get(x.codigo) || {}).actividad)
       if (x.plantilla) return { codigo: x.codigo, plantilla: x.plantilla }
       if (!x.partes) return x.codigo
       const f = actuales.get(x.codigo) || {}
       return { codigo: x.codigo, partes: x.partes, ...(x.imagenes ? { imagenes: x.imagenes } : {}),
         actual: { contenido: f.contenido ?? null, actividad: parteDe(f.actividad), bibliografia: parteDe(f.bibliografia), imagen_url: f.imagenUrl || null, imagen_url_actividad: (f.actividad && f.actividad.imagen_url) || null } }
     })
-    await sinUsuario(Q.pipeRegenerarMarcar, [usuario.id, proyectoId, ids])
+    const idsVideo = [...deVideo.values()].map((f) => f.id)
+    if (idsVideo.length) await sinUsuario(Q.actVideoMarcar, [usuario.id, proyectoId, idsVideo])
+    if (idsVideo.length < ids.length) await sinUsuario(Q.pipeRegenerarMarcar, [usuario.id, proyectoId, ids.filter((id) => !idsVideo.includes(id))])
     // Para la pantalla: qué partes se regeneran (p. ej. solo la actividad entregable no debe verse como «regenerando el recurso»).
     const partesDe = new Map(itemsReg.map((x) => [x.codigo, x.partes && !x.plantilla ? x.partes : null]))
     await sinUsuario(Q.pipeRegenerarPartes, [usuario.id, proyectoId, ids, filasReg.map((f) => JSON.stringify(partesDe.get(f.codigo) ?? null))]).catch(() => { /* sin la columna (migración 039 pendiente) */ })
@@ -311,8 +336,14 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     if (r.codigo === 409 && r.cuerpo.ya && codigosReg && encolar) return ocupado() // n8n tiene su propio bloqueo por carpeta
     return r
   }
+  if (actividades.length) {
+    try { await sinUsuario(Q.colaAgregar, [usuario.id, proyectoId, JSON.stringify(actividades.map((codigo) => ({ codigo, partes: ['actividad'] }))), pedidoPor || usuario.id]) } catch (e) {
+      console.error('[cola-regenerar] ' + proyectoId + ': no se encolaron las actividades de los videos: ' + ((e && e.message) || e))
+      actividades = [] // la corrida ya salió: quedan pendientes y se piden aparte
+    }
+  }
   const ejecucion = r.ack && typeof r.ack.ejecucion_id === 'string' ? r.ack.ejecucion_id.slice(0, 100) : undefined
-  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(codigosReg ? { regenerar: codigosReg } : {}), reintentarErrores, ...(ejecucion ? { ejecucion_id: ejecucion } : {}) } }
+  return { codigo: 202, cuerpo: { trabajo_id: trabajoId, ...(actividades.length ? { actividadesVideo: actividades.length } : {}), ...(maximo ? { maximo } : {}), ...(pedidas && !codigosReg ? { unidades: pedidas } : {}), ...(codigosReg ? { regenerar: codigosReg } : {}), reintentarErrores, ...(ejecucion ? { ejecucion_id: ejecucion } : {}) } }
 }
 
 // Revisión periódica (index.js, cada 5 minutos): la cola de un curso solo se lanzaba con el aviso h5p_fin; si la corrida se cortó (n8n se cayó
@@ -333,7 +364,7 @@ export async function revisarColasRegenerar({ publicarFn = publicar } = {}) {
   return lanzados
 }
 
-// Al terminar una corrida H5P (aviso h5p_fin): lanza una corrida nueva de «regenerar» con lo que esperaba en la cola (todos los códigos en cola; n8n decide su máximo y lo omitido por supera_maximo vuelve a la cola).
+// Al terminar una corrida H5P (aviso h5p_fin): lanza una corrida nueva de «regenerar» con lo que esperaba en la cola (todos los códigos en cola; n8n los hace por lotes, uno tras otro, en la misma corrida).
 // Nunca lanza errores: si falla, los códigos siguen en la cola y se registra.
 export async function drenarColaRegenerar({ propietarioId, proyectoId, publicarFn = publicar }) {
   try {
@@ -394,25 +425,56 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   if (curso.codigo) return curso
   const previo = (await sinUsuario(Q.pipeLeerContenido, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!previo) return falla(404, 'No hay un recurso con ese identificador en este curso.')
-  if (!previo.contenido) return falla(409, 'Este recurso todavía no tiene contenido para aprobar.')
-  if (!previo.plantilla) return falla(409, 'Este recurso no tiene plantilla registrada.')
+  const deVideo = esVideo(previo) // la fila es la actividad de un video (actividad-video.js): se publica solo ella, como archivo aparte
+  if (deVideo ? !(previo.actividad && previo.actividad.contenido) : !previo.contenido) return falla(409, deVideo ? 'La actividad de este video todavía no se ha generado.' : 'Este recurso todavía no tiene contenido para aprobar.')
+  if (!deVideo && !previo.plantilla) return falla(409, 'Este recurso no tiene plantilla registrada.')
   if (!['POR_REVISAR', 'GENERADO', 'ERROR'].includes(previo.estado)) return falla(409, 'Este recurso todavía se está generando: espere a que quede por revisar.')
   // La fila quedó con la plantilla de su actividad/bibliografía (aviso del entregable mal aplicado): se busca la del recurso en su asignación.
-  if (/^(act|bib)-/.test(previo.plantilla)) {
+  if (!deVideo && /^(act|bib)-/.test(previo.plantilla)) {
     const asig = previo.codigo ? (await sinUsuario(Q.pipePlantillaAsignada, [usuario.id, proyectoId, previo.codigo])).rows[0] : null
     if (!asig) return falla(409, `La plantilla guardada de este recurso es la de su actividad (${previo.plantilla}) y no se encontró la del recurso. Regenere el recurso o reasigne su variante.`)
     await sinUsuario(Q.pipePlantillaCorregir, [usuario.id, proyectoId, recursoId, asig.plantilla])
   }
   // Antes de aprobar: sus imágenes y audios pasan a la carpeta ordenada del curso y el recurso queda con las direcciones nuevas (si falla, se publica con las de siempre).
   await ordenarAntesDePublicar({ consulta: sinUsuario, transaccion: conTransaccion, propietarioId: usuario.id, proyectoId, recursoId, datos: curso.datos })
-  const marcado = (await sinUsuario(Q.pipeAprobar, [usuario.id, proyectoId, recursoId])).rows[0]
+  let marcado = (await sinUsuario(deVideo ? QAprobarActividad : Q.pipeAprobar, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!marcado) return falla(409, 'Este recurso ya se está publicando. Espere a que termine.', { ya: true })
+  if (deVideo) marcado = soloActividad(marcado)
   // Si la orden no sale (n8n no la acepta o algo falla antes), vuelve la aprobación que tenía: sin ella, todo lo editado alguna vez quedaría «sin aprobar».
   const revertir = () => sinUsuario(Q.pipeAprobarRevertir, [usuario.id, proyectoId, recursoId, marcado.aprobadoAntes]).catch(() => {})
   const trabajoId = randomUUID()
   const act = marcado.actividad
   const reemplazar = /^https:\/\/(?:drive|docs)\.google\.com\//.test(marcado.enlaceRecurso || '')
+  // La actividad como archivo aparte: la entregable de un recurso (segunda orden) o la de un video (la única).
+  const enviarActividad = async () => {
+    let enlace = null, formato = null
+    try { const fe = (await sinUsuario(Q.pipeEntregableEnlace, [usuario.id, proyectoId, recursoId])).rows[0]; enlace = fe?.enlace || null; formato = fe?.formato || null } catch { /* sin la columna (migración 037 pendiente) */ }
+    const reemplazarEnt = /^https:\/\/(?:drive|docs)\.google\.com\//.test(enlace || '')
+    const trabajoEnt = randomUUID()
+    await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoEnt, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
+    const re = await entregar({ url, minutos: 2, trabajoId: trabajoEnt, publicarFn, nombre: deVideo ? 'la publicación de la actividad' : 'la publicación del entregable',
+      cuerpo: { trabajo_id: trabajoEnt, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null, parte: 'entregable',
+        plantilla: act.plantilla, contenido: conVozUrl(act.contenido, ...vozDe(marcado.voz, 'actividad')), ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
+        enlace_recurso: reemplazarEnt ? enlace : null, reemplazar: reemplazarEnt, ...(marcado.rotulo ? { rotulo: marcado.rotulo } : {}),
+        ...(reemplazarEnt && formato === 'html' ? { enlace_es_html: true } : {}) } })
+    if (re.codigo === 202) await sinUsuario(Q.pipeEntregableEnCurso, [usuario.id, proyectoId, recursoId]).catch(() => {})
+    return { ...re, trabajoEnt, reemplazarEnt }
+  }
+  const voces = async (ruta) => { try { await prepararVoces({ fila: marcado, carpeta: ruta, usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) } }
+  const alS3 = (ruta, conActividad) => guardarHtmlS3({ fila: marcado, rutaCurso: ruta, entregable: conActividad, usuarioId: usuario.id, proyectoId }).catch((e) => console.error('[html-s3] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e))) // la misma pieza, también al S3; no se espera
   let entregable, r, rutaCurso
+  if (deVideo) {
+    try {
+      await cargarEntregables()
+      marcado.rotulo = rotuloActividad(act.plantilla) // nombre del archivo: U1-T2-R3.1-ACTIVIDAD o U1-T2-R3.1-ENTREGABLE
+      rutaCurso = (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta
+      await voces(rutaCurso)
+      r = await enviarActividad()
+    } catch (e) { await revertir(); throw e }
+    if (r.codigo !== 202) { await revertir(); return { codigo: r.codigo, cuerpo: r.cuerpo } }
+    alS3(rutaCurso, true)
+    return { codigo: 202, cuerpo: { trabajo_id: r.trabajoEnt, id: marcado.id, reemplazar: r.reemplazarEnt } }
+  }
   try {
     await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoId, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
     // Actividad entregable: el recurso se publica sin ella (recurso + bibliografía) y la actividad sale en un segundo H5P (orden con parte «entregable»).
@@ -420,7 +482,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
     entregable = !!(act && act.contenido && actividadSeparada(marcado.separadaManual ?? null, act.plantilla))
     rutaCurso = (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta
     // Voz de la indicación: se genera aquí (solo si falta o se pidió regenerar). Un fallo no impide publicar: queda anotado y se sigue con la voz anterior, si había.
-    try { await prepararVoces({ fila: marcado, carpeta: rutaCurso, usuarioId: usuario.id, proyectoId, regenerar: regenerarVoz === true }) } catch (e) { console.error('[voz] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e)) }
+    await voces(rutaCurso)
     const cuerpoRecurso = cuerpoServicioH5p(marcado)
     if (entregable) delete cuerpoRecurso.actividad
     r = await entregar({ url, minutos: 2, trabajoId, publicarFn, nombre: 'la publicación del H5P',
@@ -429,22 +491,8 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
         ...(reemplazar && marcado.formatoArchivo === 'html' ? { enlace_es_html: true } : {}) } }) // solo cuando el enlace enviado apunta a un .html
   } catch (e) { await revertir(); throw e }
   if (r.codigo !== 202) { await revertir(); return r }
-  guardarHtmlS3({ fila: marcado, rutaCurso, entregable, usuarioId: usuario.id, proyectoId }).catch((e) => console.error('[html-s3] ' + proyectoId + ' ' + recursoId + ': ' + ((e && e.message) || e))) // la misma pieza, también al S3; no se espera
-  let entregableEnviado = false
-  if (entregable) {
-    let enlaceEnt = null, formatoEnt = null
-    try { const fe = (await sinUsuario(Q.pipeEntregableEnlace, [usuario.id, proyectoId, recursoId])).rows[0]; enlaceEnt = fe?.enlace || null; formatoEnt = fe?.formato || null } catch { /* sin la columna (migración 037 pendiente) */ }
-    const reemplazarEnt = /^https:\/\/(?:drive|docs)\.google\.com\//.test(enlaceEnt || '')
-    const trabajoEnt = randomUUID()
-    await sinUsuario(Q.pipeOrigenGuardarPublicar, [trabajoEnt, usuario.id, proyectoId, curso.carpeta, 'h5p', marcado.unidad ?? null])
-    const re = await entregar({ url, minutos: 2, trabajoId: trabajoEnt, publicarFn, nombre: 'la publicación del entregable',
-      cuerpo: { trabajo_id: trabajoEnt, proyecto_id: proyectoId, carpeta_raiz: curso.carpeta, id: marcado.id, codigo: marcado.codigo || null, unidad: marcado.unidad ?? null, parte: 'entregable',
-        plantilla: act.plantilla, contenido: conVozUrl(act.contenido, ...vozDe(marcado.voz, 'actividad')), ...(esUrlImagen(act.imagen_url) ? { imagen_url: act.imagen_url } : {}),
-        enlace_recurso: reemplazarEnt ? enlaceEnt : null, reemplazar: reemplazarEnt,
-        ...(reemplazarEnt && formatoEnt === 'html' ? { enlace_es_html: true } : {}) } })
-    entregableEnviado = re.codigo === 202
-    if (entregableEnviado) await sinUsuario(Q.pipeEntregableEnCurso, [usuario.id, proyectoId, recursoId]).catch(() => {})
-  }
+  alS3(rutaCurso, entregable)
+  const entregableEnviado = entregable ? (await enviarActividad()).codigo === 202 : false
   return { codigo: 202, cuerpo: { trabajo_id: trabajoId, id: marcado.id, reemplazar, ...(entregable ? { entregable: entregableEnviado } : {}) } }
 }
 

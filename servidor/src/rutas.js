@@ -12,12 +12,13 @@ import { armarSubida, compararEsquemas, esquemaDe, MAX_HTML, NOMBRES_RESERVADOS 
 import { crearZip, sanear } from './plantillas/zip.js'
 import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
-import { CLAVE_VIDEOS_ACTIVO } from './videos/servicio.js'
+import { CLAVE_VIDEOS_ACTIVO, esVideo } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
 import { htmlS3Curso } from './pipeline/html-s3.js'
 import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, actividadSeparada, categoriaActividad, nombreArchivo } from './pipeline/entregables.js'
+import { actividadesDeVideo, conActividadesDeVideo, faltaActividadDeVideo, rotuloActividad, soloActividad } from './pipeline/actividad-video.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
@@ -167,6 +168,13 @@ rutas.get('/proyectos/:id/enlaces', exigirSesion, exigirPermiso('proyectos.ver_p
     } catch (e) { next(e) }
   })
 
+// Lo que le falta al curso: actividades y bibliografías de los recursos H5P y las actividades de los videos ({ codigo, falta, video? }).
+async function faltantesDe(propietarioId, proyectoId) {
+  const h5p = (await sinUsuario(Q.pipeFaltantes, [propietarioId, proyectoId])).rows
+  const videos = (await actividadesDeVideo(propietarioId, proyectoId)).filter(faltaActividadDeVideo)
+  return [...h5p, ...videos.map((f) => ({ codigo: f.codigo, falta: ['actividad'], video: true }))]
+}
+
 // Lo que n8n avisó de la cadena guiones → matrices → H5P para ESTE curso (matrices, recursos y corridas). Solo lectura: la pantalla del curso
 // lee de aquí y no de n8n; los datos llegan por POST /api/n8n/eventos.
 rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
@@ -181,7 +189,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     // El plan de una corrida puede ser largo: se entrega el conteo y la lista de lo omitido con su motivo, no todos los recursos a generar.
     const ejecuciones = e.rows.map((x) => ({ ...x, plan: x.plan ? { aGenerar: (x.plan.a_generar || []).length, aGenerarClaves: (x.plan.a_generar || []).slice(0, 500).map((i) => ({ id: i.id, codigo: i.codigo || null })), omitidas: (x.plan.omitidas || []).slice(0, 500) } : null }))
     let completar = []
-    try { completar = (await sinUsuario(Q.pipeFaltantes, p)).rows } catch { /* sin datos de asignación */ }
+    try { completar = await faltantesDe(...p) } catch { /* sin datos de asignación */ }
     let cola = []
     try { cola = (await sinUsuario(Q.colaListar, p)).rows.map((x) => x.codigo) } catch { /* sin la tabla de la cola (migración pendiente) */ }
     const enCola = new Set(cola)
@@ -189,6 +197,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     await cargarEntregables()
     let recursos = (await correcciones.conCorrecciones(req.pipe.propietarioId, req.paramsOk.id, r.rows)).map((x) => (x.codigo && enCola.has(x.codigo) ? { ...x, enColaRegenerar: true } : x))
       .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla)), ...(colaRep && colaRep.has(x.id) ? { enColaPublicar: true } : {}) }))
+    recursos = await conActividadesDeVideo(req.pipe.propietarioId, req.paramsOk.id, recursos) // las filas de video que tienen actividad salen como «actividad de un video», con el estado de su video
     // Voz de la indicación: resumen por recurso (una sola lectura y un solo cálculo de qué variantes tienen voz).
     const vozCurso = await resumenVozCurso(req.pipe.propietarioId, req.paramsOk.id)
     recursos = recursos.map((x) => (vozCurso.has(x.id) ? { ...x, voz: vozCurso.get(x.id) } : x))
@@ -230,9 +239,10 @@ rutas.get('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
   try {
     const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
     if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
-    if (!f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado todavía.' })
+    const deVideo = esVideo(f) // de un video solo se abre su actividad (pipeline/actividad-video.js)
+    if (deVideo ? !(f.actividad && f.actividad.contenido) : !f.contenido) return res.status(404).json({ error: deVideo ? 'La actividad de este video todavía no se ha generado.' : 'Este recurso no tiene contenido guardado todavía.' })
     if (!req.usuario.roles.includes('admin')) { delete f.consumo; delete f.costoEstimadoUsd }
-    res.json(f)
+    res.json(deVideo ? { ...soloActividad(f), actividadVideo: true } : f)
   } catch (err) { next(err) }
 })
 
@@ -350,6 +360,7 @@ async function cambiarSeparacion(req, res, next, separar) {
     const f = (await sinUsuario(Q.pipeLeerContenido, clave)).rows[0]
     if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
     const act = f.actividad
+    if (esVideo(f)) return res.status(409).json({ error: 'La actividad de un video siempre sale en su propio archivo: no se divide ni se une.' })
     if (!act || !act.contenido || !act.plantilla) return res.status(409).json({ error: 'Este recurso no tiene una actividad generada para ' + (separar ? 'dividir' : 'unir') + '.' })
     try { await sinUsuario(Q.pipeActividadSeparar, [...clave, separar]) } catch (e) {
       if (e && e.code === '42703') return res.status(503).json({ error: 'Dividir o unir la actividad todavía no está activo en el servidor: avise a la administración de la plataforma (falta la migración 055).' })
@@ -384,7 +395,7 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
       const pendiente = colasRepublicar.get(clave)
       if (pendiente && pendiente.size) return res.status(409).json({ error: 'Ya se está volviendo a publicar este curso: faltan ' + pendiente.size + ' recursos. Espere a que termine.' })
       const filas = (await sinUsuario(Q.pipeLeerRecursos, [req.pipe.propietarioId, req.paramsOk.id])).rows
-        .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(x.enlaceRecurso || ''))
+        .filter((x) => x.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test((esVideo(x) ? x.tieneActividad && x.enlaceEntregable : x.enlaceRecurso) || '')) // de un video se publica su actividad
       const omitidos = []
       const enviar = []
       const sinAprobar = [] // editados después de aprobarlos: publicarlos daría por aprobado lo que nadie aprobó
@@ -394,7 +405,8 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
         else enviar.push(f)
       }
       await cargarEntregables()
-      const entregables = enviar.filter((x) => x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla)).length
+      const conEntregable = (x) => !esVideo(x) && x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla) // dos órdenes
+      const entregables = enviar.filter(conEntregable).length
       if (enviar.length) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
       // Se responde ya y las órdenes salen en segundo plano, de una en una y con pausa: decenas de publicaciones a la vez en n8n
       // (cada una con su .h5p en memoria) dejaban ejecuciones caídas sin aviso y recursos o entregables en «Publicando…».
@@ -406,7 +418,7 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
       ;(async () => {
         try {
           for (const [i, f] of enviar.entries()) {
-            if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * ((f.tieneActividad && actividadSeparada(f.separadaManual ?? null, f.actividadPlantilla)) ? 2 : 1)))
+            if (i) await new Promise((ok) => setTimeout(ok, PAUSA_REPUBLICAR_MS * (conEntregable(f) ? 2 : 1)))
             try {
               // Mientras esperaba su turno pudo editarse, regenerarse o recibir una corrección: se comprueba justo antes de enviarlo.
               if (!(await sinUsuario(Q.pipeSePuedeEnviar, [usuario.id, proyectoId, f.id])).rows[0]?.sePuede || await correcciones.bloqueaAprobar(usuario.id, proyectoId, f.id)) { cola.delete(f.id); continue }
@@ -430,12 +442,13 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
         return res.status(503).json({ error: 'El servicio de plantillas H5P no está activo en este servidor: avise a la administración de la plataforma.' })
       }
       const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
-      if (!f || !f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado.' })
-      if (!f.plantilla) return res.status(409).json({ error: 'Este recurso no tiene plantilla registrada.' })
+      const deVideo = Boolean(f) && esVideo(f) // solo tiene actividad: se descarga siempre como archivo aparte
+      if (!f || !(deVideo ? f.actividad && f.actividad.contenido : f.contenido)) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado.' })
+      if (!deVideo && !f.plantilla) return res.status(409).json({ error: 'Este recurso no tiene plantilla registrada.' })
       // ?parte=entregable: solo la actividad, como H5P aparte. Si la actividad es entregable, el recurso se descarga sin ella (recurso + bibliografía).
       if (f.actividad && f.actividad.contenido) await cargarEntregables()
-      const entregable = !!(f.actividad && f.actividad.contenido && actividadSeparada(f.separadaManual ?? null, f.actividad.plantilla))
-      const soloEntregable = req.query.parte === 'entregable'
+      const entregable = deVideo || !!(f.actividad && f.actividad.contenido && actividadSeparada(f.separadaManual ?? null, f.actividad.plantilla))
+      const soloEntregable = deVideo || req.query.parte === 'entregable'
       if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })
       // Las presentaciones de unidad (U#-PRES) se descargan como HTML (POST /html: solo plantilla, contenido e imagen); el resto, como .h5p.
       // Los entregables (la actividad aparte) también se descargan como HTML, con la plantilla y el contenido de la actividad.
@@ -463,7 +476,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       }
       const buf = Buffer.from(await r.arrayBuffer())
       const sin = r.headers.get('x-iconos-sin-resolver')
-      const nombre = nombreArchivo(f, soloEntregable)
+      const nombre = nombreArchivo(f, deVideo ? rotuloActividad(f.actividad.plantilla) : soloEntregable)
       res.set({ 'Content-Type': esPres ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (esPres ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
@@ -490,18 +503,18 @@ rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proy
   } catch (err) { next(err) }
 })
 
-// Recursos H5P del curso a los que les falta la actividad y/o la bibliografía: [{codigo, falta: ['actividad','bibliografia']}].
+// Recursos del curso a los que les falta la actividad y/o la bibliografía: [{codigo, falta: ['actividad','bibliografia'], video?}] (video: la actividad de un video).
 rutas.get('/proyectos/:id/pipeline/completar', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
   try {
-    const f = await sinUsuario(Q.pipeFaltantes, [req.pipe.propietarioId, req.paramsOk.id])
-    res.json({ total: f.rows.length, recursos: f.rows })
+    const f = await faltantesDe(req.pipe.propietarioId, req.paramsOk.id)
+    res.json({ total: f.length, recursos: f })
   } catch (err) { next(err) }
 })
 
 // Completa lo que falta: regenera SOLO las partes ausentes (actividad y/o bibliografía) de cada recurso; no toca texto ni imágenes. Usa la cola si hay una corrida en curso.
 rutas.post('/proyectos/:id/pipeline/completar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
   try {
-    const f = (await sinUsuario(Q.pipeFaltantes, [req.pipe.propietarioId, req.paramsOk.id])).rows
+    const f = await faltantesDe(req.pipe.propietarioId, req.paramsOk.id)
     if (!f.length) return res.status(409).json({ error: 'No falta ninguna actividad ni bibliografía en este curso.' })
     const regenerar = f.map((x) => ({ codigo: x.codigo, partes: x.falta }))
     if (await correcciones.bloqueaRegenerar(req.pipe.propietarioId, req.paramsOk.id, codigosDeRegenerar(regenerar))) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE + ': espere a que el docente la marque como corregida.', correccionPendiente: true })

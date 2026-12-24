@@ -20,7 +20,7 @@ export function nombreHtml(fila, parte, ruta) {
     const p = url ? decodeURIComponent(new URL(url).pathname) : ''
     if (p.endsWith('.html') && p.slice(0, p.lastIndexOf('/')).endsWith('/' + ruta)) return p.slice(p.lastIndexOf('/') + 1, -5)
   } catch { /* dirección ilegible: nombre nuevo */ }
-  return nombreArchivo(fila, parte === 'entregable')
+  return nombreArchivo(fila, parte === 'entregable' && (fila.rotulo || true)) // rotulo: actividad de un video (actividad-video.js)
 }
 
 // Lo que hay que guardar de una fila recién aprobada: [{ parte, cuerpo }]. Vacío si el recurso solo sale como .h5p.

@@ -27,6 +27,7 @@ test('detalleFaltantes: qué falta y el motivo solo si falta la actividad', () =
   const r = [{ codigo: 'A', alertaActividad: 'ALERTA actividad no generada: sin tipo; regenere el recurso' }, { codigo: 'B', alertaActividad: 'vieja' }]
   assert.deepEqual(detalleFaltantes([{ codigo: 'A', falta: ['actividad', 'bibliografia'] }, { codigo: 'B', falta: ['bibliografia'] }], r), [
     { codigo: 'A', falta: 'Falta la actividad y la bibliografía', motivo: 'Actividad: sin tipo' }, { codigo: 'B', falta: 'Falta la bibliografía', motivo: '' }])
+  assert.deepEqual(detalleFaltantes([{ codigo: 'V', falta: ['actividad'], video: true }], []), [{ codigo: 'V', falta: 'Falta la actividad de este video', motivo: '' }])
 })
 test('omitidasDe: lo del tope no cuenta como omitido si ya no queda nada pendiente', () => {
   const p = { omitidas: [...plan.omitidas, { motivo: 'sin_guion' }] }

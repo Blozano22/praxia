@@ -118,8 +118,9 @@ export function actividadSeparada(separadaManual, plantillaActividad, conjunto) 
 }
 
 // Nombre de archivo ordenable (igual que en Drive): U1-T1-R1-Titulo_del_recurso y su entregable U1-T1-R1.1-ENTREGABLE (queda debajo al ordenar).
+// «entregable» puede ser el rótulo del archivo aparte: la actividad de un video que no es entregable sale como U1-T1-R3.1-ACTIVIDAD.
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
 export function nombreArchivo({ codigo, id, titulo }, entregable = false) {
   const cod = String(codigo || id || 'recurso').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'recurso'
-  return entregable ? cod + '.1-ENTREGABLE' : [cod, slug(titulo)].filter(Boolean).join('-')
+  return entregable ? cod + '.1-' + (entregable === true ? 'ENTREGABLE' : entregable) : [cod, slug(titulo)].filter(Boolean).join('-')
 }
