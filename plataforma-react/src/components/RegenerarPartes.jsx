@@ -68,6 +68,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
   const [partes, setPartes] = useState({ recurso: false, imagenes: false, actividad: faltaAct0, bibliografia: faltaBib0 })
   const [modoImg, setModoImg] = useState('faltan')
   const [elegidas, setElegidas] = useState({})
+  const [noAbren, setNoAbren] = useState({}) // miniaturas cuyo enlace no carga: se marcan solas para rehacerlas
   const caja = useRef(null)
   const principal = useRef(null)
   const cancelarRef = useRef(onCancelar)
@@ -138,7 +139,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
             <label className="rg-ck"><input type="checkbox" checked={partes.imagenes} onChange={marca('imagenes')} /><span>Imágenes</span></label>
             {partes.imagenes && (
               <div className="rg-sub">
-                <label className="rg-ck"><input type="radio" name="rg-img" checked={modoImg === 'faltan'} onChange={() => setModoImg('faltan')} /><span>Solo las que faltan</span></label>
+                <label className="rg-ck"><input type="radio" name="rg-img" checked={modoImg === 'faltan'} onChange={() => setModoImg('faltan')} /><span>Solo las que faltan o ya no abren</span></label>
                 <label className="rg-ck"><input type="radio" name="rg-img" checked={modoImg === 'elegir'} onChange={() => setModoImg('elegir')} /><span>Elegir imágenes</span></label>
                 {modoImg === 'elegir' && (vigente === null
                   ? <small className="rg-nota">Leyendo las imágenes del recurso…</small>
@@ -150,7 +151,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
                         return (
                         <li key={im.ruta}>
                           <label className={'rg-mini' + (!banco && elegidas[im.ruta] ? ' on' : '')} title={banco ? 'Foto del banco: no se regenera' : im.ruta} style={banco ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
-                            {im.vacia ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: '#6b7280' }}>Sin generar</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+                            {im.vacia || noAbren[im.ruta] ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: noAbren[im.ruta] ? '#92400e' : '#6b7280' }}>{noAbren[im.ruta] ? 'No abre' : 'Sin generar'}</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setNoAbren((x) => ({ ...x, [im.ruta]: true })); if (!banco) setElegidas((x) => (im.ruta in x ? x : { ...x, [im.ruta]: true })) }} />}
                             <span className="rg-mini-pie"><input type="checkbox" disabled={banco} checked={!banco && !!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{banco ? 'Foto del banco: no se regenera' : im.etiqueta}</span></span>
                           </label>
                         </li>

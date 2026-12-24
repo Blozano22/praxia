@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modoPlantilla, camposVacios } from './imagenes-h5p.js'
+import { modoPlantilla, camposVacios, pidePrincipal } from './imagenes-h5p.js'
 
 const EJ = "https://drive.google.com/thumbnail?id=EJEMPLO"
 // Plantilla con imagen propia por elemento (items[].imagen_url) y respaldo a la de ejemplo.
@@ -26,6 +26,13 @@ test('plantilla con imágenes propias: la principal no rellena los campos', () =
 
 test('plantilla de una sola imagen: no es de imágenes propias', () => {
   assert.equal(modoPlantilla(principal, { titulo: 'T', texto: 'x' }).propias, false)
+})
+
+test('la principal solo se pide si la plantilla la usa o si al contenido le faltan campos que la plantilla dibuja', () => {
+  assert.equal(pidePrincipal(propia, contenido), false) // caso real PRE-01: el menú decía «(1)» y no había nada que generar
+  assert.equal(pidePrincipal(principal, { titulo: 'T' }), true)
+  assert.equal(pidePrincipal(propia.replace("(datos.items ||", "pinta('p', urlImagen(datos.imagen_proposito_url)); (datos.items ||"), contenido), true)
+  assert.equal(pidePrincipal('<html></html>', contenido), false)
 })
 
 test('campos vacíos: solo los que están sin URL, con su descripción', () => {

@@ -22,6 +22,7 @@ import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
+import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
 import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
@@ -228,6 +229,15 @@ rutas.get('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
     if (!f.contenido) return res.status(404).json({ error: 'Este recurso no tiene contenido guardado todavía.' })
     if (!req.usuario.roles.includes('admin')) { delete f.consumo; delete f.costoEstimadoUsd }
     res.json(f)
+  } catch (err) { next(err) }
+})
+
+// Imágenes del recurso cuyo enlace ya no abre: { rotas: [dirección] }. El editor las cuenta como faltantes.
+rutas.get('/proyectos/:id/pipeline/recursos/:recurso/imagenes-rotas', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
+  try {
+    const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
+    if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
+    res.json({ rotas: [...(await imagenesRotas(imagenesDe(f).slice(0, 80).map((x) => x.url)))] })
   } catch (err) { next(err) }
 })
 

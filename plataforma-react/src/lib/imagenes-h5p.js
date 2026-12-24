@@ -191,6 +191,17 @@ export function modoPlantilla(esqueleto, contenido) {
   return r
 }
 
+// ¿La imagen principal hace falta en este recurso? No, si la plantilla solo usa imágenes propias y el contenido ya trae todos esos campos. Si el contenido es viejo y le
+// falta alguno que la plantilla dibuja, sí: el servicio toma «la principal» como «cree y genere los campos que no están».
+export function pidePrincipal(esqueleto, contenido) {
+  if (!RE_IMG_SERVICIO.test(String(esqueleto || ''))) return false
+  const m = modoPlantilla(esqueleto, contenido)
+  if (!m.propias || m.mixta) return true
+  const hay = new Set()
+  recorrer(contenido, '', (p) => { if (p) hay.add(ultimo(p)) })
+  return (m.vivo.match(/\b[A-Za-z0-9_]+_url\b/g) || []).some((n) => STEM_IMG.test(n) && !hay.has(n.toLowerCase()))
+}
+
 // Campos de imagen propios que están VACÍOS en el contenido (los que en el .h5p salen como «Imagen pendiente»): [{ ruta, texto }] (texto = su descripción).
 export function camposVacios(esqueleto, contenido) {
   const m = modoPlantilla(esqueleto, contenido)

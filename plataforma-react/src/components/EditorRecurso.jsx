@@ -5,13 +5,13 @@ import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
-import { imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
+import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
-import { modoPlantilla, camposVacios, GUARDIA_ROTULO } from '../lib/imagenes-h5p.js'
+import { modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
@@ -757,6 +757,15 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const [bancoAbierto, setBancoAbierto] = useState(false) // selector de fotos del banco sobre el panel de la imagen
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/contenido'
 
+  // Imágenes con dirección que ya no abre (las revisa el servidor): cuentan como faltantes. Si no se puede saber, no se dice nada.
+  const [rotas, setRotas] = useState(() => new Set())
+  useEffect(() => {
+    let vivo = true
+    setRotas(new Set())
+    if (estado === 'listo') api('GET', ruta.replace(/contenido$/, 'imagenes-rotas')).then((r) => { if (vivo && r && Array.isArray(r.rotas)) setRotas(new Set(r.rotas)) }).catch(() => {})
+    return () => { vivo = false }
+  }, [estado, ruta, recarga])
+
   const enviar = useCallback((m) => { try { marco.current && marco.current.contentWindow.postMessage({ fuente: 'praxia-editor', ...m }, '*') } catch { /* iframe aún sin cargar */ } }, [])
   const tocar = useCallback((k) => { ediciones.current[k] = (ediciones.current[k] || 0) + 1 }, [])
   const anotar = useCallback((k, entrada) => { const h = ref.current.historia[k] || (ref.current.historia[k] = []); h.push(entrada); if (h.length > 100) h.shift() }, [])
@@ -1436,7 +1445,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   }
   // Imágenes vacías (elementos nuevos): se piden por ruta; el servidor arma lo vigente desde lo guardado, así que primero se guardan los cambios.
   const generarImagenesFaltan = async () => {
-    if (!(await confirmar({ titulo: 'Generar imágenes que faltan (' + rutasVacias.length + ')?', texto: 'Se generarán solo las imágenes vacías' + (hayPendiente() ? ' (antes se guardan los cambios)' : '') + '; las demás no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
+    if (!(await confirmar({ titulo: 'Generar imágenes que faltan (' + rutasVacias.length + ')?', texto: 'Se generarán solo las imágenes vacías' + (rutasRotas.length ? ' y las que ya no abren' : '') + (hayPendiente() ? ' (antes se guardan los cambios)' : '') + '; las demás no se tocan. El recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar' }))) return
     confirmarBorradores()
     if (hayPendiente() && !(await guardar())) return
     setOcupado('regenerar'); setMsg(null)
@@ -1532,8 +1541,10 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const imgActual = actual.id in imgGuardada ? imgGuardada[actual.id] : actual.imagenUrl || ''
   imgUrlRef.current = esUrlImagen(imgActual) ? imgActual : ''
   // La imagen principal también cuenta como faltante si la plantilla la usa (declara IMAGEN_EJEMPLO) y el recurso no tiene una válida: la vista muestra la de ejemplo.
-  const faltaPrincipal = estado === 'listo' && !!ref.current.partes.recurso && RE_IMAGEN_EJEMPLO.test(ref.current.partes.recurso.esqueleto || '') && !esUrlImagen(imagenVista('recurso', ref.current.partes.recurso, imgUrlRef.current))
-  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal ? ['IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta)] : []
+  const faltaPrincipal = estado === 'listo' && !!ref.current.partes.recurso && pidePrincipal(ref.current.partes.recurso.esqueleto, ref.current.partes.recurso.contenido)
+    && ((u) => !esUrlImagen(u) || rotas.has(u))(imagenVista('recurso', ref.current.partes.recurso, imgUrlRef.current))
+  const rutasRotas = estado === 'listo' && rotas.size ? ['recurso', 'actividad'].flatMap((k) => (ref.current.partes[k] ? imagenesDelContenido(ref.current.partes[k].contenido, k === 'actividad' ? 'actividad:' : '') : [])).filter((x) => rotas.has(x.url) && !esFotoBanco(x.url)).map((x) => x.ruta) : []
+  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal ? ['IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta), ...rutasRotas] : []
   const imgDlgValida = dlgImg !== null && (dlgImg.trim() === '' || esUrlImagen(dlgImg.trim()))
   // Encuadre: se arrastra la imagen dentro de un marco con la forma del cuadro real (object-fit: cover + object-position).
   const urlEnc = dlgImg !== null ? dlgImg.trim() : ''
@@ -1694,7 +1705,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
               })}
             </div>
           )}
-          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span title={recurso.titulo || 'Sin título'}>{recurso.titulo || 'Sin título'}</span><div className="er-tt-chips">{vozChip && <small className="er-cons" style={{ color: vozEstado.resumen.error ? '#a32020' : vozEstado.resumen.cambio ? '#8a5a00' : '#15703b' }} title={vozAyuda}>{vozChip}</small>}{estado === 'listo' && imgEstado && (() => {
+          <div className="er-tt"><b>{recurso.codigo || recurso.id}</b><span title={recurso.titulo || 'Sin título'}>{recurso.titulo || 'Sin título'}</span><div className="er-tt-chips">{vozChip && <small className="er-cons" style={{ color: vozEstado.resumen.error ? '#a32020' : vozEstado.resumen.cambio ? '#8a5a00' : '#15703b' }} title={vozAyuda}>{vozChip}</small>}{estado === 'listo' && rutasRotas.length > 0 ? <small className="er-cons" style={{ color: '#92400e' }} title="Su enlace ya no funciona. Use «Más acciones › Generar imágenes que faltan».">{rutasRotas.length === 1 ? '1 imagen no abre' : rutasRotas.length + ' imágenes no abren'}</small> : estado === 'listo' && imgEstado && (() => {
             const ok = imgEstado.some((x) => x.ok), mal = imgEstado.filter((x) => x.error)
             if (!imgEstado.length) return <small className="er-cons" style={{ color: '#4b5563' }} title="Esta plantilla no muestra imagen">Sin imagen</small>
             const ej = imgEstado.find((x) => x.esEjemplo), src = (ej || imgEstado[0]).src
