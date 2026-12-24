@@ -326,6 +326,8 @@ const editablesDe = (archivos) => {
   return { listos, preparando, error: !listos.length && !preparando ? e.find((a) => a.estado === 'error') : null }
 }
 const antesEnFila = (n) => (n === 1 ? 'hay 1 video antes' : 'hay ' + n + ' videos antes')
+// Sin lugar en la fila (delante vacío) el video espera por otra cosa, p. ej. a que ElevenLabs vuelva a responder: el servicio dice por qué
+const textoEnCola = (d, msg) => (d.delante == null && msg ? msg : (d.aprobado ? 'Aprobado: ' : 'En la cola: ') + (d.delante > 0 ? antesEnFila(d.delante) : 'empieza en cuanto se libere el turno'))
 
 // ---------- Avance de un video: porcentaje, barra, reloj, fases y línea de estado ----------
 function Avance({ t, nombre, sesgo }) {
@@ -358,7 +360,7 @@ function Avance({ t, nombre, sesgo }) {
       </ol>
       <div className={'pv-vivo' + (enCola ? ' espera' : '') + (pausa ? ' pausa' : '')} role="status" title={historia}>
         <span className="orbe" aria-hidden="true" />
-        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : t.estado === 'enviando' ? msg || 'Enviando el pedido al servicio de videos' : enCola ? (d.aprobado ? 'Aprobado: ' : 'En la cola: ') + (d.delante > 0 ? antesEnFila(d.delante) : 'empieza en cuanto se libere el turno') : msg || 'Preparando'}</span>
+        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : t.estado === 'enviando' ? msg || 'Enviando el pedido al servicio de videos' : enCola ? textoEnCola(d, msg) : msg || 'Preparando'}</span>
       </div>
     </div>
   )
