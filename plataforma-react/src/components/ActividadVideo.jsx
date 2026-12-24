@@ -13,6 +13,12 @@ export function ChipVideo({ r }) {
   return <span className={'av-est ' + v.tono} title={v.ayuda || undefined}><i aria-hidden="true" />{v.texto}</span>
 }
 
+// Lista del editor: una sola línea, como «Con actividad · Con bibliografía» de los demás recursos, para que la fila mida lo mismo. Al pasar el ratón sale completo.
+export function LineaVideo({ r }) {
+  const v = estadoVideo(r.video)
+  return <small className="er-rec-partes av-linea" title={etiquetaActividad(r) + '\n' + v.texto + (v.ayuda ? '. ' + v.ayuda : '')}>{r.actividadEntregable ? 'Entregable' : 'Actividad'} · <span className={'av-v ' + v.tono}><i aria-hidden="true" />{v.corto}</span></small>
+}
+
 // Pantalla del editor cuando la actividad del video aún no existe (o falló): lo único que hay para mostrar es en qué va cada cosa y el botón para pedirla.
 // onGenerar y onQuitar llegan solo si la persona puede hacerlo.
 export function SinActividadVideo({ r, ocupado, onGenerar, onQuitar }) {

@@ -44,6 +44,18 @@ test('estadoVideo: el avance solo sale mientras se genera', () => {
   assert.equal(estadoVideo({ estado: 'procesando', progreso: null }).texto, 'Generando el video')
   assert.equal(estadoVideo({ estado: 'en_cola', progreso: 30 }).texto, 'Video en cola')
 })
+test('estadoVideo: el texto corto cabe en la línea de la lista (hasta 19 letras) y siempre dice que es del video', () => {
+  const c = (estado, mas) => estadoVideo({ estado, ...mas }).corto
+  assert.equal(c('sin'), 'Video sin generar')
+  assert.equal(c('subido', { progreso: 100 }), 'Video generado')
+  assert.equal(c('en_revision'), 'Video por revisar')
+  assert.equal(c('procesando', { progreso: 44.6 }), 'Video al 45 %')
+  assert.equal(c('procesando'), 'Generando video')
+  assert.equal(c('error_drive'), 'Video sin subir')
+  assert.equal(c('error_drive', { reintenta: true }), 'Subiendo el video')
+  assert.equal(c('sin', { pausa: true }), 'Video en pausa')
+  for (const e of ['sin', 'enviando', 'en_cola', 'procesando', 'en_revision', 'subido', 'error', 'error_drive', 'cancelado', 'rechazada', 'borrada', 'fallo_envio']) for (const mas of [{}, { reintenta: true }, { pausa: true }, { progreso: 45 }]) assert.match(c(e, mas), /^(?=.{1,19}$).*video/i, e)
+})
 test('estadoVideo: la pausa del microlearning no tapa lo que ya está en marcha', () => {
   assert.equal(estadoVideo({ estado: 'sin', pausa: true }).texto, 'Microlearning en pausa')
   assert.equal(estadoVideo({ estado: 'error', pausa: true }).texto, 'Microlearning en pausa')
