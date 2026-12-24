@@ -428,3 +428,11 @@ Antes de reiniciar: `npm run db:migrar` (`058_resultados.sql` y `059_plantilla_v
 - **Videos:** `generar` rechaza uno ya listo (`yaListo: true`) salvo `repetir: true`.
 - **Reemplazar plantillas** (uno, en masa, restaurar y taller): 409 `{ conflicto, por, en }` si otra persona la reemplazó después de `vista` (`forzar: true` para pasar por encima); guarda la versión anterior (quedan 10) y, si estaba aprobada y no se pide `mantenerAprobada` (solo quien revisa), queda «corregida». `GET …/subidas/:nombre/versiones`, `POST …/versiones/:id/restaurar`, `GET …/uso`, y `GET /api/plantillas/subidas-uso?categoria=&solo=activas|archivadas|todas` para el total de un grupo.
 - **Resultados guardados:** `/api/resultados` (rúbricas y guías, 30 por persona y tipo) y `GET /api/rubricas/mias`.
+
+## Ordenar el S3 (carpetas sin espacios ni tildes)
+
+`npm run ordenar:s3` busca en `pipeline_recursos` y `videos_trabajos` las direcciones del S3 con espacios o tildes y pide al servicio de plantillas (`POST /almacen/ordenar`, el que tiene las claves) copiar cada archivo a su ruta limpia. Código en `src/orden-s3.js`.
+
+- Sin opciones solo informa. `--curso <id>` limita a un curso; `--aplicar` copia, cambia las direcciones y guarda un respaldo en `servidor/data/`; `--deshacer <respaldo>` las devuelve; `--banco` pasa el banco de fotos.
+- No borra los archivos viejos (lo montado en Moodle los usa) ni cambia `imagenes_publicadas` (con esa lista Praxia sabe que no debe borrarlos). Se puede repetir.
+- Después hay que usar «Volver a publicar lo aprobado» en cada curso: rehace los archivos de Drive con las direcciones nuevas, sin IA.

@@ -23,6 +23,14 @@ test('reducirCatalogo deja solo id, url, descripcion y etiquetas', () => {
   assert.deepEqual(reducirCatalogo('x'), [])
 })
 
+test('obtenerCatalogo usa la carpeta limpia del banco y, si aún no existe, la de antes', async () => {
+  const pedidas = []
+  const servir = (limpia) => async (u) => { pedidas.push(u); return { ok: limpia || u.includes('%20'), status: 403, json: async () => CRUDO } }
+  vaciarCacheCatalogo(); await obtenerCatalogo({ descargar: servir(true) })
+  vaciarCacheCatalogo(); await obtenerCatalogo({ descargar: servir(false) })
+  assert.deepEqual(pedidas.map((u) => u.split('/')[3]), ['Banco-Imagenes-DIEPO', 'Banco-Imagenes-DIEPO', 'Banco%20Imagenes%20DIEPO'])
+})
+
 test('obtenerCatalogo guarda en memoria una hora y falla si la descarga falla', async () => {
   vaciarCacheCatalogo()
   let llamadas = 0

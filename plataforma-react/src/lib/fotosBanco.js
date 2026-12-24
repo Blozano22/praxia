@@ -1,12 +1,12 @@
 // Banco de fotos del curso (S3): sus imágenes no se regeneran ni se borran.
-const CARPETA = 'https://diepo.sfo3.digitaloceanspaces.com/Banco%20Imagenes%20DIEPO/'
-const CARPETA_DECOD = 'https://diepo.sfo3.digitaloceanspaces.com/Banco Imagenes DIEPO/'
+// La carpeta limpia y la de antes, con espacios (los recursos ya hechos pueden seguir usándola).
+const CARPETAS = ['Banco-Imagenes-DIEPO', 'Banco%20Imagenes%20DIEPO', 'Banco Imagenes DIEPO'].map((c) => ('https://diepo.sfo3.digitaloceanspaces.com/' + c + '/').toLowerCase())
 
 export function esFotoBanco(url) {
   if (typeof url !== 'string') return false
   const u = url.trim().toLowerCase()
   if (!u) return false
-  return u.startsWith(CARPETA.toLowerCase()) || u.startsWith(CARPETA_DECOD.toLowerCase())
+  return CARPETAS.some((c) => u.startsWith(c))
 }
 
 // El catálogo se pide una sola vez por sesión del navegador (si falla, el siguiente intento vuelve a pedirlo).

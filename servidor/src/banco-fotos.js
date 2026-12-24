@@ -3,7 +3,8 @@
 import { Router } from 'express'
 import { exigirSesion } from './seguridad.js'
 
-export const URL_CATALOGO = 'https://diepo.sfo3.digitaloceanspaces.com/Banco%20Imagenes%20DIEPO/catalogo.json'
+// Primero la carpeta limpia; mientras no exista (scripts/ordenar-s3.js --banco), la de antes, con espacios.
+export const URLS_CATALOGO = ['Banco-Imagenes-DIEPO', 'Banco%20Imagenes%20DIEPO'].map((c) => 'https://diepo.sfo3.digitaloceanspaces.com/' + c + '/catalogo.json')
 const VIGENCIA_MS = 60 * 60 * 1000
 const TIEMPO_MAX_MS = 10 * 1000
 
@@ -30,9 +31,10 @@ export function reducirCatalogo(crudo) {
 
 let cache = null // { en, lista }
 
-export async function obtenerCatalogo({ descargar = fetch, ahora = Date.now, url = URL_CATALOGO } = {}) {
+export async function obtenerCatalogo({ descargar = fetch, ahora = Date.now, urls = URLS_CATALOGO } = {}) {
   if (cache && ahora() - cache.en < VIGENCIA_MS) return cache.lista
-  const resp = await descargar(url, { signal: AbortSignal.timeout(TIEMPO_MAX_MS) })
+  let resp
+  for (const url of urls) { resp = await descargar(url, { signal: AbortSignal.timeout(TIEMPO_MAX_MS) }); if (resp.ok) break }
   if (!resp.ok) throw new Error('HTTP ' + resp.status)
   const lista = reducirCatalogo(await resp.json())
   if (!lista.length) throw new Error('catálogo vacío')
