@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rutaDeImagen, mismaUrl, rutaLegible } from './ruta-imagen.js'
+import { rutaDeImagen, mismaUrl, rutaLegible, rutaConCorchetes } from './ruta-imagen.js'
 
 const c = {
   imagen_url: 'https://x.com/principal.png',
@@ -48,4 +48,12 @@ test('respaldo sin query: solo si hay un único campo así', () => {
 })
 test('título legible', () => {
   assert.equal(rutaLegible('pantallas.1.ilustracion.url'), 'pantallas · 1 · ilustracion · url')
+})
+
+test('rutaConCorchetes: la ruta de la imagen queda como la pide el servidor al regenerarla', () => {
+  assert.equal(rutaConCorchetes('ideas.2.imagen_url'), 'ideas[2].imagen_url')
+  assert.equal(rutaConCorchetes('a.0.b.12.c'), 'a[0].b[12].c')
+  assert.equal(rutaConCorchetes('fotos.1.2'), 'fotos[1][2]')
+  assert.equal(rutaConCorchetes('ideas[2].imagen_url'), 'ideas[2].imagen_url')
+  assert.equal(rutaConCorchetes('caso.imagen_url'), 'caso.imagen_url')
 })

@@ -10,7 +10,7 @@ import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { esFotoBanco } from '../lib/fotosBanco.js'
-import { rutaDeImagen, rutaLegible, mismaUrl } from '../lib/ruta-imagen.js'
+import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
 import { modoPlantilla, camposVacios, GUARDIA_ROTULO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
@@ -1630,7 +1630,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     if (!p || !ubicDlg || lecturaRef.current) return
     const rutaImg = dlgImgRuta, id = actual.id
     const principal = parteDlg === 'recurso' && (rutaImg === '' || (rutaImg === 'imagen_url' && esUrlImagen(imagenVista('recurso', p, imgUrlRef.current))))
-    const rutaGen = principal ? 'IMAGEN_EJEMPLO' : (parteDlg === 'actividad' ? 'actividad:' : '') + rutaImg
+    const rutaGen = principal ? 'IMAGEN_EJEMPLO' : (parteDlg === 'actividad' ? 'actividad:' : '') + rutaConCorchetes(rutaImg)
     const guardada = rutaImg ? leerRuta(p.contenido, rutaImg) : imgActual
     const eraBanco = typeof guardada === 'string' && esFotoBanco(guardada)
     if (!(await confirmar({ titulo: '¿Generar una imagen nueva?', texto: (eraBanco ? 'La foto del banco se reemplazará por una imagen generada con IA. ' : 'La imagen actual se reemplazará por una generada con IA. ') + 'Se guardan los cambios pendientes del recurso y solo se regenera esta imagen; el recurso volverá a «Por revisar».', tono: 'aviso', textoConfirmar: 'Generar imagen' }))) return

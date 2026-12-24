@@ -50,3 +50,8 @@ export function rutaDeImagen(contenido, url) {
 export function rutaLegible(ruta) {
   return String(ruta || '').replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean).join(' · ')
 }
+
+// «ideas.2.imagen_url» → «ideas[2].imagen_url»: así pide las posiciones de una lista el servidor al regenerar una imagen (RE_RUTA en pipeline/lanzar.js).
+export function rutaConCorchetes(ruta) {
+  return String(ruta || '').replace(/\.(\d+)(?=\.|\[|$)/g, '[$1]')
+}
