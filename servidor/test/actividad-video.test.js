@@ -39,6 +39,7 @@ before(async () => {
   servicio = await servir((q, r, b) => {
     piezas.push({ url: q.url, ...b })
     if (q.url === '/moodle' && b.guardar) { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ok: true, url: S3 + b.guardar.ruta + '/' + b.guardar.nombre + '.html' })) }
+    if (q.url === '/h5p') { r.writeHead(200, { 'content-type': 'application/zip' }); return r.end('PK-paquete') }
     r.writeHead(q.url === '/html' || q.url === '/moodle' ? 200 : 404, { 'content-type': 'text/html' }); r.end('<p>pieza</p>')
   })
   Object.assign(process.env, { DATABASE_URL: `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`, JWT_SECRET: crypto.randomBytes(48).toString('hex'), N8N_EVENTOS_SECRETO: SECRETO, PRUEBAS_PLANTILLAS: '0', LIMITE_LANZAR_PIPELINE: '500',
@@ -234,7 +235,7 @@ test('«Completar» también pide las actividades de los videos que faltan', asy
   assert.deepEqual((await (await pedir('GET', 'c-completar/pipeline/completar')).json()).recursos, []) // en proceso: ya no faltan
 })
 
-test('aprobar y publicar: sale solo el archivo de la actividad, con su rótulo, y el resultado queda en la fila', async () => {
+test('aprobar y publicar: la que no es entregable sale como .h5p (nunca como HTML ni en el S3), con su rótulo, y el resultado queda en la fila', async () => {
   await crearCurso('c-publica')
   assert.equal((await pedir('POST', 'c-publica/pipeline/recursos/U2-T1-R3/aprobar', {})).status, 409) // todavía no hay actividad
   await generar('c-publica', { regenerar: ['U2-T1-R3'] }); await inicio('c-publica', ['U2-T1-R3']); await lista_('c-publica', 'U2-T1-R3', 'Para publicar'); await fin('c-publica')
@@ -248,17 +249,16 @@ test('aprobar y publicar: sale solo el archivo de la actividad, con su rótulo, 
   assert.equal(ordenes.length, 1)
   const o = ordenes[0]
   assert.equal(o.url, '/webhook/publicar'); assert.equal(o.parte, 'entregable'); assert.equal(o.plantilla, 'act-e-03-tec-c-v1'); assert.equal(o.contenido.titulo, 'Para publicar')
-  assert.match(o.rotulo, /^(ENTREGABLE|ACTIVIDAD)$/); assert.equal(o.enlace_recurso, null); assert.equal(o.reemplazar, false)
+  assert.equal(o.rotulo, 'ACTIVIDAD'); assert.equal(o.enlace_recurso, null); assert.equal(o.reemplazar, false) // con ese rótulo n8n arma un .h5p
   let v = await ver('c-publica', 'U2-T1-R3')
   assert.equal(v.publicando, true); assert.equal(v.entregableEstado, 'EN_PROCESO')
-  const htmlS3 = await hasta(async () => (await ver('c-publica', 'U2-T1-R3')).htmlS3)
-  assert.match(htmlS3.entregable.url, new RegExp('/Unidad-2/Tema-1/HTML/U2-T1-R3\\.1-' + o.rotulo + '\\.html$')); assert.equal(htmlS3.recurso, undefined)
 
   const ENLACE = 'https://drive.google.com/file/d/actividadPublicada/view'
-  await avisar('c-publica', { evento: 'h5p_recurso', ejecucion_id: 'publicar-1', unidad: 2, id: 'U2-T1-R3', codigo: 'U2-T1-R3', parte: 'entregable', formato: 'html', estado: 'GENERADO', enlace_recurso: ENLACE, observaciones: 'Entregable HTML U2-T1-R3.1-ACTIVIDAD.html publicado tras revisión: ' + ENLACE })
+  await avisar('c-publica', { evento: 'h5p_recurso', ejecucion_id: 'publicar-1', unidad: 2, id: 'U2-T1-R3', codigo: 'U2-T1-R3', parte: 'entregable', estado: 'GENERADO', enlace_recurso: ENLACE, observaciones: 'Entregable U2-T1-R3.1-ACTIVIDAD.h5p publicado tras revisión: ' + ENLACE }) // n8n solo dice el formato cuando es HTML
   v = await ver('c-publica', 'U2-T1-R3')
-  assert.equal(v.estado, 'GENERADO'); assert.equal(v.publicando, false); assert.equal(v.enlaceEntregable, ENLACE); assert.equal(v.entregableFormatoArchivo, 'html'); assert.equal(v.entregableEstado, 'GENERADO')
-  assert.equal(v.enlaceRecurso, null); assert.match(v.observaciones, /^HTML U2-T1-R3/); assert.equal(v.cambiosSinAprobar, false)
+  assert.equal(v.estado, 'GENERADO'); assert.equal(v.publicando, false); assert.equal(v.enlaceEntregable, ENLACE); assert.equal(v.entregableFormatoArchivo, 'h5p'); assert.equal(v.entregableEstado, 'GENERADO')
+  assert.equal(v.enlaceRecurso, null); assert.match(v.observaciones, /^U2-T1-R3\.1-ACTIVIDAD\.h5p publicado/); assert.equal(v.cambiosSinAprobar, false)
+  assert.equal(v.htmlS3, undefined); assert.deepEqual(piezas.filter((x) => x.url === '/moodle'), []) // nada en HTML
   const guardadas = (await pool.query("SELECT imagenes_publicadas AS i, plantilla, contenido FROM pipeline_recursos WHERE proyecto_id = 'c-publica' AND codigo = 'U2-T1-R3'")).rows[0]
   assert.deepEqual(guardadas.i, [S3 + 'caso1.jpg']); assert.equal(guardadas.plantilla, null); assert.equal(guardadas.contenido, null)
 
@@ -268,10 +268,49 @@ test('aprobar y publicar: sale solo el archivo de la actividad, con su rótulo, 
   assert.equal((await ver('c-publica', 'U2-T1-R3')).cambiosSinAprobar, true)
   await pool.query("UPDATE pipeline_recursos SET aprobado_en = now() - interval '1 day' WHERE proyecto_id = 'c-publica'")
   assert.equal((await pedir('POST', 'c-publica/pipeline/recursos/U2-T1-R3/aprobar', {})).status, 202)
-  assert.equal(ordenes.at(-1).enlace_recurso, ENLACE); assert.equal(ordenes.at(-1).reemplazar, true); assert.equal(ordenes.at(-1).enlace_es_html, true); assert.equal(ordenes.at(-1).contenido.titulo, 'Corregida')
+  assert.equal(ordenes.at(-1).enlace_recurso, ENLACE); assert.equal(ordenes.at(-1).reemplazar, true); assert.equal(ordenes.at(-1).enlace_es_html, undefined); assert.equal(ordenes.at(-1).contenido.titulo, 'Corregida')
   await avisar('c-publica', { evento: 'h5p_recurso', ejecucion_id: 'publicar-2', unidad: 2, id: 'U2-T1-R3', codigo: 'U2-T1-R3', plantilla: 'act-e-03-tec-c-v1', estado: 'ERROR', observaciones: 'Error al publicar: no se encontró la fila' })
   v = await ver('c-publica', 'U2-T1-R3')
   assert.equal(v.estado, 'ERROR'); assert.equal(v.entregableEstado, 'ERROR'); assert.equal(v.enlaceEntregable, ENLACE); assert.equal(v.plantilla, null)
+})
+
+test('la actividad ENTREGABLE de un video sí es un HTML: en Drive, en el S3 y al descargarla', async () => {
+  const ENT = 'act-g-08-tec-c-v1' // ACT-G-08 está marcada «Entregable» en la matriz (aquí, en la lista de respaldo)
+  await crearCurso('c-entregable')
+  await generar('c-entregable', { regenerar: ['U2-T1-R3'] }); await inicio('c-entregable', ['U2-T1-R3'])
+  await lista_('c-entregable', 'U2-T1-R3', 'Para entregar', { plantilla: ENT, actividad: actividad('Para entregar', { plantilla: ENT }) }); await fin('c-entregable')
+  assert.equal((await ver('c-entregable', 'U2-T1-R3')).actividadEntregable, true)
+  ordenes.length = 0; piezas.length = 0
+  assert.equal((await pedir('POST', 'c-entregable/pipeline/recursos/U2-T1-R3/aprobar', {})).status, 202)
+  assert.equal(ordenes.at(-1).rotulo, 'ENTREGABLE'); assert.equal(ordenes.at(-1).plantilla, ENT)
+  const htmlS3 = await hasta(async () => (await ver('c-entregable', 'U2-T1-R3')).htmlS3)
+  assert.match(htmlS3.entregable.url, /\/Unidad-2\/Tema-1\/HTML\/U2-T1-R3\.1-ENTREGABLE\.html$/); assert.equal(htmlS3.recurso, undefined)
+  const ENLACE = 'https://drive.google.com/file/d/entregablePublicado/view'
+  await avisar('c-entregable', { evento: 'h5p_recurso', ejecucion_id: 'publicar-ent', unidad: 2, id: 'U2-T1-R3', codigo: 'U2-T1-R3', parte: 'entregable', formato: 'html', estado: 'GENERADO', enlace_recurso: ENLACE, observaciones: 'Entregable HTML U2-T1-R3.1-ENTREGABLE.html publicado tras revisión: ' + ENLACE })
+  const v = await ver('c-entregable', 'U2-T1-R3')
+  assert.equal(v.estado, 'GENERADO'); assert.equal(v.entregableFormatoArchivo, 'html'); assert.equal(v.enlaceEntregable, ENLACE); assert.match(v.observaciones, /^HTML U2-T1-R3\.1-ENTREGABLE/)
+  piezas.length = 0
+  const d = await pedir('POST', 'c-entregable/pipeline/recursos/U2-T1-R3/h5p', {})
+  assert.equal(d.status, 200); assert.match(d.headers.get('content-disposition'), /U2-T1-R3\.1-ENTREGABLE\.html/); assert.match(d.headers.get('content-type'), /text\/html/); assert.equal(piezas[0].url, '/html'); assert.equal(piezas[0].plantilla, ENT)
+  assert.equal((await pedir('POST', 'c-entregable/pipeline/recursos/U2-T1-R3/h5p?formato=moodle', {})).status, 200)
+})
+
+test('una actividad no entregable que ya salió como HTML: no muestra ese HTML y, al volver a publicarla, el mismo archivo pasa a ser un .h5p', async () => {
+  await crearCurso('c-antes')
+  await generar('c-antes', { regenerar: ['U2-T1-R3'] }); await inicio('c-antes', ['U2-T1-R3']); await lista_('c-antes', 'U2-T1-R3', 'De antes'); await fin('c-antes')
+  const VIEJO = 'https://drive.google.com/file/d/quedoComoHtml/view'
+  await pool.query(`UPDATE pipeline_recursos SET estado = 'GENERADO', aprobado_en = now() - interval '1 hour', actividad_cambiada_en = NULL, enlace_entregable = $1, entregable_estado = 'GENERADO', entregable_formato_archivo = 'html',
+    html_s3 = $2 WHERE proyecto_id = 'c-antes' AND codigo = 'U2-T1-R3'`, [VIEJO, JSON.stringify({ entregable: { url: S3 + 'Cursos/x/Unidad-2/Tema-1/HTML/U2-T1-R3.1-ACTIVIDAD.html', en: new Date().toISOString() } })])
+  let v = await ver('c-antes', 'U2-T1-R3')
+  assert.equal(v.entregableFormatoArchivo, 'html'); assert.equal(v.htmlS3, undefined)
+  ordenes.length = 0; piezas.length = 0
+  assert.equal((await pedir('POST', 'c-antes/pipeline/recursos/U2-T1-R3/aprobar', {})).status, 202)
+  const o = ordenes.at(-1)
+  assert.equal(o.rotulo, 'ACTIVIDAD'); assert.equal(o.reemplazar, true); assert.equal(o.enlace_recurso, VIEJO)
+  await avisar('c-antes', { evento: 'h5p_recurso', ejecucion_id: 'publicar-otra', unidad: 2, id: 'U2-T1-R3', codigo: 'U2-T1-R3', parte: 'entregable', estado: 'GENERADO', enlace_recurso: VIEJO, observaciones: 'Entregable U2-T1-R3.1-ACTIVIDAD.h5p publicado tras revisión: ' + VIEJO })
+  v = await ver('c-antes', 'U2-T1-R3')
+  assert.equal(v.estado, 'GENERADO'); assert.equal(v.entregableFormatoArchivo, 'h5p'); assert.equal(v.enlaceEntregable, VIEJO); assert.equal(v.htmlS3, undefined)
+  assert.deepEqual(piezas.filter((x) => x.url === '/moodle'), [])
 })
 
 test('volver a publicar el curso, descargar, dividir y una matriz que no cambió: todo cuenta la actividad, nunca el video', async () => {
@@ -283,7 +322,9 @@ test('volver a publicar el curso, descargar, dividir y una matriz que no cambió
   assert.equal((await pedir('POST', 'c-resto/pipeline/recursos/U2-T1-R3/unir', {})).status, 409)
   piezas.length = 0
   const d = await pedir('POST', 'c-resto/pipeline/recursos/U2-T1-R3/h5p', {})
-  assert.equal(d.status, 200); assert.match(d.headers.get('content-disposition'), /U2-T1-R3\.1-(ENTREGABLE|ACTIVIDAD)\.html/); assert.equal(piezas[0].url, '/html'); assert.equal(piezas[0].contenido.titulo, 'X')
+  assert.equal(d.status, 200); assert.match(d.headers.get('content-disposition'), /U2-T1-R3\.1-ACTIVIDAD\.h5p/); assert.equal(d.headers.get('content-type'), 'application/zip'); assert.equal(await d.text(), 'PK-paquete')
+  assert.equal(piezas[0].url, '/h5p'); assert.equal(piezas[0].plantilla, 'act-e-03-tec-c-v1'); assert.equal(piezas[0].contenido.titulo, 'X'); assert.equal(piezas[0].actividad, undefined) // el paquete es solo la actividad
+  assert.equal((await pedir('POST', 'c-resto/pipeline/recursos/U2-T1-R3/h5p?formato=moodle', {})).status, 409)
   await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', aprobado_en = now() - interval '1 hour', actividad_cambiada_en = NULL, enlace_recurso = 'https://drive.google.com/file/d/video/view' WHERE proyecto_id = 'c-resto' AND codigo = 'U2-T1-R3'")
   assert.equal((await (await pedir('POST', 'c-resto/pipeline/republicar', {})).json()).enviados ?? 0, 0) // el enlace del video no cuenta: su actividad no está publicada
   await matriz('c-resto', 'reemplazada') // una matriz nueva sí la deja pendiente, como a los demás
@@ -292,7 +333,7 @@ test('volver a publicar el curso, descargar, dividir y una matriz que no cambió
 })
 
 test('reglas sueltas del módulo', () => {
-  const { conActividadDeVideo, estadoActividad, itemDeVideo, ordenDeVideo, porGenerarDeVideo, notaOmitida, rotuloActividad } = mod
+  const { conActividadDeVideo, conHtmlS3, estadoActividad, itemDeVideo, ordenDeVideo, porGenerarDeVideo, notaOmitida, rotuloActividad } = mod
   const f = { codigo: 'U2-T1-R3', unidad: 2, tema: 1, formato: 'Video académico', generador: 'Videos' }
   assert.equal(conActividadDeVideo(f), false); assert.equal(conActividadDeVideo({ ...f, conActividad: true }), true); assert.equal(conActividadDeVideo({ ...f, actividadAsignada: 'act-x' }), true)
   assert.equal(conActividadDeVideo({ codigo: 'U1-VI', unidad: 1, formato: 'Video', generador: 'Videos', conActividad: true }), false) // el de bienvenida no es de un tema
@@ -308,5 +349,6 @@ test('reglas sueltas del módulo', () => {
   assert.equal(ordenDeVideo({ codigo: 'a', partes: ['imagenes'], imagenes: ['actividad:x'] }, 'act-nueva', vieja).actividad_plantilla, 'act-vieja')
   assert.equal(ordenDeVideo({ codigo: 'a', partes: ['actividad'] }, null, null).actividad_plantilla, undefined)
   assert.match(notaOmitida('sin_plantilla'), /Actualizar actividades asignadas/); assert.match(notaOmitida('otra_cosa'), /otra cosa/)
-  assert.equal(rotuloActividad('act-inexistente'), 'ACTIVIDAD')
+  assert.equal(rotuloActividad('act-inexistente'), 'ACTIVIDAD'); assert.equal(rotuloActividad('act-g-08-tec-c-v1'), 'ENTREGABLE')
+  assert.equal(conHtmlS3({ codigo: 'U1-PRES' }), true); assert.equal(conHtmlS3({ actividadVideo: true, actividadEntregable: true }), true); assert.equal(conHtmlS3({ actividadVideo: true, actividadEntregable: false }), false)
 })

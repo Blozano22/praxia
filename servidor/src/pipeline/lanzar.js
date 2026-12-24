@@ -466,13 +466,13 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   if (deVideo) {
     try {
       await cargarEntregables()
-      marcado.rotulo = rotuloActividad(act.plantilla) // nombre del archivo: U1-T2-R3.1-ACTIVIDAD o U1-T2-R3.1-ENTREGABLE
+      marcado.rotulo = rotuloActividad(act.plantilla) // el archivo: U1-T2-R3.1-ACTIVIDAD.h5p o U1-T2-R3.1-ENTREGABLE.html
       rutaCurso = (await carpetaCurso(sinUsuario, usuario.id, proyectoId, curso.datos)).ruta
       await voces(rutaCurso)
       r = await enviarActividad()
     } catch (e) { await revertir(); throw e }
     if (r.codigo !== 202) { await revertir(); return { codigo: r.codigo, cuerpo: r.cuerpo } }
-    alS3(rutaCurso, true)
+    if (marcado.rotulo === 'ENTREGABLE') alS3(rutaCurso, true) // la que no es entregable sale como .h5p: no hay HTML que guardar
     return { codigo: 202, cuerpo: { trabajo_id: r.trabajoEnt, id: marcado.id, reemplazar: r.reemplazarEnt } }
   }
   try {

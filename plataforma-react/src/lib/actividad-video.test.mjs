@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { esH5p, enEditor, enlacePublicado, etiquetaActividad, nombreActividad, estadoVideo } from './actividad-video.js'
+import { esH5p, enEditor, enlacePublicado, formatoDe, etiquetaActividad, nombreActividad, estadoVideo } from './actividad-video.js'
 
 test('enEditor: los H5P y las actividades de los videos; un video sin actividad no', () => {
   assert.equal(esH5p({ generador: 'h5p' }), true)
@@ -13,6 +13,12 @@ test('enlacePublicado: de un video, el de su actividad y nunca el del video', ()
   assert.equal(enlacePublicado({ enlaceRecurso: 'https://a', enlaceEntregable: 'https://b' }), 'https://a')
   assert.equal(enlacePublicado({ actividadVideo: true, enlaceRecurso: 'https://video', enlaceEntregable: 'https://b' }), 'https://b')
   assert.equal(enlacePublicado({ actividadVideo: true, enlaceRecurso: 'https://video', enlaceEntregable: null }), '')
+})
+test('formatoDe: la actividad de un video sale en H5P y solo la entregable en HTML', () => {
+  assert.equal(formatoDe({ actividadVideo: true }), 'H5P')
+  assert.equal(formatoDe({ actividadVideo: true, actividadEntregable: false }), 'H5P')
+  assert.equal(formatoDe({ actividadVideo: true, actividadEntregable: true }), 'HTML')
+  assert.equal(formatoDe({ generador: 'H5P', entregable: true }), 'H5P') // un recurso: su entregable es otro archivo
 })
 test('la etiqueta dice que es de un video y si es entregable', () => {
   assert.equal(etiquetaActividad({ actividadVideo: true }), 'Actividad de video')

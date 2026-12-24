@@ -2,6 +2,7 @@
 // por el pipeline de H5P solo pasa su actividad, sea entregable o no. Por eso, en esas filas:
 //   - estado, aprobación y publicación son los de la ACTIVIDAD; cómo va el video lo dice su último pedido (videos_trabajos);
 //   - plantilla y contenido quedan vacíos: la actividad va en su columna y el archivo publicado es siempre el de aparte (enlace_entregable);
+//   - ese archivo es un .h5p, como el de los demás recursos; solo el de una actividad ENTREGABLE es un HTML, y solo ese va también al S3 (pedido por Roger);
 //   - se pide por la vía de «regenerar», marcada con solo_actividad: en una corrida normal n8n salta las filas de video.
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
@@ -59,7 +60,8 @@ export function ordenDeVideo(x, asignada, actividad) {
 // Una fila leída para abrirla, publicarla o descargarla, solo con su actividad (si antes fue un recurso H5P puede conservar contenido que ya no cuenta).
 export const soloActividad = (f) => ({ ...f, plantilla: null, contenido: null, bibliografia: null, imagenUrl: null, enlaceRecurso: null })
 
-// El archivo de una actividad que no es entregable no debe llamarse «ENTREGABLE»: en Moodle se monta distinto.
+// El archivo de una actividad que no es entregable no debe llamarse «ENTREGABLE»: en Moodle se monta distinto. n8n también decide el formato con este rótulo:
+// ACTIVIDAD → .h5p · ENTREGABLE → .html.
 export const rotuloActividad = (plantilla) => (esEntregable(plantilla) ? 'ENTREGABLE' : 'ACTIVIDAD')
 
 // ---- avisos de n8n sobre la fila de un video
@@ -70,6 +72,9 @@ const MOTIVOS = {
   no_encontrado: 'su video no aparece en la matriz'
 }
 export const notaOmitida = (motivo) => 'No se generó la actividad: ' + (MOTIVOS[motivo] || 'el generador la omitió (' + String(motivo || '').replace(/_/g, ' ') + ')') + '.'
+
+// ¿Tiene HTML que guardar en el S3 o que mostrar? Los recursos de siempre, sí; de los videos, solo la actividad entregable. x = fila de la lista del curso.
+export const conHtmlS3 = (x) => !x.actividadVideo || Boolean(x.actividadEntregable)
 
 // ¿Es el resultado de PUBLICAR la actividad y no el de generarla? (al generarla queda por revisar, nunca «GENERADO»)
 export const esPublicacionDeVideo = (ev) => ev.parte === 'entregable' || ev.estado === 'GENERADO' || /^(Entregable |Error al publicar|Error al generar el (H5P|HTML) del entregable)/.test(ev.observaciones || '')

@@ -18,7 +18,7 @@ import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
 import { htmlS3Curso } from './pipeline/html-s3.js'
 import { conVozUrl, estadoVozFila, infoVozPlantillas, resumenVozCurso, revisarPlantillas, textoIndicacion, vozDe } from './pipeline/voz.js'
 import { cargarEntregables, actividadSeparada, categoriaActividad, nombreArchivo } from './pipeline/entregables.js'
-import { actividadesDeVideo, conActividadesDeVideo, faltaActividadDeVideo, rotuloActividad, soloActividad } from './pipeline/actividad-video.js'
+import { actividadesDeVideo, conActividadesDeVideo, conHtmlS3, faltaActividadDeVideo, rotuloActividad, soloActividad } from './pipeline/actividad-video.js'
 import { invalidarAsignaciones } from './pipeline/asignaciones.js'
 import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
@@ -201,9 +201,9 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     // Voz de la indicación: resumen por recurso (una sola lectura y un solo cálculo de qué variantes tienen voz).
     const vozCurso = await resumenVozCurso(req.pipe.propietarioId, req.paramsOk.id)
     recursos = recursos.map((x) => (vozCurso.has(x.id) ? { ...x, voz: vozCurso.get(x.id) } : x))
-    // Dirección en el S3 del HTML de presentaciones y entregables (la que se pone en Moodle).
+    // Dirección en el S3 del HTML de presentaciones y entregables (la que se pone en Moodle). La de una actividad de video que no es entregable no se muestra: es de antes de salir como .h5p.
     const htmlCurso = await htmlS3Curso(req.pipe.propietarioId, req.paramsOk.id)
-    recursos = recursos.map((x) => (htmlCurso.has(x.id) ? { ...x, htmlS3: htmlCurso.get(x.id) } : x))
+    recursos = recursos.map((x) => (htmlCurso.has(x.id) && conHtmlS3(x) ? { ...x, htmlS3: htmlCurso.get(x.id) } : x))
     // Tokens y costos solo los ve un administrador.
     if (!req.usuario.roles.includes('admin')) {
       recursos = recursos.map(({ consumo, ...x }) => x)
@@ -456,17 +456,19 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       const soloEntregable = deVideo || req.query.parte === 'entregable'
       if (soloEntregable && !entregable) return res.status(409).json({ error: 'Este recurso no tiene una actividad entregable.' })
       // Las presentaciones de unidad (U#-PRES) se descargan como HTML (POST /html: solo plantilla, contenido e imagen); el resto, como .h5p.
-      // Los entregables (la actividad aparte) también se descargan como HTML, con la plantilla y el contenido de la actividad.
-      const esPres = (/^U\d+-PRES$/.test(String(f.codigo || '')) && !soloEntregable) || soloEntregable
+      // Los entregables (la actividad aparte) también se descargan como HTML, con la plantilla y el contenido de la actividad. La actividad de un video, como se publica:
+      // en HTML solo si es entregable.
+      const rotulo = deVideo ? rotuloActividad(f.actividad.plantilla) : soloEntregable
+      const enHtml = soloEntregable ? rotulo !== 'ACTIVIDAD' : /^U\d+-PRES$/.test(String(f.codigo || ''))
       // ?formato=moodle: la misma pieza como fragmento HTML para pegar en el editor de Moodle (servicio POST /moodle; Parámetros HTML de DIEPO).
       const moodle = req.query.formato === 'moodle'
-      if (moodle && !esPres) return res.status(409).json({ error: 'Solo los entregables y las presentaciones se descargan para Moodle.' })
+      if (moodle && !enHtml) return res.status(409).json({ error: 'Solo los entregables y las presentaciones se descargan para Moodle.' })
       const rutaHtml = moodle ? '/moodle' : '/html'
       const cuerpo = cuerpoServicioH5p(f)
       if (entregable) delete cuerpo.actividad
       const pedido = soloEntregable
-        ? { ruta: rutaHtml, cuerpo: { plantilla: f.actividad.plantilla, contenido: conVozUrl(f.actividad.contenido, ...vozDe(f.voz, 'actividad')), ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
-        : esPres
+        ? { ruta: enHtml ? rutaHtml : '/h5p', cuerpo: { plantilla: f.actividad.plantilla, contenido: conVozUrl(f.actividad.contenido, ...vozDe(f.voz, 'actividad')), ...(esUrlImagen(f.actividad.imagen_url) ? { imagen_url: f.actividad.imagen_url } : {}) } }
+        : enHtml
         ? { ruta: rutaHtml, cuerpo: { plantilla: f.plantilla, contenido: conVozUrl(f.contenido, ...vozDe(f.voz, 'recurso')), ...(esUrlImagen(f.imagenUrl) ? { imagen_url: f.imagenUrl } : {}) } }
         : { ruta: '/h5p', cuerpo }
       let r
@@ -481,8 +483,8 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       }
       const buf = Buffer.from(await r.arrayBuffer())
       const sin = r.headers.get('x-iconos-sin-resolver')
-      const nombre = nombreArchivo(f, deVideo ? rotuloActividad(f.actividad.plantilla) : soloEntregable)
-      res.set({ 'Content-Type': esPres ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (esPres ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
+      const nombre = nombreArchivo(f, rotulo)
+      res.set({ 'Content-Type': enHtml ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (enHtml ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
       res.send(buf)

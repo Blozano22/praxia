@@ -7,6 +7,8 @@ export const esH5p = (r) => String((r && r.generador) || '').toUpperCase() === '
 export const enEditor = (r) => esH5p(r) || !!(r && r.actividadVideo)
 // El archivo que quedó publicado en Drive: el del recurso o, si es la actividad de un video, el de ella.
 export const enlacePublicado = (r) => (r.actividadVideo ? r.enlaceEntregable : r.enlaceRecurso) || ''
+// En qué formato se publica y se descarga: «H5P», como los demás recursos; de los videos, solo la actividad ENTREGABLE sale en «HTML» (pedido por Roger).
+export const formatoDe = (r) => (r.actividadVideo && r.actividadEntregable ? 'HTML' : 'H5P')
 export const etiquetaActividad = (r) => 'Actividad de video' + (r.actividadEntregable ? ' · Entregable' : '')
 export const nombreActividad = (r) => (r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || ''
 

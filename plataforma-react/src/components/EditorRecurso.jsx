@@ -10,6 +10,7 @@ import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { ChipVideo, EtiquetaVideo, IconoVideo, LineaVideo, SinActividadVideo } from './ActividadVideo.jsx'
+import { formatoDe } from '../lib/actividad-video.js'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
 import { modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
@@ -23,7 +24,7 @@ import './editor-recurso.css'
 // Editor de un recurso H5P ya generado: se pinta la plantilla con el contenido (JSON) que guardó el flujo, dentro de un iframe aislado (sandbox sin
 // allow-same-origin: sus scripts no pueden usar la sesión de Praxia), y con un clic en un texto se edita ese campo del JSON. Solo se cambian textos:
 // el servidor rechaza cualquier cambio de estructura. «Descargar .h5p» lo arma el servidor con el servicio de plantillas (la clave no llega al navegador).
-// La actividad de un video (actividadVideo: true) se abre sin su video: su única parte es «actividad», se descarga y se publica como HTML y la pantalla dice en qué va el video.
+// La actividad de un video (actividadVideo: true) se abre sin su video: su única parte es «actividad», se descarga y se publica como .h5p (en HTML solo si es entregable) y la pantalla dice en qué va el video.
 // Listas del contenido (agregar, quitar y reordenar elementos): lógica y límites min/max en src/lib/listas-contenido.js; aquí, cambiarLista (comprobación del
 // repintado y reversión si la plantilla falla) y la API para el panel: listasContenido (lista de listas con límites) + agregarEnLista / quitarDeLista / moverEnLista.
 // Todo cambio del contenido pasa por cambiarTexto / cambiarContenido (historia para «Deshacer» y marca de «sin guardar»); lo escrito y aún sin aplicar
@@ -259,7 +260,7 @@ function ListaRecursos({ recursos, actualId, parteActual, puedePublicar, sucio, 
 
   const aprobarUno = async (r) => {
     if (sucio && r.id === actualId) { setAviso({ tipo: 'warn', texto: 'Guarde o descarte los cambios del recurso abierto antes de aprobarlo.' }); return }
-    if (!(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su archivo HTML y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + (r.alertaActividad ? '\n' + r.alertaActividad : ''), tono: r.alertaActividad ? 'aviso' : 'normal', textoConfirmar: 'Aprobar y publicar' }))) return
+    if (!(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + (r.alertaActividad ? '\n' + r.alertaActividad : ''), tono: r.alertaActividad ? 'aviso' : 'normal', textoConfirmar: 'Aprobar y publicar' }))) return
     setOcupados((o) => ({ ...o, [r.id]: true })); setAviso(null)
     try { await onAprobar(r) } catch (e) { setAviso({ tipo: 'bad', texto: (r.codigo || r.id) + ': ' + textoError(e, 'No se pudo aprobar.') }) }
     setOcupados((o) => { const n = { ...o }; delete n[r.id]; return n })
@@ -1267,7 +1268,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   }
 
   const esPres = /^U\d+-PRES$/.test(String(recurso.codigo || ''))
-  const enHtml = esPres || actVideo // se arman como HTML, no como .h5p
+  const enHtml = esPres || formatoDe(actual) === 'HTML' // se arman como HTML, no como .h5p
   // moodle: la pieza (presentación o entregable) como fragmento HTML para pegar en el editor de Moodle (Parámetros HTML de DIEPO).
   const descargar = async (parteEnt, moodle = false) => {
     const ent = parteEnt === 'entregable'
@@ -1766,7 +1767,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
           {estado === 'listo' && (
             <div className="er-cab-acc">
               {!soloLectura && (sucio || borrador) && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
-              {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title={actVideo ? 'Aprobar la actividad: se arma su archivo HTML y se sube a Drive. El video no se toca.' : 'Aprobar este contenido: se arma el H5P y se sube a Drive'}>{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
+              {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title={actVideo ? 'Aprobar la actividad: se arma su ' + formatoDe(actual) + ' y se sube a Drive. El video no se toca.' : 'Aprobar este contenido: se arma el H5P y se sube a Drive'}>{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
               <MenuAcciones items={[
                 puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },

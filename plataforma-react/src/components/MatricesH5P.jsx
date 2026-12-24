@@ -13,7 +13,7 @@ import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
 import { mensajeDeError } from '../lib/syllabus.js'
 import { pendientesPorTope, omitidasDe, soloDesactualizados, detalleFaltantes } from '../lib/avisos-h5p.js'
-import { enEditor, enlacePublicado } from '../lib/actividad-video.js'
+import { enEditor, enlacePublicado, formatoDe } from '../lib/actividad-video.js'
 import './matrices.css'
 
 // Paso «Matrices y H5P» del curso: muestra lo que n8n AVISÓ a Praxia (la matriz de cada unidad, sus recursos y las corridas de H5P).
@@ -235,9 +235,9 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
       <span className="mx4-rl">
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? (av ? 'Ver actividad' : 'Ver recurso') : 'Editar textos'}</button>}
-        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title={av ? 'Aprobar la actividad: se arma su archivo HTML y se sube a Drive. El video no se toca.' : 'Aprobar el contenido: se arma el H5P y se sube a Drive'}>Aprobar y publicar</button>}
+        {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title={av ? 'Aprobar la actividad: se arma su ' + formatoDe(r) + ' y se sube a Drive. El video no se toca.' : 'Aprobar el contenido: se arma el H5P y se sube a Drive'}>Aprobar y publicar</button>}
         {(r.plantilla || av) && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta || (av && r.estado === 'PENDIENTE')) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title={av && !r.conContenido ? 'Generar la actividad con el guion del video' : 'Crear de nuevo con la misma plantilla'}>{av && !r.conContenido ? 'Generar actividad' : 'Regenerar'}</button>}
-        {hecho && enlacePublicado(r) && <a href={enlacePublicado(r)} target="_blank" rel="noopener noreferrer">{av || r.formatoArchivo === 'html' ? 'Abrir HTML' : 'Recurso'} ↗</a>}
+        {hecho && enlacePublicado(r) && <a href={enlacePublicado(r)} target="_blank" rel="noopener noreferrer">{(av ? r.entregableFormatoArchivo : r.formatoArchivo) === 'html' ? 'Abrir HTML' : av ? 'Actividad' : 'Recurso'} ↗</a>}
         {hecho && <EnlaceS3 dato={r.htmlS3 && r.htmlS3[av ? 'entregable' : 'recurso']} />}
         {r.enlaceGuion && <a href={r.enlaceGuion} target="_blank" rel="noopener noreferrer">Guion ↗</a>}
         {r.consumo && <span className="mx4-cons" title="Tokens de texto y costo estimado de este recurso">{miles(tokensDe(r.consumo))} tokens · {usd(costoDe(r.consumo))}{r.consumo.costo_parcial ? ' (parcial)' : ''}</span>}
@@ -475,7 +475,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
     const regenerarVoz = !!((vozVigente && vozVigente.resumen ? vozVigente.resumen.cambio : r.voz && r.voz.cambio)) && (await confirmar({ titulo: '¿Generar de nuevo la voz?', texto: 'La indicación de la actividad cambió desde que se generó su voz con ElevenLabs. Puede generarla de nuevo con el texto actual o publicar con la voz anterior (que leerá el texto viejo).', tono: 'aviso', textoConfirmar: 'Generar la voz de nuevo', textoCancelar: 'Usar la voz anterior' })) === true
     await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/aprobar', { regenerar_voz: regenerarVoz })
-    setAviso('Se aprobó ' + (r.actividadVideo ? 'la actividad de ' : '') + (r.codigo || r.id) + '. Se está armando el ' + (r.actividadVideo ? 'HTML' : 'H5P') + ' y subiéndolo a Drive; aparecerá como Aprobado en unos instantes.')
+    setAviso('Se aprobó ' + (r.actividadVideo ? 'la actividad de ' : '') + (r.codigo || r.id) + '. Se está armando el ' + formatoDe(r) + ' y subiéndolo a Drive; aparecerá como Aprobado en unos instantes.')
     cargar()
     return true
   }

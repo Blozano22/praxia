@@ -267,9 +267,11 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
       if (esAvisoEntregable) {
         const re = await c.query(Q.pipeEntregableGuardar, [P, Y, claveR, ev.estado, enlace, ev.observaciones || null])
         // Formato del archivo del entregable (migración 042): solo si el aviso lo trae junto con un enlace. Sin la columna se ignora.
-        if (re.rowCount && ev.formato && enlace) {
+        // n8n solo lo dice cuando es HTML: la actividad de un video que llega sin formato es un .h5p (también si la vez anterior salió como HTML).
+        const formato = ev.formato || (video ? 'h5p' : null)
+        if (re.rowCount && formato && enlace) {
           await c.query('SAVEPOINT formato_entregable')
-          try { await c.query(Q.pipeEntregableFormatoGuardar, [P, Y, claveR, ev.formato]); await c.query('RELEASE SAVEPOINT formato_entregable') } catch (e) {
+          try { await c.query(Q.pipeEntregableFormatoGuardar, [P, Y, claveR, formato]); await c.query('RELEASE SAVEPOINT formato_entregable') } catch (e) {
             await c.query('ROLLBACK TO SAVEPOINT formato_entregable')
             if (!e || e.code !== '42703') throw e
           }
