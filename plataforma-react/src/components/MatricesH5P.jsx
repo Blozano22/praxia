@@ -211,7 +211,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
   const nota = porRevisar ? '' : r.estado === 'ERROR' ? r.observaciones : r.omision ? 'Se omitió: ' + motivoTexto(r.omision) : hecho ? '' : r.observaciones
   return (
     <>
-    <li className={'mx4-r ' + k + (hija ? ' hija' : '') + (r.entregable ? ' conent' : '') + (av ? ' vid' : '')}>
+    <li className={'mx4-r ' + k + (hija ? ' hija' : '') + (r.entregable ? ' conent' : '')}>
       <span className={'mx4-pt ' + k} aria-hidden="true">{hecho ? I_CHECK : mal ? I_ALERTA : null}</span>
       <span className="mx4-cod">{r.codigo || r.id}</span>
       {esUrlImagen(r.imagenUrl) && <a className="mx4-img" href={r.imagenUrl} target="_blank" rel="noopener noreferrer" title="Imagen del recurso (abrir)"><img src={r.imagenUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /></a>}

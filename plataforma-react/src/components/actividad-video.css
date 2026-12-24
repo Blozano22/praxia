@@ -1,4 +1,4 @@
-/* Actividad de un video: el mismo aspecto en el editor y en la lista de recursos (fondo violeta, tira de película y cuadro de reproducir). No es un enlace al video. */
+/* Actividad de un video: el mismo cuadro de reproducir y las mismas palabras en el editor y en la lista de recursos. No es un enlace al video. */
 .av-ico{display:block;flex:none}
 .av-et{display:inline-flex;align-items:center;min-width:0;padding:1px 8px;border-radius:99px;background:#ede9fe;color:#5b21b6;font-size:.75rem;line-height:1.5;font-weight:800;white-space:nowrap}
 .av-est{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:1px 9px;border-radius:99px;background:#eceff5;color:#4a5570;font-size:.75rem;line-height:1.5;font-weight:700;white-space:nowrap}
@@ -11,16 +11,17 @@
 .av-est.en i{animation:av-late 1.4s ease-in-out infinite}
 @keyframes av-late{50%{opacity:.25}}
 
-/* La cinta de película, a la izquierda de la fila: corre sin parar. Mide 10 px de más (un cuadro) y se desplaza esos 10 px, así no se nota el empalme */
-.er-nav .er-rec.vid,.mx .mx4-lista .mx4-r.vid{position:relative;overflow:hidden;background:#faf8ff}
-.er-nav .er-rec.vid::after,.mx4-lista .mx4-r.vid::before{content:"";position:absolute;left:0;top:-10px;bottom:0;width:8px;background:repeating-linear-gradient(to bottom,transparent 0 3px,#f1ebff 3px 7px,transparent 7px 10px) center/4px 100% no-repeat,#6d28d9;pointer-events:none;animation:av-cinta 1s linear infinite}
-@keyframes av-cinta{to{transform:translateY(10px)}}
-
-/* Editor: fila de la lista, con las mismas tres líneas que los demás recursos */
-.er-nav .er-rec.vid{padding-left:6px}
-.er-nav .er-rec.vid:has(>.er-rec-btn:not(:disabled)):hover{background:#f1ebff}
+/* Editor: fila de la lista (pedido por Roger). Sin elegir es igual a las demás: solo cambian su icono y la tercera línea. Al elegirla entra la cinta de película, de
+   arriba abajo, y al terminar empieza a correr. Entra con «translate» y corre con «transform» para que una no pise a la otra; la entrada frena hasta la velocidad a la
+   que corre (10 px por segundo), así no se nota el cambio. La cinta mide 10 px de más (un cuadro) y se desplaza esos 10 px: tampoco se nota el empalme */
+.er-nav .er-rec.vid{overflow:hidden;transition:padding-left .2s ease}
+.er-nav .er-rec.vid::after{content:"";position:absolute;left:0;top:-10px;bottom:0;width:8px;background:repeating-linear-gradient(to bottom,transparent 0 3px,#f1ebff 3px 7px,transparent 7px 10px) center/4px 100% no-repeat,#6d28d9;pointer-events:none;translate:0 -100%;transition:translate .2s ease-in}
 .er-nav .er-rec.vid.on,.er-nav .er-rec.vid.on:has(>.er-rec-btn:not(:disabled)):hover{background:#e4dafb}
+.er-nav .er-rec.vid.on{padding-left:6px;transition:padding-left .3s ease-out,background-color .3s ease-out}
 .er-nav .er-rec.vid.on::before{content:none}
+.er-nav .er-rec.vid.on::after{translate:0 0;transition:translate .5s cubic-bezier(.25,.8,.25,.95);animation:av-cinta 1s linear .5s infinite}
+@keyframes av-cinta{to{transform:translateY(10px)}}
+@starting-style{.er-nav .er-rec.vid.on{padding-left:0;background-color:transparent}.er-nav .er-rec.vid.on::after{translate:0 -100%}} /* también al abrir el editor en ella */
 .er-nav .er-rec-ic.av{border-radius:7px}
 .er-nav .er-rec-ic.av::after{content:none}
 .er-nav .er-rec-ic.av.pe{border-color:#b7a3ea;background:#fff;color:#6d28d9}
@@ -39,9 +40,8 @@
 .av-sin .er-b{margin-top:14px}
 
 /* Lista de recursos de la unidad */
-.mx .mx4-lista .mx4-r.vid{padding-left:24px}
 .mx .mx4-cifra-rv{display:inline-block;margin-block:2px} /* con una pastilla más, en teléfono tienen que poder pasar a otra línea */
 .mx .mx4-cifra-rv.vid{background:#ede9fe;color:#5b21b6}
 
 /* Al final, para que gane a las anteriores */
-@media (prefers-reduced-motion:reduce){.er-nav .er-rec.vid::after,.mx4-lista .mx4-r.vid::before,.av-est.en i,.av-linea .en i{animation:none}}
+@media (prefers-reduced-motion:reduce){.er-nav .er-rec.vid,.er-nav .er-rec.vid.on,.er-nav .er-rec.vid::after,.er-nav .er-rec.vid.on::after,.av-est.en i,.av-linea .en i{transition:none;animation:none}}
