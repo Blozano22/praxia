@@ -688,7 +688,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   }
   const accion = async (t, cual) => {
     if (cual === 'cancelar' && !(await confirmar({ titulo: '¿Cancelar este video?', texto: 'El servicio de videos lo detiene. Se puede volver a generar después.', textoConfirmar: 'Cancelar el video', tono: 'aviso' }))) return
-    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Aprobar y generar sin revisar más?', texto: 'Se graba la voz y se genera el video con las diapositivas tal como están. Las locuciones corregidas en la revisión que no se hayan aprobado allí no se aplican.', textoConfirmar: 'Aprobar y generar', tono: 'aviso' }))) return
+    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Aprobar y generar sin revisar más?', texto: 'Se graba la voz y se genera el video con las diapositivas tal como están y con la locución corregida en la revisión, si la hay.', textoConfirmar: 'Aprobar y generar', tono: 'aviso' }))) return
     setOcupado(true); setAviso(null)
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/' + cual); if (cual === 'aprobar') setRevisando(null) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo.' }) } finally { setOcupado(false); cargar() }
   }
@@ -726,7 +726,8 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   // Si otra persona lo aprueba mientras se revisa, la ventana NO se cierra sola: se perdería lo escrito. Se avisa y se deja copiar.
   const pedidoRevisado = revisando && d && d.pedidos.find((p) => p.id === revisando.t.id)
   const yaNoEnRevision = !!pedidoRevisado && pedidoRevisado.estado !== 'en_revision'
-  const salirRevision = async () => { if (await confirmar({ titulo: '¿Cerrar la revisión?', texto: 'Lo que haya escrito y no haya aprobado se pierde.', textoConfirmar: 'Cerrar la revisión', textoCancelar: 'Seguir revisando', tono: 'aviso' })) setRevisando(null) }
+  // La página de la revisión guarda sola la locución que se corrige; al cerrar solo se pierde un cambio escrito y sin aplicar. Ya aprobado o cancelado, cierra sin preguntar.
+  const salirRevision = async () => { if (yaNoEnRevision || await confirmar({ titulo: '¿Cerrar la revisión?', texto: 'La locución corregida queda guardada. Solo se pierde el cambio que haya escrito y no haya aplicado.', textoConfirmar: 'Cerrar la revisión', textoCancelar: 'Seguir revisando', tono: 'aviso' })) setRevisando(null) }
 
   if (!d && !error) return <div className="pv pv-pagina"><p className="pv-cargando" style={{ padding: 28 }}><span className="pv-giro" />Cargando…</p></div>
   const ahora = Date.now()
@@ -871,10 +872,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
         <VentanaRevision titulo={revisando.titulo} cerrar={salirRevision}>
           <div className="pv-rev-cab">
             <b>Revisión previa · {revisando.titulo}</b>
-            {puede && !yaNoEnRevision && <button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(revisando.t, 'aprobar')}>Aprobar y generar</button>}
             <button type="button" className="pv-boton sec chico" onClick={salirRevision}>Cerrar</button>
           </div>
-          {yaNoEnRevision && <div className="msg warn pv-rev-msg" role="alert">Este video ya no está en revisión: alguien lo aprobó o cambió. Si escribió algo que no alcanzó a aprobar, cópielo antes de cerrar.</div>}
+          {yaNoEnRevision && <div className="msg warn pv-rev-msg" role="alert">Este video ya no está en revisión: se aprobó o se canceló. Si lo hizo otra persona y le faltó algo por aplicar, cópielo antes de cerrar.</div>}
           {aviso && aviso.tipo === 'mal' && <div className="msg bad pv-rev-msg" role="alert">{aviso.texto}</div>}
           <iframe className="pv-rev-marco" title="Revisión previa del servicio de videos" src={revisando.url} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" />
         </VentanaRevision>
