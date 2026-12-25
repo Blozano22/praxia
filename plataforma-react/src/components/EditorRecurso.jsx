@@ -13,7 +13,7 @@ import { ChipVideo, EtiquetaVideo, IconoVideo, LineaVideo, SinActividadVideo } f
 import { formatoDe } from '../lib/actividad-video.js'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
-import { modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
+import { llevaFoto, modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
@@ -917,7 +917,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const base = RUTA_API.replace(/\/api$/, '') + '/plantillas-html/'
         const noExiste = new Set() // plantillas que el servidor respondió 404
         const bajar = (nombre) => fetch(base + encodeURIComponent(nombre) + '.html').then((r) => { if (r.status === 404) noExiste.add(nombre); return r.ok ? r.text() : null }).catch(() => null)
-        const bajarEsquema = (nombre) => fetch(base + encodeURIComponent(nombre) + '.schema.json', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).then((j) => j && j.esquema).catch(() => null) // sin esquema publicado: null
+        const bajarEsquema = (nombre) => fetch(base + encodeURIComponent(nombre) + '.schema.json?ejemplo=1', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) // sin esquema publicado: null
         const prevista = actualRef.current[propia === 'actividad' ? 'actividadPlantilla' : 'plantilla']
         const previa = prevista ? bajar(prevista) : null // la plantilla se pide a la vez que el contenido
         const c = await api('GET', ruta)
@@ -935,14 +935,14 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         ref.current.parte = fuentes[parteDeseada.current] ? parteDeseada.current : primera
         parteDeseada.current = ''
         setParte(ref.current.parte); setPartesDisp(disp); setPartesCargando(disp)
-        const llego = (k, html, fotos) => {
+        const llego = (k, html, fotos, ejemplo) => {
           if (!vivo) return
           const r = ref.current, x = fotos ? { ...fuentes[k], contenido: fotos.contenido } : fuentes[k]
           if (html === null) {
             disp = disp.filter((y) => y !== k)
             faltan.push(k === 'recurso' ? 'del recurso' : k === 'actividad' ? 'de la actividad' : 'de la bibliografía')
           } else {
-            r.partes[k] = { plantilla: x.plantilla, contenido: x.contenido, guardado: JSON.stringify(x.contenido), principalGuardada: urlPrincipal(x.contenido), esqueleto: html, titulo: (x.contenido && x.contenido.titulo) || c.titulo, fotosAgregadas: (fotos && fotos.agregados) || 0 }
+            r.partes[k] = { plantilla: x.plantilla, contenido: x.contenido, guardado: JSON.stringify(x.contenido), principalGuardada: urlPrincipal(x.contenido), esqueleto: html, titulo: (x.contenido && x.contenido.titulo) || c.titulo, fotosAgregadas: (fotos && fotos.agregados) || 0, ejemplo: ejemplo || null }
             if (k !== 'recurso') r.partes[k].imagenUrl = typeof x.imagen_url === 'string' ? x.imagen_url : (x.contenido && x.contenido.imagen_url) || ''
           }
           setPartesDisp(disp); setPartesCargando((l) => l.filter((y) => y !== k))
@@ -958,8 +958,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
         const principal = async () => (previa && plantilla === prevista ? await previa : null) ?? (await bajar(plantilla))
         await Promise.all(disp.map(async (k) => {
           const x = fuentes[k]
-          const [html, esquema] = await Promise.all([k === primera ? principal() : bajar(x.plantilla), k === 'bibliografia' ? null : bajarEsquema(x.plantilla)])
-          llego(k, html, vivo && html !== null && esquema ? await completarFotos(html, x.contenido, esquema, (x.contenido && x.contenido.titulo) || c.titulo, c.formacion) : null)
+          const [html, publicado] = await Promise.all([k === primera ? principal() : bajar(x.plantilla), k === 'bibliografia' ? null : bajarEsquema(x.plantilla)])
+          const esquema = publicado && publicado.esquema
+          llego(k, html, vivo && html !== null && esquema ? await completarFotos(html, x.contenido, esquema, (x.contenido && x.contenido.titulo) || c.titulo, c.formacion) : null, publicado && publicado.ejemplo)
         }))
         if (!vivo) return
         if (!pintado) throw Object.assign(new Error('No se pudo cargar la plantilla ' + plantilla.toUpperCase() + '. Revise la conexión y vuelva a abrir el recurso.'), noExiste.has(plantilla) ? { sinPlantilla: plantilla } : {})
@@ -1593,7 +1594,9 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   // La imagen principal (del recurso o de la actividad) también cuenta como faltante si la plantilla la dibuja y no hay una que abra: la vista muestra la de ejemplo.
   const faltaPrincipal = (k) => { const x = ref.current.partes[k], u = x && imagenVista(k, x, imgUrlRef.current); return !!x && (!esUrlImagen(u) || (rotas.has(u) && !esFotoBanco(u))) && pidePrincipal(x.esqueleto, x.contenido) }
   const rutasRotas = estado === 'listo' && rotas.size ? ['recurso', 'actividad'].flatMap((k) => (ref.current.partes[k] ? imagenesDelContenido(ref.current.partes[k].contenido, k === 'actividad' ? 'actividad:' : '') : [])).filter((x) => rotas.has(x.url) && !esFotoBanco(x.url)).map((x) => x.ruta) : []
-  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal('recurso') ? ['IMAGEN_EJEMPLO'] : []), ...(faltaPrincipal('actividad') ? ['actividad:IMAGEN_EJEMPLO'] : []), ...[...imagenesVaciasDelContenido(ref.current.partes.recurso && ref.current.partes.recurso.contenido), ...imagenesVaciasDelContenido(ref.current.partes.actividad && ref.current.partes.actividad.contenido, 'actividad:')].map((x) => x.ruta), ...rutasRotas] : []
+  // Los espacios de foto que la plantilla no lleva (contenido de una versión anterior) no se cuentan ni se piden: se generarían sin verse.
+  const vaciasDe = (k) => { const x = ref.current.partes[k]; return x ? imagenesVaciasDelContenido(x.contenido).filter((y) => llevaFoto(y.ruta, x.ejemplo, x.contenido)).map((y) => (k === 'actividad' ? 'actividad:' : '') + y.ruta) : [] }
+  const rutasVacias = estado === 'listo' ? [...(faltaPrincipal('recurso') ? ['IMAGEN_EJEMPLO'] : []), ...(faltaPrincipal('actividad') ? ['actividad:IMAGEN_EJEMPLO'] : []), ...vaciasDe('recurso'), ...vaciasDe('actividad'), ...rutasRotas] : []
   const imgDlgValida = dlgImg !== null && (dlgImg.trim() === '' || esUrlImagen(dlgImg.trim()))
   // Encuadre: se arrastra la imagen dentro de un marco con la forma del cuadro real (object-fit: cover + object-position).
   const urlEnc = dlgImg !== null ? dlgImg.trim() : ''

@@ -20,6 +20,12 @@ export const NOMBRES_RESERVADOS = ['plantillas', 'index']
 export const MARCA_FIN = '/*FIN-CONTENIDO*/'
 const RE_EJEMPLO = /\/\*CONTENIDO\*\/([\s\S]*?)\/\*FIN-CONTENIDO\*\//
 
+// El contenido de ejemplo (objeto) de una plantilla guardada; null si no trae o no es válido.
+export function ejemploDe(crudo) {
+  const m = RE_EJEMPLO.exec(String(crudo || ''))
+  try { const d = m && JSON.parse(m[1]); return d && typeof d === 'object' && !Array.isArray(d) ? d : null } catch { return null }
+}
+
 // Devuelve { ok: true, html, ejemplo } con la plantilla armada (y, si traía contenido de ejemplo, el HTML de la vista previa; si no, null),
 // o { ok: false, error } con el motivo en español.
 export function armarSubida(crudo) {

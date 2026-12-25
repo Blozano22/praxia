@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { RUTA_API } from '../lib/api.js'
 import { esUrlImagen } from '../lib/consumo.js'
+import { llevaFoto } from '../lib/imagenes-h5p.js'
 import { esFotoBanco } from '../lib/fotosBanco.js'
 import { IconoAviso, sinSegundoClic } from './Confirmar.jsx'
 import './confirmar.css'
@@ -45,7 +47,8 @@ export function imagenesVaciasDelContenido(contenido, prefijo = '') {
 }
 
 // Lo que el docente puede elegir regenerar del recurso, según lo vigente: contenido (c.contenido), actividad y bibliografía (con su contenido) y la imagen principal.
-export function imagenesDelRecurso(c) {
+// ejemplos: { recurso, actividad } = contenido de ejemplo de su plantilla; los espacios de foto que la plantilla no lleva no se ofrecen.
+export function imagenesDelRecurso(c, ejemplos = {}) {
   const lista = []
   const principal = c && esUrlImagen(c.imagenUrl) ? c.imagenUrl : ''
   if (principal) lista.push({ ruta: 'IMAGEN_EJEMPLO', url: principal, etiqueta: 'Imagen principal' })
@@ -53,9 +56,19 @@ export function imagenesDelRecurso(c) {
   const deAct = c && c.actividad && c.actividad.contenido && esUrlImagen(c.actividad.imagen_url) ? c.actividad.imagen_url : '' // se guarda aparte del contenido
   if (deAct) lista.push({ ruta: 'actividad:IMAGEN_EJEMPLO', url: deAct, etiqueta: 'Imagen principal de la actividad' })
   if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesDelContenido(c.actividad.contenido, 'actividad:', deAct).map((x, i) => ({ ...x, etiqueta: 'Imagen de la actividad ' + (i + 1) })))
-  if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva sin generar ' + (i + 1) })))
-  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').map((x, i) => ({ ...x, etiqueta: 'Imagen nueva de la actividad ' + (i + 1) })))
+  if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).filter((x) => llevaFoto(x.ruta, ejemplos.recurso, c.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva sin generar ' + (i + 1) })))
+  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').filter((x) => llevaFoto(x.ruta.slice('actividad:'.length), ejemplos.actividad, c.actividad.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva de la actividad ' + (i + 1) })))
   return lista
+}
+
+// Contenido de ejemplo de las plantillas del recurso (solo si hay fotos vacías que comprobar); sin él se cuenta como siempre.
+async function ejemplosDe(c) {
+  const uno = (p, contenido) => (p && contenido && imagenesVaciasDelContenido(contenido).length
+    ? fetch(RUTA_API.replace(/\/api$/, '') + '/plantillas-html/' + encodeURIComponent(p) + '.schema.json?ejemplo=1', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ejemplo) || null).catch(() => null)
+    : null)
+  const a = (c && c.actividad) || {}
+  const [recurso, actividad] = await Promise.all([uno(c && c.plantilla, c && c.contenido), uno(a.plantilla, a.contenido)])
+  return { recurso, actividad }
 }
 
 // Ventana para elegir qué regenerar: todo (por defecto) o solo partes (texto, imágenes —las que faltan o las elegidas—, actividad, bibliografía).
@@ -63,6 +76,7 @@ export function imagenesDelRecurso(c) {
 // onConfirmar recibe null (todo) o { partes, imagenes? }.
 export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, onCancelar }) {
   const [vigente, setVigente] = useState(null)
+  const [ejemplos, setEjemplos] = useState({})
   const [errorCarga, setErrorCarga] = useState('')
   const [modo, setModo] = useState('todo')
   const faltaAct0 = !!recurso.aplicaActividad && !recurso.tieneActividad
@@ -78,7 +92,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
 
   useEffect(() => {
     let vivo = true
-    ;(async () => { try { const c = await cargar(); if (vivo) setVigente(c || {}) } catch (e) { if (vivo) { setVigente({}); setErrorCarga((e && e.message) || 'No se pudo leer el contenido del recurso.') } } })()
+    ;(async () => { try { const c = await cargar(); const e = await ejemplosDe(c); if (vivo) { setEjemplos(e); setVigente(c || {}) } } catch (e) { if (vivo) { setVigente({}); setErrorCarga((e && e.message) || 'No se pudo leer el contenido del recurso.') } } })()
     return () => { vivo = false }
   }, [cargar])
 
@@ -104,10 +118,13 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
   // Mismas reglas que el servidor: actividad si está asignada o ya existe; bibliografía en todo salvo presentación (PRES) y video (VI).
   const aplicaActividad = tieneActividad || !!recurso.aplicaActividad
   const aplicaBibliografia = tieneBibliografia || !/-(PRES|VI)$/.test(recurso.codigo || '')
-  const imagenes = useMemo(() => imagenesDelRecurso(vigente), [vigente])
+  const imagenes = useMemo(() => imagenesDelRecurso(vigente, ejemplos), [vigente, ejemplos])
+  // «Solo las que faltan»: sin lista, el servicio genera todo espacio vacío, también los que la plantilla no lleva. Si los hay, se manda la lista de los que sí.
+  const sobran = useMemo(() => imagenesDelRecurso(vigente).length > imagenes.length, [vigente, imagenes])
   useEffect(() => { const v = imagenes.filter((x) => x.vacia); if (v.length) setElegidas((e) => (Object.keys(e).length ? e : Object.fromEntries(v.map((x) => [x.ruta, true])))) }, [imagenes]) // preselecciona las que faltan
   const rutasBanco = new Set(imagenes.filter((x) => esFotoBanco(x.url)).map((x) => x.ruta))
   const marcadas = Object.keys(elegidas).filter((k) => elegidas[k] && !rutasBanco.has(k))
+  const faltantes = imagenes.filter((x) => !rutasBanco.has(x.ruta) && (x.vacia || noAbren[x.ruta])).map((x) => x.ruta)
   const hayParte = (partes.recurso || partes.imagenes || (partes.actividad && aplicaActividad) || (partes.bibliografia && aplicaBibliografia))
   const faltaImagen = modo === 'partes' && partes.imagenes && modoImg === 'elegir' && !marcadas.length
   const video = !!recurso.actividadVideo // de un video solo hay actividad: se rehace completa o solo algunas de sus imágenes
@@ -119,7 +136,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
     if (modo === 'todo') { onConfirmar(null); return }
     if (video) { onConfirmar({ partes: ['imagenes'], imagenes: marcadas }); return }
     const lista = ['recurso', 'imagenes', 'actividad', 'bibliografia'].filter((k) => partes[k] && (k !== 'actividad' || aplicaActividad) && (k !== 'bibliografia' || aplicaBibliografia))
-    onConfirmar({ partes: lista, ...(lista.includes('imagenes') && modoImg === 'elegir' ? { imagenes: marcadas } : {}) })
+    onConfirmar({ partes: lista, ...(lista.includes('imagenes') && modoImg === 'elegir' ? { imagenes: marcadas } : lista.includes('imagenes') && sobran && faltantes.length ? { imagenes: faltantes } : {}) })
   }
   const marca = (k) => (e) => setPartes((p) => ({ ...p, [k]: e.target.checked }))
   const miniaturas = vigente === null

@@ -489,6 +489,10 @@ test('las variantes de una categoría usan los mismos campos de contenido; el í
   assert.equal(esq.status, 200)
   const esqJ = await esq.json()
   assert.equal(esqJ.nombre, n1); assert.deepEqual(esqJ.esquema, e1.esquema)
+  // ?ejemplo=1 (lo pide el editor) agrega el contenido de ejemplo; sin él, la respuesta que lee n8n no cambia
+  assert.equal('ejemplo' in esqJ, false)
+  const conEj = await (await fetch(base + '/plantillas-html/' + n1 + '.schema.json?ejemplo=1')).json()
+  assert.deepEqual(conEj.esquema, esqJ.esquema); assert.ok(conEj.ejemplo && typeof conEj.ejemplo === 'object' && Object.keys(conEj.ejemplo).length > 0)
   assert.equal((await fetch(base + '/plantillas-html/no-existe-xyz.schema.json')).status, 404)
   assert.equal((await fetch(base + '/plantillas-html/' + n1 + '.html')).status, 200)
   await pool.query("INSERT INTO plantilla_historial (plantilla, estado, observacion, usuario_nombre, rol) VALUES ($1, 'aprobada', 'ok', 'Dani', 'disenador'), ($2, 'rechazada', 'no', 'Dani', 'disenador'), ($3, 'corregida', 'ya', 'Dani', 'disenador')", ['pub-' + n1, 'pub-' + n4, 'pub-' + n1 + 'x'])

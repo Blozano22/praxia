@@ -8,7 +8,7 @@ import path from 'node:path'
 import { config } from './config.js'
 import { exigirCabecera } from './seguridad.js'
 import { rutas } from './rutas.js'
-import { CABECERAS_AISLADAS, compararEsquemas, esquemaEstructurado, armarSubida } from './plantillas/subidas.js'
+import { CABECERAS_AISLADAS, compararEsquemas, esquemaEstructurado, armarSubida, ejemploDe } from './plantillas/subidas.js'
 import { rutasBibliografia } from './bibliografia/rutas.js'
 import { rutasGuiones } from './guiones/rutas.js'
 import { rutasUnidades } from './unidades/rutas.js'
@@ -156,13 +156,14 @@ const app = express()
     } catch { next() }
   })
   // Esquema de campos de una plantilla subida, en JSON, para que n8n arme el formulario/contenido: público, de solo lectura. 404 si no existe, está quitada de n8n o no trae ejemplo.
+  // Con ?ejemplo=1 agrega «ejemplo»: el contenido de ejemplo (el mismo que se ve en /ver/), con el que el editor sabe qué elementos llevan foto. Sin el parámetro, la respuesta de siempre.
   app.get(/^\/plantillas-html\/([a-z0-9-]{1,80})\.schema\.json$/, async (req, res, next) => {
     try {
       const n = req.params[0]
-      const [e, o] = await Promise.all([sinUsuario(Q.subidaEsquema, [n]), sinUsuario(Q.ocultaEsta, [n])])
+      const [e, o, c] = await Promise.all([sinUsuario(Q.subidaEsquema, [n]), sinUsuario(Q.ocultaEsta, [n]), req.query.ejemplo === '1' ? sinUsuario(Q.subidaCrudo, [n]) : null])
       const f = e.rows[0]
       if (!f || o.rowCount || !f.esquema) return res.status(404).json({ error: 'Esta plantilla no tiene esquema publicado.' })
-      res.set('Access-Control-Allow-Origin', '*').json({ nombre: n, formacion: f.formacion || null, calificable: typeof f.calificable === 'boolean' ? f.calificable : null, esquema: esquemaEstructurado(f.esquema) })
+      res.set('Access-Control-Allow-Origin', '*').json({ nombre: n, formacion: f.formacion || null, calificable: typeof f.calificable === 'boolean' ? f.calificable : null, esquema: esquemaEstructurado(f.esquema), ...(c ? { ejemplo: ejemploDe(c.rows[0] && c.rows[0].html_crudo) } : {}) })
     } catch { next() }
   })
   // Una plantilla subida desde la pantalla se entrega AISLADA (sandbox sin allow-same-origin): sus scripts corren, pero no pueden usar la sesión de Praxia.

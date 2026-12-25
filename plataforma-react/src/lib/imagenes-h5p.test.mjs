@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modoPlantilla, camposVacios, pidePrincipal, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO } from './imagenes-h5p.js'
+import { modoPlantilla, camposVacios, pidePrincipal, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, llevaFoto } from './imagenes-h5p.js'
 
 const EJ = "https://drive.google.com/thumbnail?id=EJEMPLO"
 // Plantilla con imagen propia por elemento (items[].imagen_url) y respaldo a la de ejemplo.
@@ -116,4 +116,21 @@ test('contenidos de prueba: marca en cada campo que falta y otra en los que ya e
   const { antes, despues } = contenidosDePrueba(g02, a, faltan)
   assert.equal(antes.nodos[0].imagen_url, MARCA_DIBUJO + 'vacio.png'); assert.equal(antes.escenario.imagen_url, undefined)
   assert.equal(despues.escenario.imagen_url, MARCA_DIBUJO + 'c0.png'); assert.equal(despues.escenario.imagen, 'Imagen')
+})
+
+// Caso real U1-PRES (G-13 ESP): la plantilla lleva 3 fotos y el menú decía «(8)».
+test('no cuentan los espacios de foto que la plantilla no lleva', () => {
+  const il = () => ({ descripcion: 'x', imagen_url: '' }), rutas = ['pantallas[0].ilustracion.imagen_url', 'pantallas[1].ilustracion.imagen_url', 'pantallas[2].ilustracion.imagen_url',
+    'pantallas[2].temas[0].ilustracion.imagen_url', 'pantallas[2].temas[1].ilustracion.imagen_url', 'pantallas[3].ilustracion.imagen_url']
+  const ejemplo = { titulo: 'T', pantallas: [{ id: 'a', ilustracion: il() }, { id: 'b', ilustracion: il() }, { id: 'c', temas: [{ titulo: '1' }, { titulo: '2' }] }, { id: 'd', ilustracion: il() }] }
+  const viejo = { titulo: 'T', pantallas: [{ ilustracion: il() }, { ilustracion: il() }, { ilustracion: il(), temas: [{ ilustracion: il() }, { ilustracion: il() }] }, { ilustracion: il() }] }
+  assert.deepEqual(rutas.filter((r) => llevaFoto(r, ejemplo, viejo)), [rutas[0], rutas[1], rutas[5]])
+  assert.equal(rutas.filter((r) => llevaFoto(r, null, viejo)).length, 6) // sin ejemplo: como siempre
+  // lista con otro número de elementos que el ejemplo: no se sabe qué posición es cuál, se cuentan todas las que el ejemplo tiene en alguno
+  const largo = { pantallas: [...viejo.pantallas, { ilustracion: il() }] }
+  assert.equal(llevaFoto(rutas[2], ejemplo, largo), true)
+  // lista pareja (todos los elementos con foto): un elemento nuevo o vacío siempre cuenta
+  const items = { items: [{ imagen_url: 'https://x.com/a.jpg' }, { imagen_url: '' }] }
+  assert.equal(llevaFoto('items[1].imagen_url', items, { items: [{ imagen_url: '' }, { imagen_url: '' }] }), true)
+  assert.equal(llevaFoto('items[4].imagen_url', items, { items: Array(5).fill({ imagen_url: '' }) }), true)
 })

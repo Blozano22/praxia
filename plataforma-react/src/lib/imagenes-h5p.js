@@ -277,6 +277,30 @@ export function conCampos(contenido, campos, valor = () => '', texto = '') {
   return c
 }
 
+// ¿La plantilla lleva foto en ese lugar? Lo dice su contenido de EJEMPLO. Un recurso hecho con una versión anterior conserva campos de foto que la plantilla ya no tiene, y el
+// servicio les pone a todos los elementos de una lista los campos de cualquiera de ellos: quedaban vacíos para siempre y «Generar imágenes que faltan» los contaba y los generaba
+// sin que se vieran (U1-PRES, G-13: 8 en vez de 3). No la lleva si (a) ningún elemento del ejemplo tiene ese campo, o (b) la lista es de posiciones fijas (el mismo largo, y unos
+// elementos lo tienen y otros no) y el de esa posición no lo tiene. Sin ejemplo, o ante la duda, sí la lleva (se cuenta como siempre).
+export function llevaFoto(ruta, ejemplo, contenido) {
+  if (!esObj(ejemplo)) return true
+  const pasos = String(ruta).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
+  const tiene = (v, i) => {
+    if (i === pasos.length) return v !== undefined
+    if (Array.isArray(v)) return v.some((x) => tiene(x, i + 1))
+    return esObj(v) && tiene(v[pasos[i]], i + 1)
+  }
+  if (!tiene(ejemplo, 0)) return false
+  let e = ejemplo, c = contenido
+  for (let i = 0; i < pasos.length; i++) {
+    if (Array.isArray(e)) {
+      if (!Array.isArray(c) || c.length !== e.length) return true
+      if (!tiene(e[pasos[i]], i + 1)) return false
+    }
+    e = e == null ? undefined : e[pasos[i]]; c = c == null ? undefined : c[pasos[i]]
+  }
+  return true
+}
+
 // Que un campo esté en el esquema no quiere decir que la plantilla lo dibuje (entrega.imagen_url de ACT-G-02) ni que se note su falta. Se comprueba pintando la página
 // dos veces en un marco oculto: tal cual y con una dirección de marca en cada campo. Los campos que ya existen vacíos llevan otra marca para que no cuenten.
 export const MARCA_DIBUJO = 'https://praxia-comprobacion.invalid/'
