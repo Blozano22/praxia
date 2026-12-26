@@ -6,6 +6,7 @@
 //   npm run ordenar:s3 -- --aplicar [--curso <id>]  copia y cambia (guarda un respaldo en servidor/data/)
 //   npm run ordenar:s3 -- --banco [--aplicar]       el banco de fotos («Banco Imagenes DIEPO»)
 //   npm run ordenar:s3 -- --videos [--aplicar] [--curso <id>]  los videos ya hechos (los copia el servicio de videos, sin volver a producirlos)
+//   npm run ordenar:s3 -- --bibliografia [--aplicar] [--curso <id>]  agrega la pestaña «Bibliografía» a los videos ya hechos (la página cambia de dirección en el S3)
 //   npm run ordenar:s3 -- --deshacer <respaldo>     vuelve a poner las direcciones de antes
 import 'dotenv/config'
 import fs from 'node:fs'
@@ -24,12 +25,13 @@ const hacer = args.includes('--aplicar')
 const curso = valor('--curso')
 const respaldo = valor('--deshacer')
 const salir = (m) => { console.error(m); process.exit(1) }
-const desconocido = args.find((a, i) => !['--aplicar', '--banco', '--videos', '--curso', '--deshacer'].includes(a) && !['--curso', '--deshacer'].includes(args[i - 1]))
+const desconocido = args.find((a, i) => !['--aplicar', '--banco', '--videos', '--bibliografia', '--curso', '--deshacer'].includes(a) && !['--curso', '--deshacer'].includes(args[i - 1]))
 if (desconocido) salir('No conozco la opción «' + desconocido + '».')
 if (curso === '') salir('Falta el id del curso después de --curso.')
 if (respaldo === '') salir('Falta el archivo de respaldo después de --deshacer.')
 if (!process.env.DATABASE_URL) salir('Falta DATABASE_URL en servidor/.env.')
-const deVideos = args.includes('--videos')
+const conBib = args.includes('--bibliografia')
+const deVideos = args.includes('--videos') || conBib
 if (deVideos && !config.servicioVideosClave) salir('Falta SERVICIO_VIDEOS_CLAVE en servidor/.env.')
 if (!deVideos && !config.servicioPlantillasClave && respaldo === null) salir('Falta SERVICIO_PLANTILLAS_CLAVE en servidor/.env.')
 
@@ -76,7 +78,7 @@ try {
     if (curso !== null && !cursos.length) salir('No hay un curso con ese id.')
     console.log(hacer ? 'APLICANDO' : 'SOLO INFORME (no se cambia nada)')
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data')
-    const archivo = path.join(dir, (deVideos ? 'orden-videos-' : 'orden-s3-') + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl')
+    const archivo = path.join(dir, (conBib ? 'bibliografia-videos-' : deVideos ? 'orden-videos-' : 'orden-s3-') + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl')
     const anotar = (l) => { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(archivo, JSON.stringify(l) + '\n') }
     if (deVideos) {
       const cuenta = {}; let mb = 0, ejemplo = null
@@ -85,14 +87,15 @@ try {
         const { ruta } = await carpetaCurso(consulta, p.propietario_id, p.id, { curso: p.curso, ...p.datos })
         console.log('- ' + p.curso + ' [' + p.id + '] → ' + ruta)
         // De a uno: cada video puede tardar varios minutos en copiarse. Un tropiezo pasajero se repite (lo ya copiado no se copia otra vez).
-        await ordenarVideos({ consulta, clave: [p.propietario_id, p.id], rutaCurso: ruta, simular: !hacer, anotar, pedir: (json) => conPaciencia(() => llamar('POST', '/publicados/ordenar', undefined, { json, tiempoMs: 10 * 60 * 1000 }), [5000, 20000]),
+        await ordenarVideos({ consulta, clave: [p.propietario_id, p.id], rutaCurso: ruta, simular: !hacer, bibliografia: conBib, anotar, pedir: (json) => conPaciencia(() => llamar('POST', conBib ? '/publicados/bibliografia' : '/publicados/ordenar', undefined, { json, tiempoMs: 10 * 60 * 1000 }), [5000, 20000]),
           avance: (x) => {
             cuenta[x.estado] = (cuenta[x.estado] || 0) + 1; mb += x.mb || 0; if (x.despues) ejemplo ||= x
-            if (x.motivo || x.estado === 'ordenado') console.log('  ' + (x.estado === 'error' ? '! ' : '') + x.codigo + ': ' + x.estado + (x.motivo ? ' (' + x.motivo + ')' : ''))
+            if (x.motivo || x.referencias || x.estado === 'ordenado') console.log('  ' + (x.estado === 'error' ? '! ' : '') + x.codigo + ': ' + (conBib && x.estado === 'en_su_sitio' ? 'ya la tiene' : x.estado) + (x.referencias ? ' · ' + x.referencias + ' referencias' : '') + (x.motivo ? ' (' + x.motivo + ')' : ''))
           } })
       }
       const n = (e) => cuenta[e] || 0
-      console.log('Videos: ' + (hacer ? 'pasados: ' + n('ordenado') + ' · cambiaron mientras tanto (repita el comando): ' + n('cambio') : 'por pasar: ' + n('pendiente')) + ' · ya en su carpeta: ' + n('en_su_sitio') + ' · no se tocan: ' + n('omitido') + ' · con problema: ' + n('error') + ' · ' + Math.round(mb) + ' MB')
+      if (conBib) console.log('Bibliografía: ' + (hacer ? 'agregada: ' + n('ordenado') + ' · cambiaron mientras tanto (repita el comando): ' + n('cambio') : 'por agregar: ' + n('pendiente')) + ' · ya la tenían: ' + n('en_su_sitio') + ' · sin referencias en su guion: ' + n('sin_bibliografia') + ' · no se tocan: ' + n('omitido') + ' · con problema: ' + n('error'))
+      else console.log('Videos: ' + (hacer ? 'pasados: ' + n('ordenado') + ' · cambiaron mientras tanto (repita el comando): ' + n('cambio') : 'por pasar: ' + n('pendiente')) + ' · ya en su carpeta: ' + n('en_su_sitio') + ' · no se tocan: ' + n('omitido') + ' · con problema: ' + n('error') + ' · ' + Math.round(mb) + ' MB')
       if (ejemplo) console.log('Ejemplo:\n  antes:  ' + ejemplo.antes + '\n  después: ' + ejemplo.despues)
       if (n('ordenado')) console.log('Respaldo: ' + archivo)
     } else {

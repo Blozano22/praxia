@@ -1,16 +1,17 @@
 // Pasa los videos ya hechos a la carpeta de su curso en el S3 (…/Unidad-N/Tema-M/Videos y /Editables). La copia, la página del video y la de Drive las rehace el servicio
 // de videos (POST /publicados/ordenar), uno por llamada y sin volver a producirlos; aquí solo se eligen y se guardan las direcciones nuevas en videos_trabajos.archivos.
-// Los archivos viejos no se borran. Lo usa scripts/ordenar-s3.js --videos.
+// Los archivos viejos no se borran. Lo usa scripts/ordenar-s3.js --videos. Con --bibliografia (POST /publicados/bibliografia) la página queda además con su pestaña
+// «Bibliografía»: el servicio lee las referencias en el guion del recurso (Praxia no las guarda por video). Los videos nuevos ya salen con ella.
 import { carpetaRecurso } from './carpetas-s3.js'
 import { claveS3, esAjena } from './orden-s3.js'
-import { destinoDe, seReintenta, soloArchivos, tienePreparando } from './videos/servicio.js'
+import { codigoBase, destinoDe, seReintenta, soloArchivos, tienePreparando } from './videos/servicio.js'
 
 const de = (a, junto, separado) => a[junto] || a[separado] || ''
 const unicos = (l) => [...new Set(l.filter(Boolean))]
 
 // Los videos entregados del curso: el último de cada recurso, y solo si no hay otro más nuevo produciéndose (ese ya saldrá en su carpeta).
 export const SQL_VIDEOS = `
-  SELECT v.id, v.codigo, v.titulo, v.archivos, v.archivos::text AS texto, r.unidad, r.tema
+  SELECT v.id, v.codigo, v.titulo, v.archivos, v.archivos::text AS texto, r.unidad, r.tema, r.enlace_guion AS guion
     FROM videos_trabajos v
     LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
    WHERE v.propietario_id = $1 AND v.proyecto_id = $2 AND v.estado = 'subido'
@@ -18,8 +19,8 @@ export const SQL_VIDEOS = `
                      AND n.estado NOT IN ('error', 'cancelado', 'rechazada', 'borrada', 'fallo_envio') AND (n.pedido_en, n.id::text) > (v.pedido_en, v.id::text))
    ORDER BY v.codigo, v.id`
 
-// Qué se le pide al servicio por un video: { pedido } o { omitido: motivo } o {} (ya está en su sitio).
-export function pedidoVideo(fila, rutaCurso) {
+// Qué se le pide al servicio por un video: { pedido } o { omitido: motivo } o {} (ya está en su sitio). Con `bibliografia` se piden todos, también los que ya están.
+export function pedidoVideo(fila, rutaCurso, bibliografia = false) {
   const l = soloArchivos(fila.archivos)
   if (tienePreparando(fila.archivos) || seReintenta(fila.archivos)) return { omitido: 'todavía se están preparando sus archivos' }
   const videos = unicos(l.map((a) => de(a, 'videoUrl', 'video_url'))), paginas = unicos(l.map((a) => de(a, 'paginaUrl', 'pagina_url'))), zips = unicos(l.map((a) => a.editablesUrl))
@@ -29,9 +30,11 @@ export function pedidoVideo(fila, rutaCurso) {
   if (claves.includes(null)) return { omitido: 'su dirección no es del S3 de la DIEPO' }
   if (claves.some(esAjena)) return { omitido: 'está en una carpeta que no se toca' }
   const carpeta = carpetaRecurso(rutaCurso, fila.codigo, fila.unidad)
-  if (paginas.length && claves.every((k) => k.startsWith(carpeta + '/'))) return {}
+  if (bibliografia && !/^https?:\/\//.test(fila.guion || '')) return { omitido: 'su recurso no tiene guion' }
+  if (!bibliografia && paginas.length && claves.every((k) => k.startsWith(carpeta + '/'))) return {}
   const principal = l.find((a) => de(a, 'paginaUrl', 'pagina_url')) || l.find((a) => de(a, 'videoUrl', 'video_url'))
-  return { pedido: { carpeta_s3: carpeta, destino: destinoDe(fila), video_url: videos[0] || null, pagina_url: paginas[0] || null, editables_url: zips[0] || null, enlace_drive: principal.enlace || null } }
+  return { pedido: { carpeta_s3: carpeta, destino: destinoDe(fila), video_url: videos[0] || null, pagina_url: paginas[0] || null, editables_url: zips[0] || null, enlace_drive: principal.enlace || null,
+    ...(bibliografia ? { guion_url: fila.guion, codigo: codigoBase(fila.codigo) } : {}) } }
 }
 
 // Lo que respondió el servicio solo se acepta si trae todo lo que había y quedó en la carpeta pedida.
@@ -59,18 +62,22 @@ function conNuevas(archivos, r) {
 const cambiar = async (consulta, id, antes, despues) => (await consulta("UPDATE videos_trabajos SET archivos = $2::jsonb WHERE id = $1 AND estado = 'subido' AND archivos::text = $3 RETURNING archivos::text AS texto", [id, despues, antes])).rows[0]
 
 // Ordena los videos de un curso, de a uno. pedir(pedido) → respuesta del servicio. Devuelve [{ codigo, estado, motivo?, antes?, despues?, mb? }].
-// estado: en_su_sitio | omitido | pendiente (simular) | ordenado | cambio (se editó mientras tanto) | error
-export async function ordenarVideos({ consulta, pedir, clave, rutaCurso, simular = false, anotar = () => {}, avance = () => {} }) {
+// estado: en_su_sitio | omitido | pendiente (simular) | ordenado | cambio (se editó mientras tanto) | sin_bibliografia | error
+export async function ordenarVideos({ consulta, pedir, clave, rutaCurso, simular = false, bibliografia = false, anotar = () => {}, avance = () => {} }) {
   const salida = []
   for (const f of (await consulta(SQL_VIDEOS, clave)).rows) {
-    const { pedido, omitido } = pedidoVideo(f, rutaCurso)
+    const { pedido, omitido } = pedidoVideo(f, rutaCurso, bibliografia)
     const x = { codigo: f.codigo || f.titulo || f.id, estado: omitido ? 'omitido' : pedido ? 'pendiente' : 'en_su_sitio', motivo: omitido }
     if (pedido) {
       try {
         const r = await pedir({ ...pedido, simular })
+        if (bibliografia && r.estado === 'sin_bibliografia') { x.estado = 'sin_bibliografia'; x.motivo = 'su guion no trae referencias'; salida.push(x); avance(x); continue }
+        if (r.referencias) x.referencias = r.referencias
         x.mb = Number(r.mb) || 0; x.antes = pedido.pagina_url || pedido.video_url; x.despues = r.pagina_url || r.video_url
+        if (simular && bibliografia && r.estado === 'ya_estaba' && x.antes === x.despues) x.estado = 'en_su_sitio' // ya la tiene
         if (!simular) {
           comprobar(r, pedido)
+          if (bibliografia && r.estado === 'ya_estaba' && x.antes === x.despues) { x.estado = 'en_su_sitio'; salida.push(x); avance(x); continue }
           const g = await cambiar(consulta, f.id, f.texto, JSON.stringify(conNuevas(f.archivos, r)))
           if (g) anotar({ video: f.id, antes: f.texto, despues: g.texto })
           x.estado = g ? 'ordenado' : 'cambio'

@@ -83,6 +83,30 @@ test('aplicar guarda las direcciones nuevas sin mover la fecha, repetir no pide 
   } finally { if (respaldo) fs.rmSync(respaldo, { force: true }) }
 })
 
+test('--bibliografia pide también los que ya están en su carpeta, con su guion, y guarda la página nueva', async () => {
+  const G = 'https://docs.google.com/document/d/g/edit'
+  await c.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, codigo, formato, titulo, estado, enlace_guion, actualizado_en)
+    SELECT $1, 'cA', x.id, x.codigo, 'Podcast', 't', 'POR_REVISAR', $2, now() FROM (VALUES ('r1', 'U1-T2-R3'), ('r6', 'U1-T2-R8 · G-07')) x(id, codigo)`, [DUENO, G])
+  const antes = [await leer(1), await leer(7)], K = B + RAIZ + '/Unidad-1/Tema-2/'
+  const caso = { 3: { referencias: 0, estado: 'sin_bibliografia' }, 8: { referencias: 4, estado: 'pendiente', video_url: K + 'Videos/a.mp4', pagina_url: K + 'Videos/b.html', editables_url: null, drive: 'actualizada' } }
+  respuesta = (p) => [200, { ...caso[p.destino.recurso], ...(!p.simular && p.destino.recurso === 8 ? { estado: p.pagina_url.endsWith('b.html') ? 'ya_estaba' : 'ordenado' } : {}) }]
+  let k = pedidos.length, r = await correr('--bibliografia')
+  assert.equal(r.codigo, 0, r.t)
+  assert.deepEqual(pedidos.slice(k).map((p) => [p.ruta, p.simular, p.guion_url, p.codigo, p.pagina_url]), [['/publicados/bibliografia', true, G, 'U1-T2-R3', V + '1.html'], ['/publicados/bibliografia', true, G, 'U1-T2-R8', K + 'Videos/a.html']])
+  assert.match(r.t, /por agregar: 1/); assert.match(r.t, /sin referencias en su guion: 1/); assert.match(r.t, /U1-T2-R8.*4 referencias/); assert.match(r.t, /U1-T2-R4.*no tiene guion/)
+  assert.deepEqual([await leer(1), await leer(7)], antes)
+  r = await correr('--bibliografia', '--aplicar')
+  const respaldo = (/Respaldo: (.*)/.exec(r.t) || [])[1]?.trim()
+  try {
+    assert.match(r.t, /agregada: 1/)
+    const n = await leer(7)
+    assert.deepEqual([n.archivos[0].paginaUrl, n.archivos[0].videoUrl, n.archivos[0].enlace, n.fecha], [K + 'Videos/b.html', K + 'Videos/a.mp4', antes[1].archivos[0].enlace, antes[1].fecha])
+    assert.deepEqual(await leer(1), antes[0])
+    r = await correr('--bibliografia', '--aplicar'); assert.match(r.t, /agregada: 0/); assert.match(r.t, /ya la tenían: 1/)
+    assert.match((await correr('--deshacer', respaldo)).t, /1 videos/); assert.deepEqual(await leer(7), antes[1])
+  } finally { respuesta = null; if (respaldo) fs.rmSync(respaldo, { force: true }) }
+})
+
 test('si cambió mientras tanto no se pisa; una respuesta rara o un 409 dejan todo igual; sin la función en el servicio lo dice', async () => {
   const consulta = (t, v) => c.query(t, v), clave = [DUENO, 'cA'], K = B + RAIZ + '/Unidad-1/Tema-2/Videos/'
   const bien = { video_url: K + 'v.mp4', pagina_url: K + 'v.html', editables_url: B + RAIZ + '/Unidad-1/Tema-2/Editables/e.zip' }
