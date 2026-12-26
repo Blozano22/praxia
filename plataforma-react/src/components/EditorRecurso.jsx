@@ -15,6 +15,7 @@ import { esFotoBanco } from '../lib/fotosBanco.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
 import { llevaFoto, modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
+import { antesDelCierre } from '../lib/cierre-pagina.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
 import { textosCambiados, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
@@ -153,21 +154,21 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   const imagenes = [usar, original].filter((u) => u)
   { const leyendas = '<style>figure figcaption{display:none!important}</style>'; h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + leyendas) : leyendas + h } // las leyendas no se ven (igual que en la librería H5P)
   if (usar && original !== undefined && !modo.propias) { const est = '<style>.figura-marca{display:none !important}</style>'; h = /<\/head>/i.test(h) ? h.replace(/<\/head>/i,() => est + '</head>') : est + h } // con imagen reemplazada no se muestra el rótulo «Imagen de ejemplo»
-  if (modo.propias && original) { const g = '<script>(' + GUARDIA_ROTULO + ')(' + JSON.stringify(original).split('</').join('<\\/') + ',true)</script>'; h = /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => g + '</body>') : h + g } // campo de imagen vacío → «Imagen pendiente», como en el .h5p
+  if (modo.propias && original) { const g = '<script>(' + GUARDIA_ROTULO + ')(' + JSON.stringify(original).split('</').join('<\\/') + ',true)</script>'; h = antesDelCierre(h, g) } // campo de imagen vacío → «Imagen pendiente», como en el .h5p
   if (marca) h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + marca) : marca + h
   if (marcado && marcado.sonda !== undefined) { // página de prueba de completarFotos
     const sonda = '<script>(' + SONDA_DIBUJO + ')(' + json(original || '') + ',' + json(MARCA_DIBUJO) + ',' + marcado.sonda + ',' + json(token) + ')</script>'
-    return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => sonda + '</body>') : h + sonda
+    return antesDelCierre(h, sonda)
   }
   if (marcado) {
     const err = '<script>window.__praxiaErr=0;window.addEventListener("error",function(){window.__praxiaErr++});window.addEventListener("unhandledrejection",function(){window.__praxiaErr++})</script>'
     h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + err) : err + h
     const mapeo = '<script>' + codigoEditor + '</script><script>PraxiaEditor.mapear({ rutas: ' + json(marcado.rutas) + ', token: ' + json(token || '') + ' })</script>'
-    return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => mapeo + '</body>') : h + mapeo
+    return antesDelCierre(h, mapeo)
   }
   // El encuadre (#enfoque=X,Y) se aplica en la vista previa con el mismo script que usa el servicio H5P al publicar (docs/ENFOQUE-IMAGEN.md).
   const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ', restaurar: ' + json(restaurar || null) + ' })</script>'
-  return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => editor + '</body>') : h + editor
+  return antesDelCierre(h, editor)
 }
 
 // Lista de recursos del curso (lado izquierdo del editor): los generados, los que se están generando y los que esperan revisión, agrupados por unidad,
