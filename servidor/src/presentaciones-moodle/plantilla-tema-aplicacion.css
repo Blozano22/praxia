@@ -1,0 +1,17 @@
+    /* Línea «Aplicación al servicio» bajo las tarjetas */
+    .mp-presentation .mp-apply { margin: 16px 4px 0; color: rgba(255,255,255,.93); font-size: clamp(14px, 1.3vw, 19px); line-height: 1.45; }
+    /* Espacios compactos para conservar el alto original del marco */
+    @media (min-width: 641px) {
+      .mp-presentation .mp-intro { margin-top: 18px; }
+      .mp-presentation .mp-section-label { margin-top: 16px; }
+      .mp-presentation .mp-slide-guide .mp-topic-label { margin-top: 20px; }
+      .mp-presentation .mp-flip-grid { margin-top: 14px; min-height: 220px; }
+      .mp-presentation .mp-flip-card { min-height: 215px; }
+      .mp-presentation .mp-card-face { padding-top: 18px; }
+      .mp-presentation .mp-card-front { padding-bottom: 30px; }
+      .mp-presentation .mp-card-icon-wrap { width: 58px; height: 58px; margin-bottom: 12px; }
+      .mp-presentation .mp-card-icon { width: 36px; height: 36px; }
+      .mp-presentation .mp-card-title { font-size: clamp(15px, 1.35vw, 20px); }
+      .mp-presentation .mp-card-copy { font-size: clamp(15px, 1.4vw, 21px); line-height: 1.45; }
+      .mp-presentation .mp-apply { margin-top: 12px; }
+    }

@@ -33,18 +33,65 @@ function completar(t) {
   return t
 }
 
+// Formato nuevo del documento (3 tarjetas, estrategia y ruta en un párrafo). Se lee aparte, sobre el bloque del tema, y queda en
+// «tema.nuevo»; los campos del formato anterior no cambian. Devuelve null si el bloque no es de este formato.
+const FIN_PARRAFO = /^(siguiente\b|←|_{3,}$|\d{2}\.?\s|unidad\s+\d+\s*\.|tema\s+\d+\s*(\.|$)|tarjeta\s+\d+$|cara (frontal|posterior)\s*:|aplicacion al servicio\s*:)/
+const despuesDeDosPuntos = (l) => limpiar(l.slice(l.indexOf(':') + 1))
+
+function leerNuevo(bloque) {
+  const ns = bloque.map(norm)
+  if (!ns.some((n) => /^\d{2}\.? ruta de aprendizaje$/.test(n) || n === 'tarjeta 3')) return null
+  const parrafo = (i) => { const r = []; for (; i < bloque.length && !FIN_PARRAFO.test(ns[i]); i++) r.push(bloque[i]); return r.join(' ') }
+  const r = { tarjetas: [], estrategia: '', pasos: ['', '', ''], aplicacion: '' }
+  let tarjeta = null
+  ns.forEach((n, i) => {
+    const m = /^tarjeta\s+(\d+)$/.exec(n)
+    if (m) { tarjeta = r.tarjetas[Number(m[1]) - 1] = { frente: '', reverso: '' }; return }
+    const cara = /^cara (frontal|posterior)\s*:/.exec(n)
+    if (cara && tarjeta) tarjeta[cara[1] === 'frontal' ? 'frente' : 'reverso'] = [despuesDeDosPuntos(bloque[i]), parrafo(i + 1)].filter(Boolean).join(' ')
+    if (/^aplicacion al servicio\s*:/.test(n)) r.aplicacion = [despuesDeDosPuntos(bloque[i]), parrafo(i + 1)].filter(Boolean).join(' ')
+    if (n === 'como aprenderas') r.estrategia = parrafo(i + 1)
+    if (/^\d{2}\.? ruta de aprendizaje$/.test(n)) r.pasos = partirRuta(parrafo(i + 1))
+  })
+  r.tarjetas = Array.from(r.tarjetas, (x) => x || { frente: '', reverso: '' })
+  return r
+}
+
+// Parte el párrafo de la ruta donde una oración empieza por «Luego» y «Finalmente», sin reescribir nada.
+// Si no trae esas dos marcas, todo queda en el paso 1 para que la persona lo reparta.
+function partirRuta(texto) {
+  const m = /^(.*?[.;])\s+(Luego\b.*?[.;])\s+(Finalmente\b.*)$/.exec(texto)
+  return m ? [m[1], m[2], m[3]] : [texto, '', '']
+}
+
 export function parsearTemas(texto) {
-  const lineas = String(texto ?? '').split(/\r?\n/).map(limpiar).filter(Boolean).filter((l) => !NAVEGACION.has(norm(l)))
+  const lineas = String(texto ?? '').split(/\r?\n/).map(limpiar).filter(Boolean)
   const temas = []; const avisos = []
   let curso = null; let unidad = 1; let actual = null; let pendiente = null; let infoIndice = 0; let tarjeta = null
-  const cerrar = () => { if (actual) temas.push(completar(actual)); actual = null }
+  let bloque = []
+  const cerrar = () => {
+    if (!actual) return
+    const nuevo = leerNuevo(bloque)
+    if (nuevo) {
+      actual.nuevo = nuevo
+      // falta el encabezado «Unidad N.»: si la numeración de temas vuelve a empezar, es la unidad siguiente
+      const antes = temas.at(-1)
+      if (antes && actual.unidad === antes.unidad && actual.tema != null && actual.tema <= antes.tema) {
+        if (unidad === antes.unidad) unidad = antes.unidad + 1
+        actual.unidad = antes.unidad + 1
+      }
+    }
+    temas.push(completar(actual)); actual = null
+  }
 
   for (const linea of lineas) {
     const n = norm(linea)
     const mu = /^unidad\s+(\d+)\s*[.]/.exec(n)
-    if (mu) { unidad = Number(mu[1]); continue }
-    if (es(linea, '01. presentacion')) { cerrar(); actual = nuevoTema(unidad); pendiente = 'curso'; infoIndice = 0; tarjeta = null; continue }
+    if (mu) { unidad = Number(mu[1]); if (actual) bloque.push(linea); continue }
+    if (NAVEGACION.has(n)) { if (actual) bloque.push(linea); continue }
+    if (es(linea, '01. presentacion')) { cerrar(); bloque = []; actual = nuevoTema(unidad); pendiente = 'curso'; infoIndice = 0; tarjeta = null; continue }
     if (!actual) continue
+    bloque.push(linea)
 
     if (pendiente === 'curso') { if (!curso) curso = linea; pendiente = null; continue }
     if (pendiente === 'titulo') { actual.titulo = linea; pendiente = null; continue }

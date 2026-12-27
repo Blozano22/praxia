@@ -1,0 +1,663 @@
+<!--
+PRESENTACIÓN DE TEMA · {{NIVEL_NOMBRE}} · Unidad {{UNIDAD}} · Tema {{TEMA_NUM}}
+Fragmento HTML para pegar en el editor HTML de Moodle (sin DOCTYPE, html, head ni body). Sin imágenes, Base64 ni fuentes externas; CSS encapsulado en .mp-*.
+-->
+<div class="mp-presentation" data-mp-presentation>
+  <style>
+    .mp-presentation {
+      --mp-lime: #ffffff;
+      --mp-accent: {{ACENTO}};
+      --mp-teal: {{TEAL}};
+      --mp-navy: {{NAVY}};
+      --mp-ink: #161616;
+      --mp-white: #ffffff;
+      --mp-muted: rgba(255,255,255,.78);
+      --mp-line: rgba(255,255,255,.16);
+      --mp-glass: rgba(255,255,255,.07);
+      --mp-grad: linear-gradient(110deg, {{NAVY}} 0%, {{TEAL}} 100%);
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      color: var(--mp-white);
+      font-family: Montserrat, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+      line-height: 1.4;
+      box-sizing: border-box;
+    }
+    .mp-presentation *, .mp-presentation *::before, .mp-presentation *::after { box-sizing: border-box; }
+
+    /* ---------- ESCENARIO ---------- */
+    .mp-presentation .mp-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 700px;
+      overflow: hidden;
+      isolation: isolate;
+      border-radius: 20px;
+      padding: clamp(24px, 3vw, 52px);
+      background:
+        radial-gradient(900px 520px at 0% 110%, rgba(22,22,22,.42), transparent 62%),
+        linear-gradient(110deg, {{FONDO}});
+      box-shadow: 0 30px 80px rgba(8,18,40,.45), 0 0 0 .5px rgba(255,255,255,.18) inset;
+    }
+    .mp-presentation .mp-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .mp-presentation .mp-orb { position: absolute; border-radius: 50%; filter: blur(70px); animation: mp-float 18s ease-in-out infinite alternate; }
+    .mp-presentation .mp-orb-a { width: 340px; height: 340px; right: -90px; top: -90px; background: {{TEAL}}; opacity: .55; }
+    .mp-presentation .mp-orb-b { width: 280px; height: 280px; left: 22%; bottom: -150px; background: {{NAVY}}; opacity: .6; animation-duration: 22s; animation-delay: -6s; }
+    .mp-presentation .mp-orb-c { display: none; }
+    @keyframes mp-float { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-34px, 28px, 0) scale(1.12); } }
+    .mp-presentation .mp-bg-icon {
+      position: absolute; right: -40px; bottom: -50px; width: 360px; height: 360px;
+      color: #fff; opacity: .035;
+    }
+
+    .mp-presentation .mp-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; justify-self: end; }
+    .mp-presentation .mp-fullscreen {
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+      width: 50px; height: 50px; padding: 11px;
+      border: .5px solid var(--mp-line); border-radius: 10px;
+      background: rgba(255,255,255,.09);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      color: #fff; cursor: pointer;
+      transition: background .25s, transform .25s, border-color .25s;
+    }
+    .mp-presentation .mp-fullscreen:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.7); transform: scale(1.06); }
+    .mp-presentation .mp-fullscreen:focus-visible, .mp-presentation .mp-nav-button:focus-visible, .mp-presentation .mp-dot:focus-visible { outline: 3px solid var(--mp-lime); outline-offset: 3px; }
+    .mp-presentation .mp-fullscreen svg { width: 22px; height: 22px; }
+
+    /* ---------- DIAPOSITIVAS ---------- */
+    /* Todas las diapositivas ocupan la misma celda: mismo ancho, mismo alto y mismo encuadre (el alto lo marca la más larga, sin recortes). */
+    .mp-presentation .mp-slides { display: grid; flex: 1 1 auto; min-height: 0; }
+    .mp-presentation .mp-slide {
+      grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; width: 100%;
+      visibility: hidden; opacity: 0; pointer-events: none;
+    }
+    .mp-presentation .mp-slide.is-active { visibility: visible; opacity: 1; pointer-events: auto; }
+    .mp-presentation .mp-slide.is-active > * { animation: mp-rise .7s cubic-bezier(.2,.8,.2,1) both; }
+    .mp-presentation .mp-slide.is-active > *:nth-child(2) { animation-delay: .08s; }
+    .mp-presentation .mp-slide.is-active > *:nth-child(3) { animation-delay: .16s; }
+    .mp-presentation .mp-slide.is-active > *:nth-child(4) { animation-delay: .24s; }
+    .mp-presentation .mp-slide.is-active > *:nth-child(5) { animation-delay: .32s; }
+    @keyframes mp-rise { from { opacity: 0; transform: translateY(22px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+    .mp-presentation h1, .mp-presentation h2, .mp-presentation h3, .mp-presentation p { margin-top: 0; }
+
+    .mp-presentation .mp-glass {
+      border: .5px solid var(--mp-line);
+      background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+      box-shadow: 0 18px 50px rgba(6,14,32,.35), inset 0 1px 0 rgba(255,255,255,.18);
+    }
+
+    .mp-presentation .mp-kicker {
+      display: inline-flex; align-items: center; gap: 10px;
+      margin: 0 0 8px; color: var(--mp-lime);
+      font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+    }
+
+    /* Portada */
+    .mp-presentation .mp-title-bar {
+      position: relative; display: flex; align-items: center; justify-content: space-between; gap: 28px;
+      min-height: 112px; padding: 22px 36px 22px 40px; border-radius: 18px; overflow: hidden;
+      background: linear-gradient(110deg, rgba(22,22,22,.30) 0%, rgba(255,255,255,.07) 100%);
+    }
+    .mp-presentation .mp-title-bar::after {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 100%;
+      background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.10) 50%, transparent 60%);
+      transform: translateX(-120%); animation: mp-sheen 2.4s .6s ease-out 1 forwards; pointer-events: none;
+    }
+    @keyframes mp-sheen { to { transform: translateX(120%); } }
+    .mp-presentation .mp-title-bar h1 {
+      margin: 0; color: #fff;
+      font-size: clamp(20px, 2.5vw, 38px); line-height: 1.15; font-weight: 800; letter-spacing: -.015em; text-wrap: balance;
+    }
+    .mp-presentation .mp-title-bar > div:first-child { flex: 1 1 auto; min-width: 0; }
+    .mp-presentation .mp-title-icon-wrap {
+      position: relative; flex: 0 0 auto; display: grid; place-items: center;
+      width: clamp(66px, 7.4vw, 108px); height: clamp(66px, 7.4vw, 108px);
+      border-radius: 18px; background: var(--mp-grad);
+      border: .5px solid rgba(255,255,255,.3);
+      box-shadow: 0 0 0 6px rgba(255,255,255,.10), 0 14px 34px rgba(0,0,0,.35);
+    }
+    .mp-presentation .mp-title-icon { width: 62%; height: 62%; }
+    .mp-presentation .mp-intro {
+      margin: 30px 4px 0; max-width: 1080px; color: rgba(255,255,255,.93);
+      font-size: clamp(16px, 1.7vw, 25px); line-height: 1.5; font-weight: 400;
+    }
+    .mp-presentation .mp-section-label {
+      display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%;
+      margin: 34px 0 0; padding: 9px 18px 9px 14px; border-radius: 10px;
+      border: .5px solid var(--mp-line); background: rgba(255,255,255,.08);
+      color: #fff; font-size: clamp(15px, 1.4vw, 21px); font-weight: 700; letter-spacing: .02em;
+    }
+    .mp-presentation .mp-section-label svg { width: 32px; height: 32px; color: var(--mp-lime); flex: 0 0 auto; }
+
+    /* Tarjetas que giran */
+    .mp-presentation .mp-flip-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px;
+      flex: 1 1 auto; min-height: 270px; margin: 24px 0 0;
+    }
+    .mp-presentation .mp-flip-card {
+      position: relative; display: block; width: 100%; min-width: 0; min-height: 250px; padding: 0;
+      border: 0; border-radius: 20px; background: transparent; color: #fff; text-align: left;
+      cursor: pointer; perspective: 1400px; -webkit-tap-highlight-color: transparent;
+      transition: transform .35s cubic-bezier(.2,.8,.2,1);
+    }
+    .mp-presentation .mp-flip-card:focus-visible { outline: 3px solid var(--mp-lime); outline-offset: 5px; }
+    .mp-presentation .mp-flip-inner {
+      position: relative; display: grid; height: 100%; min-height: inherit; border-radius: inherit;
+      transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+      transition: transform .8s cubic-bezier(.2,.75,.15,1);
+    }
+    .mp-presentation .mp-flip-card.is-flipped .mp-flip-inner { transform: rotateY(180deg); }
+    .mp-presentation .mp-card-face {
+      position: relative; grid-area: 1 / 1; display: flex; flex-direction: column; align-items: flex-start;
+      overflow: hidden; padding: 26px 30px; border-radius: inherit;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    .mp-presentation .mp-card-front {
+      border: .5px solid var(--mp-line);
+      background:
+        radial-gradient(420px 260px at var(--mx, 85%) var(--my, 0%), rgba(255,255,255,.18), transparent 60%),
+        linear-gradient(145deg, rgba(255,255,255,.13), rgba(255,255,255,.04));
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(6,14,32,.38), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .mp-presentation .mp-card-icon-wrap {
+      display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 16px; flex: 0 0 auto;
+      border-radius: 16px; background: var(--mp-grad); border: .5px solid rgba(255,255,255,.28);
+      box-shadow: 0 10px 26px rgba(0,0,0,.3), 0 0 0 5px rgba(255,255,255,.09);
+    }
+    .mp-presentation .mp-card-icon { width: 46px; height: 46px; }
+    .mp-presentation .mp-card-title {
+      display: block; max-width: 86%; color: #fff;
+      font-size: clamp(18px, 1.8vw, 27px); line-height: 1.28; font-weight: 700; letter-spacing: -.005em;
+    }
+    .mp-presentation .mp-card-hint {
+      margin-top: auto; padding-top: 12px; padding-right: 60px; color: var(--mp-muted); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    }
+    .mp-presentation .mp-card-back {
+      transform: rotateY(180deg); justify-content: flex-start; padding-bottom: 74px;
+      border: .5px solid rgba(255,255,255,.5);
+      background: linear-gradient(110deg, {{NAVY}} 0%, {{TEAL}} 100%);
+      box-shadow: 0 24px 60px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .mp-presentation .mp-card-tag {
+      margin-bottom: 14px; color: var(--mp-lime); font-size: 16px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    }
+    .mp-presentation .mp-card-copy { display: block; max-width: 100%; color: #fff; font-size: clamp(19px, 1.85vw, 26px); line-height: 1.5; }
+    .mp-presentation .mp-card-action {
+      position: absolute; right: 22px; bottom: 20px; display: flex; align-items: center; justify-content: center;
+      width: 46px; height: 46px; border-radius: 12px; background: var(--mp-lime); color: {{NAVY}};
+      font-size: 30px; font-weight: 400; line-height: 1;
+      box-shadow: 0 8px 22px rgba(255,255,255,.32); transition: transform .3s;
+    }
+    .mp-presentation .mp-card-action.mp-rotate { font-size: 24px; }
+    @media (hover: hover) {
+      .mp-presentation .mp-flip-card:hover:not(.is-flipped) { transform: translateY(-6px); }
+      .mp-presentation .mp-flip-card:hover .mp-card-action { transform: rotate(90deg) scale(1.06); }
+    }
+
+    /* Diapositiva 2 */
+    .mp-presentation .mp-simple-title,
+    .mp-presentation .mp-route-title {
+      margin: 0 0 8px; color: #fff; font-size: clamp(28px, 3.2vw, 50px); line-height: 1.1; font-weight: 800; letter-spacing: -.02em;
+    }
+    .mp-presentation .mp-head { margin-bottom: 30px; }
+    .mp-presentation .mp-head-sub { margin: 0; max-width: 820px; color: var(--mp-muted); font-size: clamp(15px, 1.4vw, 20px); }
+    .mp-presentation .mp-learning-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; flex: 1 1 auto; align-items: stretch; }
+    .mp-presentation .mp-learning-block {
+      position: relative; margin: 0; padding: 26px 26px 28px; border-radius: 18px; overflow: hidden;
+      transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .3s;
+    }
+    .mp-presentation .mp-learning-ico {
+      display: grid; place-items: center; width: 54px; height: 54px; margin-bottom: 16px;
+      border-radius: 14px; background: var(--mp-grad); border: .5px solid rgba(255,255,255,.28); color: var(--mp-lime);
+      box-shadow: 0 10px 24px rgba(0,0,0,.28);
+    }
+    .mp-presentation .mp-learning-ico svg { width: 28px; height: 28px; }
+    .mp-presentation .mp-learning-block h3 { margin: 0 0 10px; color: var(--mp-lime); font-size: clamp(17px, 1.6vw, 24px); line-height: 1.25; font-weight: 700; }
+    .mp-presentation .mp-learning-block p { margin: 0; color: rgba(255,255,255,.92); font-size: clamp(14px, 1.25vw, 18px); line-height: 1.6; }
+    @media (hover: hover) { .mp-presentation .mp-learning-block:hover { transform: translateY(-6px); border-color: rgba(255,255,255,.6); } }
+
+    /* Diapositiva 3 */
+    .mp-presentation .mp-route-intro { margin: 0 0 26px; color: var(--mp-muted); font-size: clamp(15px, 1.5vw, 21px); }
+    .mp-presentation .mp-topic-label { margin: 0 0 20px; }
+    .mp-presentation .mp-topic-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .mp-presentation .mp-topic-list li {
+      position: relative; display: flex; flex: 1 1 auto; align-items: center; gap: 24px; min-height: 84px; padding: 18px 28px 18px 20px;
+      border-radius: 16px; color: #fff; font-size: clamp(15px, 1.55vw, 23px); line-height: 1.4; font-weight: 500;
+      transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .3s, background .3s;
+    }
+    .mp-presentation .mp-topic-number {
+      flex: 0 0 auto; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 14px;
+      background: var(--mp-grad); border: .5px solid rgba(255,255,255,.3); color: var(--mp-lime);
+      font-size: 26px; font-weight: 800; box-shadow: 0 10px 24px rgba(0,0,0,.3);
+    }
+    @media (hover: hover) { .mp-presentation .mp-topic-list li:hover { transform: translateX(10px); border-color: rgba(255,255,255,.6); } }
+
+    /* ---------- CONTROLES ---------- */
+    .mp-presentation .mp-progress { position: relative; height: 3px; margin-top: 22px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .mp-presentation .mp-progress span { position: absolute; inset: 0 auto 0 0; width: 33%; background: var(--mp-accent); box-shadow: 0 0 12px rgba({{ACENTO_RGB}},.55); border-radius: 3px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+    .mp-presentation .mp-controls { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; min-height: 58px; margin-top: 16px; }
+    .mp-presentation .mp-nav-button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px; justify-self: start;
+      min-height: 50px; padding: 12px 24px; border: 0; border-radius: 12px;
+      background: var(--mp-accent); color: {{NAVY}}; font: 700 15px/1.2 Montserrat, "Segoe UI", Arial, sans-serif; letter-spacing: .02em; cursor: pointer;
+      box-shadow: 0 10px 28px rgba({{ACENTO_RGB}},.28); transition: transform .25s, box-shadow .25s, filter .25s;
+    }
+    .mp-presentation .mp-nav-button.mp-prev { background: rgba(255,255,255,.1); color: #fff; border: .5px solid var(--mp-line); box-shadow: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .mp-presentation .mp-nav-button.mp-next { justify-self: end; background: rgba({{ACENTO_RGB}},.06); color: var(--mp-accent); border: 1px solid var(--mp-accent); box-shadow: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .mp-presentation .mp-nav-button.mp-next:hover { background: rgba({{ACENTO_RGB}},.16); }
+    .mp-presentation .mp-nav-button:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .mp-presentation .mp-nav-button:active { transform: translateY(0) scale(.98); }
+    .mp-presentation .mp-nav-button:disabled { visibility: hidden; }
+    .mp-presentation .mp-nav-button svg { width: 20px; height: 20px; }
+    .mp-presentation .mp-dots { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 18px; border-radius: 12px; border: .5px solid var(--mp-line); background: rgba(255,255,255,.08); }
+    .mp-presentation .mp-count { margin-right: 6px; color: var(--mp-muted); font-size: 13px; font-weight: 700; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+    .mp-presentation .mp-dot { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,.4); cursor: pointer; transition: width .4s cubic-bezier(.2,.8,.2,1), background .3s; }
+    .mp-presentation .mp-dot:hover { background: rgba(255,255,255,.75); }
+    .mp-presentation .mp-dot[aria-current="step"] { width: 34px; background: var(--mp-lime); }
+    .mp-presentation .mp-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
+
+    .mp-presentation .mp-stage:fullscreen { width: 100vw; height: 100vh; min-height: 100vh; border-radius: 0; padding: clamp(24px, 3vw, 56px); }
+    .mp-presentation .mp-stage:fullscreen .mp-slides { overflow-y: auto; }
+    .mp-presentation .mp-stage:-webkit-full-screen { width: 100vw; height: 100vh; min-height: 100vh; border-radius: 0; }
+
+    /* ---------- RESPONSIVE (compacto, sin perder información) ---------- */
+    @media (max-width: 1000px) {
+      .mp-presentation .mp-stage { min-height: 0; border-radius: 18px; padding: 24px 22px 20px; }
+      .mp-presentation .mp-title-bar { min-height: 92px; padding: 16px 22px; }
+      .mp-presentation .mp-intro { margin-top: 20px; font-size: clamp(15px, 2.3vw, 19px); }
+      .mp-presentation .mp-section-label { margin-top: 20px; }
+      .mp-presentation .mp-flip-grid { gap: 16px; margin-top: 16px; min-height: 0; }
+      .mp-presentation .mp-flip-card { min-height: 230px; }
+      .mp-presentation .mp-card-icon-wrap { width: 60px; height: 60px; margin-bottom: 10px; }
+      .mp-presentation .mp-card-icon { width: 36px; height: 36px; }
+      .mp-presentation .mp-head { margin-bottom: 18px; }
+      .mp-presentation .mp-learning-grid { grid-template-columns: 1fr; gap: 12px; }
+      .mp-presentation .mp-learning-block { display: grid; grid-template-columns: 54px 1fr; column-gap: 16px; padding: 16px 18px; }
+      .mp-presentation .mp-learning-ico { grid-row: 1 / span 2; width: 48px; height: 48px; margin: 0; }
+      .mp-presentation .mp-learning-block h3 { margin-bottom: 4px; }
+      .mp-presentation .mp-route-intro { margin-bottom: 16px; }
+      .mp-presentation .mp-topic-label { margin-bottom: 14px; }
+      .mp-presentation .mp-topic-list { gap: 10px; }
+      .mp-presentation .mp-topic-list li { min-height: 72px; gap: 16px; padding: 12px 18px 12px 14px; }
+      .mp-presentation .mp-topic-number { width: 48px; height: 48px; font-size: 22px; }
+      .mp-presentation .mp-progress { margin-top: 16px; }
+    }
+    @media (max-width: 640px) {
+      .mp-presentation .mp-stage { border-radius: 14px; padding: 16px 12px 14px; }
+      .mp-presentation .mp-title-bar { min-height: 0; gap: 12px; padding: 14px 14px; border-radius: 14px; }
+      .mp-presentation .mp-title-bar h1 { font-size: clamp(18px, 5.2vw, 24px); }
+      .mp-presentation .mp-title-icon-wrap { width: 46px; height: 46px; border-radius: 12px; box-shadow: none; }
+      .mp-presentation .mp-kicker { margin-bottom: 4px; font-size: 11px; letter-spacing: .16em; }
+      .mp-presentation .mp-intro { margin: 14px 2px 0; font-size: 14px; line-height: 1.5; }
+      .mp-presentation .mp-section-label { margin-top: 14px; padding: 7px 12px 7px 10px; font-size: 14px; }
+      .mp-presentation .mp-section-label svg { width: 24px; height: 24px; }
+      .mp-presentation .mp-flip-grid { grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+      .mp-presentation .mp-flip-card { min-height: 150px; border-radius: 14px; }
+      .mp-presentation .mp-card-face { padding: 14px 16px; }
+      .mp-presentation .mp-card-front { display: grid; grid-template-columns: 52px 1fr; column-gap: 12px; align-items: center; align-content: center; }
+      .mp-presentation .mp-card-icon-wrap { grid-row: 1 / span 2; width: 52px; height: 52px; margin: 0; border-radius: 12px; }
+      .mp-presentation .mp-card-icon { width: 32px; height: 32px; }
+      .mp-presentation .mp-card-title { max-width: 100%; padding-right: 48px; font-size: 16px; }
+      .mp-presentation .mp-card-hint { padding: 4px 48px 0 0; margin: 0; font-size: 11px; }
+      .mp-presentation .mp-card-back { padding-bottom: 62px; }
+      .mp-presentation .mp-card-tag { margin-bottom: 8px; font-size: 15px; }
+      .mp-presentation .mp-card-copy { font-size: 17.5px; line-height: 1.45; }
+      .mp-presentation .mp-card-action { right: 12px; bottom: 12px; width: 40px; height: 40px; font-size: 26px; border-radius: 10px; }
+      .mp-presentation .mp-simple-title, .mp-presentation .mp-route-title { font-size: 26px; }
+      .mp-presentation .mp-learning-block { grid-template-columns: 42px 1fr; column-gap: 12px; padding: 12px 14px; border-radius: 14px; }
+      .mp-presentation .mp-learning-ico { width: 40px; height: 40px; border-radius: 10px; }
+      .mp-presentation .mp-learning-ico svg { width: 22px; height: 22px; }
+      .mp-presentation .mp-learning-block h3 { font-size: 15px; }
+      .mp-presentation .mp-learning-block p { font-size: 13px; line-height: 1.5; }
+      .mp-presentation .mp-route-intro { font-size: 14px; }
+      .mp-presentation .mp-topic-list, .mp-presentation .mp-topic-list li { flex: 0 0 auto; }
+      .mp-presentation .mp-learning-grid { align-items: start; flex: 0 0 auto; }
+      .mp-presentation .mp-topic-list li { min-height: 64px; gap: 12px; padding: 10px 14px 10px 10px; font-size: 14px; border-radius: 14px; }
+      .mp-presentation .mp-topic-number { width: 40px; height: 40px; font-size: 18px; border-radius: 10px; }
+      .mp-presentation .mp-controls { grid-template-columns: 1fr 1fr; column-gap: 8px; row-gap: 10px; margin-top: 12px; min-height: 0; }
+      .mp-presentation .mp-dots { grid-column: 1 / -1; grid-row: 1; justify-self: center; padding: 9px 14px; }
+      .mp-presentation .mp-nav-button { grid-row: 2; min-height: 46px; padding: 10px 14px; font-size: 14px; }
+      .mp-presentation .mp-right { display: contents; }
+      .mp-presentation .mp-nav-button.mp-next { grid-column: 2; justify-self: stretch; }
+
+      .mp-presentation .mp-nav-button.mp-prev { grid-column: 1; justify-self: stretch; }
+      .mp-presentation .mp-fullscreen { width: 46px; height: 46px; padding: 10px; }
+    }    .mp-presentation .mp-topic-text { min-width: 0; }
+    .mp-presentation .mp-topic-tag { display: block; margin-bottom: 4px; color: rgba(255,255,255,.75); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    @media (prefers-reduced-motion: reduce) {
+      .mp-presentation .mp-orb, .mp-presentation .mp-title-bar::after { animation: none; }
+      .mp-presentation .mp-slide.is-active > * { animation: none; }
+      .mp-presentation .mp-flip-inner, .mp-presentation .mp-progress span { transition: none; }
+    }
+
+    /* ---------- EFECTO WOW ---------- */
+    @property --mp-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    .mp-presentation .mp-fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .mp-presentation .mp-bg { --px: 0; --py: 0; }
+    .mp-presentation .mp-orb-a { translate: calc(var(--px) * -34px) calc(var(--py) * -24px); transition: translate .5s ease-out; }
+    .mp-presentation .mp-orb-b { translate: calc(var(--px) * 30px) calc(var(--py) * 20px); transition: translate .5s ease-out; }
+    /* Dirección de entrada de cada diapositiva */
+    .mp-presentation .mp-stage[data-dir="next"] .mp-slide.is-active > * { animation-name: mp-in-next; }
+    .mp-presentation .mp-stage[data-dir="prev"] .mp-slide.is-active > * { animation-name: mp-in-prev; }
+    @keyframes mp-in-next { from { opacity: 0; transform: translateX(54px) scale(.98); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+    @keyframes mp-in-prev { from { opacity: 0; transform: translateX(-54px) scale(.98); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+    /* Borde de luz lima que gira al pasar el cursor */
+    .mp-presentation .mp-card-front::before,
+    .mp-presentation .mp-learning-block::before,
+    .mp-presentation .mp-topic-list li::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0; transition: opacity .35s;
+      background: conic-gradient(from var(--mp-ang), transparent 0 62%, rgba(255,255,255,.15) 78%, #ffffff 94%, transparent 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      animation: mp-spin 3.2s linear infinite;
+    }
+    @keyframes mp-spin { to { --mp-ang: 360deg; } }
+    @media (hover: hover) {
+      .mp-presentation .mp-flip-card:hover .mp-card-front::before,
+      .mp-presentation .mp-learning-block:hover::before,
+      .mp-presentation .mp-topic-list li:hover::before { opacity: 1; }
+    }
+    .mp-presentation .mp-flip-card:focus-visible .mp-card-front::before { opacity: 1; }
+    /* Entrada escalonada de tarjetas y listas */
+    .mp-presentation .mp-slide.is-active .mp-flip-card,
+    .mp-presentation .mp-slide.is-active .mp-learning-block,
+    .mp-presentation .mp-slide.is-active .mp-topic-list li { animation: mp-pop .75s cubic-bezier(.2,.9,.2,1) both; }
+    .mp-presentation .mp-slide.is-active .mp-flip-card:nth-child(2),
+    .mp-presentation .mp-slide.is-active .mp-learning-block:nth-child(2),
+    .mp-presentation .mp-slide.is-active .mp-topic-list li:nth-child(2) { animation-delay: .14s; }
+    .mp-presentation .mp-slide.is-active .mp-learning-block:nth-child(3),
+    .mp-presentation .mp-slide.is-active .mp-topic-list li:nth-child(3) { animation-delay: .28s; }
+    @keyframes mp-pop { from { opacity: 0; transform: translateY(34px) scale(.94); } to { opacity: 1; transform: none; } }
+    /* Brillo del botón principal y onda al pulsar */
+    .mp-presentation .mp-nav-button { position: relative; overflow: hidden; }
+    .mp-presentation .mp-nav-button.mp-next { animation: mp-glow 2.8s ease-in-out infinite; }
+    @keyframes mp-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba({{ACENTO_RGB}},0); } 50% { box-shadow: 0 0 22px 0 rgba({{ACENTO_RGB}},.35); } }
+    .mp-presentation .mp-ripple { position: absolute; border-radius: 50%; background: rgba({{ACENTO_RGB}},.3); transform: scale(0); animation: mp-ripple .6s ease-out forwards; pointer-events: none; }
+    @keyframes mp-ripple { to { transform: scale(4); opacity: 0; } }
+    /* Pulso del ícono de portada */
+    .mp-presentation .mp-icon-pulse { animation: mp-icon 3.6s ease-in-out infinite; }
+    @keyframes mp-icon { 0%, 100% { box-shadow: 0 0 0 6px rgba(255,255,255,.10), 0 14px 34px rgba(0,0,0,.35); } 50% { box-shadow: 0 0 0 14px rgba(255,255,255,.04), 0 14px 44px rgba(255,255,255,.22); } }
+    .mp-presentation .mp-topic-text { min-width: 0; }
+    .mp-presentation .mp-topic-tag { display: block; margin-bottom: 4px; color: rgba(255,255,255,.75); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    @media (prefers-reduced-motion: reduce) {
+      .mp-presentation .mp-fx { display: none; }
+      .mp-presentation .mp-card-front::before, .mp-presentation .mp-learning-block::before, .mp-presentation .mp-topic-list li::before,
+      .mp-presentation .mp-nav-button.mp-next, .mp-presentation .mp-icon-pulse,
+      .mp-presentation .mp-slide.is-active .mp-flip-card, .mp-presentation .mp-slide.is-active .mp-learning-block, .mp-presentation .mp-slide.is-active .mp-topic-list li { animation: none; }
+    }
+    .mp-presentation .mp-head .mp-route-intro { margin: 0; color: var(--mp-muted); }
+
+    /* ---------- AJUSTES DE CONTENIDO: tres tarjetas y diapositiva 2 combinada ---------- */
+    .mp-presentation .mp-slide.is-active .mp-flip-card:nth-child(3) { animation-delay: .28s; }
+    @media (min-width: 641px) {
+      .mp-presentation .mp-flip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+      .mp-presentation .mp-card-face { padding: 22px 24px; }
+      .mp-presentation .mp-card-back { padding-bottom: 70px; }
+      .mp-presentation .mp-card-title { max-width: 100%; font-size: clamp(17px, 1.6vw, 24px); }
+      .mp-presentation .mp-card-copy { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.5; }
+    }
+    .mp-presentation .mp-slide-guide .mp-head { margin-bottom: 0; }
+    .mp-presentation .mp-slide-guide .mp-head-sub { max-width: none; color: rgba(255,255,255,.93); line-height: 1.5; }
+    .mp-presentation .mp-slide-guide .mp-topic-label { margin: 20px 0 16px; }
+    .mp-presentation .mp-slide-guide .mp-topic-list li { font-size: clamp(14px, 1.35vw, 20px); }
+    /* Conserva el mismo alto del marco que la versión original en tableta y computador */
+    @media (min-width: 641px) and (max-width: 900px) { .mp-presentation .mp-stage { min-height: calc(827px - (100vw - 660px) * .504); } }
+    @media (min-width: 901px) and (max-width: 1000px) { .mp-presentation .mp-stage { min-height: 712px; } }
+    @media (min-width: 1001px) and (max-width: 1200px) { .mp-presentation .mp-stage { min-height: calc(775px + (100vw - 1010px) * .163); } }
+    @media (min-width: 1201px) and (max-width: 1400px) { .mp-presentation .mp-stage { min-height: calc(806px + (100vw - 1200px) * .325); } }
+    @media (min-width: 1401px) and (max-width: 1650px) { .mp-presentation .mp-stage { min-height: calc(871px + (100vw - 1400px) * .105); } }
+    @media (min-width: 1651px) { .mp-presentation .mp-stage { min-height: 861px; } }
+{{CSS_APLICACION}}  </style>
+
+  <div class="mp-stage" data-mp-stage role="region" aria-label="Presentación: {{TITULO}}">
+    <div class="mp-bg" aria-hidden="true"><span class="mp-orb mp-orb-a"></span><span class="mp-orb mp-orb-b"></span><canvas class="mp-fx" aria-hidden="true"></canvas><span class="mp-orb mp-orb-c"></span></div>
+    
+
+    <div class="mp-slides">
+      <!-- DIAPOSITIVA 1: presentación y tarjetas que se voltean al hacer clic -->
+      <section class="mp-slide is-active" data-mp-slide aria-hidden="false">
+        <div class="mp-title-bar mp-glass">
+          <div><p class="mp-kicker">Tema {{TEMA_NUM}}</p><h1>{{TITULO}}</h1></div>
+          <span class="mp-title-icon-wrap mp-icon-pulse"><svg class="mp-title-icon" viewBox="0 0 166 166" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<path opacity="0.2" d="M149.574 61.8928H15.4731L82.5237 20.6309L149.574 61.8928Z" fill="white"/>
+<path d="M15.4732 67.0506H30.9464V108.312H20.6309C19.263 108.312 17.9511 108.856 16.9839 109.823C16.0166 110.79 15.4732 112.102 15.4732 113.47C15.4732 114.838 16.0166 116.15 16.9839 117.117C17.9511 118.085 19.263 118.628 20.6309 118.628H144.417C145.785 118.628 147.096 118.085 148.064 117.117C149.031 116.15 149.574 114.838 149.574 113.47C149.574 112.102 149.031 110.79 148.064 109.823C147.096 108.856 145.785 108.312 144.417 108.312H134.101V67.0506H149.574C150.697 67.0495 151.788 66.6824 152.683 66.0049C153.577 65.3275 154.227 64.3768 154.532 63.297C154.838 62.2171 154.783 61.0671 154.375 60.0214C153.968 58.9756 153.231 58.0912 152.276 57.5023L85.2251 16.2404C84.4126 15.7409 83.4775 15.4764 82.5238 15.4764C81.57 15.4764 80.6349 15.7409 79.8224 16.2404L12.7718 57.5023C11.8165 58.0912 11.0794 58.9756 10.6722 60.0214C10.265 61.0671 10.21 62.2171 10.5155 63.297C10.821 64.3768 11.4703 65.3275 12.365 66.0049C13.2597 66.6824 14.351 67.0495 15.4732 67.0506ZM41.2619 67.0506H61.8928V108.312H41.2619V67.0506ZM92.8392 67.0506V108.312H72.2083V67.0506H92.8392ZM123.786 108.312H103.155V67.0506H123.786V108.312ZM82.5238 26.6849L131.355 56.7351H33.6929L82.5238 26.6849ZM159.89 134.101C159.89 135.469 159.346 136.781 158.379 137.748C157.412 138.716 156.1 139.259 154.732 139.259H10.3155C8.94753 139.259 7.63564 138.716 6.66838 137.748C5.70112 136.781 5.15771 135.469 5.15771 134.101C5.15771 132.733 5.70112 131.421 6.66838 130.454C7.63564 129.487 8.94753 128.943 10.3155 128.943H154.732C156.1 128.943 157.412 129.487 158.379 130.454C159.346 131.421 159.89 132.733 159.89 134.101Z" fill="white"/>
+</svg></span>
+        </div>
+        <p class="mp-intro"><strong>Introducción:</strong> {{INTRO}}</p>
+        <div class="mp-section-label">
+          <span>¿Qué aprenderás?</span>
+          <svg class="mp-label-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<path opacity="0.2" d="M43.5847 31.6979C43.5847 34.0489 42.8875 36.347 41.5814 38.3018C40.2753 40.2565 38.4188 41.7801 36.2468 42.6798C34.0748 43.5795 31.6848 43.8148 29.379 43.3562C27.0732 42.8975 24.9552 41.7654 23.2928 40.1031C21.6304 38.4407 20.4983 36.3227 20.0397 34.0169C19.581 31.7111 19.8164 29.3211 20.7161 27.149C21.6158 24.977 23.1393 23.1206 25.0941 21.8145C27.0488 20.5083 29.347 19.8112 31.698 19.8112C34.8505 19.8112 37.874 21.0635 40.1032 23.2927C42.3323 25.5219 43.5847 28.5453 43.5847 31.6979Z" fill="#C8C8C8"/>
+<path d="M54.9439 20.5937C57.693 26.3434 58.2149 32.9077 56.4088 39.0195C54.6027 45.1314 50.5967 50.3576 45.1639 53.6895C39.7311 57.0214 33.2567 58.2228 26.9902 57.0619C20.7237 55.9009 15.1094 52.4599 11.2308 47.4029C7.35219 42.3459 5.48426 36.0314 5.98753 29.6782C6.4908 23.325 9.32958 17.3834 13.956 13.0001C18.5824 8.61683 24.6685 6.10263 31.0396 5.94275C37.4107 5.78287 43.6152 7.98864 48.4557 12.1343L54.0697 6.51788C54.4414 6.14614 54.9456 5.9373 55.4713 5.9373C55.997 5.9373 56.5012 6.14614 56.873 6.51788C57.2447 6.88962 57.4535 7.3938 57.4535 7.91952C57.4535 8.44524 57.2447 8.94942 56.873 9.32116L33.0996 33.0946C32.7278 33.4663 32.2236 33.6751 31.6979 33.6751C31.1722 33.6751 30.668 33.4663 30.2963 33.0946C29.9245 32.7228 29.7157 32.2186 29.7157 31.6929C29.7157 31.1672 29.9245 30.663 30.2963 30.2913L37.1608 23.4267C35.3005 22.1963 33.0793 21.6298 30.8569 21.8189C28.6344 22.008 26.5409 22.9416 24.9151 24.4686C23.2893 25.9956 22.2265 28.0266 21.8986 30.2328C21.5707 32.439 21.9971 34.6913 23.1086 36.6251C24.2201 38.5589 25.9517 40.0609 28.0231 40.8881C30.0945 41.7152 32.3844 41.8191 34.5222 41.1829C36.66 40.5466 38.5204 39.2075 39.8024 37.3823C41.0844 35.5571 41.7129 33.3527 41.5862 31.1258C41.5715 30.8657 41.6083 30.6052 41.6943 30.3592C41.7804 30.1133 41.914 29.8866 42.0876 29.6923C42.2612 29.498 42.4714 29.3398 42.7062 29.2267C42.9409 29.1136 43.1957 29.0479 43.4558 29.0333C43.9813 29.0037 44.4969 29.1841 44.8893 29.5347C45.0837 29.7084 45.2419 29.9185 45.355 30.1533C45.468 30.3881 45.5338 30.6428 45.5484 30.903C45.729 34.0549 44.8288 37.1741 42.9964 39.745C41.1641 42.3159 38.5094 44.1847 35.4711 45.0425C32.4328 45.9002 29.1927 45.6956 26.2865 44.4625C23.3802 43.2293 20.9817 41.0414 19.4873 38.2604C17.993 35.4794 17.4923 32.2717 18.068 29.1676C18.6437 26.0634 20.2613 23.2486 22.6535 21.1884C25.0456 19.1281 28.0692 17.9458 31.2244 17.8368C34.3796 17.7277 37.4775 18.6986 40.0062 20.5888L45.64 14.955C41.5114 11.5271 36.2618 9.74552 30.8997 9.95233C25.5375 10.1591 20.4408 12.3398 16.5884 16.0754C12.736 19.8111 10.3997 24.8384 10.0281 30.1916C9.65644 35.5449 11.2758 40.8468 14.575 45.0789C17.8743 49.311 22.6208 52.1749 27.903 53.1207C33.1851 54.0664 38.6305 53.0272 43.1932 50.2027C47.7559 47.3782 51.1141 42.9676 52.623 37.8179C54.1318 32.6682 53.6849 27.1426 51.3679 22.3024C51.1413 21.8282 51.1124 21.2835 51.2875 20.7879C51.4626 20.2924 51.8273 19.8867 52.3015 19.6601C52.7757 19.4335 53.3205 19.4046 53.816 19.5797C54.3116 19.7548 54.7173 20.1195 54.9439 20.5937Z" fill="#FFFFFF"/>
+</svg>
+        </div>
+        <div class="mp-flip-grid">
+{{TARJETAS}}
+        </div>
+{{APLICACION}}      </section>
+
+      <!-- DIAPOSITIVA 2: estrategia y ruta de aprendizaje -->
+      <section class="mp-slide mp-slide-guide" data-mp-slide aria-hidden="true">
+        <div class="mp-head">
+          <p class="mp-kicker">02. Estrategia de aprendizaje</p>
+          <h2 class="mp-simple-title">Cómo aprenderás</h2>
+          <p class="mp-head-sub">{{ESTRATEGIA}}</p>
+        </div>
+        <h2 class="mp-section-label mp-topic-label">Ruta de aprendizaje</h2>
+        <ol class="mp-topic-list">
+{{PASOS}}
+        </ol>
+      </section>
+    </div>
+
+    <div class="mp-progress" aria-hidden="true"><span data-mp-progress></span></div>
+    <div class="mp-controls" aria-label="Controles de la presentación">
+      <button class="mp-nav-button mp-prev" type="button" data-mp-prev disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>
+        <span>Anterior</span>
+      </button>
+      <div class="mp-dots" role="group" aria-label="Ir a una diapositiva">
+        <span class="mp-count" data-mp-count aria-hidden="true">01 / 02</span>
+        <button class="mp-dot" type="button" data-mp-dot="0" aria-label="Diapositiva 1" aria-current="step"></button>
+        <button class="mp-dot" type="button" data-mp-dot="1" aria-label="Diapositiva 2"></button>
+      </div>
+      <div class="mp-right"><button class="mp-nav-button mp-next" type="button" data-mp-next>
+        <span>Siguiente</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6M3 12h12"/></svg>
+      </button></div>
+    </div>
+    <p class="mp-sr-only" data-mp-status aria-live="polite">Diapositiva 1 de 2</p>
+  </div>
+
+  <script>
+    (function () {
+      var presentations = document.querySelectorAll('[data-mp-presentation]');
+      Array.prototype.forEach.call(presentations, function (presentation) {
+        if (presentation.getAttribute('data-mp-ready') === 'true') { return; }
+        presentation.setAttribute('data-mp-ready', 'true');
+
+        var stage = presentation.querySelector('[data-mp-stage]');
+        var slides = Array.prototype.slice.call(presentation.querySelectorAll('[data-mp-slide]'));
+        var dots = Array.prototype.slice.call(presentation.querySelectorAll('[data-mp-dot]'));
+        var previous = presentation.querySelector('[data-mp-prev]');
+        var next = presentation.querySelector('[data-mp-next]');
+        var fullscreen = presentation.querySelector('[data-mp-fullscreen]');
+        var status = presentation.querySelector('[data-mp-status]');
+        var progress = presentation.querySelector('[data-mp-progress]');
+        var count = presentation.querySelector('[data-mp-count]');
+        var activeIndex = 0;
+
+        function updateSlide(index) {
+          if (index < 0 || index >= slides.length) { return; }
+          stage.setAttribute('data-dir', index > activeIndex ? 'next' : 'prev');
+          activeIndex = index;
+          slides.forEach(function (slide, slideIndex) {
+            var active = slideIndex === activeIndex;
+            slide.classList.toggle('is-active', active);
+            slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+          });
+          dots.forEach(function (dot, dotIndex) {
+            if (dotIndex === activeIndex) {
+              dot.setAttribute('aria-current', 'step');
+            } else {
+              dot.removeAttribute('aria-current');
+            }
+          });
+          previous.disabled = activeIndex === 0;
+          previous.setAttribute('aria-hidden', activeIndex === 0 ? 'true' : 'false');
+          if (activeIndex === slides.length - 1) {
+            next.innerHTML = '<span>Volver al inicio</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg>';
+            next.setAttribute('aria-label', 'Volver al inicio');
+          } else {
+            next.innerHTML = '<span>Siguiente</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6M3 12h12"/></svg>';
+            next.setAttribute('aria-label', 'Ir a la siguiente diapositiva');
+          }
+          status.textContent = 'Diapositiva ' + (activeIndex + 1) + ' de ' + slides.length;
+          progress.style.width = ((activeIndex + 1) / slides.length * 100) + '%';
+          count.textContent = '0' + (activeIndex + 1) + ' / 0' + slides.length;
+        }
+
+        previous.addEventListener('click', function () { updateSlide(activeIndex - 1); });
+        next.addEventListener('click', function () {
+          if (activeIndex === slides.length - 1) {
+            Array.prototype.forEach.call(presentation.querySelectorAll('[data-mp-flip]'), function (card) {
+              card.classList.remove('is-flipped');
+              card.setAttribute('aria-pressed', 'false');
+            });
+            updateSlide(0);
+          } else {
+            updateSlide(activeIndex + 1);
+          }
+        });
+        dots.forEach(function (dot) {
+          dot.addEventListener('click', function () {
+            updateSlide(parseInt(dot.getAttribute('data-mp-dot'), 10));
+          });
+        });
+        Array.prototype.forEach.call(presentation.querySelectorAll('[data-mp-flip]'), function (card) {
+          card.addEventListener('click', function () {
+            var flipped = card.classList.toggle('is-flipped');
+            card.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+            var t = card.querySelector('.mp-card-title').textContent; card.setAttribute('aria-label', flipped ? 'Volver al título: ' + t : 'Ver más sobre ' + t);
+          });
+        });
+        if (fullscreen) fullscreen.addEventListener('click', function () {
+          if (document.fullscreenElement === stage) {
+            if (document.exitFullscreen) { document.exitFullscreen(); }
+            return;
+          }
+          if (stage.requestFullscreen) {
+            var request = stage.requestFullscreen();
+            if (request && typeof request.catch === 'function') {
+              request.catch(function () {
+                status.textContent = 'El navegador o el marco de Moodle no permitió activar la pantalla completa.';
+              });
+            }
+          } else {
+            status.textContent = 'La pantalla completa no está disponible en este navegador.';
+          }
+        });
+
+        Array.prototype.forEach.call(presentation.querySelectorAll('[data-mp-flip]'), function (card) {
+          card.addEventListener('pointermove', function (e) {
+            var r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+            card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+          });
+        });
+        stage.addEventListener('keydown', function (e) {
+          if (e.target.closest && e.target.closest('input, textarea, select')) { return; }
+          if (e.key === 'ArrowRight') { if (activeIndex < slides.length - 1) { updateSlide(activeIndex + 1); } }
+          if (e.key === 'ArrowLeft') { updateSlide(activeIndex - 1); }
+        });
+                /* EFECTO WOW: campo de partículas, paralaje, inclinación 3D de tarjetas y onda en botones */
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var bg = stage.querySelector('.mp-bg');
+        var cv = stage.querySelector('.mp-fx');
+        if (!reduce && cv && cv.getContext) {
+          var ctx = cv.getContext('2d'), w = 0, h = 0, pts = [], raf = 0, running = true;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var build = function () {
+            w = stage.clientWidth; h = stage.clientHeight;
+            cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            var n = Math.round(Math.min(52, Math.max(18, w * h / 18000)));
+            pts = [];
+            for (var i = 0; i < n; i++) {
+              pts.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.28, vy: (Math.random() - 0.5) * 0.28, r: Math.random() * 1.6 + 0.6, lime: false });
+            }
+          };
+          var draw = function () {
+            if (!running) { return; }
+            ctx.clearRect(0, 0, w, h);
+            for (var i = 0; i < pts.length; i++) {
+              var p = pts[i];
+              p.x += p.vx; p.y += p.vy;
+              if (p.x < 0) { p.x = w; } else if (p.x > w) { p.x = 0; }
+              if (p.y < 0) { p.y = h; } else if (p.y > h) { p.y = 0; }
+              for (var j = i + 1; j < pts.length; j++) {
+                var q = pts[j], dx = p.x - q.x, dy = p.y - q.y, d = Math.sqrt(dx * dx + dy * dy);
+                if (d < 130) {
+                  ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - d / 130) * 0.16) + ')';
+                  ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+                }
+              }
+              ctx.fillStyle = p.lime ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.5)';
+              ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill();
+            }
+            raf = requestAnimationFrame(draw);
+          };
+          build(); draw();
+          var rt = 0;
+          window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(build, 200); });
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (en) {
+              running = en[0].isIntersecting; cancelAnimationFrame(raf); if (running) { draw(); }
+            }).observe(stage);
+          }
+        }
+        stage.addEventListener('pointermove', function (e) {
+          if (reduce) { return; }
+          var r = stage.getBoundingClientRect();
+          bg.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5) * 2);
+          bg.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5) * 2);
+        });
+        Array.prototype.forEach.call(presentation.querySelectorAll('[data-mp-flip]'), function (card) {
+          card.addEventListener('pointermove', function (e) {
+            if (reduce || e.pointerType === 'touch' || card.classList.contains('is-flipped')) { return; }
+            var r = card.getBoundingClientRect();
+            var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+            card.style.transform = 'translateY(-6px) perspective(1100px) rotateX(' + (-y * 7) + 'deg) rotateY(' + (x * 9) + 'deg)';
+          });
+          card.addEventListener('pointerleave', function () { card.style.transform = ''; });
+        });
+        Array.prototype.forEach.call(presentation.querySelectorAll('.mp-nav-button'), function (btn) {
+          btn.addEventListener('click', function (e) {
+            if (reduce) { return; }
+            var r = btn.getBoundingClientRect(), s = document.createElement('span');
+            var size = Math.max(r.width, r.height) / 2;
+            s.className = 'mp-ripple';
+            s.style.cssText = 'width:' + size + 'px;height:' + size + 'px;left:' + (e.clientX - r.left - size / 2) + 'px;top:' + (e.clientY - r.top - size / 2) + 'px';
+            btn.appendChild(s);
+            setTimeout(function () { if (s.parentNode) { s.parentNode.removeChild(s); } }, 650);
+          });
+        });
+        updateSlide(0);
+      });
+    }());
+  </script>
+  <script>
+    /* Solo informa la altura al recuadro que la contiene para que no haya doble scroll; fuera de un iframe no hace nada. */
+    (function () {
+      if (window.parent === window) { return; }
+      function medir() { parent.postMessage({ tipo: 'diepo-altura-v1', alto: Math.ceil(document.body.getBoundingClientRect().height) }, '*'); }
+      if (window.ResizeObserver) { new ResizeObserver(medir).observe(document.body); }
+      window.addEventListener('load', medir);
+      medir();
+    }());
+  </script>
+</div>

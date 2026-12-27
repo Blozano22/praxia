@@ -6,6 +6,7 @@ import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
 import CargaRecurso from './CargaRecurso.jsx'
 import VideosCurso from './VideosCurso.jsx'
+import PresentacionTemaCurso from './PresentacionTemaCurso.jsx'
 import { ChipVideo, EtiquetaVideo } from './ActividadVideo.jsx'
 import { useConfirmar, IconoAviso, IconoEditar } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
@@ -436,7 +437,7 @@ function marcarEnCola(data) {
 }
 
 // matricesDocente: el docente dueño (en solo lectura para los H5P) sí puede generar y rehacer las matrices de su curso.
-export default function MatricesH5P({ s, propietario, soloLectura = false, matricesDocente = false }) {
+export default function MatricesH5P({ s, propietario, soloLectura = false, matricesDocente = false, conPresentacion = true }) {
   const [confirmar, dialogo] = useConfirmar()
   const [pedirRegenerar, dialogoRegenerar] = usePedirRegenerar()
   descargaEntregable = async (r) => {
@@ -460,7 +461,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const [, tic] = useState(0)
   const [lanzando, setLanzando] = useState(false)
   const [aviso, setAviso] = useState('')
-  const [faseSel, setFaseSel] = useState(null) // fase elegida a mano (1 = Matrices, 2 = Recursos H5P); null = la que corresponde al estado
+  const [faseSel, setFaseSel] = useState(null) // fase elegida a mano (1 = Matrices, 2 = Recursos H5P, 3 = Presentación de tema); null = la que corresponde al estado
   const [yaEnCurso, setYaEnCurso] = useState(0) // el servidor dijo que ya hay una generación en marcha
   const [enviadas, setEnviadas] = useState([]) // unidades cuya matriz se pidió hace poco
   // Matrices por UNIDAD: unidades distintas se piden por separado sin esperar a las demás. lanzandoU: pedido en curso (incluye la preparación del curso);
@@ -757,7 +758,9 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const fase1Activa = enCursoMat.length > 0 || faltan.length > 0 || (soloEnviado && enviadasVivas.length > 0)
   useEffect(() => { if (yaEnCurso && (enCursoMat.length > 0 || (d && faltan.length === 0))) setYaEnCurso(0) }, [yaEnCurso, enCursoMat.length, d, faltan.length])
   const faseAuto = fase1Activa || listas === 0 ? 1 : 2
-  const fase = listas === 0 ? 1 : (faseSel || faseAuto) // la fase 2 no se abre sin una matriz lista
+  // La fase 3 (presentación de tema) no depende de las matrices; la 2 no se abre sin una matriz lista.
+  const conFase3 = !!d && conPresentacion // no pide generar H5P: la ve quien la API autoriza
+  const fase = faseSel === 3 && conFase3 ? 3 : listas === 0 ? 1 : (faseSel === 3 ? faseAuto : faseSel || faseAuto)
   const conCompletar = !!d && fase === 2 && puedeH5p && puedePublicar && !!d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado)
   const subFase2 = listas === 0 ? 'Se habilita cuando haya una matriz lista' : resumen && resumen.h5p ? (porRevisarTotal > 0 ? porRevisarTotal + ' por revisar · ' + resumen.generados + ' de ' + resumen.h5p + ' aprobados' : resumen.generados + ' de ' + resumen.h5p + ' aprobados') : 'Aún sin recursos generados'
 
@@ -771,16 +774,16 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     <div className="mx">
       {dialogo}
       {dialogoRegenerar}
-      <VideosCurso s={s} propietario={propietario} soloLectura={soloLectura} />
+      {fase !== 3 && <VideosCurso s={s} propietario={propietario} soloLectura={soloLectura} />}
       <div className="mx3-cab">
         <div>
           <h2>Matrices y H5P</h2>
-          <p className="help">Cada unidad necesita su matriz; con ella se generan los recursos H5P.</p>
+          <p className="help">{fase === 3 ? 'La presentación de cada tema, para pegar en Moodle. No necesita las matrices.' : 'Cada unidad necesita su matriz; con ella se generan los recursos H5P.'}</p>
         </div>
-        <div className="mx-act">
+        {fase !== 3 && <div className="mx-act">
           <span className="help">{enProgreso ? 'Se actualiza sola' : d ? 'Actualizado ' + hace(d.generado) : ''}</span>
           <button className="btn sec sm" onClick={cargar} disabled={cargando}>{cargando ? 'Actualizando…' : 'Actualizar'}</button>
-        </div>
+        </div>}
       </div>
 
       {errorCarga && (d ? <div className="msg warn" role="alert" style={{ marginTop: 12 }}>No se pudo actualizar: {errorCarga}</div> : <ErrorCarga texto={'No se pudieron cargar las matrices y los recursos. ' + errorCarga} onReintentar={cargar} />)}
@@ -796,10 +799,18 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
             <i>{listas === 0 ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> : '2'}</i>
             <span><b>Recursos H5P</b><small>{subFase2}</small></span>
           </button>
+          {conFase3 && (
+            <button type="button" role="tab" aria-selected={fase === 3} className={'mx3-fase' + (fase === 3 ? ' on' : '')} onClick={() => setFaseSel(3)}>
+              <i>3</i>
+              <span><b>Presentación de tema</b><small>Para pegar en Moodle</small></span>
+            </button>
+          )}
         </div>
       )}
 
-      {d && (enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
+      {fase === 3 && <PresentacionTemaCurso key={(propietario || '') + ':' + s.id} s={s} propietario={propietario} />}
+
+      {d && fase !== 3 && (enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
         <section className="mx3-ahora proceso" aria-live="polite">
           <div className="mx3-ahora-fila">
             <span className="mx3-anillo" aria-hidden="true"><CargaRecurso tam="medio" /></span>
@@ -829,7 +840,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
         </section>
       )}
-      {d && !d.puedeGenerarMatrices && <p className="help" style={{ marginTop: 10 }}>La generación de matrices desde Praxia todavía no está activada en este servidor.</p>}
+      {d && fase !== 3 && !d.puedeGenerarMatrices && <p className="help" style={{ marginTop: 10 }}>La generación de matrices desde Praxia todavía no está activada en este servidor.</p>}
       {d && fase === 1 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && faltan.length === 0 && listas > 0 && (
         <section className="mx3-ahora listo" aria-label="Matrices listas">
           <div className="mx3-ahora-fila">
@@ -876,7 +887,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           {ultimaH5P && <CorridaFranja e={ultimaH5P} />}
         </section>
       )}
-      {d && d.rolH5p && !puedeH5p && !soloLectura && listas > 0 && <p className="help" style={{ marginTop: 10 }}>La generación de H5P desde Praxia todavía no está activada en este servidor.</p>}
+      {d && fase !== 3 && d.rolH5p && !puedeH5p && !soloLectura && listas > 0 && <p className="help" style={{ marginTop: 10 }}>La generación de H5P desde Praxia todavía no está activada en este servidor.</p>}
 
       {d && fase === 2 && todoAlDia && !conCompletar && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && (
         <section className="mx3-ahora listo">
@@ -920,7 +931,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
 
       {fase === 2 && ultimaH5P && !corridaH5p && !(d && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puedeH5p && listas > 0 && !todoAlDia) && <Corrida e={ultimaH5P} />}
 
-      {d && (
+      {d && fase !== 3 && (
         <>
           <div className="mx-uds">
             <h4 className="mx2-h mx3-h">Unidades</h4>
@@ -935,7 +946,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
         </>
       )}
-      {d && (() => {
+      {d && fase !== 3 && (() => {
         const rs = d.recursos.filter(enEditor)
         const c = resumenConsumo(rs)
         if (!c.conConsumo) return null

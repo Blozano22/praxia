@@ -63,7 +63,7 @@ export async function apiArchivo(ruta, cuerpo, { espera = 5 * 60000 } = {}) {
     let d = null
     try { d = JSON.parse(new TextDecoder().decode(contenido)) } catch { /* sin cuerpo */ }
     const error = falla(ruta, r.status, d)
-    if (r.status === 400) error.message = 'Pegue un enlace válido de Google Docs.'
+    if (r.status === 400 && !(d && d.error)) error.message = 'Pegue un enlace válido de Google Docs.'
     throw error
   }
   return contenido

@@ -198,3 +198,17 @@
   .pm-textos-cab{margin:0 -12px;padding:10px 12px}
 }
 @media (prefers-reduced-motion:reduce){.pm-gira{animation-duration:2.4s}.pm-b:active:not(:disabled),.pm-op:active{transform:none}}
+
+/* ---------- «3 · Presentación de tema» dentro del curso (Matrices y H5P): prefijo pt- ---------- */
+.pt{display:flex;flex-direction:column;gap:14px;margin-top:20px}
+.pt .pm-msg{border-radius:10px}
+.pt-nota{margin:0;font-size:.84rem;color:var(--muted)}
+.pt-cols{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;height:clamp(560px,75dvh,860px)}
+.pt-cols>.pm-centro{border:1px solid var(--line)}
+.pt-cols>.pm-nav{border:1px solid var(--line)}
+.pt-falta{display:block;margin-top:2px;font-size:.75rem;line-height:1.3;color:#8a1f17}
+@media (max-width:900px){
+  .pt-cols{grid-template-columns:minmax(0,1fr);height:auto}
+  .pt-cols>.pm-nav{max-height:300px}
+  .pt-cols>.pm-centro{height:75dvh;min-height:480px}
+}
