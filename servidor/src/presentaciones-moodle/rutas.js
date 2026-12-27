@@ -4,6 +4,7 @@
 //   POST /vista-previa { url, nivel, clave, cambios? }        → { html, estado, faltan, avisos } (los faltantes se ven como [FALTA: …])
 //   POST /descargar    { url, nivel, clave, formato, cambios? } → U1_T1.html | U1_T1_Moodle.txt (solo temas completos)
 //   POST /zip          { url, nivel, cambios? }               → .zip con HTML + TXT de cada tema completo; cambios = { 'U1-T2': {…} }
+// Estructura nueva (generador-tema.js), dentro del curso: POST /curso/:id/{analizar,vista-previa,zip}?propietario= (ver más abajo).
 // «cambios» = textos corregidos en Praxia (p. ej. un párrafo cortado); no se guardan ni tocan el documento (ver aplicarCambios).
 // Sesión + permiso presentaciones.crear (rol «Presentación de tema», Diseñador y administración; migración 047).
 import { Router } from 'express'
@@ -12,6 +13,11 @@ import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { descargarDocumento } from '../matriz-aula/documento-unidad.js'
 import { parsearTemas, aplicarCambios } from './parser.js'
 import { NIVELES, nombreBase, armarHtml, armarMoodle, armarZip } from './generador.js'
+import { NIVELES_TEMA, armarTema, avisosTema, armarHtmlTema, armarZipTemas } from './generador-tema.js'
+import { pipelineCurso } from '../diseno.js'
+import { formacionDeCurso, formacionDeSyllabus } from '../pipeline/preparacion.js'
+import { conUsuario } from '../db.js'
+import { Q } from '../consultas.js'
 
 const Url = z.string().trim().min(1).max(600)
 const Nivel = z.enum(NIVELES.map((n) => n.id))
@@ -31,6 +37,63 @@ const ERRORES = {
 }
 
 export const rutasPresentacionesMoodle = Router()
+// ---------- estructura nueva, dentro del curso (pestaña «Presentación de tema»). Solo lectura: no guarda nada. ----------
+// Van ANTES del permiso «presentaciones.crear»: aquí manda el acceso al curso (dueño, diseñador asignado o administración).
+const IdCurso = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+const CambioTema = z.object({
+  titulo: T, intro: T, estrategia: T, aplicacion: T,
+  subtemas: z.array(z.object({ titulo: T, reverso: T }).partial()).max(3),
+  pasos: z.array(T).max(3)
+}).partial()
+const NivelTema = z.enum(Object.keys(NIVELES_TEMA))
+const accesoCurso = [exigirSesion, pipelineCurso('proyectos.ver_propios', false)]
+
+// Comprueba que el curso exista (con los permisos del curso efectivo) y devuelve sus datos, o null si ya respondió.
+async function datosCurso(req, res) {
+  const id = IdCurso.safeParse(req.params.id)
+  if (!id.success) { res.status(400).json({ error: 'Datos no válidos' }); return null }
+  const fila = (await conUsuario(req.pipe.usuario, (c) => c.query(Q.pipeProyectoDatos, [req.pipe.propietarioId, id.data]))).rows[0]
+  if (!fila) { res.status(404).json({ error: 'No se encontró el curso.' }); return null }
+  return fila.datos || {}
+}
+
+// Nivel sugerido según lo que dice el curso, su syllabus o sus guiones; null si no se reconoce (p. ej. educación continua).
+async function nivelSugerido(datos) {
+  const deGuiones = Object.values(datos.guionesUnidad || {}).flatMap((u) => u?.archivos || []).map((a) => a?.info?.nivel).find(Boolean)
+  return formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl)) || formacionDeCurso({ info: { nivel: deGuiones } })
+}
+
+rutasPresentacionesMoodle.post('/curso/:id/analizar', accesoCurso, async (req, res, next) => {
+  try {
+    const datos = await datosCurso(req, res); if (!datos) return
+    const l = await leer(req, res, { url: Url, fresco: z.boolean().optional() }); if (!l) return
+    res.set('Cache-Control', 'no-store').json({
+      curso: l.doc.curso || datos.curso || '', nivel: await nivelSugerido(datos), avisos: l.doc.avisos,
+      temas: l.doc.temas.map((t) => armarTema(t))
+    })
+  } catch (e) { next(e) }
+})
+
+rutasPresentacionesMoodle.post('/curso/:id/vista-previa', accesoCurso, async (req, res, next) => {
+  try {
+    if (!await datosCurso(req, res)) return
+    const l = await leer(req, res, { url: Url, nivel: NivelTema, clave: Clave, cambios: z.record(Clave, CambioTema).optional() }); if (!l) return
+    const o = temaDe(l.doc, l.datos.clave, res); if (!o) return
+    const t = armarTema(o, l.datos.cambios?.[o.clave])
+    res.set('Cache-Control', 'no-store').json({ html: armarHtmlTema(t, l.datos.nivel, { vistaPrevia: true }), faltan: t.faltan, estado: t.estado, avisos: avisosTema(t) })
+  } catch (e) { next(e) }
+})
+
+rutasPresentacionesMoodle.post('/curso/:id/zip', accesoCurso, async (req, res, next) => {
+  try {
+    const datos = await datosCurso(req, res); if (!datos) return
+    const l = await leer(req, res, { url: Url, nivel: NivelTema, cambios: z.record(Clave, CambioTema).optional() }); if (!l) return
+    const temas = l.doc.temas.map((t) => armarTema(t, l.datos.cambios?.[t.clave]))
+    if (!temas.some((t) => t.estado === 'listo')) return res.status(409).json({ error: 'No hay temas completos para generar.' })
+    adjunto(res, `Presentaciones de tema - ${(l.doc.curso || datos.curso || 'curso').slice(0, 80)}.zip`, 'application/zip', await armarZipTemas(temas, l.datos.nivel))
+  } catch (e) { next(e) }
+})
+
 rutasPresentacionesMoodle.use(exigirSesion, exigirPermiso('presentaciones.crear'))
 
 // Valida el cuerpo, baja y lee el doc. Devuelve { datos, doc } o null si ya respondió con el error.

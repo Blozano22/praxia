@@ -311,7 +311,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
               : matricesDocente
               ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados'}.</>
               : <><b>Mientras el curso está con el diseñador, él genera las matrices y los recursos H5P.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : 'en diseño, pendiente de asignar'}.</>}</div>}
-          <MatricesH5P s={s} soloLectura={sup || sinEstado ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} propietario={sup ? sup.propietario : disenaPropio || undefined} />
+          <MatricesH5P s={s} soloLectura={sup || sinEstado ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} conPresentacion={!sup || esAdmin} propietario={sup ? sup.propietario : disenaPropio || undefined} />
         </>
       )}
 

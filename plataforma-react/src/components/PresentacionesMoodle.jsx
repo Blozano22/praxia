@@ -4,6 +4,7 @@ import Titulo from './Titulo.jsx'
 import { useSinGuardar } from '../lib/sin-guardar.js'
 import { useBorrador } from '../lib/borrador.js'
 import { useConfirmar } from './Confirmar.jsx'
+import { Pieza, bajar, idDoc } from './PiezaMoodle.jsx'
 import './presentaciones-moodle.css'
 
 // «Presentación de tema para Moodle»: lee el Google Doc «Temas» del curso y arma, por tema, el HTML y el TXT para pegar en una etiqueta de Moodle.
@@ -13,7 +14,6 @@ import './presentaciones-moodle.css'
 // Los textos corregidos viven en este navegador (localStorage, por documento) y viajan con cada petición; el documento no se toca.
 const BASE = '/presentaciones-moodle/'
 const NIVELES = [{ id: 'tecnologico', nombre: 'Tecnológico' }, { id: 'profesional', nombre: 'Profesional' }, { id: 'especializacion', nombre: 'Especialización' }, { id: 'doctorado', nombre: 'Doctorado' }, { id: 'educacion-continua', nombre: 'Educación continua' }]
-const idDoc = (url) => (/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]+)/.exec(String(url || '').trim()) || [])[1] || ''
 // Solo lectura = /preview (formato fiel y Ctrl+F), igual que el guion en EditorRecurso.
 const vistaDoc = (url) => { const id = idDoc(url); return id ? { ver: 'https://docs.google.com/document/d/' + id + '/preview', abrir: 'https://docs.google.com/document/d/' + id + '/edit' } : null }
 const guardado = {
@@ -53,14 +53,6 @@ const aCambio = (plano) => {
 }
 const pareceCortado = (k, v) => /^i[12]\.texto$/.test(k) && v.trim() && !/[.!?:)»”]$/.test(v.trim())
 
-function bajar(datos, nombre, tipo) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([datos], { type: tipo }))
-  a.download = nombre
-  document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-
 const Ico = ({ d, t = 16 }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const D = {
   bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
@@ -76,42 +68,6 @@ const D = {
   guardar: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7',
   listo: 'M5 12l5 5L20 7',
   deshacer: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3'
-}
-
-// La pieza dentro de un iframe aislado; como en Moodle, solo se acepta la altura que manda su propio iframe.
-// Se dibuja al ancho de una etiqueta de Moodle en computador y se reduce para caber: así se ve igual que allá.
-// En pantallas angostas (menos de 640 px) se muestra a su ancho real, que es la versión que ve el estudiante en el celular.
-const ANCHO_MOODLE = 1006
-const ANCHO_CELULAR = 640
-function Pieza({ html, titulo }) {
-  const caja = useRef(null)
-  const marco = useRef(null)
-  const [alto, setAlto] = useState(640)
-  const [escala, setEscala] = useState(1)
-  const [ancho, setAncho] = useState(ANCHO_MOODLE)
-  useEffect(() => {
-    const ro = new ResizeObserver(([e]) => {
-      const w = e.contentRect.width
-      if (!w) return
-      if (w < ANCHO_CELULAR) { setAncho(w); setEscala(1) } else { setAncho(ANCHO_MOODLE); setEscala(Math.min(1, w / ANCHO_MOODLE)) }
-    })
-    ro.observe(caja.current)
-    return () => ro.disconnect()
-  }, [])
-  useEffect(() => {
-    const ajustar = (e) => {
-      if (!marco.current || e.source !== marco.current.contentWindow || !e.data || e.data.tipo !== 'diepo-altura-v1') return
-      const h = e.data.alto
-      if (Number.isInteger(h) && h > 90 && h < 10000) setAlto(h)
-    }
-    window.addEventListener('message', ajustar)
-    return () => window.removeEventListener('message', ajustar)
-  }, [])
-  return (
-    <div ref={caja} className="pm-pieza" style={{ height: Math.ceil(alto * escala) }}>
-      <iframe ref={marco} className="pm-marco" title={'Vista previa: ' + titulo} sandbox="allow-scripts" srcDoc={html} style={{ width: ancho, height: alto, transform: 'scale(' + escala + ')' }} />
-    </div>
-  )
 }
 
 // Un texto editable: se guarda al salir del campo (como en el editor de recursos).
