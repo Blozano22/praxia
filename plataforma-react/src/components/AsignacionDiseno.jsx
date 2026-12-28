@@ -28,18 +28,18 @@ export function pasosDe(f) {
   return { pasos: p.map((x, i) => ({ ...x, estado: i < actual ? 'hecho' : i === actual ? 'actual' : 'pendiente' })), actual, correcciones: a.correcciones || 0 }
 }
 const coincide = (f, filtro) => filtro === 'todos' || (filtro === 'sin' && f.estado === 'en_diseno') || (filtro === 'asignados' && f.estado === 'asignado') || (filtro === 'revision' && f.estado === 'en_revision_docente')
-const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
-const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
-const RAYO = <svg className="asd-rayo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+export const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
+export const mismos = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
+export const RAYO = <svg className="asd-rayo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
 
 // Solo presentación: iconos en línea y color estable del avatar según el nombre.
-const ico = (d, t = 14) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
-const ICO_ESTADO = {
+export const ico = (d, t = 14) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+export const ICO_ESTADO = {
   en_diseno: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   asignado: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
   en_revision_docente: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
 }
-const ICO_FECHA = <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></>
+export const ICO_FECHA = <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></>
 // Fondos suaves con texto oscuro (contraste AA).
 const PALETA = [['#dcefe9', '#0a5c4e'], ['#e3eafc', '#27408f'], ['#f6e8cf', '#6d4a05'], ['#f8e1e4', '#8c2740'], ['#ece4f8', '#563189'], ['#dceef6', '#135a75'], ['#e8f1d3', '#47600f'], ['#fbe5d6', '#8a3d0e']]
 export const colorAv = (n) => {
@@ -49,7 +49,7 @@ export const colorAv = (n) => {
 
 export const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
+export const cursosTxt = (n) => n + ' ' + (n === 1 ? 'curso' : 'cursos')
 const MAX_CHIPS = 4
 
 // Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
@@ -156,15 +156,41 @@ export function Avance({ f }) {
   )
 }
 
-// Filtro por diseñador: una sola caja donde se escribe para buscar o se elige de la lista (combobox accesible).
+export const ArteVacio = () => (
+  <svg className="asd-vacio-arte" width="160" height="112" viewBox="0 0 160 112" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <ellipse className="asd-arte-fondo" cx="80" cy="60" rx="72" ry="48" />
+    <rect className="asd-arte-hoja atras" x="46" y="18" width="62" height="74" rx="9" transform="rotate(-8 77 55)" />
+    <rect className="asd-arte-hoja" x="52" y="20" width="62" height="74" rx="9" />
+    <path className="asd-arte-linea" d="M64 38h38M64 50h38M64 62h22" />
+    <circle className="asd-arte-sello" cx="112" cy="80" r="17" />
+    <path className="asd-arte-check" d="m104 80 6 6 11-12" />
+    <path className="asd-arte-chispa" d="M28 30v10M23 35h10M136 30v8M132 34h8" />
+  </svg>
+)
+export const Esqueleto = () => (
+  <div className="asd-sk" role="status">
+    <span className="asd-sk-voz">Cargando…</span>
+    {[0, 1, 2, 3].map((i) => (
+      <div className="asd-sk-fila" key={i} aria-hidden="true">
+        <span className="pl-sk asd-sk-av" />
+        <span className="asd-sk-col"><span className="pl-sk asd-sk-nom" /><span className="pl-sk asd-sk-sub" /></span>
+        <span className="pl-sk asd-sk-pill" />
+        <span className="pl-sk asd-sk-btn" />
+      </div>
+    ))}
+  </div>
+)
+
+// Filtro por diseñador (o por auditor, con `textos`): una sola caja donde se escribe para buscar o se elige de la lista (combobox accesible).
 // valor: '' todos · '-' sin diseñador · id. opciones: [{ id, nombre, inactivo, n }].
-function FiltroDisenador({ valor, opciones, sinN, onCambiar }) {
+const FILTRO_DISENO = { filtrar: 'Filtrar por diseñador', quitar: 'Quitar el filtro de diseñador', todos: 'Todos los diseñadores', sin: 'Sin diseñador', lista: 'Diseñadores' }
+export function FiltroDisenador({ valor, opciones, sinN, onCambiar, textos = FILTRO_DISENO }) {
   const [q, setQ] = useState(null) // null: no se está escribiendo (la caja muestra lo elegido)
   const [abierto, setAbierto] = useState(false)
   const [activo, setActivo] = useState(0)
   const caja = useRef(null)
   const entrada = useRef(null)
-  const todas = useMemo(() => [{ id: '', nombre: 'Todos los diseñadores', fijo: true }, { id: '-', nombre: 'Sin diseñador', n: sinN, fijo: true }, ...opciones], [opciones, sinN])
+  const todas = useMemo(() => [{ id: '', nombre: textos.todos, fijo: true }, { id: '-', nombre: textos.sin, n: sinN, fijo: true }, ...opciones], [opciones, sinN])
   const elegida = todas.find((o) => o.id === valor)
   const lista = q ? todas.filter((o) => !o.fijo && norm(o.nombre).includes(norm(q))) : todas
   useEffect(() => {
@@ -189,19 +215,19 @@ function FiltroDisenador({ valor, opciones, sinN, onCambiar }) {
   return (
     <div className={'asd-fdis' + (valor ? ' on' : '') + (abierto ? ' abierto' : '')} ref={caja}>
       <svg className="asd-fdis-lupa" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input ref={entrada} type="text" role="combobox" aria-label="Filtrar por diseñador" aria-expanded={abierto} aria-controls="asd-fdis-lista" aria-autocomplete="list"
+      <input ref={entrada} type="text" role="combobox" aria-label={textos.filtrar} aria-expanded={abierto} aria-controls="asd-fdis-lista" aria-autocomplete="list"
         aria-activedescendant={abierto && lista[activo] ? 'asd-fdis-op-' + activo : undefined}
-        placeholder="Filtrar por diseñador" value={q !== null ? q : valor ? elegida?.nombre || '' : ''}
+        placeholder={textos.filtrar} value={q !== null ? q : valor ? elegida?.nombre || '' : ''}
         onChange={(e) => { setQ(e.target.value); setAbierto(true); setActivo(0) }}
         onFocus={(e) => { e.target.select(); setAbierto(true); setActivo(Math.max(0, todas.findIndex((o) => o.id === valor))) }}
         onClick={() => setAbierto(true)} onKeyDown={tecla} />
       {valor
-        ? <button type="button" className="asd-x" aria-label="Quitar el filtro de diseñador" onClick={() => { onCambiar(''); setQ(null); entrada.current?.focus() }}>
+        ? <button type="button" className="asd-x" aria-label={textos.quitar} onClick={() => { onCambiar(''); setQ(null); entrada.current?.focus() }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         : <svg className="asd-fdis-flecha" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>}
       {abierto && (
-        <ul className="asd-fdis-lista" id="asd-fdis-lista" role="listbox" aria-label="Diseñadores">
+        <ul className="asd-fdis-lista" id="asd-fdis-lista" role="listbox" aria-label={textos.lista}>
           {lista.length === 0 && <li className="asd-fdis-vacio">Nadie coincide con «{q}».</li>}
           {lista.map((o, i) => (
             <li key={o.id || 'todos'} id={'asd-fdis-op-' + i} role="option" aria-selected={o.id === valor}
@@ -394,30 +420,10 @@ export default function AsignacionDiseno() {
         </div>
         {sinAsignar > 0 && <button className="btn gold sm asd-todos" disabled={ocupado === 'todos'} onClick={todos}>{RAYO}{ocupado === 'todos' ? 'Asignando…' : 'Asignar todos los pendientes (' + sinAsignar + ')'}</button>}
       </div>
-      {filas === null && !error && (
-        <div className="asd-sk" role="status">
-          <span className="asd-sk-voz">Cargando…</span>
-          {[0, 1, 2, 3].map((i) => (
-            <div className="asd-sk-fila" key={i} aria-hidden="true">
-              <span className="pl-sk asd-sk-av" />
-              <span className="asd-sk-col"><span className="pl-sk asd-sk-nom" /><span className="pl-sk asd-sk-sub" /></span>
-              <span className="pl-sk asd-sk-pill" />
-              <span className="pl-sk asd-sk-btn" />
-            </div>
-          ))}
-        </div>
-      )}
+      {filas === null && !error && <Esqueleto />}
       {filas && visibles.length === 0 && (
         <div className="asd-vacio">
-          <svg className="asd-vacio-arte" width="160" height="112" viewBox="0 0 160 112" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <ellipse className="asd-arte-fondo" cx="80" cy="60" rx="72" ry="48" />
-            <rect className="asd-arte-hoja atras" x="46" y="18" width="62" height="74" rx="9" transform="rotate(-8 77 55)" />
-            <rect className="asd-arte-hoja" x="52" y="20" width="62" height="74" rx="9" />
-            <path className="asd-arte-linea" d="M64 38h38M64 50h38M64 62h22" />
-            <circle className="asd-arte-sello" cx="112" cy="80" r="17" />
-            <path className="asd-arte-check" d="m104 80 6 6 11-12" />
-            <path className="asd-arte-chispa" d="M28 30v10M23 35h10M136 30v8M132 34h8" />
-          </svg>
+          <ArteVacio />
           <b>{q.trim() ? 'Ningún curso de esta lista coincide con «' + q.trim() + '»' : 'No hay cursos en esta lista'}</b>
           <span>{q.trim() ? (buscados.length === 1 ? 'Hay 1 curso con ese nombre fuera de esta lista.' : buscados.length ? 'Hay ' + buscados.length + ' cursos con ese nombre fuera de esta lista.' : 'Pruebe con otra palabra del nombre.') : filtroDis ? 'Ningún curso de esta pestaña coincide con el diseñador elegido.' : 'Cuando un docente envíe un curso a diseño aparecerá aquí.'}</span>
           {q.trim() && (buscados.length > 0

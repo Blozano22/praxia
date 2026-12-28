@@ -261,7 +261,7 @@ export const Q = Object.freeze({
   audQuitar: `DELETE FROM curso_auditores WHERE propietario_id = $1 AND proyecto_id = $2 AND NOT (auditor_id = ANY($3::uuid[]))`,
   audAgregar: `INSERT INTO curso_auditores (propietario_id, proyecto_id, auditor_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING`,
   audAsignacion: `
-    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo,
+    SELECT d.propietario_id, d.proyecto_id, d.enviado_en, p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo,
            coalesce((SELECT json_agg(json_build_object('id', u.id, 'nombre', u.nombre, 'correo', u.correo) ORDER BY x.asignado_en, u.nombre) FROM curso_auditores x JOIN usuarios u ON u.id = x.auditor_id
                       WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '[]'::json) AS auditores,
            ` + CUENTAS_AUDITORIA + `

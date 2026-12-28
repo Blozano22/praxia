@@ -11,14 +11,21 @@
 /* Listas de cursos */
 .asd-buscar.aud-buscar{margin:0 0 20px}
 .asd-fila.aud-fila{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 200px 110px;padding:18px 20px}
-.asd-fila.aud-asig{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 170px minmax(0,1.7fr);padding:18px 20px}
-.asd-fila.aud-fila.asd-cab,.asd-fila.aud-asig.asd-cab{padding-top:10px;padding-bottom:10px}
+.asd-fila.aud-fila.asd-cab{padding-top:10px;padding-bottom:10px}
 .asd-fila.aud-fila.pend{--c:#2c6cb8}
-.asd-fila.aud-fila.hecha,.asd-fila.aud-asig.hecha{--c:#1f7a4d}
+.asd-fila.aud-fila.hecha{--c:#1f7a4d}
 .aud-cuentas{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
 .aud-acc{display:flex;justify-content:flex-end}
 .aud-acc .btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;margin:0;white-space:nowrap}
 .asd-tabs.aud-vistas{width:fit-content;margin:0 0 22px}
+
+/* «Asignación a diseño → Auditores»: la misma lista de diseñadores, con un estado más (terminado) */
+.asd-resumen.aud-resumen{grid-template-columns:repeat(4,minmax(0,1fr))}
+.asd-cifra.fin{--c:#563189;--cf:#ece4f8}
+.asd-tabs .asd-t-fin{--punto:#7a4fb5}
+.asd-fila.asd-e-fin{--c:#7a4fb5}
+.asd-est .pill.fin{background:#ece4f8;color:#563189}
+@media(max-width:900px){.asd-resumen.aud-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Unidades de un curso */
 .aud-unidades{display:flex;flex-direction:column;gap:22px;margin-top:22px}
@@ -65,13 +72,10 @@
   .asd-fila.aud-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 190px}
   .aud-fila .aud-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
   .aud-fila.asd-cab>span:last-child{display:none}
-  .asd-fila.aud-asig{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 170px}
-  .aud-asig .asd-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
-  .aud-asig.asd-cab>span:last-child{display:none}
 }
 @media(max-width:900px){
-  .asd-fila.aud-fila,.asd-fila.aud-asig{grid-template-columns:minmax(0,1fr)}
-  .asd-fila.aud-fila.asd-cab,.asd-fila.aud-asig.asd-cab{display:none}
+  .asd-fila.aud-fila{grid-template-columns:minmax(0,1fr)}
+  .asd-fila.aud-fila.asd-cab{display:none}
   .aud-fila .aud-acc .btn{flex:1;justify-content:center;min-height:44px}
 }
 @media(max-width:720px){
