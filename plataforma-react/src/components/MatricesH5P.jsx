@@ -3,7 +3,7 @@ import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
 import { ChipAud, FranjaUnidad } from './PanelAuditoria.jsx'
 import { ChatUnidad, EnviarUnidad } from './Conversacion.jsx'
-import { useAlNotificar } from '../lib/notificaciones.js'
+import { useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
@@ -620,6 +620,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const rutaAud = (n) => '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + n
   const chatDe = (n) => ({ rol: 'disenador', propietario, proyecto: s.id, unidad: n })
   const enviarAuditoria = async (nota) => { setError(''); setAviso(''); try { await api('POST', rutaAud(enviandoU.unidad) + '/enviar', nota) } finally { cargar() } }
+  useAlCambiarMensajes(() => cargar())
   useAlNotificar((n) => { if (n.para === 'disenador' && n.proyecto_id === s.id && (!propietario || n.propietario_id === propietario)) cargar() })
 
   // Las unidades pedidas ya tienen su resultado (matriz lista o con error, avisado DESPUÉS de pedirla): no hay nada más que esperar,
@@ -985,7 +986,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         </div>
       )}
       {enviandoU && <EnviarUnidad u={enviandoU} auditores={(d && d.auditoria && d.auditoria.auditores) || []} enviar={enviarAuditoria} onCerrar={() => setEnviandoU(null)} />}
-      {chatU != null && !editando && d && d.auditoria && d.auditoria.puede && !soloLectura && d.auditoria.unidades.some((u) => u.unidad === chatU && u.estado) && <ChatUnidad key={chatU} cual={chatDe(chatU)} pedir={(m, cuerpo) => api(m, rutaAud(chatU) + '/chat', cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />}
+      {chatU != null && !editando && d && d.auditoria && d.auditoria.puede && !soloLectura && d.auditoria.unidades.some((u) => u.unidad === chatU && u.estado) && <ChatUnidad key={chatU} cual={chatDe(chatU)} pedir={(m, cuerpo, id) => api(m, rutaAud(chatU) + '/chat' + (id ? '/' + id : ''), cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />}
       {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
     </div>
   )

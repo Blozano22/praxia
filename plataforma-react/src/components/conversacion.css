@@ -22,7 +22,7 @@
 .cnv-globo p{margin:0;font-size:.92rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .cnv-globo p a{color:#1d4f8a;font-weight:600}
 .cnv-marca{display:inline-block;margin:1px 0 8px;padding:3px 10px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-size:.74rem;font-weight:700}
-.hecho .cnv-marca{background:#ece4f8;color:#563189}
+.hecho .cnv-marca{background:#d9e8fb;color:#14498c}
 .pide .cnv-globo{border-color:#f0cd9f;background:#fffaf2}
 .cnv-hora{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:6px;color:var(--muted);font-size:.72rem}
 .cnv-ok{display:inline-flex;color:#1f7a4d}
@@ -42,6 +42,24 @@
 .cnv-enlace-tx{flex:1;min-width:0}
 .cnv-enlace-tx b{display:block;font-size:.87rem;color:var(--nav)}
 .cnv-enlace-tx small{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:var(--muted)}
+
+/* Editar y eliminar los mensajes propios */
+.cnv-acc{display:inline-flex;gap:2px;margin-right:auto;padding-right:10px}
+.cnv-hora .cnv-acc button{display:grid;place-items:center;width:30px;height:28px;margin:0;padding:0;border-radius:8px;color:#5b6884;text-decoration:none;transition:background-color .15s,color .15s}
+.cnv-hora .cnv-acc button:hover{background:rgba(19,35,91,.09);color:var(--nav)}
+.cnv-hora .cnv-acc button.borrar:hover{background:#fbe3e0;color:#a12a20}
+.cnv-msj.tocando .cnv-globo{flex:1;max-width:92%}
+.cnv-ed{display:flex;flex-direction:column;gap:12px;margin:4px 0}
+.er-drw-cuerpo .cnv .cnv-ed textarea{flex:none;width:100%;box-sizing:border-box;min-height:76px;background:#fff}
+p.cnv-ed-preg{margin-top:8px;padding-top:12px;border-top:1px solid rgba(19,35,91,.13)}
+.cnv-ed-error{color:#a12a20;font-size:.82rem}
+.cnv-ed-bt{display:flex;justify-content:flex-end;gap:8px}
+.cnv-ed-bt button{min-height:40px;padding:0 16px;border:1px solid #c5cfdf;border-radius:11px;background:#fff;color:var(--nav);font:inherit;font-size:.86rem;font-weight:700;cursor:pointer}
+.cnv-ed-bt button:hover:not(:disabled){border-color:var(--nav)}
+.cnv-ed-bt .guardar{border-color:var(--brand);background:var(--brand);color:#fff}
+.cnv-ed-bt .borrar{border-color:#b3261e;background:#b3261e;color:#fff}
+.cnv-ed-bt button:disabled{opacity:.45;cursor:default}
+@media(pointer:coarse){.cnv-hora .cnv-acc button{width:42px;height:40px}.cnv-ed-bt button{min-height:44px}}
 
 /* Redactar */
 .cnv-red{flex:none;display:flex;flex-direction:column;gap:12px;margin:0;padding:14px 18px 18px;border-top:1px solid var(--line);background:#fff}

@@ -26,7 +26,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -264,6 +264,60 @@ test('el aviso llega al instante a quien está conectado', async () => {
   await espera(pide.dina('POST', dis('/unidades/1/chat'), { texto: 'hola' }), 200)
   assert.match(await leer(), /event: nueva/)
   corte.abort()
+})
+
+test('cada uno edita y elimina solo lo suyo; retirar una corrección devuelve el recurso a como estaba', async () => {
+  const r1 = cur() + '/recursos/U2-T1-R1', d1 = (m) => dis('/recursos/U2-T1-R1/mensajes/' + m)
+  const aud = async () => (await verCurso()).unidades.find((u) => u.unidad === 2).recursos[0].auditoria
+  const de = async (n) => (await espera(pide[n]('GET', '/notificaciones'), 200)).lista
+  // comentario: se edita (queda la marca y la notificación cita lo nuevo) y se elimina
+  await espera(pide.aura('POST', r1 + '/comentar', { mensaje: 'Pruba' }), 200)
+  let m = (await aud()).mensajes[0]
+  assert.equal(m.autor_id, ids.aura); assert.equal(m.editado_en, null)
+  await espera(pide.dina('PATCH', d1(m.id), { mensaje: 'ajeno' }), 404)
+  await espera(pide.dina('DELETE', d1(m.id)), 404)
+  await espera(pide.otro('DELETE', r1 + '/mensajes/' + m.id), 403)
+  await espera(pide.aura('PATCH', r1 + '/mensajes/' + m.id, { mensaje: ' ' }), 400)
+  await espera(pide.aura('PATCH', cur() + '/recursos/U1-T1-R1/mensajes/' + m.id, { mensaje: 'x' }), 404) // de otro recurso
+  await espera(pide.aura('PATCH', r1 + '/mensajes/' + m.id, { mensaje: 'Prueba' }), 200)
+  m = (await aud()).mensajes[0]
+  assert.equal(m.texto, 'Prueba'); assert.ok(m.editado_en)
+  assert.equal((await de('dina'))[0].texto, 'Prueba')
+  await espera(pide.aura('DELETE', r1 + '/mensajes/' + m.id), 200)
+  assert.deepEqual((await aud()).mensajes, [])
+  assert.ok(!(await de('dina')).some((x) => x.recurso_id === 'U2-T1-R1'))
+  // corrección por error: al eliminarla se retira
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'Por error' }), 200)
+  await espera(pide.aura('DELETE', r1 + '/mensajes/' + (await aud()).mensajes[0].id), 200)
+  assert.deepEqual([(await aud()).estado, (await aud()).mensajes.length], ['sin_revisar', 0])
+  // con respuesta ya no se elimina; el «corregido» sí, y vuelve a quedar pendiente
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'Falta la fuente' }), 200)
+  await espera(pide.dina('POST', dis('/recursos/U2-T1-R1/corregida'), {}), 200)
+  let [c, h] = (await aud()).mensajes
+  await espera(pide.aura('DELETE', r1 + '/mensajes/' + c.id), 409)
+  await espera(pide.aura('PATCH', r1 + '/mensajes/' + c.id, { mensaje: 'Falta la fuente APA' }), 200)
+  await espera(pide.dina('DELETE', d1(h.id)), 200)
+  assert.equal((await aud()).estado, 'correccion')
+  await espera(pide.dina('POST', dis('/recursos/U2-T1-R1/corregida'), {}), 200)
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'Otra' }), 200) // segunda vuelta: al retirarla queda como corregido
+  await espera(pide.aura('DELETE', r1 + '/mensajes/' + (await aud()).mensajes[2].id), 200)
+  assert.equal((await aud()).estado, 'corregido')
+  // chat de la unidad
+  const deAura = cur() + '/unidades/2/chat', deDina = dis('/unidades/2/chat')
+  const x = (await espera(pide.aura('POST', deAura, { texto: 'Aquí', enlace: 'https://a.co/mal' }), 200)).mensaje
+  await espera(pide.dina('DELETE', A + '/proyectos/c1/unidades/2/chat/' + x.id + '?propietario=' + ids.ana), 404)
+  await espera(pide.aura('PATCH', deAura + '/' + x.id, {}), 400)
+  await espera(pide.aura('PATCH', deAura + '/' + x.id, { texto: 'Aquí está', enlace: 'https://a.co/bien' }), 200)
+  const y = (await espera(pide.dina('GET', deDina), 200)).mensajes.at(-1)
+  assert.deepEqual([y.texto, y.enlace, Boolean(y.editado_en)], ['Aquí está', 'https://a.co/bien', true])
+  await espera(pide.aura('DELETE', deAura + '/' + x.id), 200)
+  await espera(pide.aura('DELETE', deAura + '/' + x.id), 404)
+  assert.ok(!(await espera(pide.dina('GET', deDina), 200)).mensajes.some((z) => z.id === x.id))
+  assert.ok(!(await de('dina')).some((z) => z.tipo === 'chat' && z.unidad === 2))
+  // sin la 064: se lee y se elimina, pero editar avisa que falta
+  await dueno.query('ALTER TABLE auditoria_mensajes DROP COLUMN editado_en')
+  await espera(pide.aura('PATCH', r1 + '/mensajes/' + c.id, { mensaje: 'x' }), 503)
+  assert.equal((await aud()).mensajes.length, 2)
 })
 
 test('quitar al auditor le quita el acceso; sin la migración el resto de Praxia sigue funcionando', async () => {

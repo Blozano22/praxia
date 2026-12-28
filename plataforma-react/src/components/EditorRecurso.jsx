@@ -7,7 +7,7 @@ import codigoEditor from '../lib/editor-campos.js?raw'
 import { avisoActividad } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
-import PanelAuditoria, { estadoAud } from './PanelAuditoria.jsx'
+import PanelAuditoria, { estadoAud, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
@@ -351,7 +351,7 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                     // Regenerando solo la actividad entregable: el recurso conserva su estado anterior y el entregable dice «Regenerando…».
                     const soloAct = r.estado === 'EN_PROCESO' && !sin && !!r.entregable && Array.isArray(r.regenerandoPartes) && r.regenerandoPartes.length > 0 && r.regenerandoPartes.every((p) => p === 'actividad')
                     const est = soloAct ? (r.estadoPrevio || 'POR_REVISAR') : r.estado
-                    const k = auditor && r.auditoria ? { aprobado: 'ok', correccion: 'er' }[estadoAud(r.auditoria, true).clase] || 'prev' : cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
+                    const k = auditor && r.auditoria ? { aprobado: 'ok', correccion: 'prev', cambio: 'prev', corregido: 'azul' }[estadoAud(r.auditoria, true).clase] || 'pe' : cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
                     // Entregable ya publicado pero su actividad cambió después (regenerada o editada): «Por revisar» hasta volver a publicar.
                     const actCambio = r.entregableEstado === 'GENERADO' && !!r.actividadSinPublicar
@@ -1834,7 +1834,8 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </div>
 
         {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar} />
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
+          siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id) : null} onSiguiente={elegirRecurso} />
         {!auditor && actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id, aviso = avisoActividad(actual.alertaActividad, !!actual.tieneActividad || !!actual.actividadVideo)
           return (

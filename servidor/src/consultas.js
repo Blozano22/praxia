@@ -278,7 +278,7 @@ export const Q = Object.freeze({
      WHERE x.auditor_id = $1 ORDER BY 7 DESC, p.curso NULLS LAST`,
   audUnidades: `SELECT a.unidad, a.estado, a.enviada_en, u.nombre AS enviada_por, a.aprobada_en FROM auditoria_unidades a LEFT JOIN usuarios u ON u.id = a.enviada_por WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
   audRecursos: `SELECT recurso_id, estado, huella FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2`,
-  audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
+  audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, m.autor_id, to_jsonb(m) ->> 'editado_en' AS editado_en, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
   // Huella de lo que ve el auditor, solo de las unidades enviadas: si cambia después de aprobarlo, hay que revisarlo de nuevo.
   audHuellas: `
     SELECT r.id, md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url)) AS huella
@@ -295,11 +295,21 @@ export const Q = Object.freeze({
     ON CONFLICT (propietario_id, proyecto_id, recurso_id) DO UPDATE SET estado = EXCLUDED.estado, huella = EXCLUDED.huella, actualizado_en = now()`,
   audRecursoCorregido: `UPDATE auditoria_recursos SET estado = 'corregido', actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = 'correccion' RETURNING recurso_id`,
   audMensajeCrear: `INSERT INTO auditoria_mensajes (propietario_id, proyecto_id, recurso_id, autor_id, rol, tipo, texto) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+  // Editar y eliminar (sql/064): siempre con el autor en la condición, así nadie toca lo ajeno.
+  audMensajeMio: `SELECT id, tipo, texto, creado_en FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND id = $4 AND autor_id = $5`,
+  audMensajeEditar: `UPDATE auditoria_mensajes SET texto = $3, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
+  audMensajeBorrar: `DELETE FROM auditoria_mensajes WHERE id = $1 AND autor_id = $2 RETURNING id`,
+  audRecursoBloquear: `SELECT estado FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 FOR UPDATE`,
+  audPasos: `SELECT id, tipo FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND tipo <> 'comentario' ORDER BY creado_en DESC, id DESC LIMIT 2`,
+  audRecursoQuitar: `DELETE FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3`,
+  audChatMio: `SELECT id, texto, enlace, creado_en FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND id = $4 AND autor_id = $5`,
+  audChatEditar: `UPDATE auditoria_chat SET texto = $3, enlace = $4, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
+  audChatBorrar: `DELETE FROM auditoria_chat WHERE id = $1 AND autor_id = $2 RETURNING id`,
   // Del lado del diseñador: los asignados al curso y quien envió la unidad (puede ser administración).
   audDisenadores: `SELECT disenador_id AS id FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 UNION SELECT enviada_por FROM auditoria_unidades WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND enviada_por IS NOT NULL`,
   audUnidadEnviada: `SELECT 1 FROM auditoria_unidades WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3`,
-  audChatLeer: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 AND m.unidad = $3 ORDER BY m.creado_en, m.id`,
-  audChatCrear: `INSERT INTO auditoria_chat (propietario_id, proyecto_id, unidad, autor_id, rol, texto, enlace) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, rol, texto, enlace, creado_en`,
+  audChatLeer: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, m.autor_id, to_jsonb(m) ->> 'editado_en' AS editado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 AND m.unidad = $3 ORDER BY m.creado_en, m.id`,
+  audChatCrear: `INSERT INTO auditoria_chat (propietario_id, proyecto_id, unidad, autor_id, rol, texto, enlace) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, rol, texto, enlace, creado_en, autor_id`,
   audChatCuentas: `SELECT unidad, count(*)::int AS n FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 GROUP BY 1`,
   // ---- notificaciones (sql/063)
   notifCrear: `
@@ -309,6 +319,13 @@ export const Q = Object.freeze({
     UPDATE notificaciones SET texto = $9, veces = veces + 1, creada_en = now()
      WHERE usuario_id = ANY($1::uuid[]) AND para = $2 AND tipo = $3 AND propietario_id = $4 AND proyecto_id = $5 AND unidad IS NOT DISTINCT FROM $6::int AND recurso_id IS NOT DISTINCT FROM $7 AND autor_id = $8 AND leida_en IS NULL
     RETURNING usuario_id`,
+  // Un mensaje editado o eliminado también cambia en las notificaciones que lo citan: $5 autor, $6 desde cuándo, $7 el texto que citan.
+  notifQuitar: `
+    DELETE FROM notificaciones WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND recurso_id IS NOT DISTINCT FROM $4 AND autor_id = $5 AND creada_en >= $6::timestamptz
+       AND tipo = $8 AND veces = 1 AND (texto = $7 OR tipo = 'corregido')`,
+  notifCambiar: `
+    UPDATE notificaciones SET texto = $9, veces = greatest(1, veces - $10::int) WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND recurso_id IS NOT DISTINCT FROM $4 AND autor_id = $5 AND creada_en >= $6::timestamptz
+       AND tipo IN ($8, 'unidad_enviada', 'unidad_reenviada') AND texto = $7`,
   notifListar: `
     SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, u.nombre AS autor, p.curso
       FROM notificaciones n LEFT JOIN usuarios u ON u.id = n.autor_id LEFT JOIN proyectos p ON p.propietario_id = n.propietario_id AND p.id = n.proyecto_id

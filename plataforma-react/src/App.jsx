@@ -623,7 +623,7 @@ export default function App() {
   const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('unidades.auditar'))
   useEffect(() => {
     if (!recibeNotas) return undefined
-    arrancarNotificaciones()
+    arrancarNotificaciones(yo.id)
     return detenerNotificaciones
   }, [recibeNotas, yo && yo.id])
   const [vezNota, setVezNota] = useState(0) // cada notificación abierta vuelve a montar la pantalla, para que lea la dirección

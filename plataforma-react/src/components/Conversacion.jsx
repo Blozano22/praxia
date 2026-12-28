@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBorrador } from '../lib/borrador.js'
-import { leer, useAlNotificar, useNotificaciones } from '../lib/notificaciones.js'
+import { esMio, leer, useAlCambiarMensajes, useAlNotificar, useNotificaciones } from '../lib/notificaciones.js'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { CajonLateral } from './PanelCorreccion.jsx'
 import './asignacion-diseno.css'
@@ -13,6 +13,8 @@ const ENLACE = <><path d="M10 14a4 4 0 006 .5l3-3a4 4 0 00-6-6l-1 1" /><path d="
 const CHAT = <path d="M4 5h16v11H9l-5 4z" />
 const CHECK = <path d="M5 12.5l4.5 4.5L19 7" />
 const ABRIR = <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
+const LAPIZ = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>
+const CANECA = <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
 const NOMBRE = { auditor: 'Auditor', disenador: 'Diseñador' }
 
 // «docs.google.com/…» → con https:// delante. '' si está vacío; null si no parece un enlace.
@@ -37,8 +39,43 @@ const dia = (f) => {
 }
 const hora = (f) => new Date(f).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-// mensajes: { id, rol, autor, texto, enlace?, tipo?, creado_en, envio?: 'enviando'|'error' }. lado: el papel de quien mira (sus mensajes van a la derecha).
-export function Burbujas({ mensajes, lado, vacio, onReintentar }) {
+// Editar o confirmar la eliminación de un mensaje propio, dentro de su globo. guardar y eliminar fallan si el servidor no lo acepta.
+function EdicionMensaje({ m, modo, conEnlace, avisoAlEliminar, guardar, eliminar, onFin }) {
+  const [texto, setTexto] = useState(m.texto || '')
+  const [enlace, setEnlace] = useState(m.enlace || '')
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  const foco = useRef(null)
+  useEffect(() => { const el = foco.current; if (!el) return; el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); el.closest('.cnv-globo').scrollIntoView({ block: 'nearest' }) }, [])
+  const t = texto.trim(), url = conEnlace ? enlaceLimpio(enlace) : ''
+  const puede = url !== null && !!(t || url) && (t !== (m.texto || '') || (url || '') !== (m.enlace || ''))
+  const hacer = async (f) => { setOcupado(true); setError(''); try { await f(); onFin() } catch (e) { setError(e.message || 'No se pudo guardar.'); setOcupado(false) } }
+  const enviar = () => { if (puede && !ocupado) hacer(() => guardar(m, { texto: t, enlace: url || '' })) }
+  const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); if (!ocupado) onFin() } }
+  const pie = error && <small className="cnv-ed-error" role="alert">{error}</small>
+  if (modo === 'eliminar') {
+    return (
+      <div className="cnv-ed" role="group" aria-label="Eliminar el mensaje" onKeyDown={tecla}>
+        <p className="cnv-ed-preg"><b>¿Eliminar este mensaje?</b> {avisoAlEliminar || 'Desaparece también para la otra persona.'}</p>
+        {pie}
+        <div className="cnv-ed-bt"><button type="button" ref={foco} disabled={ocupado} onClick={onFin}>Cancelar</button><button type="button" className="borrar" disabled={ocupado} onClick={() => hacer(() => eliminar(m))}>{ocupado ? 'Eliminando…' : 'Eliminar'}</button></div>
+      </div>
+    )
+  }
+  return (
+    <div className="cnv-ed" role="group" aria-label="Editar el mensaje" onKeyDown={tecla}>
+      <textarea ref={foco} rows={2} maxLength={4000} value={texto} disabled={ocupado} aria-label="Texto del mensaje" onChange={(e) => setTexto(e.target.value)} />
+      {conEnlace && <CampoEnlace valor={enlace} onCambiar={setEnlace} alEnviar={enviar} />}
+      {pie}
+      <div className="cnv-ed-bt"><button type="button" disabled={ocupado} onClick={onFin}>Cancelar</button><button type="button" className="guardar" disabled={ocupado || !puede} onClick={enviar}>{ocupado ? 'Guardando…' : 'Guardar'}</button></div>
+    </div>
+  )
+}
+
+// mensajes: { id, rol, autor, autor_id, texto, enlace?, tipo?, creado_en, editado_en?, envio?: 'enviando'|'error' }. Los de quien mira van a la derecha.
+// propios: { guardar(m, { texto, enlace }), eliminar(m), eliminable?(m), aviso?(m), conEnlace? } si puede editar y eliminar los suyos.
+export function Burbujas({ mensajes, propios, vacio, onReintentar }) {
+  const [tocando, setTocando] = useState(null) // { id, modo: 'editar'|'eliminar' }
   const caja = useRef(null)
   const ultimo = mensajes.length ? mensajes[mensajes.length - 1].id : ''
   useEffect(() => { if (caja.current) caja.current.scrollTop = caja.current.scrollHeight }, [ultimo])
@@ -46,22 +83,27 @@ export function Burbujas({ mensajes, lado, vacio, onReintentar }) {
     <div className="cnv-lista" ref={caja} role="log" aria-label="Mensajes" tabIndex={0}>
       {mensajes.length === 0 && <div className="cnv-vacio"><span aria-hidden="true">{ico(CHAT, 28)}</span>{vacio}</div>}
       {mensajes.map((m, i) => {
-        const antes = mensajes[i - 1], mio = m.rol === lado
+        const antes = mensajes[i - 1], mio = esMio(m), abierto = tocando && tocando.id === m.id
         const otroDia = !antes || dia(antes.creado_en) !== dia(m.creado_en)
         const sigue = !otroDia && antes.rol === m.rol && antes.autor === m.autor && !m.tipo?.startsWith('corr')
         const quien = m.autor || NOMBRE[m.rol]
         return (
           <div key={m.id} className="cnv-paso">
             {otroDia && <div className="cnv-dia"><span>{dia(m.creado_en)}</span></div>}
-            <div className={'cnv-msj' + (mio ? ' mio' : '') + (sigue ? ' sigue' : '') + (m.envio ? ' ' + m.envio : '') + (m.tipo === 'correccion' ? ' pide' : m.tipo === 'corregido' ? ' hecho' : '')}>
+            <div className={'cnv-msj' + (mio ? ' mio' : '') + (sigue ? ' sigue' : '') + (m.envio ? ' ' + m.envio : '') + (m.tipo === 'correccion' ? ' pide' : m.tipo === 'corregido' ? ' hecho' : '') + (abierto ? ' tocando' : '')}>
               <span className="asd-av cnv-av" style={colorAv(quien)} aria-hidden="true">{iniciales(quien)}</span>
               <div className="cnv-globo">
                 {!sigue && <small className="cnv-quien"><b>{quien}</b> · {NOMBRE[m.rol]}</small>}
                 {m.tipo === 'correccion' && <span className="cnv-marca">Pidió una corrección</span>}
                 {m.tipo === 'corregido' && <span className="cnv-marca">Lo marcó como corregido</span>}
-                {m.texto && <p>{conEnlaces(m.texto)}</p>}
-                {m.enlace && <Tarjeta url={m.enlace} />}
-                <small className="cnv-hora">{m.envio === 'enviando' ? 'Enviando…' : m.envio === 'error' ? <>No se envió. <button type="button" onClick={() => onReintentar(m)}>Reintentar</button></> : <>{hora(m.creado_en)}{mio && <span className="cnv-ok" title="Enviado">{ico(CHECK, 13)}<span className="asd-sr">Enviado</span></span>}</>}</small>
+                {!(abierto && tocando.modo === 'editar') && <>{m.texto && <p>{conEnlaces(m.texto)}</p>}{m.enlace && <Tarjeta url={m.enlace} />}</>}
+                {abierto && <EdicionMensaje key={tocando.modo} m={m} modo={tocando.modo} conEnlace={propios.conEnlace} avisoAlEliminar={propios.aviso && propios.aviso(m)} guardar={propios.guardar} eliminar={propios.eliminar} onFin={() => setTocando(null)} />}
+                {!abierto && <small className="cnv-hora">{mio && propios && !m.envio && (
+                  <span className="cnv-acc">
+                    <button type="button" aria-label="Editar el mensaje" title="Editar" onClick={() => setTocando({ id: m.id, modo: 'editar' })}>{ico(LAPIZ, 14)}</button>
+                    {(!propios.eliminable || propios.eliminable(m)) && <button type="button" className="borrar" aria-label="Eliminar el mensaje" title="Eliminar" onClick={() => setTocando({ id: m.id, modo: 'eliminar' })}>{ico(CANECA, 14)}</button>}
+                  </span>
+                )}{m.envio === 'enviando' ? 'Enviando…' : m.envio === 'error' ? <>No se envió. <button type="button" onClick={() => onReintentar(m)}>Reintentar</button></> : <>{m.editado_en && 'Editado · '}{hora(m.creado_en)}{mio && <span className="cnv-ok" title="Enviado">{ico(CHECK, 13)}<span className="asd-sr">Enviado</span></span>}</>}</small>}
               </div>
             </div>
           </div>
@@ -97,7 +139,7 @@ export function BotonChat({ cual, total, onClick }) {
   return <button type="button" className={'cnv-boton' + (nuevos ? ' nuevos' : '')} aria-haspopup="dialog" onClick={onClick}>{ico(CHAT, 17)}Chat de la unidad{nuevos > 0 ? <span className="cnv-nuevos">{nuevos} {nuevos === 1 ? 'nuevo' : 'nuevos'}</span> : total > 0 && <span className="cnv-total">{total}</span>}</button>
 }
 
-// Chat general de una unidad. cual: { rol, proyecto, propietario, unidad }. pedir(metodo, cuerpo): la ruta del chat según quien lo abre.
+// Chat general de una unidad. cual: { rol, proyecto, propietario, unidad }. pedir(metodo, cuerpo, idMensaje?): la ruta del chat según quien lo abre.
 export function ChatUnidad({ cual, pedir, onCerrar }) {
   const clave = 'chat:' + (cual.propietario || '') + ':' + cual.proyecto + ':' + cual.unidad + ':' + cual.rol
   const [texto, setTexto, limpiarTexto] = useBorrador(clave, '')
@@ -111,6 +153,7 @@ export function ChatUnidad({ cual, pedir, onCerrar }) {
   useEffect(() => { cargar() }, [cargar])
   // Con el chat a la vista, sus notificaciones quedan leídas y no salta el aviso.
   useAlNotificar((n, e) => { if (esDelChat(n, cual)) { e.preventDefault(); cargar() } })
+  useAlCambiarMensajes(cargar)
   const porLeer = lista.filter((n) => !n.leida && esDelChat(n, cual)).map((n) => n.id).join()
   useEffect(() => { if (porLeer) leer(porLeer.split(',')) }, [porLeer])
 
@@ -121,13 +164,16 @@ export function ChatUnidad({ cual, pedir, onCerrar }) {
       setMensajes((l) => [...(l || []).filter((x) => x.id !== r.mensaje.id), r.mensaje]); setSaliendo((l) => l.filter((x) => x.id !== m.id)); setError('')
     } catch (e) { setSaliendo((l) => l.map((x) => (x.id === m.id ? { ...x, envio: 'error' } : x))); setError(e.message || 'No se pudo enviar el mensaje.') }
   }
+  const propios = { conEnlace: true,
+    guardar: async (m, { texto: tx, enlace: en }) => { await pide.current('PATCH', { texto: tx, ...(en ? { enlace: en } : {}) }, m.id); await cargar() },
+    eliminar: async (m) => { await pide.current('DELETE', undefined, m.id); await cargar() } }
   const url = enlaceLimpio(enlace), t = texto.trim()
   const puede = url !== null && !!(t || url)
   const enviar = () => { if (!puede) return; limpiarTexto(); limpiarEnlace(); mandar({ id: 'local-' + Date.now(), rol: cual.rol, autor: 'Usted', texto: t, enlace: url || null, creado_en: new Date().toISOString() }) }
   return (
     <CajonLateral titulo={'Chat de la Unidad ' + cual.unidad} chip={<small className="cnv-sub">Para lo general de la unidad. Lo de un recurso se escribe en ese recurso.</small>} onCerrar={onCerrar}>
       <div className="cnv">
-        {mensajes === null && !error ? <p className="cnv-carga" role="status">Cargando…</p> : <Burbujas mensajes={[...(mensajes || []), ...saliendo]} lado={cual.rol} onReintentar={mandar} vacio={<><b>Empiece la conversación</b><p>{cual.rol === 'auditor' ? 'Escríbale al diseñador lo que aplica a toda la unidad. Si tiene las correcciones en un documento, puede dejar el enlace.' : 'Escríbale al auditor lo que deba saber de toda la unidad. También puede dejar un enlace.'}</p></>} />}
+        {mensajes === null && !error ? <p className="cnv-carga" role="status">Cargando…</p> : <Burbujas mensajes={[...(mensajes || []), ...saliendo]} propios={propios} onReintentar={mandar} vacio={<><b>Empiece la conversación</b><p>{cual.rol === 'auditor' ? 'Escríbale al diseñador lo que aplica a toda la unidad. Si tiene las correcciones en un documento, puede dejar el enlace.' : 'Escríbale al auditor lo que deba saber de toda la unidad. También puede dejar un enlace.'}</p></>} />}
         <form className="cnv-red" onSubmit={(e) => { e.preventDefault(); enviar() }}>
           {error && <p className="er-msg bad" role="alert"><span>{error}</span></p>}
           <CampoEnlace key={enlace ? 'con' : 'sin'} valor={enlace} onCambiar={setEnlace} alEnviar={enviar} />

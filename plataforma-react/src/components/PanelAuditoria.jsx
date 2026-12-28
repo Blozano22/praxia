@@ -15,21 +15,32 @@ const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
 // Estado de un recurso → { clase, texto }. Quien no audita ve de quién es la corrección.
 export function estadoAud(a, esAuditor = false) {
   if (!a) return null
-  if (esAuditor && !a.listo) return { clase: 'espera', texto: 'El diseñador lo está cambiando' }
+  if (esAuditor && !a.listo) return { clase: a.estado === 'correccion' ? 'correccion' : 'espera', texto: 'El diseñador lo está cambiando' }
   if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: esAuditor ? 'Cambió después de aprobarlo' : 'Cambió después de la auditoría' } : { clase: 'aprobado', texto: esAuditor ? 'Aprobado' : 'Aprobado por el auditor' }
   if (a.estado === 'correccion') return { clase: 'correccion', texto: esAuditor ? 'Corrección pedida' : 'El auditor pide un cambio' }
   if (a.estado === 'corregido') return { clase: 'corregido', texto: esAuditor ? 'Corregido: revíselo' : 'Corregido, lo revisa el auditor' }
   return { clase: 'sin', texto: esAuditor ? 'Por revisar' : 'Con el auditor' }
+}
+// Para contar y ordenar: lo aprobado que cambió después vuelve a estar por revisar.
+export const ESTADOS_AUD = [{ id: 'aprobado', uno: 'Aprobado', varios: 'Aprobados' }, { id: 'corregido', uno: 'Corregido', varios: 'Corregidos' }, { id: 'correccion', uno: 'En corrección', varios: 'En corrección' }, { id: 'sin', uno: 'Por revisar', varios: 'Por revisar' }]
+export const grupoAud = (a) => (a.estado === 'aprobado' ? (a.cambio ? 'sin' : 'aprobado') : a.estado === 'correccion' || a.estado === 'corregido' ? a.estado : 'sin')
+// El que le toca al auditor: el siguiente de la lista (da la vuelta) que espera su revisión. Sin `actualId`, primero lo que ya le corrigieron.
+export function siguientePorRevisar(recursos, actualId) {
+  const cod = (r) => String(r.codigo || r.id)
+  const l = [...recursos].sort((a, b) => (a.unidad || 0) - (b.unidad || 0) || (a.tema || 0) - (b.tema || 0) || cod(a).localeCompare(cod(b), undefined, { numeric: true }))
+  const espera = (r) => r.auditoria && r.auditoria.listo && ['sin', 'corregido'].includes(grupoAud(r.auditoria)) && r.id !== actualId
+  const i = l.findIndex((r) => r.id === actualId)
+  return (i < 0 && l.find((r) => espera(r) && r.auditoria.estado === 'corregido')) || [...l.slice(i + 1), ...l.slice(0, i + 1)].find(espera) || null
 }
 export const ChipAud = ({ a, esAuditor = false }) => { const e = estadoAud(a, esAuditor); return e && <span className={'aud-chip ' + e.clase}>{e.texto}</span> }
 
 const HECHO = {
   aprobar: { tono: 'verde', titulo: ' aprobado', texto: 'Puede seguir con el siguiente recurso.' },
   corregir: { tono: 'naranja', icono: 'lapiz', titulo: ': corrección enviada', texto: 'El diseñador ya recibió el aviso.' },
-  corregida: { tono: 'morado', titulo: ' devuelto al auditor', texto: 'El auditor ya recibió el aviso para revisarlo.' }
+  corregida: { tono: 'azul', titulo: ' devuelto al auditor', texto: 'El auditor ya recibió el aviso para revisarlo.' }
 }
 // Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' | 'disenador' | '' (solo mira).
-export default function PanelAuditoria({ proyecto, propietario, recurso, rol, listo = true, onCambio }) {
+export default function PanelAuditoria({ proyecto, propietario, recurso, rol, listo = true, onCambio, siguiente, onSiguiente }) {
   const a = recurso.auditoria
   const [texto, setTexto, limpiar] = useBorrador('auditoria:' + (propietario || '') + ':' + proyecto + ':' + recurso.id, '')
   // «hilo=1» en la dirección (se llega desde una notificación): se abre la conversación.
@@ -72,6 +83,14 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, rol, li
   const accion = puedeCorregir ? 'corregir' : puedeDevolver ? 'corregida' : ''
   const modo = elegido === 'comentar' || !accion || (accion === 'corregida' && !a.listo) ? 'comentar' : accion
   const enviar = () => hacer(modo, { mensaje: t })
+  // Los propios se editan siempre; una corrección pedida o devuelta solo se elimina mientras sea el último paso (la misma regla del servidor).
+  const pasos = msgs.filter((m) => m.tipo !== 'comentario'), paso = pasos[pasos.length - 1]
+  const tocar = async (metodo, m, cuerpo) => { await api(metodo, ruta('mensajes/' + m.id), cuerpo); if (onCambio) await onCambio() }
+  const propios = rol ? {
+    guardar: (m, x) => tocar('PATCH', m, { mensaje: x.texto }), eliminar: (m) => tocar('DELETE', m),
+    eliminable: (m) => m.tipo === 'comentario' || (m === paso && a.estado === m.tipo),
+    aviso: (m) => (m.tipo === 'correccion' ? 'También se retira la corrección: el diseñador ya no tendrá que atenderla.' : m.tipo === 'corregido' ? 'El recurso vuelve a quedar con la corrección pendiente.' : '')
+  } : undefined
   const aviso = error && <p className="er-msg bad" role="alert"><span>{error}</span></p>
   return (
     <>
@@ -80,12 +99,13 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, rol, li
         <span className="er-corr-res" title={ultimo ? ultimo.texto : undefined}>{ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? 'Revise el recurso completo y apruébelo, o pida el cambio que necesita.' : 'El auditor todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => setAbierto(true)} aria-haspopup="dialog">{puedeDevolver ? 'Responder al auditor' : puedeCorregir ? 'Pedir corrección o comentar' : 'Comentarios'}{msgs.length > 0 && ' (' + msgs.length + ')'}</button>
         {puedeAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={() => hacer('aprobar', { huella: a.huella })}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar recurso'}</button>}
+        {esAuditor && !puedeAprobar && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}
       </div>
       {!abierto && error && aviso}
       {abierto && (
         <CajonLateral titulo={(recurso.codigo || recurso.id) + (esAuditor ? ' · Con el diseñador' : ' · Con el auditor')} chip={<ChipAud a={a} esAuditor={esAuditor} />} onCerrar={() => setAbierto(false)}>
           <div className="cnv">
-            <Burbujas mensajes={msgs} lado={rol} vacio={<><b>Todavía no hay mensajes</b><p>{esAuditor ? 'Pida el cambio que necesita este recurso o deje un comentario.' : 'Aquí verá lo que el auditor escriba sobre este recurso.'}</p></>} />
+            <Burbujas mensajes={msgs} propios={propios} vacio={<><b>Todavía no hay mensajes</b><p>{esAuditor ? 'Pida el cambio que necesita este recurso o deje un comentario.' : 'Aquí verá lo que el auditor escriba sobre este recurso.'}</p></>} />
             {rol && (
               <form className="cnv-red" onSubmit={(e) => { e.preventDefault(); if (t || modo === 'corregida') enviar() }}>
                 {accion && (

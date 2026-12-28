@@ -63,9 +63,13 @@ const conectar = () => {
   canal = new EventSource(RUTA_API + '/notificaciones/vivo')
   canal.addEventListener('lista', traer)
   canal.addEventListener('nueva', traer)
+  canal.addEventListener('cambio', () => { traer(); window.dispatchEvent(new Event('praxia:cambio')) }) // alguien editó o eliminó un mensaje
 }
 const respaldo = () => { if (document.visibilityState !== 'visible') return; conectar(); traer() }
-export function arrancarNotificaciones() {
+let yo = ''
+export const esMio = (m) => Boolean(m.envio || (yo && m.autor_id === yo)) // mensaje escrito por quien tiene la sesión
+export function arrancarNotificaciones(id) {
+  yo = id
   if (reloj) return
   reloj = setInterval(respaldo, RESPALDO_MS)
   document.addEventListener('visibilitychange', conectar)
@@ -75,6 +79,17 @@ export function detenerNotificaciones() {
   clearInterval(reloj); reloj = null; vuelta++; vistas = null
   document.removeEventListener('visibilitychange', conectar)
   cerrar(); notas.poner(VACIO); avisos.poner([])
+}
+
+// Llama a `f()` cuando otra persona edita o elimina un mensaje.
+export function useAlCambiarMensajes(f) {
+  const ultima = useRef(f)
+  ultima.current = f
+  useEffect(() => {
+    const oir = () => ultima.current()
+    window.addEventListener('praxia:cambio', oir)
+    return () => window.removeEventListener('praxia:cambio', oir)
+  }, [])
 }
 
 // Llama a `f(nota, evento)` cuando llega una notificación.
@@ -97,7 +112,7 @@ export function textoNota(n) {
     case 'unidad_reenviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + unidad }
     case 'unidad_aprobada': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó ' + unidad }
     case 'correccion': return { tono: 'naranja', icono: 'lapiz', titulo: quien + ' pide un cambio en ' + n.codigo }
-    case 'corregido': return { tono: 'morado', icono: 'check', titulo: quien + ' corrigió ' + n.codigo }
+    case 'corregido': return { tono: 'azul', icono: 'check', titulo: quien + ' corrigió ' + n.codigo }
     case 'comentario': return { tono: 'azul', icono: 'chat', titulo: quien + ' dejó ' + cuantos(n, 'un comentario', 'comentarios') + ' en ' + n.codigo }
     case 'chat': return { tono: 'azul', icono: 'chat', titulo: quien + ' escribió ' + cuantos(n, '', 'mensajes ') + 'en el chat de ' + unidad }
     case 'asignado': return { tono: 'verde', icono: 'curso', titulo: quien + ' le asignó un curso para auditar' }

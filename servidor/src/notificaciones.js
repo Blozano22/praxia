@@ -1,6 +1,6 @@
 // Notificaciones de la auditoría de unidades (migración 063): API bajo /api/notificaciones. Cada persona solo ve y marca las suyas.
 //   GET / (las últimas 40 y cuántas hay sin leer) · POST /leidas { ids } o { todas: true } · GET /vivo (aviso al instante, server-sent events)
-// Por /vivo solo viaja «hay algo nuevo»; el contenido se pide por GET /, que vuelve a comprobar la sesión. Las conexiones viven en la memoria de este proceso.
+// Por /vivo solo viaja «hay algo nuevo» (nueva) o «cambió un mensaje» (cambio); el contenido se pide por GET /, que vuelve a comprobar la sesión. Las conexiones viven en la memoria de este proceso.
 import { Router } from 'express'
 import { z } from 'zod'
 import { sinUsuario } from './db.js'
@@ -14,7 +14,7 @@ const MAX_CONEXIONES = 6 // por persona
 const sinTabla = (e) => Boolean(e && e.code === '42P01') // migración 063 pendiente
 const abiertas = new Map() // id de la persona → conexiones
 
-const avisarA = (usuarioId) => { for (const res of abiertas.get(usuarioId) || []) res.write('event: nueva\ndata: 1\n\n') }
+const avisarA = (usuarioId, evento = 'nueva') => { for (const res of abiertas.get(usuarioId) || []) res.write('event: ' + evento + '\ndata: 1\n\n') }
 
 // Guarda la notificación para cada persona (menos quien la provoca) y les avisa. Nunca falla: la acción que la origina ya quedó hecha.
 // Los mensajes seguidos de una misma persona se juntan en una sola notificación mientras no se lea.
@@ -26,8 +26,19 @@ export async function notificar({ usuarios, autorId, para, tipo, propietarioId, 
     const juntas = ['chat', 'comentario'].includes(tipo) ? (await sinUsuario(Q.notifJuntar, [quienes, ...datos])).rows.map((x) => x.usuario_id) : []
     const faltan = quienes.filter((id) => !juntas.includes(id))
     if (faltan.length) await sinUsuario(Q.notifCrear, [faltan, ...datos, codigo])
-    quienes.forEach(avisarA)
+    quienes.forEach((id) => avisarA(id))
   } catch (e) { if (!sinTabla(e)) console.error('[notificaciones]', e && e.message) }
+}
+
+// Un mensaje se editó (nuevo = su texto) o se eliminó (nuevo = null): se corrige lo que citaban las notificaciones y las pantallas abiertas se actualizan. Tampoco falla nunca.
+export async function corregirNotificaciones({ usuarios, autorId, tipo, propietarioId, proyectoId, unidad, recursoId = null, desde, antes, nuevo }) {
+  const corto = (t) => String(t || '').slice(0, 280)
+  try {
+    const p = [propietarioId, String(proyectoId), unidad, recursoId, autorId, desde, corto(antes), tipo]
+    if (nuevo === null) await sinUsuario(Q.notifQuitar, p)
+    await sinUsuario(Q.notifCambiar, [...p, corto(nuevo), nuevo === null ? 1 : 0])
+  } catch (e) { if (!sinTabla(e)) console.error('[notificaciones]', e && e.message) }
+  for (const id of new Set(usuarios)) if (id !== autorId) avisarA(id, 'cambio')
 }
 
 export const limpiarNotificaciones = async () => { try { await sinUsuario(Q.notifLimpiar, []) } catch (e) { if (!sinTabla(e)) throw e } }

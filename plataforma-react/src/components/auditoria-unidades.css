@@ -1,10 +1,9 @@
 /* Auditoría de unidades: pantalla del auditor, franjas en «Matrices y H5P» y en el editor, y pestaña «Auditores» de la asignación.
    Las filas se apoyan en asignacion-diseno.css (asd-*); aquí solo lo propio. */
 .aud-chip{display:inline-flex;align-items:center;flex:none;padding:4px 11px;border-radius:99px;background:#e8edf5;color:#33415f;font-size:.76rem;font-weight:700;line-height:1.35;white-space:nowrap}
-.aud-chip.sin,.aud-chip.espera{background:#e3eefb;color:#1d4f8a}
-.aud-chip.espera{background:#e8edf5;color:#4a5672}
+.aud-chip.espera{color:#4a5672}
 .aud-chip.correccion,.aud-chip.cambio{background:#ffe3c2;color:#7d3f00}
-.aud-chip.corregido{background:#ece4f8;color:#563189}
+.aud-chip.corregido{background:#d9e8fb;color:#14498c}
 .aud-chip.aprobado{background:#d8f2e3;color:#1a6039}
 .aud-nada,.aud-cargando{color:var(--muted);font-size:.88rem}
 
@@ -29,24 +28,52 @@
 
 /* Unidades de un curso */
 .aud-unidades{display:flex;flex-direction:column;gap:22px;margin-top:22px}
-.aud-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(var(--sombra),.06);padding:22px 24px 24px}
+.aud-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(var(--sombra),.06);padding:26px 28px 28px}
 .aud-card-cab{display:flex;align-items:center;gap:16px}
 .aud-n{flex:none}
 .aud-card-tit{flex:1;min-width:0}
-.aud-card-tit h2{margin:0;font-size:1.15rem;color:var(--nav)}
+.aud-card-tit h2{margin:0;font-size:1.15rem;line-height:1.35;color:var(--nav);text-wrap:balance}
+.aud-card-acc{display:flex;align-items:center;gap:12px;flex:none}
 .aud-card-tit small{display:block;margin-top:4px;color:var(--muted);font-size:.86rem}
-.aud-card-cab .btn{min-height:44px;margin:0;flex:none}
-.aud-avance{display:flex;align-items:center;gap:18px;margin:20px 0 4px;color:var(--ink);font-size:.9rem}
-.aud-barra{flex:1;min-width:80px;height:8px;border-radius:99px;background:#e6ebf2;overflow:hidden}
-.aud-barra i{display:block;height:100%;border-radius:99px;background:#1f7a4d;transition:width .3s}
-.aud-tema h3{margin:22px 0 10px;font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-.aud-tema ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.aud-rec{display:grid;grid-template-columns:110px minmax(0,1fr) auto 96px;align-items:center;gap:16px;padding:12px 16px;min-height:44px}
-.aud-rec+.aud-rec{border-top:1px solid var(--line)}
-.aud-cod{font-size:.86rem;color:var(--nav)}
-.aud-rt{min-width:0;overflow-wrap:anywhere;font-size:.93rem}
-.aud-rt small{display:block;margin-top:2px;color:var(--muted);font-size:.8rem}
-.aud-rec .btn{min-height:40px;margin:0;justify-content:center}
+.aud-card-cab .btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin:0;flex:none;white-space:nowrap}
+/* Colores de cada estado: verde aprobado, azul corregido, naranja en corrección, gris por revisar */
+.aud-card .aprobado{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
+.aud-card .corregido{--e:#2c6cb8;--ef:#d9e8fb;--et:#14498c}
+.aud-card .correccion{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
+.aud-card .sin{--e:#c3ccda;--ef:#e8edf5;--et:#4a5672}
+.aud-avance{margin:24px 0 6px;padding:20px 22px;border-radius:14px;background:#f5f7fb}
+.aud-avance p{margin:0 0 12px;color:var(--ink);font-size:.95rem}
+.aud-avance p b{color:var(--nav);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.aud-barra{display:flex;height:14px;border-radius:99px;overflow:hidden;background:#dfe5ee}
+.aud-barra i{flex:0 1 0;min-width:0;background:var(--e);transition:flex-grow .45s cubic-bezier(.2,.8,.3,1)}
+.aud-barra i.sin{background:none}
+.aud-cifras{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.aud-cifras button{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:0;padding:0 14px;border:1px solid #d5dce8;border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer;transition:border-color .15s,background-color .15s}
+.aud-cifras button i{width:10px;height:10px;border-radius:50%;background:var(--e)}
+.aud-cifras button b{font-variant-numeric:tabular-nums}
+.aud-cifras button:hover:not(:disabled){border-color:var(--e,var(--nav))}
+.aud-cifras button[aria-pressed=true]{border-color:var(--e);background:var(--ef);color:var(--et);font-weight:700}
+.aud-cifras button:disabled{background:none;color:var(--muted);cursor:default}
+.aud-cifras .todos{border-color:transparent;background:none;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.aud-tema h3{margin:26px 0 6px;font-size:.95rem;font-weight:700;color:var(--nav)}
+.aud-tema ul{list-style:none;margin:0;padding:0}
+.aud-tema li+li{border-top:1px solid #e8ecf3}
+.aud-rec{display:grid;grid-template-columns:30px minmax(0,1fr) auto 18px;align-items:center;gap:16px;width:100%;min-height:64px;margin:0;padding:12px 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.aud-rec:hover:not(:disabled){background:#f1f5fa}
+.aud-rec.corregido{background:#eff6ff}
+.aud-rec.corregido:hover:not(:disabled){background:#e1eefd}
+.aud-rec:disabled{cursor:default}
+.aud-rec:focus-visible,.aud-cifras button:focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:1px}
+.aud-ic{display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:var(--e);color:#fff}
+.sin .aud-ic{border:2px solid var(--e);background:#fff}
+.correccion .aud-ic{background:var(--ef);color:var(--et)}
+.aud-rt{min-width:0;overflow-wrap:anywhere}
+.aud-rt b{display:block;font-size:.95rem;font-weight:600;line-height:1.4}
+.aud-rt small{display:block;margin-top:3px;color:var(--muted);font-size:.82rem}
+.aud-est{color:var(--et);font-size:.84rem;font-weight:700;white-space:nowrap}
+.aud-ir{grid-column:4;color:#8593ad;transition:transform .15s}
+.aud-rec:hover:not(:disabled) .aud-ir{transform:translateX(3px);color:var(--nav)}
+.aud-rec:disabled .aud-ir{visibility:hidden}
 
 /* Franja en la tarjeta de la unidad (diseñador) */
 .aud-unidad{--a:#33415f;--f:#f5f7fb;--b:#d9e0eb;display:flex;align-items:center;gap:14px;margin:18px 20px 20px;padding:14px 16px;border:1px solid var(--b);border-radius:14px;background:var(--f)}
@@ -61,7 +88,9 @@
 .aud-unidad .btn,.aud-unidad .mx4-q{flex:none;min-height:42px;margin:0}
 
 /* Franja del editor */
-.er-corr.aud-franja{border-bottom-color:#c0d7f0;background:#f0f6fd;padding:8px 18px}
+.er-corr.aud-franja{border-bottom-color:#d9e0eb;background:#f5f7fb;padding:8px 18px}
+.er-corr.aud-franja.corregido{border-bottom-color:#b3d0f2;background:#eaf3fe}
+.er-rec-ic.azul{background:#2c6cb8;border-color:#2c6cb8}.er-rec-et.azul{background:#d9e8fb;color:#14498c}
 .er-corr.aud-franja.correccion,.er-corr.aud-franja.cambio{border-bottom-color:#e6c98f;background:#fff6dd}
 .er-corr.aud-franja.aprobado{border-bottom-color:#a9d9bd;background:#eaf7ef}
 .er-corr.aud-franja .er-b.er-b-s{min-height:36px}
@@ -81,14 +110,16 @@
 @media(max-width:720px){
   .aud-card{padding:18px 16px}
   .aud-card-cab,.aud-unidad{flex-wrap:wrap}
-  .aud-card-cab .btn,.aud-card-cab .cnv-boton,.aud-unidad .btn,.aud-unidad .mx4-q,.aud-unidad .cnv-boton{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-unidad .btn,.aud-unidad .mx4-q,.aud-unidad .cnv-boton{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-card-cab{align-items:flex-start}
+  .aud-card-acc{flex:1 1 100%;flex-direction:column;align-items:stretch}
+  .aud-card-acc>*{justify-content:center}
   .aud-unidad{margin:16px 14px 18px}
   .aud-unidad-tx{flex:1 1 200px}
-  .aud-avance{flex-direction:column;align-items:stretch;gap:10px}
-  .aud-barra{flex:none}
-  .aud-rec{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
-  .aud-rt,.aud-rec .btn{grid-column:1/-1}
-  .aud-rec .btn{min-height:44px}
-  .aud-rec .aud-chip{grid-row:1;grid-column:2}
+  .aud-avance{padding:18px 16px}
+  .aud-cifras button{min-height:44px}
+  .aud-rec{grid-template-columns:28px minmax(0,1fr) 18px;gap:4px 12px;padding:14px 8px}
+  .aud-est{grid-column:2;grid-row:2;white-space:normal}
+  .aud-ir{grid-column:3;grid-row:1}
 }
-@media(prefers-reduced-motion:reduce){.aud-barra i{transition:none}}
+@media(prefers-reduced-motion:reduce){.aud-barra i,.aud-ir{transition:none}}

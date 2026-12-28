@@ -6,6 +6,7 @@
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Los dos: GET y POST …/unidades/:unidad/chat (chat general de la unidad, con enlace opcional; migración 063). Cada acción avisa a la otra parte (notificaciones.js).
+//   Los dos: PATCH y DELETE …/recursos/:recurso/mensajes/:mensaje y …/unidades/:unidad/chat/:mensaje, solo de lo que escribió cada uno (migración 064).
 // El auditor solo ve recursos de unidades enviadas y ya publicados por el diseñador; el contenido lo lee por la ruta de siempre, con lecturaAuditor.
 import { Router } from 'express'
 import { z } from 'zod'
@@ -15,7 +16,7 @@ import { exigirPermiso, exigirSesion } from './seguridad.js'
 import { estadoDiseno, pipelineCurso } from './diseno.js'
 import { conCorrecciones } from './correcciones.js'
 import { leerProyectos } from './asignar-diseno.js'
-import { notificar } from './notificaciones.js'
+import { corregirNotificaciones, notificar } from './notificaciones.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
 
@@ -31,6 +32,12 @@ async function avisar(para, usuario, propietarioId, proyectoId, unidad, tipo, ma
   const p = [propietarioId, String(proyectoId)]
   const { rows } = para === 'auditor' ? await sinUsuario(Q.audActuales, p) : await sinUsuario(Q.audDisenadores, [...p, unidad])
   await notificar({ usuarios: rows.map((x) => x.id), autorId: usuario.id, para, tipo, propietarioId, proyectoId, unidad, ...mas })
+}
+// Un mensaje editado o eliminado: se corrige en las notificaciones y en las pantallas abiertas de los demás del curso.
+async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m, nuevo, recursoId = null) {
+  const p = [propietarioId, String(proyectoId)]
+  const [a, d] = await Promise.all([sinUsuario(Q.audActuales, p), sinUsuario(Q.audDisenadores, [...p, unidad])])
+  await corregirNotificaciones({ usuarios: [...a.rows, ...d.rows].map((x) => x.id), autorId: usuario.id, tipo, propietarioId, proyectoId, unidad, recursoId, desde: m.creado_en, antes: m.texto || m.enlace, nuevo })
 }
 const delRec = (r) => ({ recursoId: r.id, codigo: r.codigo || r.id })
 
@@ -196,6 +203,58 @@ export async function escribirChat(usuario, propietarioId, proyectoId, unidad, r
   } catch (e) { if (sinTabla(e)) return falla(503, SIN_ACTIVAR); throw e }
 }
 
+// ---- editar y eliminar lo que uno mismo escribió
+const NO_ES_SUYO = 'Ese mensaje ya no está o no lo escribió usted.'
+const sinColumna = (e) => Boolean(e && e.code === '42703') // migración 064 pendiente
+export async function editarMensaje(usuario, propietarioId, proyectoId, recursoId, mensajeId, texto) {
+  if (!texto) return falla(400, 'Escriba el mensaje.')
+  const m = (await sinUsuario(Q.audMensajeMio, [propietarioId, String(proyectoId), recursoId, mensajeId, usuario.id])).rows[0]
+  if (!m) return falla(404, NO_ES_SUYO)
+  try { if (!(await sinUsuario(Q.audMensajeEditar, [m.id, usuario.id, texto])).rowCount) return falla(404, NO_ES_SUYO) } catch (e) { if (sinColumna(e)) return falla(503, SIN_ACTIVAR); throw e }
+  const unidad = await unidadDe(propietarioId, proyectoId, recursoId)
+  await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, m, texto, recursoId)
+  return bien()
+}
+const unidadDe = async (propietarioId, proyectoId, recursoId) => ((await sinUsuario(Q.pipeLeerRecursos, [propietarioId, String(proyectoId)])).rows.find((x) => x.id === recursoId) || {}).unidad ?? null
+// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es el último paso: si la otra parte ya actuó, el historial no se deshace.
+export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, mensajeId) {
+  const p = [propietarioId, String(proyectoId), recursoId]
+  let m
+  const r = await conTransaccion(async (c) => {
+    const fila = (await c.query(Q.audRecursoBloquear, p)).rows[0]
+    m = (await c.query(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
+    if (!m) return falla(404, NO_ES_SUYO)
+    if (m.tipo !== 'comentario') {
+      const [ultimo, anterior] = (await c.query(Q.audPasos, p)).rows
+      if (!fila || fila.estado !== m.tipo || ultimo.id !== m.id) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
+      if (m.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'correccion', null])
+      else if (anterior && anterior.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
+      else await c.query(Q.audRecursoQuitar, p)
+    }
+    await c.query(Q.audMensajeBorrar, [m.id, usuario.id])
+    return bien()
+  })
+  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, await unidadDe(propietarioId, proyectoId, recursoId), m.tipo, m, null, recursoId)
+  return r
+}
+export async function editarChat(usuario, propietarioId, proyectoId, unidad, mensajeId, { texto = '', enlace = '' }) {
+  if (!texto && !enlace) return falla(400, 'Escriba el mensaje o ponga un enlace.')
+  try {
+    const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
+    if (!m || !(await sinUsuario(Q.audChatEditar, [m.id, usuario.id, texto, enlace || null])).rowCount) return falla(404, NO_ES_SUYO)
+    await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, texto || enlace)
+    return bien()
+  } catch (e) { if (sinTabla(e) || sinColumna(e)) return falla(503, SIN_ACTIVAR); throw e }
+}
+export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, mensajeId) {
+  try {
+    const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
+    if (!m || !(await sinUsuario(Q.audChatBorrar, [m.id, usuario.id])).rowCount) return falla(404, NO_ES_SUYO)
+    await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, null)
+    return bien()
+  } catch (e) { if (sinTabla(e)) return falla(503, SIN_ACTIVAR); throw e }
+}
+
 // ---- auditor
 export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, mensaje) {
   if (!mensaje) return falla(400, 'Escriba qué debe corregir el diseñador.')
@@ -330,6 +389,14 @@ const DeUnidad = Curso.extend({ unidad: Unidad })
 rutasAuditoriaUnidades.get('/cursos/:propietario/:id/unidades/:unidad/chat', validar(DeUnidad, 'params'), soloAuditor, hacer(null, (req) => leerChat(req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad)))
 rutasAuditoriaUnidades.post('/cursos/:propietario/:id/unidades/:unidad/chat', validar(DeUnidad, 'params'), soloAuditor, validar(Nota, 'body'),
   hacer('auditoria.chat', (req) => escribirChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, 'auditor', req.bodyOk)))
+rutasAuditoriaUnidades.patch('/cursos/:propietario/:id/recursos/:recurso/mensajes/:mensaje', validar(Curso.extend({ recurso: Recurso, mensaje: Uuid }), 'params'), soloAuditor, validar(Mensaje, 'body'),
+  hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje, req.bodyOk.mensaje)))
+rutasAuditoriaUnidades.delete('/cursos/:propietario/:id/recursos/:recurso/mensajes/:mensaje', validar(Curso.extend({ recurso: Recurso, mensaje: Uuid }), 'params'), soloAuditor,
+  hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje)))
+rutasAuditoriaUnidades.patch('/cursos/:propietario/:id/unidades/:unidad/chat/:mensaje', validar(Curso.extend({ unidad: Unidad, mensaje: Uuid }), 'params'), soloAuditor, validar(Nota, 'body'),
+  hacer('auditoria.chat_editar', (req) => editarChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje, req.bodyOk)))
+rutasAuditoriaUnidades.delete('/cursos/:propietario/:id/unidades/:unidad/chat/:mensaje', validar(Curso.extend({ unidad: Unidad, mensaje: Uuid }), 'params'), soloAuditor,
+  hacer('auditoria.chat_eliminar', (req) => eliminarChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje)))
 
 // Del diseñador: `propietario` va en la dirección (?propietario=), como en el resto del pipeline.
 const escribe = pipelineCurso('proyectos.crear')
@@ -338,6 +405,14 @@ rutasAuditoriaUnidades.post('/proyectos/:id/unidades/:unidad/enviar', validar(z.
 rutasAuditoriaUnidades.get('/proyectos/:id/unidades/:unidad/chat', validar(z.object({ id: Id, unidad: Unidad }), 'params'), escribe, hacer(null, (req) => leerChat(req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad)))
 rutasAuditoriaUnidades.post('/proyectos/:id/unidades/:unidad/chat', validar(z.object({ id: Id, unidad: Unidad }), 'params'), validar(Nota, 'body'), escribe,
   hacer('auditoria.chat', (req) => escribirChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, 'disenador', req.bodyOk)))
+rutasAuditoriaUnidades.patch('/proyectos/:id/recursos/:recurso/mensajes/:mensaje', validar(z.object({ id: Id }).extend({ recurso: Recurso, mensaje: Uuid }), 'params'), escribe, validar(Mensaje, 'body'),
+  hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje, req.bodyOk.mensaje)))
+rutasAuditoriaUnidades.delete('/proyectos/:id/recursos/:recurso/mensajes/:mensaje', validar(z.object({ id: Id }).extend({ recurso: Recurso, mensaje: Uuid }), 'params'), escribe,
+  hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje)))
+rutasAuditoriaUnidades.patch('/proyectos/:id/unidades/:unidad/chat/:mensaje', validar(z.object({ id: Id }).extend({ unidad: Unidad, mensaje: Uuid }), 'params'), escribe, validar(Nota, 'body'),
+  hacer('auditoria.chat_editar', (req) => editarChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje, req.bodyOk)))
+rutasAuditoriaUnidades.delete('/proyectos/:id/unidades/:unidad/chat/:mensaje', validar(z.object({ id: Id }).extend({ unidad: Unidad, mensaje: Uuid }), 'params'), escribe,
+  hacer('auditoria.chat_eliminar', (req) => eliminarChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje)))
 rutasAuditoriaUnidades.post('/proyectos/:id/recursos/:recurso/corregida', validar(z.object({ id: Id, recurso: Recurso }), 'params'), validar(Mensaje, 'body'), escribe,
   hacer('auditoria.recurso_corregida', (req) => marcarCorregida(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.bodyOk.mensaje)))
 rutasAuditoriaUnidades.post('/proyectos/:id/recursos/:recurso/comentar', validar(z.object({ id: Id, recurso: Recurso }), 'params'), validar(Mensaje, 'body'), escribe,
