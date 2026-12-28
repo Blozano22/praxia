@@ -3,7 +3,7 @@
 -- Sin RLS (se filtra en auditoria-unidades.js). Se ejecuta con el usuario DUEÑO. Es idempotente y no borra datos: «auditoria_unidades» (062) queda como estaba, ya sin uso.
 INSERT INTO roles (id, nombre) VALUES (11, 'auditor_general') ON CONFLICT (id) DO NOTHING;
 INSERT INTO permisos (id, codigo, detalle) VALUES
-  (23, 'unidades.auditar_general', 'Segunda revisión: ver todos los cursos con temas aprobados por los auditores de unidades y aprobarlos o pedir correcciones por recurso H5P, sin editar')
+  (23, 'unidades.auditar_general', 'Segunda revisión: ver todos los cursos con temas aprobados por los auditores pedagógicos y aprobarlos o pedir correcciones por recurso H5P, sin editar')
   ON CONFLICT (id) DO UPDATE SET detalle = EXCLUDED.detalle;
 INSERT INTO rol_permisos (rol_id, permiso_id) VALUES (11, 23) ON CONFLICT DO NOTHING;
 

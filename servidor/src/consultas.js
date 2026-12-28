@@ -296,7 +296,7 @@ export const Q = Object.freeze({
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
      WHERE x.auditor_id = $1 ORDER BY av.con_auditor DESC, p.curso NULLS LAST, d.proyecto_id`,
-  // El auditor general no tiene cursos asignados: ve todos los que ya tienen algún tema en la segunda revisión.
+  // El auditor de calidad no tiene cursos asignados: ve todos los que ya tienen algún tema en la segunda revisión.
   audGeneralMias: `
     SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
            (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,
@@ -1178,6 +1178,68 @@ export const Q = Object.freeze({
                    FROM pipeline_recursos WHERE upper(generador) = 'H5P' GROUP BY propietario_id, proyecto_id) h ON h.propietario_id = p.propietario_id AND h.proyecto_id = p.id
      ORDER BY p.actualizado DESC
      LIMIT 2000`,
+  // ---- trazabilidad (sql/068, src/trazabilidad): el registro de pasos de cada curso y su lectura para «Seguimiento»
+  // $7: recurso; $8: código. Con uno de los dos se completan la unidad, el tema y el código del recurso.
+  trazaCrear: `
+    INSERT INTO curso_eventos (propietario_id, proyecto_id, tipo, nivel, unidad, temas, recurso_id, codigo, actor_id, actor_nombre, datos)
+    SELECT $1::uuid, $2::text, $3::text, $4::smallint, COALESCE($5::int, r.unidad), COALESCE($6::int[], CASE WHEN r.unidad IS NOT NULL THEN ARRAY[` + TEMA_DE + `] END), COALESCE(r.id, $7::text), COALESCE($8::text, r.codigo),
+           $9::uuid, (SELECT nombre FROM usuarios WHERE id = $9::uuid), $10::jsonb
+      FROM (SELECT 1) uno LEFT JOIN LATERAL (SELECT x.id, x.codigo, x.unidad, x.tema FROM pipeline_recursos x WHERE x.propietario_id = $1::uuid AND x.proyecto_id = $2::text AND (x.id = $7::text OR ($7::text IS NULL AND x.codigo = $8::text)) LIMIT 1) r ON true`,
+  // La misma persona, lo mismo, en el mismo recurso y hace menos de $6 horas (sin que haya pasado otra cosa con él): se suma a esa línea.
+  trazaUnir: `
+    UPDATE curso_eventos SET creado_en = now(), datos = datos || jsonb_build_object('veces', COALESCE((datos ->> 'veces')::int, 1) + 1,
+             'partes', COALESCE((SELECT jsonb_agg(DISTINCT x) FROM jsonb_array_elements(COALESCE(datos -> 'partes', '[]'::jsonb) || COALESCE($7::jsonb -> 'partes', '[]'::jsonb)) x), '[]'::jsonb))
+     WHERE id = (SELECT e.id FROM curso_eventos e WHERE e.propietario_id = $1 AND e.proyecto_id = $2 AND e.tipo = $3 AND e.actor_id = $4 AND e.recurso_id = $5 AND e.nivel IS NOT DISTINCT FROM $8::smallint AND e.creado_en > now() - make_interval(hours => $6::int)
+                    AND NOT EXISTS (SELECT 1 FROM curso_eventos z WHERE z.propietario_id = e.propietario_id AND z.proyecto_id = e.proyecto_id AND z.recurso_id = e.recurso_id AND z.id > e.id) ORDER BY e.id DESC LIMIT 1) RETURNING id`,
+  // Todos los cursos ($1 y $2 en null) o uno, con lo que hace falta para saber en qué fase va (trazabilidad/fases.js). «aprobado» solo si nada cambió después.
+  trazaListar: `
+    SELECT p.id, p.propietario_id, p.programa, p.curso, p.creado AS creado_en, x.info ->> 'nivel' AS nivel, u.id AS docente_id, u.nombre AS docente, u.correo AS docente_correo,
+           doc.unidades, doc.unidades_ok, gui.guiones, gui.unidades_con_guion, gui.unidades_guion_ok, d.enviado_en, d.asignado_en, ue.nombre AS enviado_por,
+           coalesce((SELECT json_agg(json_build_object('id', q.id, 'nombre', q.nombre, 'correo', q.correo, 'desde', y.asignado_en) ORDER BY y.asignado_en, q.nombre) FROM curso_disenadores y JOIN usuarios q ON q.id = y.disenador_id WHERE y.propietario_id = p.propietario_id AND y.proyecto_id = p.id), '[]'::json) AS disenadores,
+           coalesce((SELECT json_agg(json_build_object('id', q.id, 'nombre', q.nombre, 'correo', q.correo, 'desde', y.asignado_en) ORDER BY y.asignado_en, q.nombre) FROM curso_auditores y JOIN usuarios q ON q.id = y.auditor_id WHERE y.propietario_id = p.propietario_id AND y.proyecto_id = p.id), '[]'::json) AS auditores,
+           av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos,
+           te.primera_enviada, te.ultima_enviada, te.primera_general, te.ultima_general,
+           CASE WHEN av.temas > 0 AND av.aprobados = av.temas THEN ac.aprobado_en END AS aprobado_en, CASE WHEN av.temas > 0 AND av.aprobados = av.temas THEN ua.nombre END AS aprobado_por,
+           (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS corr_docente, h.recursos, h.recursos_aprobados
+      FROM proyectos p
+      CROSS JOIN LATERAL jsonb_to_record(p.datos) AS x(syllabus jsonb, "guionesUnidad" jsonb, info jsonb)
+      JOIN usuarios u ON u.id = p.propietario_id
+      CROSS JOIN LATERAL (SELECT count(*)::int AS unidades, count(*) FILTER (WHERE e ->> 'aprobado' = 'true')::int AS unidades_ok
+                            FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x.syllabus -> 'documentos') = 'array' THEN x.syllabus -> 'documentos' ELSE '[]'::jsonb END) e) doc
+      CROSS JOIN LATERAL (SELECT coalesce(sum(k.n), 0)::int AS guiones, count(*) FILTER (WHERE k.n > 0)::int AS unidades_con_guion, count(*) FILTER (WHERE k.n > 0 AND k.ok = k.n)::int AS unidades_guion_ok
+                            FROM jsonb_each(CASE WHEN jsonb_typeof(x."guionesUnidad") = 'object' THEN x."guionesUnidad" ELSE '{}'::jsonb END) g
+                            CROSS JOIN LATERAL (SELECT count(*) AS n, count(*) FILTER (WHERE a ->> 'aprobado' = 'true') AS ok FROM jsonb_array_elements(CASE WHEN jsonb_typeof(g.value -> 'archivos') = 'array' THEN g.value -> 'archivos' ELSE '[]'::jsonb END) a) k) gui
+      LEFT JOIN curso_diseno d ON d.propietario_id = p.propietario_id AND d.proyecto_id = p.id
+      LEFT JOIN usuarios ue ON ue.id = d.enviado_por
+      ` + JUNTA_AUDITORIA + `
+      LEFT JOIN LATERAL (SELECT min(t.enviada_en) AS primera_enviada, max(t.enviada_en) AS ultima_enviada, min(t.general_en) AS primera_general, max(t.general_en) AS ultima_general
+                           FROM auditoria_temas t WHERE t.propietario_id = p.propietario_id AND t.proyecto_id = p.id) te ON true
+      LEFT JOIN auditoria_cursos ac ON ac.propietario_id = p.propietario_id AND ac.proyecto_id = p.id
+      LEFT JOIN usuarios ua ON ua.id = ac.aprobado_por
+      LEFT JOIN LATERAL (SELECT count(*)::int AS recursos, count(*) FILTER (WHERE r.estado = 'GENERADO')::int AS recursos_aprobados FROM pipeline_recursos r
+                          WHERE r.propietario_id = p.propietario_id AND r.proyecto_id = p.id AND upper(coalesce(r.generador, '')) = 'H5P') h ON true
+     WHERE ($1::uuid IS NULL OR p.propietario_id = $1::uuid) AND ($2::text IS NULL OR p.id = $2::text)
+     ORDER BY p.creado DESC LIMIT 2000`,
+  trazaHitos: `
+    SELECT propietario_id, proyecto_id, tipo, min(creado_en) AS min, max(creado_en) AS max FROM curso_eventos
+     WHERE ($1::uuid IS NULL OR propietario_id = $1::uuid) AND ($2::text IS NULL OR proyecto_id = $2::text) AND tipo IN ('unidades_aprobadas', 'guiones_generados', 'guiones_aprobados', 'temas_enviados', 'temas_a_calidad') GROUP BY 1, 2, 3`,
+  // Lo último que pasó en cada curso: un paso o un mensaje de cualquiera de las conversaciones.
+  trazaUltimos: `
+    SELECT DISTINCT ON (z.propietario_id, z.proyecto_id) z.propietario_id, z.proyecto_id, z.tipo, z.nivel, z.unidad, z.temas, z.codigo, z.datos, z.creado_en, coalesce(u.nombre, z.actor_nombre) AS actor FROM (
+      (SELECT DISTINCT ON (propietario_id, proyecto_id) propietario_id, proyecto_id, tipo, nivel, unidad, temas, codigo, datos, creado_en, actor_id, actor_nombre FROM curso_eventos ORDER BY propietario_id, proyecto_id, creado_en DESC, id DESC)
+      UNION ALL
+      (SELECT DISTINCT ON (m.propietario_id, m.proyecto_id) m.propietario_id, m.proyecto_id, 'aud_' || m.tipo, m.nivel, r.unidad, NULL::int[], r.codigo, '{}'::jsonb, m.creado_en, m.autor_id, NULL FROM auditoria_mensajes m
+         LEFT JOIN pipeline_recursos r ON r.propietario_id = m.propietario_id AND r.proyecto_id = m.proyecto_id AND r.id = m.recurso_id ORDER BY m.propietario_id, m.proyecto_id, m.creado_en DESC)
+      UNION ALL
+      (SELECT DISTINCT ON (propietario_id, proyecto_id) propietario_id, proyecto_id, 'aud_chat', nivel, unidad, NULL::int[], NULL, '{}'::jsonb, creado_en, autor_id, NULL FROM auditoria_chat WHERE temas IS NULL ORDER BY propietario_id, proyecto_id, creado_en DESC)
+      UNION ALL
+      (SELECT DISTINCT ON (c.propietario_id, c.proyecto_id) c.propietario_id, c.proyecto_id, 'correccion_mensaje', NULL::smallint, NULL::int, NULL::int[], c.codigo, '{}'::jsonb, m.creado_en, m.autor_id, NULL FROM correccion_mensajes m JOIN correcciones c ON c.id = m.correccion_id
+        ORDER BY c.propietario_id, c.proyecto_id, m.creado_en DESC)
+    ) z LEFT JOIN usuarios u ON u.id = z.actor_id ORDER BY z.propietario_id, z.proyecto_id, z.creado_en DESC`,
+  trazaEventos: `
+    SELECT e.id, e.tipo, e.nivel, e.unidad, e.temas, e.recurso_id, e.codigo, e.actor_id, coalesce(u.nombre, e.actor_nombre) AS actor, e.datos, e.creado_en
+      FROM curso_eventos e LEFT JOIN usuarios u ON u.id = e.actor_id WHERE e.propietario_id = $1 AND e.proyecto_id = $2 ORDER BY e.creado_en DESC, e.id DESC LIMIT 5000`,
+  trazaCharlas: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, m.autor_id, m.nivel, m.unidad, m.temas, m.editado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
   // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).
   seguimientoCurso: `
     SELECT p.id, p.propietario_id, p.programa, p.curso, p.datos, p.actualizado, u.nombre AS docente, u.correo AS docente_correo,

@@ -3,6 +3,7 @@
 import { conTransaccion, conUsuario, sinUsuario } from './db.js'
 import { Q } from './consultas.js'
 import { publicar } from './guiones/rutas.js'
+import { trazar } from './trazabilidad/registro.js'
 
 export const CLAVE_COMPARTIR = 'n8n.compartir_carpeta'
 
@@ -86,6 +87,7 @@ export async function asignar(usuario, { propietarioId, proyectoId, disenadorIds
     const detalle = String(proyectoId).slice(0, 30) + (r.agregados.length ? ' +' + r.agregados.map((a) => corto(a.id)).join(',') : '') + (r.quitados.length ? ' -' + r.quitados.map((q) => corto(q.id)).join(',') : '')
     await auditar('diseno.asignar', 'curso_diseno', detalle.slice(0, 120))
   }
+  for (const [tipo, gente] of [['disenador_quitado', r.quitados], ['disenador_asignado', r.agregados]]) for (const x of gente) await trazar(propietarioId, proyectoId, tipo, usuario.id, { datos: { persona_id: x.id, persona: x.nombre } })
   // Drive: una llamada por diseñador agregado; el i-ésimo agregado lleva el correo del i-ésimo quitado (reemplazo). Los quitados que sobran
   // NO pierden el acceso solos: se devuelven para que la coordinación lo quite a mano.
   for (let i = 0; i < r.agregados.length; i++) {

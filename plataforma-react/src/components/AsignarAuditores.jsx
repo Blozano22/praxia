@@ -16,7 +16,7 @@ const ESTADOS = { sin: ['en_diseno', 'warn', 'Sin auditor'], asignados: ['asigna
 const FILTROS = [['todos', 'Todos'], ['sin', 'Sin auditor'], ['asignados', 'Asignados'], ['revision', 'En auditoría'], ['fin', 'Terminados']]
 const cambiados = (f) => f.cambiados || 0 // temas aprobados que el diseñador cambió después: debe enviarlos de nuevo
 const enviados = (f) => f.con_auditor + f.con_general + f.aprobados + cambiados(f) // temas
-// Terminado: el auditor general aprobó el curso completo.
+// Terminado: el auditor de calidad aprobó el curso completo.
 const estadoDe = (f) => (f.curso_aprobado ? 'fin' : f.auditores.length === 0 ? 'sin' : enviados(f) > 0 ? 'revision' : 'asignados')
 const icono = (e) => (e === 'fin' ? <><path d="M12 3l7 3v5c0 4.500-3 8.200-7 10-4-1.800-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></> : ICO_ESTADO[ESTADOS[e][0]])
 const clave = (f) => f.propietario_id + '/' + f.proyecto_id
@@ -25,10 +25,10 @@ const conAuditor = (f, a) => !a || (a === '-' ? f.auditores.length === 0 : f.aud
 const porNombre = (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')
 const X = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
 
-// Los temas del curso en una barra: aprobados, con el auditor general, con el auditor, por enviar de nuevo y sin enviar.
+// Los temas del curso en una barra: aprobados, con el auditor de calidad, con el auditor, por enviar de nuevo y sin enviar.
 function AvanceAuditoria({ f }) {
   const total = Math.max(f.temas || 0, enviados(f)), corr = f.correcciones + f.general_correcciones
-  const detalle = total ? f.aprobados + ' de ' + total + ' temas aprobados · ' + f.con_general + ' con el auditor general · ' + f.con_auditor + ' con el auditor · ' + (total - enviados(f)) + ' sin enviar' + (cambiados(f) ? ' · ' + cambiados(f) + ' por enviar de nuevo' : '') + (corr ? ' · ' + corr + (corr === 1 ? ' corrección pedida' : ' correcciones pedidas') : '') : 'Sin recursos todavía'
+  const detalle = total ? f.aprobados + ' de ' + total + ' temas aprobados · ' + f.con_general + ' en calidad · ' + f.con_auditor + ' en auditoría pedagógica · ' + (total - enviados(f)) + ' sin enviar' + (cambiados(f) ? ' · ' + cambiados(f) + ' por enviar de nuevo' : '') + (corr ? ' · ' + corr + (corr === 1 ? ' corrección pedida' : ' correcciones pedidas') : '') : 'Sin recursos todavía'
   return (
     <div className="asd-avance" title={detalle}>
       <span className="asd-lbl">Avance</span>
@@ -37,7 +37,7 @@ function AvanceAuditoria({ f }) {
       <div className="asd-paso-txt" aria-hidden="true">
         <b>{f.curso_aprobado ? 'Curso aprobado' : !enviados(f) ? 'Sin enviar' : f.aprobados + ' de ' + total + ' temas'}</b>
         {!f.curso_aprobado && f.con_auditor > 0 && <span>{f.con_auditor} con el auditor</span>}
-        {!f.curso_aprobado && f.con_general > 0 && <span>{f.con_general} con el general</span>}
+        {!f.curso_aprobado && f.con_general > 0 && <span>{f.con_general} en calidad</span>}
         {cambiados(f) > 0 && <span>{cambiados(f)} por reenviar</span>}
         {corr > 0 && <span className="asd-paso-corr">{corr} corr.</span>}
       </div>
@@ -141,7 +141,7 @@ export default function AsignarAuditores() {
     <>
       {dialogo}
       {error && <div className="msg err" role="alert">{error}</div>}
-      {d && sinGente && <div className="msg" role="status">Todavía no hay auditores. En «Usuarios», un administrador le da a la persona el rol «Auditor de unidades» y aquí la podrá asignar.</div>}
+      {d && sinGente && <div className="msg" role="status">Todavía no hay auditores pedagógicos. En «Usuarios», un administrador le da a la persona el rol «Auditor pedagógico» y aquí la podrá asignar.</div>}
       {aviso && (
         <div className="msg ok asd-aviso" role="status">
           <span className="asd-aviso-ico" aria-hidden="true">{ico(<path d="M20 6 9 17l-5-5" />, 16)}</span>

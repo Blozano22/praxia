@@ -1,10 +1,10 @@
 // «Auditoría de unidades» (migraciones 062 y 065): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera). Todo se envía POR TEMA y pasa por dos revisiones:
-//   diseñador → auditor de unidades (nivel 1, el asignado al curso) → auditor general (nivel 2, ve todos los cursos con temas que ya aprobó el primero).
-//   Cada auditor aprueba o manda a corregir recurso por recurso; el diseñador le responde al que tiene el tema en ese momento. El general aprueba después la unidad y al final el curso.
+//   diseñador → auditor pedagógico (nivel 1, el asignado al curso) → auditor de calidad (nivel 2, ve todos los cursos con temas que ya aprobó el primero).
+//   Cada auditor aprueba o manda a corregir recurso por recurso; el diseñador le responde al que tiene el tema en ese momento. El de calidad aprueba después la unidad y al final el curso.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
-//   Auditor de unidades (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
-//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor general)
-//   Auditor general (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
+//   Auditor pedagógico (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
+//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad)
+//   Auditor de calidad (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
@@ -19,6 +19,7 @@ import { estadoDiseno, pipelineCurso } from './diseno.js'
 import { conCorrecciones } from './correcciones.js'
 import { leerProyectos } from './asignar-diseno.js'
 import { corregirNotificaciones, notificar } from './notificaciones.js'
+import { trazar } from './trazabilidad/registro.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
 import { lanzarPublicar } from './pipeline/lanzar.js'
@@ -31,11 +32,11 @@ const sinMigrar = (e) => Boolean(e && (e.code === '42P01' || e.code === '42703')
 
 const SIN_ACTIVAR = 'Esto todavía no está activo: falta actualizar la base de datos.'
 const NO_ENVIADO = 'Ese recurso no es de un tema enviado a auditoría.'
-const YA_PASO = 'Este tema ya está con el auditor general: aquí solo puede consultarlo.'
+const YA_PASO = 'Este tema ya está con el auditor de calidad: aquí solo puede consultarlo.'
 
 // El tema con el que va un recurso: la presentación de la unidad y lo que no tiene tema van con el 1 (la misma regla de consultas.js y sql/065).
 const temaDe = (r) => Number(r.tema) || 1
-const nivelDe = (estado) => (estado === 'con_auditor' ? 1 : 2) // quién tiene el tema; lo ya aprobado sigue siendo del general
+const nivelDe = (estado) => (estado === 'con_auditor' ? 1 : 2) // quién tiene el tema; lo ya aprobado sigue siendo del de calidad
 const listaTemas = (l) => (l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1])
 
 // Avisa a la otra parte: para 'auditor' (los del curso o, en el nivel 2, todos los generales) o 'disenador' (los diseñadores y quien envió algo de la unidad).
@@ -116,7 +117,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
       u.temas.set(tema, g2); unidades.set(x.unidad, u)
     }
     const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado' && x.aprobados === x.total) } })
-    // Si algo aprobado cambió después, la unidad y el curso dejan de verse aprobados hasta que el general lo revise (volver a publicar sin cambios no cuenta).
+    // Si algo aprobado cambió después, la unidad y el curso dejan de verse aprobados hasta que el de calidad lo revise (volver a publicar sin cambios no cuenta).
     const curso = lista.every((u) => u.aprobada) ? cu.rows[0] || null : null
     return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso, porRecurso }
   } catch (e) { if (sinMigrar(e)) return null; throw e }
@@ -133,6 +134,7 @@ async function recursosDelCurso(propietarioId, proyectoId) {
     entregable: Boolean(x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla)) }))
   return conActividadesDeVideo(...p, lista)
 }
+export { cargar as cargarAuditoria }
 async function cargar(propietarioId, proyectoId) {
   const recursos = await recursosDelCurso(propietarioId, proyectoId)
   return { recursos, aud: await estadoAuditoria(propietarioId, proyectoId, recursos) }
@@ -163,7 +165,7 @@ async function leeSinAuditar(usuario, propietarioId, proyectoId) {
 }
 
 // Para las rutas que LEEN un recurso (rutas.js): deja pasar al auditor si el recurso es de un tema que le enviaron y está listo; los demás siguen por `siguiente` (pipelineCurso).
-// El auditor de unidades sigue viendo lo que ya pasó al general; el general solo lo que le llegó.
+// El auditor pedagógico sigue viendo lo que ya pasó al de calidad; el de calidad solo lo que le llegó.
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const lecturaAuditor = (siguiente) => async (req, res, next) => {
   try {
@@ -214,7 +216,7 @@ export function soloCambianTextos(antes, despues, clave = '') {
 const queFalta = (l) => l.slice(0, 6).map((x) => x.codigo + ' ' + x.motivo).join('; ') + (l.length > 6 ? ' y ' + (l.length - 6) + ' más' : '')
 const ponerNota = async (c, p, unidad, usuario, rol, nivel, temas, nota) => { if (nota.texto || nota.enlace) await c.query(Q.audChatCrear, [...p, unidad, usuario.id, rol, nota.texto || '', nota.enlace || null, nivel, temas]) }
 
-// El diseñador envía temas de una unidad: los nuevos van al auditor de unidades; los que el general ya aprobó y cambiaron después vuelven directo al general.
+// El diseñador envía temas de una unidad: los nuevos van al auditor pedagógico; los que el de calidad ya aprobó y cambiaron después vuelven directo al de calidad.
 // nota: { texto, enlace } opcionales; queda en el chat de la unidad con quien los recibe.
 export async function enviarTemas(usuario, propietarioId, proyectoId, unidad, temas, nota = {}) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return falla(409, 'El curso no fue enviado a diseño.')
@@ -227,7 +229,7 @@ export async function enviarTemas(usuario, propietarioId, proyectoId, unidad, te
     const t = u.temas.find((x) => x.tema === n), el = 'El Tema ' + n + ' de la Unidad ' + unidad
     if (!t) return falla(404, el + ' no tiene recursos H5P.')
     if (t.estado === 'con_auditor') return falla(409, el + ' ya está con el auditor.')
-    if (t.estado === 'con_general') return falla(409, el + ' ya está con el auditor general.')
+    if (t.estado === 'con_general') return falla(409, el + ' ya está con el auditor de calidad.')
     if (t.estado === 'aprobado' && t.aprobados === t.total) return falla(409, el + ' ya está aprobado y no ha cambiado.')
     if (t.faltan.length) return falla(409, el + ' aún no se puede enviar: ' + queFalta(t.faltan) + '.', { faltan: t.faltan })
     destino[t.estado ? 2 : 1].push(n)
@@ -241,18 +243,19 @@ export async function enviarTemas(usuario, propietarioId, proyectoId, unidad, te
     for (const n of [1, 2]) if (van[n].length) await ponerNota(c, p, unidad, usuario, 'disenador', n, van[n], nota)
     return van
   })
+  for (const n of [1, 2]) if (enviados[n].length) await trazar(propietarioId, proyectoId, n === 1 ? 'temas_enviados' : 'temas_reenviados', usuario.id, { nivel: n, unidad, temas: enviados[n] })
   for (const n of [1, 2]) if (enviados[n].length) await avisar('auditor', n, usuario, propietarioId, proyectoId, unidad, n === 1 ? 'temas_enviados' : 'temas_reenviados', { temas: enviados[n], texto: nota.texto || nota.enlace })
   return enviados[1].length + enviados[2].length ? bien({ enviados }) : falla(409, 'Otra persona ya lo envió.')
 }
 
-// El auditor de unidades pasa al auditor general los temas que ya aprobó completos. La segunda revisión empieza de cero, con su propia conversación; la nota la leen el general y el diseñador.
+// El auditor pedagógico pasa al auditor de calidad los temas que ya aprobó completos. La segunda revisión empieza de cero, con su propia conversación; la nota la leen el de calidad y el diseñador.
 export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad, temas, nota = {}) {
   const { aud } = await cargar(propietarioId, proyectoId)
   const u = aud && aud.unidades.find((x) => x.unidad === unidad)
   for (const n of temas) {
     const t = u && u.temas.find((x) => x.tema === n && x.estado)
     if (!t) return falla(404, 'El Tema ' + n + ' de la Unidad ' + unidad + ' no se ha enviado a auditoría.')
-    if (t.estado !== 'con_auditor') return falla(409, 'El Tema ' + n + ' ya está con el auditor general.')
+    if (t.estado !== 'con_auditor') return falla(409, 'El Tema ' + n + ' ya está con el auditor de calidad.')
     if (!completo(t)) return falla(409, 'Para enviar el Tema ' + n + ', apruebe primero todos sus recursos (' + t.aprobados + ' de ' + t.total + ').')
   }
   const p = [propietarioId, String(proyectoId)]
@@ -262,6 +265,7 @@ export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad
     return x
   })
   if (!van.length) return falla(409, 'Otra persona ya lo envió.')
+  await trazar(propietarioId, proyectoId, 'temas_a_calidad', usuario.id, { nivel: 2, unidad, temas: van })
   await avisar('auditor', 2, usuario, propietarioId, proyectoId, unidad, 'temas_enviados', { temas: van, texto: nota.texto || nota.enlace })
   await avisar('disenador', 1, usuario, propietarioId, proyectoId, unidad, 'temas_aprobados', { temas: van })
   return bien({ enviados: van })
@@ -325,7 +329,7 @@ export async function editarMensaje(usuario, propietarioId, proyectoId, recursoI
   await avisarCambio(usuario, propietarioId, proyectoId, t ? t.unidad : null, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, conParte(m.parte, texto), recursoId)
   return bien()
 }
-// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es de la última vuelta: si la otra parte ya actuó o el tema pasó al auditor general, el historial no se deshace.
+// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es de la última vuelta: si la otra parte ya actuó o el tema pasó al auditor de calidad, el historial no se deshace.
 export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, nivel, mensajeId) {
   const p = [propietarioId, String(proyectoId), recursoId]
   let m, unidad = null
@@ -386,7 +390,7 @@ export async function pedirCorreccion(usuario, propietarioId, proyectoId, recurs
 
 // huella: la del contenido que el auditor tenía en pantalla. Si el recurso cambió entretanto, no se aprueba a ciegas.
 // Si él mismo corrigió textos, aprobar también los publica (el mismo «Aprobar y publicar» del diseñador; la voz se rehace solo si cambió la indicación).
-export async function aprobarRecurso(propietarioId, proyectoId, recursoId, nivel, huella) {
+export async function aprobarRecurso(usuario, propietarioId, proyectoId, recursoId, nivel, huella) {
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
   if (no) return no
@@ -404,13 +408,15 @@ export async function aprobarRecurso(propietarioId, proyectoId, recursoId, nivel
     const h = (await sinUsuario(Q.audHuella, [...p, recursoId])).rows[0]
     if (h && !h.cambios) final = h.huella
   }
-  return enTema(async (c) => {
+  const fin = await enTema(async (c) => {
     await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', final])
     return bien({ estado: 'aprobado', publicado: a.editado })
   })
+  if (fin.codigo === 200) await trazar(propietarioId, proyectoId, 'auditoria_aprobado', usuario.id, { nivel, recursoId, ...(a.editado ? { datos: { publicado: true } } : {}) })
+  return fin
 }
 
-// ---- auditor general: cuando aprobó todos los recursos de una unidad, aprueba la unidad; con todas, el curso.
+// ---- auditor de calidad: cuando aprobó todos los recursos de una unidad, aprueba la unidad; con todas, el curso.
 const porLlegar = (u) => u.temas.filter((t) => !t.estado || t.estado === 'con_auditor').map((t) => t.tema)
 export async function aprobarUnidad(usuario, propietarioId, proyectoId, unidad) {
   const { aud } = await cargar(propietarioId, proyectoId)
@@ -420,7 +426,9 @@ export async function aprobarUnidad(usuario, propietarioId, proyectoId, unidad) 
   const faltan = porLlegar(u)
   if (faltan.length) return falla(409, 'Para aprobar la Unidad ' + unidad + ' todavía ' + (faltan.length === 1 ? 'falta que le envíen ' : 'faltan que le envíen ') + listaTemas(faltan) + '.')
   if (!u.temas.every(completo)) return falla(409, 'Para aprobar la unidad, apruebe primero todos sus recursos (' + u.temas.reduce((s, t) => s + t.aprobados, 0) + ' de ' + u.total + ').')
-  if (!(await sinUsuario(Q.audUnidadAprobar, [propietarioId, String(proyectoId), unidad, usuario.id])).rowCount) return falla(409, 'Esta unidad ya está aprobada.')
+  const van = (await sinUsuario(Q.audUnidadAprobar, [propietarioId, String(proyectoId), unidad, usuario.id])).rows.map((x) => x.tema).sort((x, y) => x - y)
+  if (!van.length) return falla(409, 'Esta unidad ya está aprobada.')
+  await trazar(propietarioId, proyectoId, 'unidad_calidad', usuario.id, { nivel: 2, unidad, temas: van })
   for (const para of ['disenador', 'auditor']) await avisar(para, para === 'auditor' ? 1 : 2, usuario, propietarioId, proyectoId, unidad, 'unidad_aprobada')
   return bien()
 }
@@ -437,6 +445,7 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
   const faltan = unidadesPorAprobar(aud, documentosDe(p))
   if (faltan.length) return falla(409, 'Para aprobar el curso, apruebe primero todas sus unidades. ' + (faltan.length === 1 ? 'Falta la Unidad ' : 'Faltan las unidades ') + faltan.join(', ') + '.')
   if (!(await sinUsuario(Q.audCursoAprobar, [propietarioId, String(proyectoId), usuario.id])).rowCount) return falla(409, 'Este curso ya está aprobado.')
+  await trazar(propietarioId, proyectoId, 'curso_aprobado', usuario.id, { nivel: 2 })
   for (const para of ['disenador', 'auditor']) await avisar(para, para === 'auditor' ? 1 : 2, usuario, propietarioId, proyectoId, null, 'curso_aprobado')
   return bien()
 }
@@ -461,7 +470,7 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel
 // ---- coordinación
 export async function asignarAuditores(usuario, { propietarioId, proyectoId, auditorIds }) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return falla(409, 'El curso no fue enviado a diseño.')
-  const ya = (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows.map((x) => x.id)
+  const antes = (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows, ya = antes.map((x) => x.id)
   const activos = new Set((await sinUsuario(Q.audAuditores, [])).rows.map((x) => x.id))
   for (const id of auditorIds) {
     if (!activos.has(id) && !ya.includes(id)) return falla(400, 'La persona elegida no es un auditor activo.')
@@ -471,7 +480,10 @@ export async function asignarAuditores(usuario, { propietarioId, proyectoId, aud
     await c.query(Q.audAgregar, [propietarioId, proyectoId, auditorIds])
   })
   await notificar({ usuarios: auditorIds.filter((id) => !ya.includes(id)), autorId: usuario.id, para: 'auditor', tipo: 'asignado', propietarioId, proyectoId })
-  return bien({ auditores: (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows })
+  const quedan = (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows
+  for (const [tipo, gente] of [['auditor_quitado', antes.filter((x) => !auditorIds.includes(x.id))], ['auditor_asignado', quedan.filter((x) => !ya.includes(x.id))]])
+    for (const x of gente) await trazar(propietarioId, proyectoId, tipo, usuario.id, { nivel: 1, datos: { persona_id: x.id, persona: x.nombre } })
+  return bien({ auditores: quedan })
 }
 
 // Correcciones de los auditores por atender en los cursos de un diseñador: Map «dueño/curso» → cuántas.
@@ -551,7 +563,7 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
   const p = (req) => [req.paramsOk.propietario, req.paramsOk.id]
   rutasAuditoriaUnidades.get(base, validar(Curso, 'params'), soloAuditor, hacer(null, (req) => cursoParaAuditor(req.usuario, ...p(req), nivel)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64) }).strict(), 'body'),
-    hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella)))
+    hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Correccion, 'body'),
     hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
   if (nivel === 1) {

@@ -6,9 +6,9 @@ import AuditoriaUnidades from './AuditoriaUnidades.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
-const PESTANAS = [['disenar', 'Para diseñar', '/diseno/mios'], ['auditar', 'Para auditar', '/auditoria-unidades/mias'], ['general', 'Revisión general', '/auditoria-unidades/general/mias']]
+const PESTANAS = [['disenar', 'Para diseñar', '/diseno/mios'], ['auditar', 'Auditoría pedagógica', '/auditoria-unidades/mias'], ['general', 'Auditoría de calidad', '/auditoria-unidades/general/mias']]
 
-// «Cursos asignados»: lo que la coordinación le asignó a la persona y, para el auditor general, los cursos que ya pasaron la primera revisión.
+// «Cursos asignados»: lo que la coordinación le asignó a la persona y, para el auditor de calidad, los cursos que ya pasaron la primera revisión.
 // Hay una pestaña por papel; quien hace una sola cosa ve directo su lista.
 export default function CursosAsignados({ disena, audita, general }) {
   const suyas = PESTANAS.filter(([k]) => ({ disenar: disena, auditar: audita, general })[k])

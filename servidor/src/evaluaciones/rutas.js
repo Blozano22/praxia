@@ -19,6 +19,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { CLAVE_EXPLORAR, WEBHOOK_EXPLORAR_DEFECTO, ErrorExplorar, clasificarCarpetaCurso, confirmarExploracion, idDeCarpeta, listarConN8n, listarPublica } from './explorar.js'
+import { trazar } from '../trazabilidad/registro.js'
 
 export const CLAVE_EVALUACIONES = 'n8n.evaluaciones'
 export const WEBHOOK_EVALUACIONES_DEFECTO = 'https://n8n.americana.edu.co/webhook/banco-evaluaciones'
@@ -138,6 +139,7 @@ export function crearRutasEvaluaciones({ direccion = urlEvaluaciones, direccionE
         return res.status(502).json({ error: 'El servicio que crea las evaluaciones no respondió. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a la administración de la plataforma.' })
       }
       auditar(req.usuario.id, 'evaluaciones.generar', id, String(req.ip || '').slice(0, 64))
+      trazar(req.pipe.propietarioId, id, 'evaluaciones_pedidas', req.usuario.id, { unidad: u, datos: { evaluaciones } })
       res.status(202).json({ trabajo_id: trabajoId })
     } catch (e) { if (!sinTabla(e, res)) next(e) }
   })

@@ -1,0 +1,198 @@
+// Textos y cuentas de «Seguimiento» (la trazabilidad de cada curso). Los datos llegan de /api/trazabilidad (servidor/src/trazabilidad). Sin React: se prueba en trazabilidad.test.mjs.
+import { PARTES, enumerar } from './partes-auditoria.js'
+
+const HORA = 3600000, DIA = 24 * HORA
+const ms = (v) => new Date(v).getTime()
+const cuantos = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
+
+export const FASES = {
+  unidades: { nombre: 'Unidades', corto: 'Unidades', en: 'unidades', que: 'El docente crea y aprueba el documento de cada unidad.' },
+  guiones: { nombre: 'Guiones', corto: 'Guiones', en: 'guiones', que: 'El docente genera y aprueba los guiones, y envía el curso a diseño.' },
+  diseno: { nombre: 'Diseño', corto: 'Diseño', en: 'diseño', que: 'El diseñador arma y aprueba los recursos, y envía cada tema al auditor.' },
+  pedagogica: { nombre: 'Auditoría pedagógica', corto: 'Pedagógica', en: 'auditoría pedagógica', que: 'Primera revisión, tema por tema.' },
+  calidad: { nombre: 'Auditoría de calidad', corto: 'Calidad', en: 'auditoría de calidad', que: 'Segunda revisión: cada recurso, cada unidad y el curso completo.' }
+}
+export const ORDEN_FASES = Object.keys(FASES)
+export const ROLES = { docente: 'Docente', coordinacion: 'Coordinación', disenador: 'Diseño', auditor: 'Auditoría pedagógica', calidad: 'Auditoría de calidad' }
+
+// ---------------------------------------------------------------- fechas
+export const fechaCorta = (v, ahora = new Date()) => {
+  const d = new Date(v)
+  return d.toLocaleDateString('es', { day: 'numeric', month: 'short', ...(d.getFullYear() === ahora.getFullYear() ? {} : { year: 'numeric' }) }).replace('.', '').replace(/ de /g, ' ')
+}
+export const hora = (v) => new Date(v).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true })
+export const fechaLarga = (v) => new Date(v).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + hora(v)
+export const duracion = (t) => (t < HORA ? 'menos de 1 h' : t < DIA ? Math.floor(t / HORA) + ' h' : cuantos(Math.floor(t / DIA), 'día', 'días'))
+const medianoche = (v) => new Date(v).setHours(0, 0, 0, 0)
+export const diasEntre = (a, b) => Math.round((medianoche(b) - medianoche(a)) / DIA)
+export const haceCuanto = (v, ahora = new Date()) => {
+  const min = Math.floor((ms(ahora) - ms(v)) / 60000), dias = diasEntre(v, ahora)
+  return min < 1 ? 'ahora mismo' : min < 60 ? 'hace ' + min + ' min' : dias < 1 ? 'hace ' + Math.floor(min / 60) + ' h' : dias === 1 ? 'ayer' : 'hace ' + dias + ' días'
+}
+const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+export { mayuscula }
+
+// ---------------------------------------------------------------- en qué va el curso
+export const activas = (c) => c.fases.filter((f) => f.estado === 'en_curso')
+// «En diseño, auditoría pedagógica y de calidad»: los temas avanzan por separado, así que puede haber varias fases a la vez.
+export function titular(c) {
+  if (c.aprobado) return 'Curso aprobado'
+  const l = activas(c).map((f) => f.clave)
+  if (!l.length) return 'Sin empezar'
+  return 'En ' + enumerar(l.map((k) => (k === 'calidad' && l.includes('pedagogica') ? 'de calidad' : FASES[k].en)))
+}
+export function avanceFase(f) {
+  const de = (que) => (f.hechos >= f.total ? cuantos(f.total, ...que) : f.hechos + ' de ' + cuantos(f.total, ...que))
+  if (f.estado === 'pendiente') return 'Sin empezar'
+  switch (f.clave) {
+    case 'unidades': return !f.total ? 'Todavía sin unidades' : de(['unidad aprobada', 'unidades aprobadas'])
+    case 'guiones': return f.listo ? 'Todo aprobado: falta enviarlo a diseño' : !f.total ? 'Todavía sin guiones' : de(['unidad con guiones aprobados', 'unidades con guiones aprobados'])
+    case 'diseno': return f.sin_asignar ? 'Falta asignar diseñador' : !f.total ? 'Todavía sin recursos' : de(['tema enviado al auditor', 'temas enviados al auditor'])
+    case 'pedagogica': return f.sin_asignar ? 'Falta asignar auditor' : de(['tema aprobado', 'temas aprobados'])
+    default: return f.listo ? 'Todo aprobado: falta aprobar el curso' : f.estado === 'hecha' ? 'Curso aprobado' : de(['tema aprobado', 'temas aprobados'])
+  }
+}
+export const ESTADO_FASE = { pendiente: 'Sin empezar', en_curso: 'En curso', espera: 'Esperando más temas', hecha: 'Terminada' }
+export const duracionFase = (f, ahora = new Date()) => (f.estado === 'pendiente' ? '' : (f.aprox ? '≈ ' : '') + duracion(ms(f.hasta || ahora) - ms(f.desde)))
+// Desde cuándo está en lo que está ahora: la fase abierta que empezó primero.
+export const desdeCuando = (c) => { const l = activas(c).map((f) => f.desde).sort((a, b) => ms(a) - ms(b)); return l[0] || c.creado_en }
+
+const MOTIVOS = { enviar: 'Falta enviarlo a diseño', correcciones: 'Con correcciones por atender', asignar_disenador: 'Falta asignar diseñador', asignar_auditor: 'Falta asignar auditor pedagógico', aprobar_curso: 'Falta aprobar el curso' }
+const HACE = { unidades: 'Crea y aprueba las unidades', guiones: 'Genera y aprueba los guiones', diseno: 'Arma y aprueba los recursos', pedagogica: 'Revisa los temas recibidos', calidad: 'Hace la segunda revisión' }
+export const queHace = (t) => MOTIVOS[t.motivo] || HACE[t.fase] || ''
+
+export const PARADO = 7 // días sin movimiento desde los que se avisa
+export const ultimoMovimiento = (c) => (c.ultimo ? c.ultimo.creado_en : c.creado_en)
+export const diasParado = (c, ahora = new Date()) => (c.aprobado ? 0 : Math.max(0, diasEntre(ultimoMovimiento(c), ahora)))
+export const porCorregir = (c) => c.cifras.correcciones.docente + c.cifras.correcciones.pedagogica + c.cifras.correcciones.calidad
+
+// ---------------------------------------------------------------- lista
+export const enFase = (c, k) => (k === 'aprobado' ? Boolean(c.aprobado) : c.fases.some((f) => f.clave === k && f.estado === 'en_curso'))
+// Todas las personas del curso. Los de calidad no cuentan: sin nadie asignado, serían los mismos en todos.
+export const primerNombre = (t) => String(t || '').trim().split(/\s+/)[0]
+// «Dina Rojas» · «Dina y Jorge» · «Darío, Sofía y 2 más».
+export const nombresCortos = (l) => (l.length === 1 ? l[0].nombre : l.length < 4 ? enumerar(l.map((p) => primerNombre(p.nombre))) : l.slice(0, 2).map((p) => primerNombre(p.nombre)).join(', ') + ' y ' + (l.length - 2) + '\u00a0más')
+export const personasDe = (c) => [c.personas.docente, ...c.personas.disenadores, ...c.personas.auditores]
+export const ORDENES = { reciente: 'Movimiento más reciente', parado: 'Más tiempo sin movimiento', antiguo: 'Más antiguos primero', curso: 'Nombre del curso' }
+export function ordenar(lista, como) {
+  const v = { reciente: (a, b) => ms(ultimoMovimiento(b)) - ms(ultimoMovimiento(a)), parado: (a, b) => Boolean(a.aprobado) - Boolean(b.aprobado) || ms(ultimoMovimiento(a)) - ms(ultimoMovimiento(b)),
+    antiguo: (a, b) => ms(a.creado_en) - ms(b.creado_en), curso: (a, b) => a.curso.localeCompare(b.curso, 'es', { numeric: true }) }[como]
+  return [...lista].sort((a, b) => v(a, b) || a.curso.localeCompare(b.curso, 'es', { numeric: true }))
+}
+
+// ---------------------------------------------------------------- recorrido (línea de tiempo por fases)
+const PASOS = [1, 2, 3, 5, 7, 14, 30, 60, 90, 180, 360]
+// Un solo eje para todas las fases → { pos(fecha) en %, marcas: [{ x, texto }] }. Las marcas no se acercan al final, donde va «Hoy».
+export function escala(desde, hasta, ahora = new Date(), maximo = 7) {
+  const ini = ms(desde), fin = Math.max(ms(hasta), ini + HORA), pos = (v) => Math.min(100, Math.max(0, ((ms(v) - ini) / (fin - ini)) * 100))
+  const paso = PASOS.find((d) => (fin - ini) / (d * DIA) <= maximo) || 720, marcas = [{ x: 0, texto: fechaCorta(ini, ahora) }]
+  const d = new Date(medianoche(ini))
+  for (;;) { d.setDate(d.getDate() + paso); const x = pos(d); if (d.getTime() >= fin || x > 92) break; if (x > 6) marcas.push({ x, texto: fechaCorta(d, ahora) }) }
+  return { pos, marcas }
+}
+// Los tramos de una fase: Diseño empieza con la espera hasta que se asigna diseñador.
+export function tramos(f, ahora = new Date()) {
+  if (f.estado === 'pendiente') return []
+  const fin = f.hasta || new Date(ahora).toISOString(), tono = f.estado === 'hecha' ? 'hecha' : f.estado === 'espera' ? 'espera' : 'curso'
+  if (f.sin_asignar) return [{ tono: 'sin', desde: f.desde, hasta: fin }]
+  if (f.espera_hasta && ms(f.espera_hasta) - ms(f.desde) > HORA && ms(f.espera_hasta) < ms(fin)) return [{ tono: 'sin', desde: f.desde, hasta: f.espera_hasta }, { tono, desde: f.espera_hasta, hasta: fin }]
+  return [{ tono, desde: f.desde, hasta: fin }]
+}
+
+// ---------------------------------------------------------------- historial
+const temasDe = (l) => (l && l.length ? (l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + enumerar(l)) : '')
+const deUnidad = (u) => (u == null ? '' : ' de la Unidad ' + u)
+const unidades = (l) => (!l || !l.length ? 'las unidades' : l.length === 1 ? 'la Unidad ' + l[0] : 'las unidades ' + enumerar(l))
+const guionesDe = (e) => { const t = temasDe(e.temas); return (!t ? 'los guiones' : e.temas.length === 1 ? 'el guion del Tema ' + e.temas[0] : 'los guiones de ' + t) + deUnidad(e.unidad) }
+const auditoria = (e) => (e.nivel === 2 ? 'auditoría de calidad' : 'auditoría pedagógica')
+const parte = (p, cod) => (p && p !== 'recurso' && PARTES[p] ? PARTES[p].con + ' de ' + cod : cod)
+const temasUnidad = (e) => (temasDe(e.temas) || 'un tema') + deUnidad(e.unidad)
+
+// Cada tipo de paso: [tono, icono, fase, frase(e, n)]. La frase sigue al nombre de la persona. n: cuántos recursos reúne la línea (codigos los nombra aparte).
+const T = {
+  curso_creado: ['hito', 'curso', 'unidades', (e) => (e.datos.montado ? 'montó el curso con lo que ya tenía' : 'creó el curso')],
+  unidades_creadas: ['trabajo', 'doc', 'unidades', (e) => (e.datos.unidades.length === 1 ? 'creó el documento de ' : 'creó los documentos de ') + unidades(e.datos.unidades)],
+  unidades_aprobadas: ['aprobado', 'check', 'unidades', (e) => 'aprobó ' + unidades(e.datos.unidades)],
+  unidades_reabiertas: ['trabajo', 'volver', 'unidades', (e) => 'quitó la aprobación de ' + unidades(e.datos.unidades)],
+  guiones_generados: ['trabajo', 'guion', 'guiones', (e) => (e.datos.otra_vez ? 'volvió a generar' : 'generó') + ' los guiones' + deUnidad(e.unidad)],
+  guiones_aprobados: ['aprobado', 'check', 'guiones', (e) => 'aprobó ' + guionesDe(e)],
+  guiones_reabiertos: ['trabajo', 'volver', 'guiones', (e) => 'quitó la aprobación de ' + guionesDe(e)],
+  guion_cambiado: ['trabajo', 'guion', 'guiones', (e) => 'reemplazó ' + guionesDe(e)],
+  evaluaciones_pedidas: ['trabajo', 'guion', 'guiones', (e) => 'mandó a generar las evaluaciones' + deUnidad(e.unidad)],
+  enviado_diseno: ['hito', 'enviar', 'diseno', () => 'envió el curso a diseño'],
+  disenador_asignado: ['persona', 'persona', 'diseno', (e) => 'asignó a ' + (e.datos.persona || 'una persona') + ' para diseñar el curso'],
+  disenador_quitado: ['persona', 'persona', 'diseno', (e) => 'quitó a ' + (e.datos.persona || 'una persona') + ' del diseño del curso'],
+  devuelto_diseno: ['hito', 'enviar', 'diseno', () => 'devolvió el curso a diseño'],
+  matrices_pedidas: ['trabajo', 'tabla', 'diseno', (e) => ({ regenerar: 'volvió a generar', actualizar: 'actualizó' }[e.datos.modo] || 'mandó a generar') + ' las matrices' + (e.datos.unidades ? ' de ' + unidades(e.datos.unidades) : '')],
+  matrices_listas: ['trabajo', 'tabla', 'diseno', (e) => { const de = (l) => (l && l.length ? unidades(l) : ''), ok = de(e.datos.unidades), mal = de(e.datos.errores); return (ok ? 'quedaron listas las matrices de ' + ok : '') + (mal ? (ok ? '; ' : '') + 'no se pudieron generar las de ' + mal : '') || 'terminó la generación de matrices' }],
+  actividades_actualizadas: ['trabajo', 'tabla', 'diseno', (e) => 'actualizó las actividades de la matriz' + deUnidad(e.unidad)],
+  recursos_pedidos: ['trabajo', 'recurso', 'diseno', (e) => {
+    const c = e.datos.codigos || [], m = e.datos.modo, us = e.datos.unidades ? ' de ' + unidades(e.datos.unidades) : ''
+    if (m === 'regenerar') return 'mandó a generar otra vez ' + (c.length === 1 ? c[0] : c.length ? c.length + ' recursos' : 'recursos')
+    return m === 'reintentar' ? 'mandó a generar otra vez los recursos con error' : m === 'completar' ? 'mandó a completar ' + (c.length ? cuantos(c.length, 'recurso', 'recursos') : 'los recursos incompletos') : 'mandó a generar los recursos' + us
+  }],
+  recursos_listos: ['trabajo', 'recurso', 'diseno', (e) => (e.datos.generados === 1 ? 'se generó 1 recurso' : e.datos.generados ? 'se generaron ' + e.datos.generados + ' recursos' : 'no se generó ningún recurso') + (e.datos.errores ? ' y ' + e.datos.errores + (e.datos.errores === 1 ? ' quedó con error' : ' quedaron con error') : '')],
+  recurso_editado: ['trabajo', 'lapiz', null, (e, n) => (e.nivel ? 'corrigió textos de ' : 'editó ') + (n > 1 ? n + ' recursos' : !e.codigo ? 'los recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
+  recurso_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó y publicó ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  curso_republicado: ['trabajo', 'enviar', 'diseno', (e) => 'volvió a publicar ' + (e.datos.cuantos ? cuantos(e.datos.cuantos, 'recurso aprobado', 'recursos aprobados') : 'los recursos aprobados')],
+  variante_cambiada: ['trabajo', 'recurso', 'diseno', (e, n) => 'cambió la plantilla de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  variantes_guiones: ['trabajo', 'recurso', 'diseno', (e) => 'aplicó las plantillas que piden los guiones' + deUnidad(e.unidad)],
+  actividad_separada: ['trabajo', 'recurso', 'diseno', (e) => 'separó la actividad de ' + (e.codigo || 'un recurso')],
+  actividad_unida: ['trabajo', 'recurso', 'diseno', (e) => 'unió la actividad a ' + (e.codigo || 'su recurso')],
+  videos_pedidos: ['trabajo', 'video', 'diseno', (e) => 'mandó a generar ' + (e.codigo ? 'el video de ' + e.codigo : e.datos.cuantos > 1 ? e.datos.cuantos + ' videos' : 'videos')],
+  video_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó ' + (n > 1 ? n + ' videos' : 'el video de ' + (e.codigo || 'un recurso'))],
+  correccion_pedida: ['corregir', 'lapiz', 'diseno', (e) => 'pidió al docente una corrección en ' + (e.codigo || 'un recurso')],
+  correccion_corregida: ['corregido', 'check', 'diseno', (e) => 'marcó como corregido ' + (e.codigo || 'un recurso')],
+  correccion_cerrada: ['aprobado', 'check', 'diseno', (e) => 'cerró la corrección de ' + (e.codigo || 'un recurso')],
+  correccion_reabierta: ['corregir', 'volver', 'diseno', (e) => 'reabrió la corrección de ' + (e.codigo || 'un recurso')],
+  correccion_mensaje: ['mensaje', 'chat', 'diseno', (e) => 'escribió sobre la corrección de ' + (e.codigo || 'un recurso')],
+  auditor_asignado: ['persona', 'persona', 'pedagogica', (e) => 'asignó a ' + (e.datos.persona || 'una persona') + ' a la auditoría pedagógica'],
+  auditor_quitado: ['persona', 'persona', 'pedagogica', (e) => 'quitó a ' + (e.datos.persona || 'una persona') + ' de la auditoría pedagógica'],
+  temas_enviados: ['hito', 'enviar', null, (e) => 'envió ' + temasUnidad(e) + ' a ' + auditoria(e)],
+  temas_reenviados: ['hito', 'enviar', null, (e) => 'envió de nuevo ' + temasUnidad(e) + ' a ' + auditoria(e)],
+  temas_a_calidad: ['hito', 'enviar', 'calidad', (e) => 'aprobó ' + temasUnidad(e) + ' y ' + ((e.temas || []).length > 1 ? 'los' : 'lo') + ' envió a auditoría de calidad'],
+  auditoria_aprobado: ['aprobado', 'check', null, (e, n) => (e.datos.publicado ? 'aprobó con sus cambios y publicó ' : 'aprobó ') + (n > 1 ? n + ' recursos' : e.codigo || (e.datos.veces ? cuantos(e.datos.veces, 'recurso', 'recursos') : 'un recurso')) + ' en ' + auditoria(e)],
+  unidad_calidad: ['aprobado', 'sello', 'calidad', (e) => 'aprobó ' + (e.unidad == null ? 'una unidad' : 'la Unidad ' + e.unidad) + ' en auditoría de calidad'],
+  curso_aprobado: ['aprobado', 'sello', 'calidad', () => 'aprobó el curso completo'],
+  aud_correccion: ['corregir', 'lapiz', null, (e) => 'pidió corregir ' + parte(e.datos.parte, e.codigo || 'un recurso')],
+  aud_corregido: ['corregido', 'check', null, (e) => 'marcó como corregido ' + (e.codigo || 'un recurso')],
+  aud_comentario: ['mensaje', 'chat', null, (e) => 'comentó en ' + (e.codigo || 'un recurso')],
+  aud_chat: ['mensaje', 'chat', null, (e) => 'escribió en el chat' + deUnidad(e.unidad)]
+}
+export const TIPOS = Object.keys(T)
+export const faseEvento = (e) => (T[e.tipo] && T[e.tipo][2]) || (e.nivel === 2 ? 'calidad' : e.nivel === 1 ? 'pedagogica' : 'diseno')
+const aparte = (e, n) => {
+  const l = []
+  if (e.tipo === 'guiones_generados' && e.datos.cuantos) l.push(cuantos(e.datos.cuantos, 'guion', 'guiones'))
+  if (e.tipo === 'recurso_editado' && n === 1 && e.datos.veces > 1) l.push(cuantos(e.datos.veces, 'vez', 'veces'))
+  if (e.tipo === 'variantes_guiones' && e.datos.cuantas) l.push(cuantos(e.datos.cuantas, 'recurso', 'recursos'))
+  return l.join(' · ')
+}
+// → { tono, icono, fase, texto, aparte }. Sin persona conocida, la frase va sola («Se aprobó…», «Quedaron listas…»).
+export function textoEvento(e, n = 1) {
+  const ev = { ...e, datos: e.datos || {} }, t = T[e.tipo]
+  if (!t) return { tono: 'trabajo', icono: 'recurso', fase: faseEvento(e), texto: ev.actor ? 'hizo un cambio' : 'Hubo un cambio', aparte: '' }
+  if (/^unidades_/.test(e.tipo) && !Array.isArray(ev.datos.unidades)) ev.datos = { ...ev.datos, unidades: [] }
+  const frase = t[3](ev, n), sola = /^(matrices_listas|recursos_listos)$/.test(e.tipo) ? mayuscula(frase) : 'Se ' + frase
+  return { tono: t[0], icono: t[1], fase: faseEvento(e), texto: ev.actor ? frase : sola, aparte: aparte(ev, n) }
+}
+
+// Lo repetido va en una sola línea: la misma persona haciendo lo mismo en varios recursos seguidos, con menos de 3 horas entre uno y otro.
+const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_aprobado', 'video_aprobado', 'variante_cambiada'])
+// historial (del más nuevo al más viejo) → [{ dia, pausa, lineas: [{ ...evento, juntos: [eventos] }] }]. pausa: días completos sin nada antes de ese día (hacia el más viejo).
+export function porDias(historial) {
+  const dias = []
+  for (const e of historial) {
+    const k = medianoche(e.creado_en)
+    if (!dias.length || dias[dias.length - 1].dia !== k) dias.push({ dia: k, pausa: 0, lineas: [] })
+    const { lineas } = dias[dias.length - 1], u = lineas[lineas.length - 1]
+    if (u && e.codigo && u.codigo && SE_JUNTAN.has(e.tipo) && u.tipo === e.tipo && u.actor_id === e.actor_id && u.nivel === e.nivel && !(u.datos || {}).publicado === !(e.datos || {}).publicado && ms(u.juntos[u.juntos.length - 1].creado_en) - ms(e.creado_en) < 3 * HORA) u.juntos.push(e)
+    else lineas.push({ ...e, juntos: [e] })
+  }
+  dias.forEach((d, i) => { if (dias[i + 1]) d.pausa = Math.max(0, diasEntre(dias[i + 1].dia, d.dia) - 1) })
+  return dias
+}
+export const nombreDia = (v, ahora = new Date()) => {
+  const n = diasEntre(v, ahora), d = new Date(v)
+  return n === 0 ? 'Hoy' : n === 1 ? 'Ayer' : mayuscula(d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() === ahora.getFullYear() ? {} : { year: 'numeric' }) }))
+}

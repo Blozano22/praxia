@@ -182,7 +182,7 @@ export const Esqueleto = () => (
 )
 
 // Filtro por diseñador (o por auditor, con `textos`): una sola caja donde se escribe para buscar o se elige de la lista (combobox accesible).
-// valor: '' todos · '-' sin diseñador · id. opciones: [{ id, nombre, inactivo, n }].
+// valor: '' todos · '-' sin diseñador (solo si hay textos.sin) · id. opciones: [{ id, nombre, inactivo, n }].
 const FILTRO_DISENO = { filtrar: 'Filtrar por diseñador', quitar: 'Quitar el filtro de diseñador', todos: 'Todos los diseñadores', sin: 'Sin diseñador', lista: 'Diseñadores' }
 export function FiltroDisenador({ valor, opciones, sinN, onCambiar, textos = FILTRO_DISENO }) {
   const [q, setQ] = useState(null) // null: no se está escribiendo (la caja muestra lo elegido)
@@ -190,7 +190,7 @@ export function FiltroDisenador({ valor, opciones, sinN, onCambiar, textos = FIL
   const [activo, setActivo] = useState(0)
   const caja = useRef(null)
   const entrada = useRef(null)
-  const todas = useMemo(() => [{ id: '', nombre: textos.todos, fijo: true }, { id: '-', nombre: textos.sin, n: sinN, fijo: true }, ...opciones], [opciones, sinN])
+  const todas = useMemo(() => [{ id: '', nombre: textos.todos, fijo: true }, ...(textos.sin ? [{ id: '-', nombre: textos.sin, n: sinN, fijo: true }] : []), ...opciones], [opciones, sinN])
   const elegida = todas.find((o) => o.id === valor)
   const lista = q ? todas.filter((o) => !o.fijo && norm(o.nombre).includes(norm(q))) : todas
   useEffect(() => {
@@ -357,7 +357,7 @@ export default function AsignacionDiseno() {
 
   const cambiarVista = async (v) => {
     if (v === vista) return
-    if (vista === 'auditores' && sinGuardar() && !(await confirmar({ titulo: 'Hay cambios sin guardar', texto: 'Si sale de «Auditores» se pierde lo que eligió y no ha guardado.', tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí' }))) return
+    if (vista === 'auditores' && sinGuardar() && !(await confirmar({ titulo: 'Hay cambios sin guardar', texto: 'Si sale de «Auditores pedagógicos» se pierde lo que eligió y no ha guardado.', tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí' }))) return
     setVista(v)
   }
 
@@ -366,10 +366,10 @@ export default function AsignacionDiseno() {
       {dialogo}
       <Titulo icono="inicio">
         <h1>Asignación a diseño</h1>
-        <p className="lead">{vista === 'auditores' ? 'Quién revisa las unidades que los diseñadores dan por terminadas en cada curso.' : 'Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.'}</p>
+        <p className="lead">{vista === 'auditores' ? 'Quién hace la primera revisión de cada curso. La segunda la hace el auditor de calidad, sin asignación.' : 'Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.'}</p>
       </Titulo>
       <div className="asd-tabs aud-vistas" role="group" aria-label="Qué asignar">
-        {[['disenadores', 'Diseñadores'], ['auditores', 'Auditores']].map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => cambiarVista(k)}>{t}</button>)}
+        {[['disenadores', 'Diseñadores'], ['auditores', 'Auditores pedagógicos']].map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => cambiarVista(k)}>{t}</button>)}
       </div>
       {vista === 'auditores' ? <AsignarAuditores /> : <>
       {error && <div className="msg err" role="alert">{error}</div>}

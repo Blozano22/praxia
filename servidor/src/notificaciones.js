@@ -18,7 +18,7 @@ const avisarA = (usuarioId, evento = 'nueva') => { for (const res of abiertas.ge
 
 // Guarda la notificación para cada persona (menos quien la provoca) y les avisa. Nunca falla: la acción que la origina ya quedó hecha.
 // Los mensajes seguidos de una misma persona se juntan en una sola notificación mientras no se lea.
-// nivel: de cuál revisión es (1 = auditor de unidades, 2 = auditor general). temas: los que se enviaron o se aprobaron.
+// nivel: de cuál revisión es (1 = auditor pedagógico, 2 = auditor de calidad). temas: los que se enviaron o se aprobaron.
 export async function notificar({ usuarios, autorId, para, nivel = 1, tipo, propietarioId, proyectoId, unidad = null, temas = null, recursoId = null, codigo = null, texto = '' }) {
   try {
     const quienes = [...new Set(usuarios)].filter((id) => id && id !== autorId)

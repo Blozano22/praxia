@@ -1,4 +1,4 @@
-// Auditoría de unidades (sql/062 y 065): se envía por tema y pasa por dos revisiones, el auditor asignado al curso y el auditor general. Ninguno puede hacer nada más que revisar.
+// Auditoría de unidades (sql/062 y 065): se envía por tema y pasa por dos revisiones, el auditor asignado al curso y el auditor de calidad. Ninguno puede hacer nada más que revisar.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -62,8 +62,8 @@ async function entrar(correo) {
 }
 const espera = async (promesa, estado) => { const r = await promesa; assert.equal(r.estado, estado, JSON.stringify(r.datos)); return r.datos }
 const A = '/auditoria-unidades'
-const cur = () => A + '/cursos/' + ids.ana + '/c1' // auditor de unidades
-const gen = () => A + '/general/' + ids.ana + '/c1' // auditor general
+const cur = () => A + '/cursos/' + ids.ana + '/c1' // auditor pedagógico
+const gen = () => A + '/general/' + ids.ana + '/c1' // auditor de calidad
 const dis = (ruta) => A + '/proyectos/c1' + ruta + '?propietario=' + ids.ana
 const contenido = (r) => '/proyectos/c1/pipeline/recursos/' + r + '/contenido?propietario=' + ids.ana
 const verCurso = async (n = 'aura') => (await espera(pide[n]('GET', n === 'gala' ? gen() : cur()), 200))
@@ -89,7 +89,7 @@ test('preparación: curso c1 de Ana con Dina de diseñadora, dos unidades y la p
 test('asignar auditores: solo coordinación o administración; también puede ser quien diseña el curso', async () => {
   const cuerpo = (l) => ({ propietarioId: ids.ana, proyectoId: 'c1', auditorIds: l })
   for (const n of ['ana', 'dina', 'aura', 'gala']) { await espera(pide[n]('POST', A + '/asignar', cuerpo([ids.aura])), 403); await espera(pide[n]('GET', A + '/asignacion'), 403) }
-  for (const n of ['dina', 'gala']) await espera(pide.coco('POST', A + '/asignar', cuerpo([ids[n]])), 400) // ni la diseñadora ni la auditora general son auditoras de unidades
+  for (const n of ['dina', 'gala']) await espera(pide.coco('POST', A + '/asignar', cuerpo([ids[n]])), 400) // ni la diseñadora ni la auditora de calidad son auditoras pedagógicas
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina, ids.dario] }), 200)
   await espera(pide.coco('POST', A + '/asignar', cuerpo([ids.aura, ids.dario])), 200)
   const a = await espera(pide.coco('GET', A + '/asignacion'), 200)
@@ -154,7 +154,7 @@ test('el auditor ve solo el tema enviado, con su guion y sin Drive, y no puede e
   for (const n of ['ana', 'dina', 'coco', 'gala']) await espera(pide[n]('GET', A + '/mias'), 403)
 })
 
-test('el auditor general no ve nada hasta que el primer auditor le envía un tema', async () => {
+test('el auditor de calidad no ve nada hasta que el primer auditor le envía un tema', async () => {
   assert.deepEqual(await espera(pide.gala('GET', A + '/general/mias'), 200), [])
   await espera(pide.gala('GET', gen()), 403)
   await espera(pide.gala('GET', contenido('U1-T1-R1')), 403)
@@ -189,7 +189,7 @@ test('pedir corrección: exige comentario, el diseñador la ve, corrige y la dev
   assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200))[0].correcciones_auditor, 0)
 })
 
-test('con todo el tema aprobado, el auditor se lo envía al auditor general y desde ahí solo mira', async () => {
+test('con todo el tema aprobado, el auditor se lo envía al auditor de calidad y desde ahí solo mira', async () => {
   const enviar = cur() + '/unidades/1/enviar'
   assert.equal((await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R1/aprobar', { huella: 'otra' }), 409)).cambio, true)
   await espera(pide.dina('POST', cur() + '/recursos/U1-T1-R1/aprobar', { huella: 'x' }), 403)
@@ -198,27 +198,27 @@ test('con todo el tema aprobado, el auditor se lo envía al auditor general y de
   await espera(pide.aura('POST', enviar, { temas: [2] }), 404) // aún no se lo han enviado
   await aprobar('U1-PRES')
   for (const n of ['dina', 'gala', 'otro']) await espera(pide[n]('POST', enviar, { temas: [1] }), 403)
-  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 404) // la unidad la aprueba el general
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 404) // la unidad la aprueba el de calidad
   await espera(pide.aura('POST', enviar, { temas: [1], texto: 'Ojo con la foto', enlace: 'https://a.co/b' }), 200)
   await espera(pide.aura('POST', enviar, { temas: [1] }), 409)
   // sigue viéndolo, pero ya no pide ni aprueba ni comenta
   const c = await verCurso()
   assert.deepEqual([estados(c.unidades[0]), c.unidades[0].recursos.map((r) => [r.auditoria.nivel, r.auditoria.estado])], [[[1, 'con_general']], [[2, 'sin_revisar'], [2, 'sin_revisar']]])
   await espera(pide.aura('GET', contenido('U1-T1-R1')), 200)
-  for (const [x, cuerpo] of [['corregir', { mensaje: 'x' }], ['comentar', { mensaje: 'x' }], ['aprobar', { huella: c.unidades[0].recursos[0].auditoria.huella }]]) assert.match((await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R1/' + x, cuerpo), 409)).error, /auditor general/)
+  for (const [x, cuerpo] of [['corregir', { mensaje: 'x' }], ['comentar', { mensaje: 'x' }], ['aprobar', { huella: c.unidades[0].recursos[0].auditoria.huella }]]) assert.match((await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R1/' + x, cuerpo), 409)).error, /auditor de calidad/)
   const paso = c.unidades[0].recursos[0].auditoria.mensajes
   await espera(pide.dina('DELETE', dis('/recursos/U1-T1-R1/mensajes/' + paso[1].id)), 409) // el «corregido» de la primera revisión ya no se deshace
   await espera(pide.dina('POST', dis('/unidades/1/enviar'), { temas: [1] }), 409)
 })
 
-test('el auditor general ve cualquier curso con temas enviados, empieza de cero y con su propia conversación', async () => {
+test('el auditor de calidad ve cualquier curso con temas enviados, empieza de cero y con su propia conversación', async () => {
   assert.deepEqual((await espera(pide.gala('GET', A + '/general/mias'), 200)).map((x) => [x.curso, x.disenador, x.con_auditor, x.con_general]), [['Curso c1', 'dina', 0, 1]])
   const c = await verCurso('gala')
   assert.deepEqual([estados(c.unidades[0]), c.unidades[0].temas[0].general_por, c.unidades[0].porLlegar, c.unidadesPorAprobar], [[[1, 'con_general']], 'aura', [2], [1, 2]])
   assert.deepEqual(c.unidades[0].recursos.map((r) => [r.id, r.auditoria.estado, r.auditoria.mensajes]), [['U1-T1-R1', 'sin_revisar', []], ['U1-PRES', 'sin_revisar', []]]) // no ve lo de la primera revisión
   await espera(pide.gala('GET', contenido('U1-T1-R1')), 200)
   await espera(pide.gala('GET', contenido('U1-T2-R1')), 403)
-  // la nota del primer auditor llega a su chat; el primer auditor no lee ese chat ni el general el otro
+  // la nota del primer auditor llega a su chat; el primer auditor no lee ese chat ni el de calidad el otro
   assert.deepEqual((await espera(pide.gala('GET', gen() + '/unidades/1/chat'), 200)).mensajes.map((m) => [m.autor, m.texto, m.enlace, m.temas]), [['aura', 'Ojo con la foto', 'https://a.co/b', [1]]])
   assert.deepEqual((await espera(pide.aura('GET', cur() + '/unidades/1/chat'), 200)).mensajes.map((m) => m.texto), ['Primero este'])
   await espera(pide.aura('GET', gen() + '/unidades/1/chat'), 403); await espera(pide.gala('GET', cur() + '/unidades/1/chat'), 403)
@@ -259,7 +259,7 @@ test('aprobar la unidad: solo con todos sus temas enviados y aprobados', async (
   assert.equal((await verCurso('gala')).unidades[0].temas[0].cambios, 0)
 })
 
-test('aprobar el curso: con todas las unidades; un cambio o una corrección posterior lo vuelve a abrir, directo con el auditor general', async () => {
+test('aprobar el curso: con todas las unidades; un cambio o una corrección posterior lo vuelve a abrir, directo con el auditor de calidad', async () => {
   const curso = gen() + '/aprobar'
   assert.match((await espera(pide.gala('POST', curso, {}), 409)).error, /Falta la Unidad 2/)
   const segunda = async () => { await espera(pide.dina('POST', dis('/unidades/2/enviar'), { temas: [1] }), 200); await aprobar('U2-T1-R1'); await espera(pide.aura('POST', cur() + '/unidades/2/enviar', { temas: [1] }), 200); await aprobar('U2-T1-R1', 'gala'); await espera(pide.gala('POST', gen() + '/unidades/2/aprobar', {}), 200) }
@@ -269,18 +269,18 @@ test('aprobar el curso: con todas las unidades; un cambio o una corrección post
   await espera(pide.gala('POST', curso, {}), 409)
   assert.equal((await verCurso()).aprobado.aprobado_por, 'gala'); assert.equal((await verPipe()).auditoria.curso.aprobado_por, 'gala')
   assert.deepEqual((await espera(pide.coco('GET', A + '/asignacion'), 200)).cursos.map((x) => [x.aprobados, x.unidades_aprobadas, x.curso_aprobado]), [[3, 2, true]])
-  // cambia un recurso ya aprobado: la unidad y el curso dejan de verse aprobados en todas partes; si el general lo aprueba de nuevo, vuelven
+  // cambia un recurso ya aprobado: la unidad y el curso dejan de verse aprobados en todas partes; si el de calidad lo aprueba de nuevo, vuelven
   const marcas = async () => { const { unidades: [u], curso } = (await verPipe()).auditoria, [f] = (await espera(pide.coco('GET', A + '/asignacion'), 200)).cursos; return [u.aprobada, Boolean(curso), Boolean((await verCurso('gala')).aprobado), f.aprobados, f.cambiados, f.unidades_aprobadas, f.curso_aprobado] }
   assert.deepEqual(await marcas(), [true, true, true, 3, 0, 2, true])
   await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"casi\"}'::jsonb WHERE id = 'U1-T1-R1'")
   assert.deepEqual(await marcas(), [false, false, false, 2, 1, 1, false])
-  await pool.query("UPDATE auditoria_temas SET estado = 'con_auditor' WHERE NOT (unidad = 1 AND tema = 1)") // aunque sea el único tema del general, el curso sigue en su lista
+  await pool.query("UPDATE auditoria_temas SET estado = 'con_auditor' WHERE NOT (unidad = 1 AND tema = 1)") // aunque sea el único tema del de calidad, el curso sigue en su lista
   assert.deepEqual((await espera(pide.gala('GET', A + '/general/mias'), 200)).map((x) => [x.con_general, x.aprobados, x.cambiados]), [[0, 0, 1]])
   await pool.query("UPDATE auditoria_temas SET estado = 'aprobado' WHERE NOT (unidad = 1 AND tema = 1)")
   assert.match((await espera(pide.gala('POST', curso, {}), 409)).error, /Falta la Unidad 1/)
   await aprobar('U1-T1-R1', 'gala')
   assert.deepEqual(await marcas(), [true, true, true, 3, 0, 2, true])
-  // si el diseñador lo cambia y lo envía de nuevo, el tema va al general, sin pasar por el primero
+  // si el diseñador lo cambia y lo envía de nuevo, el tema va al de calidad, sin pasar por el primero
   await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"otro\"}'::jsonb WHERE id = 'U1-T1-R1'")
   const t = (await verCurso('gala')).unidades[0].temas[0]
   assert.deepEqual([t.estado, t.cambios, t.aprobados], ['aprobado', 1, 1])
@@ -375,7 +375,7 @@ test('la corrección dice qué parte es, se pueden pedir varias y cada una se re
   const pipe = async () => (await verPipe()).recursos.find((r) => r.id === 'U3-T1-R1').auditoria
   for (const [n, raiz, nivel] of [['aura', cur(), 1], ['gala', gen(), 2]]) {
     const r1 = raiz + '/recursos/U3-T1-R1', pedir = (mensaje, parte) => pide[n]('POST', r1 + '/corregir', { mensaje, parte }), aud = () => rec('U3-T1-R1', n)
-    assert.deepEqual([(await aud()).ronda, (await aud()).mensajes], [[], []]) // el general no recibe lo de la primera revisión
+    assert.deepEqual([(await aud()).ronda, (await aud()).mensajes], [[], []]) // el de calidad no recibe lo de la primera revisión
     assert.match((await espera(pedir('x', 'bibliografia'), 400)).error, /no tiene bibliografía/)
     await espera(pedir('x', 'otra'), 400)
     await espera(pedir('Faltan preguntas', 'actividad'), 200)

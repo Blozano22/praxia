@@ -13,6 +13,7 @@ import { conTransaccion, sinUsuario } from '../db.js'
 import { Q, QConservar } from '../consultas.js'
 import { urlsImagenesRecurso, sinFragmento, borrarImagenes, leerImagenesFila, imagenesParaBorrar } from './imagenes-publicadas.js'
 import { esVideo } from '../videos/servicio.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { avisoDeVideo, conActividadDeVideo, esPublicacionDeVideo, notaOmitida } from './actividad-video.js'
 
 const VENTANA_S = 300 // un aviso con más de 5 minutos de diferencia respecto a la hora del servidor se rechaza (evita repeticiones)
@@ -379,7 +380,7 @@ async function procesar(ev) {
   const f = new Date(ev.fecha_evento)
   const fecha = (f.getTime() > ahora.getTime() + 5 * 60 * 1000 ? ahora : f).toISOString() // un reloj adelantado no puede bloquear los avisos siguientes
   const sec = ev.secuencia ?? 0
-  let dueno = null
+  let dueno = null, origen = null
   const salida = {}
   const res = await conTransaccion(async (c) => {
     const o = await resolverOrigen(c, ev)
@@ -396,9 +397,16 @@ async function procesar(ev) {
       await c.query(Q.pipeEventoResultado, [ev.evento_id, 'ignorado_antiguo', 'mas_antiguo_que_lo_guardado'])
       return { tipo: 'ignorado' }
     }
+    origen = o
     if (ev.evento === 'h5p_fin') dueno = { propietarioId: o.propietario_id, proyectoId: o.proyecto_id }
     return { tipo: 'aplicado' }
   })
+  // Trazabilidad del curso: cuándo terminó n8n las matrices y cada tanda de recursos.
+  if (res.tipo === 'aplicado' && ev.evento === 'matrices_fin') {
+    const de = (mal) => ev.resultados.filter((x) => (x.resultado === 'error') === mal).map((x) => x.unidad).sort((a, b) => a - b)
+    trazar(origen.propietario_id, origen.proyecto_id, 'matrices_listas', null, { datos: { unidades: de(false), errores: de(true) } })
+  }
+  if (res.tipo === 'aplicado' && ev.evento === 'h5p_fin' && ev.resumen.generados + ev.resumen.errores > 0) trazar(origen.propietario_id, origen.proyecto_id, 'recursos_listos', null, { datos: { generados: ev.resumen.generados, errores: ev.resumen.errores } })
   // Fuera de la transacción del aviso: si había recursos esperando en la cola de «regenerar», se lanza otra corrida.
   if (dueno && res.tipo === 'aplicado') setImmediate(() => import('./lanzar.js').then((m) => m.drenarColaRegenerar(dueno)).catch((e) => console.error('[cola-regenerar] ' + ((e && e.message) || e))))
   // Imágenes viejas del bucket (solo si el aviso se aplicó y la transacción cerró bien): se piden borrar sin esperar y sin que un fallo afecte al aviso.

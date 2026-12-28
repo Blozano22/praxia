@@ -62,7 +62,7 @@ p.cnv-ed-preg{margin-top:8px;padding-top:12px;border-top:1px solid rgba(19,35,91
 .cnv-ed-bt button:disabled{opacity:.45;cursor:default}
 @media(pointer:coarse){.cnv-hora .cnv-acc button{width:42px;height:40px}.cnv-ed-bt button{min-height:44px}}
 
-/* El diseñador tiene dos conversaciones: la del auditor de unidades y la del auditor general */
+/* El diseñador tiene dos conversaciones: la del auditor pedagógico y la del auditor de calidad */
 .cnv-hilos{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 18px;border-bottom:1px solid var(--line);background:#fff}
 .cnv-hilos button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0 0 -1px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:#4a5672;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:color .15s,border-color .15s}
 .cnv-hilos button:hover{color:var(--nav)}

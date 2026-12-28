@@ -7,7 +7,7 @@ export const GRUPOS_ROLES = [
   { id: 'contenido', nombre: 'Contenido', detalle: 'Preparan el curso', roles: ['docente', 'generador_rubricas', 'presentador_tema'] },
   { id: 'diseno', nombre: 'Diseño', detalle: 'Recursos y plantillas', roles: ['disenador', 'editor_html', 'editor_imagenes'] }
 ]
-export const NOMBRE_ROL = { admin: 'Administrador', coordinador: 'Coordinador', docente: 'Docente', disenador: 'Diseñador', editor_html: 'Editor HTML', editor_imagenes: 'Editor de imágenes', generador_rubricas: 'Generador de rúbricas', presentador_tema: 'Presentación de tema', auditor_guiones: 'Auditor de guiones', auditor_unidades: 'Auditor de unidades', auditor_general: 'Auditor general' }
+export const NOMBRE_ROL = { admin: 'Administrador', coordinador: 'Coordinador', docente: 'Docente', disenador: 'Diseñador', editor_html: 'Editor HTML', editor_imagenes: 'Editor de imágenes', generador_rubricas: 'Generador de rúbricas', presentador_tema: 'Presentación de tema', auditor_guiones: 'Auditor de guiones', auditor_unidades: 'Auditor pedagógico', auditor_general: 'Auditor de calidad' }
 
 // Roles de la persona ordenados por rango (los desconocidos van al final).
 export const ordenarRoles = (roles = []) => [...roles].sort((a, b) => {

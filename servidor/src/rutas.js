@@ -24,6 +24,7 @@ import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
+import { trazar, trazarCurso } from './trazabilidad/registro.js'
 import { correccionesDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAuditor, soloCambianTextos } from './auditoria-unidades.js'
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
@@ -305,6 +306,7 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, e
         : sinUsuario(auditor ? QGuardarAuditor[parte] : parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])))
       if (!r.rowCount) return res.status(409).json({ error: MSG_VERSION, version: true }) // cambió entre la lectura y el guardado
       auditar(req.usuario.id, 'recurso.contenido_editar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'recurso_editado', req.usuario.id, { nivel: auditor || null, recursoId: req.paramsOk.recurso, datos: { partes: [parte] }, unir: 2 })
       // La huella nueva: con ella el auditor aprueba exactamente lo que acaba de guardar.
       const huella = auditor ? (await sinUsuario(Q.audHuella, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0].huella : undefined
       res.json({ ok: true, actualizadoEn: f.actualizadoEn, editadoEn: r.rows[0].editadoEn, ...(huella ? { huella } : {}) })
@@ -321,7 +323,10 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/aprobar', exigirSesion, pi
       const cuerpo = EsquemaAprobar.safeParse(req.body || {})
       if (!cuerpo.success) return res.status(400).json({ error: 'Datos no válidos' })
       const r = await lanzarPublicar({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, recursoId: req.paramsOk.recurso, regenerarVoz: cuerpo.data.regenerar_voz === true })
-      if (r.codigo === 202) auditar(req.usuario.id, 'recurso.aprobar_publicar', 'proyecto', req.paramsOk.id, req)
+      if (r.codigo === 202) {
+        auditar(req.usuario.id, 'recurso.aprobar_publicar', 'proyecto', req.paramsOk.id, req)
+        trazar(req.pipe.propietarioId, req.paramsOk.id, 'recurso_aprobado', req.usuario.id, { recursoId: req.paramsOk.recurso })
+      }
       res.status(r.codigo).json(r.cuerpo)
     } catch (err) { next(err) }
   })
@@ -383,6 +388,7 @@ async function cambiarSeparacion(req, res, next, separar) {
     const categoria = categoriaActividad(act.plantilla)
     const publicado = f.estado === 'GENERADO' && /^https:\/\/(?:drive|docs)\.google\.com\//.test(f.enlaceRecurso || '')
     auditar(req.usuario.id, separar ? 'recurso.dividir_actividad' : 'recurso.unir_actividad', 'proyecto', req.paramsOk.id, req)
+    trazar(req.pipe.propietarioId, req.paramsOk.id, separar ? 'actividad_separada' : 'actividad_unida', req.usuario.id, { recursoId: req.paramsOk.recurso })
     if (separar) {
       return res.json({ dividido: true, publicado, categoria, mensaje: 'La actividad quedó separada en un HTML aparte. ' +
         (publicado ? 'El archivo ya publicado no cambia hasta que use «Aprobar y volver a publicar».' : 'Al aprobar y publicar, el recurso sale con la bibliografía y la actividad aparte.') })
@@ -421,7 +427,10 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
       await cargarEntregables()
       const conEntregable = (x) => !esVideo(x) && x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla) // dos órdenes
       const entregables = enviar.filter(conEntregable).length
-      if (enviar.length) auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
+      if (enviar.length) {
+        auditar(req.usuario.id, 'recurso.republicar_curso', 'proyecto', req.paramsOk.id, req)
+        trazar(req.pipe.propietarioId, req.paramsOk.id, 'curso_republicado', req.usuario.id, { datos: { cuantos: enviar.length } })
+      }
       // Se responde ya y las órdenes salen en segundo plano, de una en una y con pausa: decenas de publicaciones a la vez en n8n
       // (cada una con su .h5p en memoria) dejaban ejecuciones caídas sin aviso y recursos o entregables en «Publicando…».
       const { usuario } = req.pipe
@@ -504,7 +513,10 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
 rutas.post('/proyectos/:id/pipeline/actualizar-actividades', exigirSesion, pipelineCurso('proyectos.crear', true, { matrices: true }), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaActualizarActividades, 'body'), async (req, res, next) => {
   try {
     const r = await actualizarActividades({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, unidad: req.bodyOk.unidad })
-    if (r.codigo === 202) auditar(req.usuario.id, 'matrices.actualizar_actividades', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 202) {
+      auditar(req.usuario.id, 'matrices.actualizar_actividades', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'actividades_actualizadas', req.usuario.id, { unidad: req.bodyOk.unidad })
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
@@ -514,7 +526,10 @@ rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proy
   try {
     const { unidades, forzar, conservar } = req.bodyOk
     const r = await lanzarMatrices({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, unidades, forzar, conservar })
-    if (r.codigo === 202) auditar(req.usuario.id, conservar ? 'matrices.actualizar' : forzar ? 'matrices.regenerar' : 'matrices.generar', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 202) {
+      auditar(req.usuario.id, conservar ? 'matrices.actualizar' : forzar ? 'matrices.regenerar' : 'matrices.generar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'matrices_pedidas', req.usuario.id, { datos: { ...(unidades ? { unidades } : {}), ...(conservar ? { modo: 'actualizar' } : forzar ? { modo: 'regenerar' } : {}) } })
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
@@ -535,7 +550,10 @@ rutas.post('/proyectos/:id/pipeline/completar', exigirSesion, exigirPermiso('rec
     const regenerar = f.map((x) => ({ codigo: x.codigo, partes: x.falta }))
     if (await correcciones.bloqueaRegenerar(req.pipe.propietarioId, req.paramsOk.id, codigosDeRegenerar(regenerar))) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE + ': espere a que el docente la marque como corregida.', correccionPendiente: true })
     const r = await lanzarH5p({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, regenerar, encolar: true, pedidoPor: req.usuario.id })
-    if (r.codigo === 202) auditar(req.usuario.id, 'h5p.completar', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 202) {
+      auditar(req.usuario.id, 'h5p.completar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'recursos_pedidos', req.usuario.id, { datos: { modo: 'completar', codigos: f.map((x) => x.codigo).slice(0, 60) } })
+    }
     res.status(r.codigo).json(r.codigo === 202 ? { ...r.cuerpo, completar: f } : r.cuerpo)
   } catch (err) { next(err) }
 })
@@ -546,7 +564,11 @@ rutas.post('/proyectos/:id/pipeline/h5p', exigirSesion, exigirPermiso('recursos.
     const { maximo, unidades, reintentarErrores, regenerar } = req.bodyOk
     if (regenerar && await correcciones.bloqueaRegenerar(req.pipe.propietarioId, req.paramsOk.id, codigosDeRegenerar(regenerar))) return res.status(409).json({ error: correcciones.MENSAJE_PENDIENTE + ': espere a que el docente la marque como corregida.', correccionPendiente: true })
     const r = await lanzarH5p({ usuario: req.pipe.usuario, proyectoId: req.paramsOk.id, maximo, unidades, reintentarErrores, regenerar, encolar: true, pedidoPor: req.usuario.id })
-    if (r.codigo === 202) auditar(req.usuario.id, regenerar ? 'h5p.regenerar' : reintentarErrores ?'h5p.reintentar' : 'recursos.generar', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 202) {
+      auditar(req.usuario.id, regenerar ? 'h5p.regenerar' : reintentarErrores ? 'h5p.reintentar' : 'recursos.generar', 'proyecto', req.paramsOk.id, req)
+      const codigos = regenerar ? codigosDeRegenerar(regenerar) : null
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'recursos_pedidos', req.usuario.id, { ...(codigos && codigos.length === 1 ? { codigo: codigos[0] } : {}), datos: { ...(unidades ? { unidades } : {}), ...(codigos ? { modo: 'regenerar', codigos: codigos.slice(0, 60) } : reintentarErrores ? { modo: 'reintentar' } : {}) } })
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
@@ -571,14 +593,20 @@ rutas.get('/proyectos/:id/pipeline/variantes/:codigo', exigirSesion, exigirPermi
 rutas.post('/proyectos/:id/pipeline/variantes/cambiar', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaCambiarVariante, 'body'), async (req, res, next) => {
   try {
     const r = await cambiarVariante({ usuario: req.pipe.usuario, propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, codigo: req.bodyOk.codigo, plantilla: req.bodyOk.plantilla, pedidoPor: req.usuario.id })
-    if (r.codigo === 200 && r.cuerpo.resultado === 'cambiada') auditar(req.usuario.id, 'recurso.variante_cambiar', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 200 && r.cuerpo.resultado === 'cambiada') {
+      auditar(req.usuario.id, 'recurso.variante_cambiar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'variante_cambiada', req.usuario.id, { codigo: req.bodyOk.codigo, datos: { plantilla: req.bodyOk.plantilla } })
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
 rutas.post('/proyectos/:id/pipeline/variantes/desde-guiones', exigirSesion, exigirPermiso('recursos.generar'), pipelineCurso('proyectos.crear'), limiteLanzar, validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaVariantesGuiones, 'body'), async (req, res, next) => {
   try {
     const r = await usarVariantesDeGuiones({ usuario: req.pipe.usuario, propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, unidad: req.bodyOk.unidad, pedidoPor: req.usuario.id })
-    if (r.codigo === 200 && r.cuerpo.resumen.cambiadas > 0) auditar(req.usuario.id, 'recurso.variantes_guiones', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 200 && r.cuerpo.resumen.cambiadas > 0) {
+      auditar(req.usuario.id, 'recurso.variantes_guiones', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'variantes_guiones', req.usuario.id, { unidad: req.bodyOk.unidad, datos: { cuantas: r.cuerpo.resumen.cambiadas } })
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }
 })
@@ -599,7 +627,10 @@ rutas.get('/proyectos/:id/diseno', exigirSesion, exigirPermiso('proyectos.ver_pr
 rutas.post('/proyectos/:id/enviar-diseno', exigirSesion, exigirPermiso('proyectos.editar'), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
   try {
     const r = await enviarADiseno(req.usuario, req.paramsOk.id)
-    if (r.codigo === 200) auditar(req.usuario.id, 'proyecto.enviar_diseno', 'proyecto', req.paramsOk.id, req)
+    if (r.codigo === 200) {
+      auditar(req.usuario.id, 'proyecto.enviar_diseno', 'proyecto', req.paramsOk.id, req)
+      trazar(req.usuario.id, req.paramsOk.id, 'enviado_diseno', req.usuario.id)
+    }
     res.status(r.codigo).json(r.cuerpo)
   } catch (e) { next(e) }
 })
@@ -702,11 +733,12 @@ rutas.put('/proyectos/:id', exigirSesion,
         // Si quien guarda partió de una versión que ya no es la vigente, alguien lo cambió en otra pestaña o equipo: no se pisa.
         // (Una página antigua que no envía versión sigue guardando como antes.)
         if (existe && versionBase !== undefined && versionBase !== previo.version) return { conflicto: conflictoCurso(previo) }
-        return { estado: existe ? 'actualizado' : 'creado', version: await escribirProyecto(c, req.usuario.id, datos) }
+        return { estado: existe ? 'actualizado' : 'creado', previo: existe ? previo.datos : null, version: await escribirProyecto(c, req.usuario.id, datos) }
       })
       if (!resultado) return res.status(403).json({ error: 'No tiene permiso para esto' })
       if (resultado.conflicto) return res.status(409).json(resultado.conflicto)
       if (resultado.estado === 'creado') await auditar(req.usuario.id, 'proyecto_crear', 'proyecto', datos.id, req)
+      trazarCurso(req.usuario.id, resultado.previo, datos)
       res.json({ ok: true, version: resultado.version })
     } catch (e) { next(e) }
   })
@@ -728,8 +760,9 @@ rutas.patch('/proyectos/:id', exigirSesion, validar(z.object({ id: IdProyecto })
       if (b.data._v !== previo.version) return { codigo: 409, cuerpo: conflictoCurso(previo) }
       const datos = sinPrivadas(aplicar(previo.datos, b.data.cambios))
       if (!Proyecto.safeParse(datos).success || datos.id !== id) return { codigo: 400, cuerpo: { error: 'Datos no válidos' } }
-      return { codigo: 200, cuerpo: { ok: true, version: await escribirProyecto(c, req.usuario.id, datos) } }
+      return { codigo: 200, cuerpo: { ok: true, version: await escribirProyecto(c, req.usuario.id, datos) }, previo: previo.datos, datos }
     })
+    if (r.datos) trazarCurso(req.usuario.id, r.previo, r.datos)
     res.status(r.codigo).json(r.cuerpo)
   } catch (e) {
     if (e instanceof ErrorCambios) return res.status(e.estado).json({ error: e.message })

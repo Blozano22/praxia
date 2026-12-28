@@ -21,6 +21,7 @@ import CursosAsignados from './components/CursosAsignados.jsx'
 import { Avisos, Campana } from './components/Notificaciones.jsx'
 import { arrancarNotificaciones, detenerNotificaciones, leer as leerNotificaciones } from './lib/notificaciones.js'
 import Seguimiento, { SeguimientoCurso } from './components/Seguimiento.jsx'
+import TrazaCurso from './components/TrazaCurso.jsx'
 import PlanEstudio from './components/PlanEstudio.jsx'
 import Usuarios from './components/Usuarios.jsx'
 import CursoPiloto from './components/CursoPiloto.jsx'
@@ -104,7 +105,7 @@ function inicioDe(yo) {
 // Nombre de cada pantalla para la pestaña del navegador (en un curso se usa su nombre).
 const PANTALLAS = {
   dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'mis-cursos-diseno': 'Cursos asignados',
-  seguimiento: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
+  seguimiento: 'Seguimiento', trazabilidad: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
   'matriz-aula': 'Matriz del aula', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
   bibliografia: 'Bibliografía', 'taller-plantillas': 'Taller de plantillas', plantillas: 'Plantillas HTML', 'plantillas-imagenes': 'Plantillas con imágenes',
   evaluaciones: 'Generar evaluaciones', rubricas: 'Generar rúbrica', 'auditor-guiones': 'Auditor de guiones', conexion: 'Conexión n8n', usuarios: 'Usuarios'
@@ -131,7 +132,7 @@ export default function App() {
   const [cargado, setCargado] = useState(false)
   const [vista, setVista] = useState('dashboard') // dashboard | nuevo | workspace | editor | curso-piloto (y las del menú)
   const [actualId, setActualId] = useState(null)
-  const [supSel, setSupSel] = useState(null) // seguimiento: curso ajeno abierto { propietario, id }
+  const [supSel, setSupSel] = useState(null) // seguimiento: curso abierto { propietario, id }
   const [videosSel, setVideosSel] = useState(null) // página «Generación de videos»: { id, propietario, soloLectura, volver: { vista, ... } }
   const volverDeGaleria = useRef('') // pantalla desde la que se abrió «Galería»
   const [tab, setTab] = useState('syllabus')
@@ -192,14 +193,16 @@ export default function App() {
   // La pantalla en que está se guarda en la dirección (#/...): al actualizar la página se queda donde estaba y «Atrás» vuelve a la anterior.
   //   #/dashboard · #/nuevo · #/seguimiento · #/curso-piloto · #/matriz-aula · #/plantillas · #/bibliografia · #/usuarios
   //   #/syllabus/<id>/<paso>[/<unidad>] · #/editor/<id>/<recurso>
+  //   #/seguimiento/<dueño>/<id>: trazabilidad del curso · con /<paso>[/<unidad>]: su contenido en solo lectura
   const aplicarDireccion = () => {
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map((x) => { try { return decodeURIComponent(x) } catch { return x } })
     const perm = (c) => yo.permisos.includes(c)
     const proy = ref.current.find((x) => x.id === p[1])
     if (p[0] === 'syllabus' && proy) {
       setActualId(proy.id); setTab(['syllabus', 'docs', 'unidades', 'recursos', 'evaluaciones', 'matrices'].includes(p[2]) ? p[2] : 'syllabus'); setUnidadSel(p[3] ? (Number(p[3]) || null) : null); setRecSel({ u: null }); setPendInicial(null); setVista('workspace')
-    } else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) {
-      if (p[1] && p[2]) { setSupSel({ propietario: p[1], id: p[2] }); setTab(['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) ? p[3] : 'syllabus'); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista('seguimiento')
+    } else if (p[0] === 'seguimiento' && (perm('cursos.trazabilidad') || perm('proyectos.ver_todos'))) {
+      if (p[1] && p[2]) setSupSel({ propietario: p[1], id: p[2] })
+      if (p[1] && p[2] && ['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) && perm('proyectos.ver_todos')) { setTab(p[3]); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista(p[1] && p[2] ? 'trazabilidad' : 'seguimiento')
     } else if (p[0] === 'videos' && p[1] && (perm('proyectos.ver_propios') || yo.roles.includes('disenador'))) {
       const qs = new URLSearchParams(location.hash.split('?')[1] || '')
       setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: !qs.get('p') ? 'workspace' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : 'seguimiento-curso' })
@@ -220,7 +223,6 @@ export default function App() {
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
     else if (p[0] === 'mis-cursos-diseno' && (yo.roles.includes('disenador') || perm('unidades.auditar') || perm('unidades.auditar_general'))) setVista('mis-cursos-diseno')
     else if (p[0] === 'galeria-videos') setVista('galeria-videos')
-    else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
     else if (p[0] === 'matriz-aula' && perm('proyectos.ver_propios')) setVista('matriz-aula')
@@ -246,6 +248,7 @@ export default function App() {
   const direccion = () => {
     if (vista === 'workspace' && actualId) return '#/syllabus/' + actualId + '/' + tab + (unidadSel != null ? '/' + unidadSel : '')
     if (vista === 'editor' && actualId && recId) return '#/editor/' + actualId + '/' + recId
+    if (vista === 'trazabilidad' && supSel) return '#/seguimiento/' + supSel.propietario + '/' + supSel.id
     if (vista === 'seguimiento-curso') return supSel ? '#/seguimiento/' + supSel.propietario + '/' + supSel.id + '/' + tab + (unidadSel != null ? '/' + unidadSel : '') : '#/seguimiento'
     if (vista === 'videos' && videosSel) return '#/videos/' + videosSel.id + (videosSel.propietario || videosSel.soloLectura ? '?' + [videosSel.propietario ? 'p=' + encodeURIComponent(videosSel.propietario) : '', videosSel.soloLectura ? 'l=1' : ''].filter(Boolean).join('&') : '')
     return '#/' + vista
@@ -258,7 +261,7 @@ export default function App() {
     const acomoda = sinEntrada.current || !location.hash || Date.now() - atrasEn.current < 400 // redirecciones tras «Atrás»: no se apilan
     sinEntrada.current = false
     if (location.hash.split('?')[0] !== h.split('?')[0]) history[acomoda ? 'replaceState' : 'pushState'](acomoda ? history.state : null, '', h)
-    else if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
+    else if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso', 'trazabilidad'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
   }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel, marca]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const preguntarSalida = (texto) => confirmar({ titulo: 'Hay cambios sin guardar', texto, tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí', enfocarCancelar: true })
@@ -395,7 +398,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { dashboard: 'proyectos.ver_propios', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { dashboard: 'proyectos.ver_propios', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) { sinEntrada.current = true; setVista(inicioDe(yo)) }
   }, [yo, vista])
 
@@ -765,8 +768,8 @@ export default function App() {
   const verPlantillas = yo.permisos.includes('plantillas.ver')
   const verRubricas = yo.permisos.includes('rubricas.generar') // rol «Generador de rúbricas»
   const verAuditor = yo.permisos.includes('guiones.auditar') // rol «Auditor de guiones» y administración
-  const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor de unidades»: revisa los temas que le envían los diseñadores
-  const verGeneral = yo.permisos.includes('unidades.auditar_general') // rol «Auditor general»: la segunda revisión, en todos los cursos
+  const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor pedagógico»: revisa los temas que le envían los diseñadores
+  const verGeneral = yo.permisos.includes('unidades.auditar_general') // rol «Auditor de calidad»: la segunda revisión, en todos los cursos
   const verSustento = yo.permisos.includes('sustento.generar') // Administración, Coordinación y Diseñador (migración 049)
   const verGuia = yo.permisos.includes('guia.generar') // Administración, Coordinación y Diseñador (migración 051)
   const verPresentaciones = yo.permisos.includes('presentaciones.crear') // rol «Presentación de tema», Diseñador y administración
@@ -774,8 +777,10 @@ export default function App() {
   const verAsignacion = yo.permisos.includes('diseno.asignar') // coordinación y administración: asignan los cursos enviados a diseño
   const esDisenador = yo.roles.includes('disenador')
   const veBibliografia = esAdmin || yo.permisos.includes('bibliografia.ver_todas') // lectura de la bibliografía de todas las personas
-  const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: ve el avance de todos los cursos
-  const abrirSeguimiento = (propietario, id) => navegar(() => { setSupSel({ propietario, id }); setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); irYa('seguimiento-curso') })
+  const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: abre el contenido de cualquier curso en solo lectura
+  const veTraza = yo.permisos.includes('cursos.trazabilidad') // «Seguimiento»: administración, coordinación y auditor de calidad (migración 068)
+  const abrirTraza = (propietario, id) => navegar(() => { setSupSel({ propietario, id }); irYa('trazabilidad') })
+  const abrirContenido = () => navegar(() => { setTab('syllabus'); setUnidadSel(null); setRecSel({ u: null }); irYa('seguimiento-curso') })
 
   // Lo que va encima de cualquier pantalla. El aviso breve está siempre en la página para que los lectores de pantalla lo anuncien.
   const encima = (
@@ -835,8 +840,8 @@ export default function App() {
         {puedeVer && <ItemMenu on={['dashboard', 'nuevo', 'workspace', 'editor'].includes(vista)} icono="M3 11l9-8 9 8M5 10v10h14V10" texto="Dashboard" onClick={() => ir('dashboard')} />}
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
-        {(esDisenador || verAuditoria || verGeneral) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto={esDisenador || verAuditoria ? 'Cursos asignados' : 'Revisión general'} onClick={() => ir('mis-cursos-diseno')} />}
-        {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
+        {(esDisenador || verAuditoria || verGeneral) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto={esDisenador || verAuditoria ? 'Cursos asignados' : 'Auditoría de calidad'} onClick={() => ir('mis-cursos-diseno')} />}
+        {veTraza && <ItemMenu on={['seguimiento', 'trazabilidad', 'seguimiento-curso'].includes(vista)} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
         {/* La galería de videos la ve todo el mundo */}
         <ItemMenu on={vista === 'galeria-videos'} icono="M3 5h18v14H3V5zM10 9.5l5 2.5-5 2.5V9.5z" texto="Galería" onClick={() => { volverDeGaleria.current = vista; ir('galeria-videos') }} />
@@ -870,9 +875,10 @@ export default function App() {
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
       {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria || verGeneral) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} general={verGeneral} />}
-      {vista === 'seguimiento' && veTodos && <Seguimiento onAbrir={abrirSeguimiento} />}
+      {vista === 'seguimiento' && veTraza && <Seguimiento onAbrir={abrirTraza} />}
+      {vista === 'trazabilidad' && veTraza && supSel && <TrazaCurso key={supSel.propietario + supSel.id} propietario={supSel.propietario} id={supSel.id} onVolver={() => ir('seguimiento')} onContenido={veTodos ? abrirContenido : null} />}
       {vista === 'seguimiento-curso' && veTodos && supSel && (
-        <SeguimientoCurso key={vezNota} propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />
+        <SeguimientoCurso key={vezNota} propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir(veTraza ? 'trazabilidad' : 'seguimiento')} />
       )}
       {vista === 'plan-estudio' && veTodos && <PlanEstudio />}
       {vista === 'curso-piloto' && yo.permisos.includes('proyectos.crear') && <CursoPiloto onInicio={() => ir('dashboard')} onMontar={crearManual} onAbrir={abrir} />}

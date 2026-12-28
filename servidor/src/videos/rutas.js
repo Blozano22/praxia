@@ -17,6 +17,7 @@ import { Q } from '../consultas.js'
 import { pipelineCurso } from '../diseno.js'
 import { exigirSesion } from '../seguridad.js'
 import { auditar } from '../rutas.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { carpetaCurso, carpetaRecurso } from '../carpetas-s3.js'
 import { ENVIO, ESTADOS_FINALES, activo, conPaciencia, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, resumenGuardado, seReintenta,
   soloArchivos, tienePreparando, ubicarVideo, unir, urlRevision } from './servicio.js'
@@ -343,7 +344,11 @@ rutasVideos.post('/proyectos/:id/generar', exigirSesion, pipelineCurso('proyecto
         }
       })
       enviarTodos(envios)
-      if (envios.length) auditar(req.usuario.id, 'videos.generar', 'proyecto', proyecto, req)
+      if (envios.length) {
+        auditar(req.usuario.id, 'videos.generar', 'proyecto', proyecto, req)
+        const codigos = envios.map((x) => x.envio.recurso.codigo).filter(Boolean)
+        trazar(propietario, proyecto, 'videos_pedidos', req.usuario.id, { ...(codigos.length === 1 ? { codigo: codigos[0] } : {}), datos: { cuantos: envios.length, codigos: codigos.slice(0, 60) } })
+      }
       res.status(202).json({ pedidos })
     } catch (err) { next(err) }
   })
@@ -428,6 +433,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCur
     if (!t || t.estado !== 'en_revision' || !t.trabajoId || !t.revisionToken) return res.status(409).json({ error: 'Ese video no está esperando aprobación.' })
     await accionar(t, req.paramsOk.id, () => llamar('POST', '/revision/' + encodeURIComponent(t.trabajoId) + '/' + encodeURIComponent(t.revisionToken) + '/aprobar', undefined, { tiempoMs: 30000, json: { ediciones: [] } }))
     auditar(req.usuario.id, 'videos.aprobar', 'proyecto', req.paramsOk.id, req)
+    trazar(req.pipe.propietarioId, req.paramsOk.id, 'video_aprobado', req.usuario.id, { recursoId: t.recursoId })
     res.json({ ok: true })
   } catch (err) { errorServicio(res, next)(err) }
 })

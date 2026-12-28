@@ -10,13 +10,13 @@ export function coincideCurso(f, q) {
 }
 
 // Buscador de cursos (Dashboard, «Cursos asignados a mí» y «Asignación a diseño»): misma caja que «Filtrar por diseñador». n: cuántos coinciden.
-export default function BuscarCurso({ valor, onCambiar, n }) {
+export default function BuscarCurso({ valor, onCambiar, n, texto = 'Buscar curso por nombre' }) {
   const entrada = useRef(null)
   const hay = valor.trim() !== ''
   return (
     <div className={'asd-fdis asd-fcur' + (hay ? ' on' : '')} role="search">
       <svg className="asd-fdis-lupa" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input ref={entrada} type="text" aria-label="Buscar curso por nombre" placeholder="Buscar curso por nombre" autoComplete="off" value={valor}
+      <input ref={entrada} type="text" aria-label={texto} placeholder={texto} autoComplete="off" value={valor}
         onChange={(e) => onCambiar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && valor) { e.preventDefault(); onCambiar('') } }} />
       <span className={hay ? 'asd-fdis-n' : 'asd-sr'} role="status">{hay && <>{n}<span className="asd-sr">{n === 1 ? ' curso encontrado' : ' cursos encontrados'}</span></>}</span>
       {valor && (

@@ -13,13 +13,13 @@ import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
-// Pantalla de los auditores. nivel 1: el auditor de unidades (los cursos que le asignan); nivel 2: el auditor general (todos los que pasaron la primera revisión).
+// Pantalla de los auditores. nivel 1: el auditor pedagógico (los cursos que le asignan); nivel 2: el auditor de calidad (todos los que pasaron la primera revisión).
 const FLECHA = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="asd-lbl">{rol}</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(nombre)} aria-hidden="true">{iniciales(nombre)}</span><span>{nombre}</span></span></div>
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 const TEXTOS = {
-  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: revise cada recurso y, con el tema aprobado, envíeselo al auditor general.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
-  2: { titulo: 'Revisión general', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor de unidades apruebe un tema y se lo envíe.' }
+  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: revise cada recurso y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
+  2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
 }
 
 export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
@@ -62,7 +62,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   {f.curso_aprobado && <span className="aud-chip aprobado">Curso aprobado</span>}
                   {suyos > 0 && <span className="aud-chip sin">{suyos} {suyos === 1 ? 'tema' : 'temas'} con usted</span>}
                   {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
-                  {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} con el general</span>}
+                  {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} en calidad</span>}
                   {!f.curso_aprobado && f.aprobados > 0 && <span className="aud-chip aprobado">{f.aprobados} de {f.temas} aprobados</span>}
                   {f.cambiados > 0 && <span className="aud-chip correccion">{f.cambiados === 1 ? '1 cambió después de aprobado' : f.cambiados + ' cambiaron después de aprobados'}</span>}
                   {f.con_auditor + f.con_general + f.aprobados + (f.cambiados || 0) === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
@@ -83,7 +83,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const [falla, setFalla] = useState('') // al aprobar una unidad o el curso
   const [ocupada, setOcupada] = useState('')
   const [viendo, setViendo] = useState(null)
-  const [envio, setEnvio] = useState(null) // temas que pasan al auditor general
+  const [envio, setEnvio] = useState(null) // temas que pasan al auditor de calidad
   const [parte, setParte] = useState(() => leerHash('parte'))
   const [confirmar, dialogo] = useConfirmar()
   const base = '/auditoria-unidades/' + (nivel === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto)
@@ -112,8 +112,8 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
     try { await api('POST', base + ruta, {}); avisar({ tono: 'verde', ...aviso }); await cargar() } catch (e) { setFalla(e.message || 'No se pudo aprobar.'); cargar() }
     setOcupada('')
   }
-  const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor ya recibieron el aviso.' })
-  const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor ya recibieron el aviso.' })
+  const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
+  const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor pedagógico. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
   const nombre = (c && (c.curso || c.id)) || 'Curso'
   // Puede corregir textos mientras el tema esté con él y el diseñador no lo esté cambiando.
   const { auditoria: av } = (viendo && recursos.find((r) => r.id === viendo.id)) || viendo || {}
@@ -127,12 +127,12 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
         <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error ? '' : 'Cargando…'}</p>
       </Titulo>
       {(error || falla) && <div className="msg err" role="alert">{error || falla}</div>}
-      {c && c.unidades.length === 0 && <Vacio titulo={nivel === 2 ? 'Este curso no tiene temas en la segunda revisión' : 'El diseñador todavía no ha enviado temas'}>{nivel === 2 ? 'Aparecerán cuando el auditor de unidades se los envíe.' : 'Cuando termine uno y lo envíe, aparecerá aquí con todos sus recursos.'}</Vacio>}
+      {c && c.unidades.length === 0 && <Vacio titulo={nivel === 2 ? 'Este curso no tiene temas en la segunda revisión' : 'El diseñador todavía no ha enviado temas'}>{nivel === 2 ? 'Aparecerán cuando el auditor pedagógico se los envíe.' : 'Cuando termine uno y lo envíe, aparecerá aquí con todos sus recursos.'}</Vacio>}
       {c && c.unidades.length > 0 && (c.aprobado || nivel === 2) && (
         <div className={'aud-curso' + (c.aprobado ? ' aprobado' : faltan.length ? '' : ' lista')}>
           <span className="aud-curso-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">{c.aprobado ? ICONO.aprobado : <path d="M4 6h16M4 12h16M4 18h10" />}</svg></span>
           <div><b>{c.aprobado ? 'Curso aprobado' : faltan.length ? 'Aprobación del curso' : 'El curso está listo para aprobar'}</b>
-            <span>{c.aprobado ? 'Lo aprobó ' + (c.aprobado.aprobado_por || 'el auditor general') + ' el ' + new Date(c.aprobado.aprobado_en).toLocaleDateString() + '.' : faltan.length ? 'Podrá aprobarlo cuando todas las unidades estén aprobadas. ' + (faltan.length === 1 ? 'Falta la Unidad ' + faltan[0] : 'Faltan las unidades ' + faltan.slice(0, -1).join(', ') + ' y ' + faltan[faltan.length - 1]) + '.' : 'Todas las unidades quedaron aprobadas.'}</span></div>
+            <span>{c.aprobado ? 'Lo aprobó ' + (c.aprobado.aprobado_por || 'el auditor de calidad') + ' el ' + new Date(c.aprobado.aprobado_en).toLocaleDateString() + '.' : faltan.length ? 'Podrá aprobarlo cuando todas las unidades estén aprobadas. ' + (faltan.length === 1 ? 'Falta la Unidad ' + faltan[0] : 'Faltan las unidades ' + faltan.slice(0, -1).join(', ') + ' y ' + faltan[faltan.length - 1]) + '.' : 'Todas las unidades quedaron aprobadas.'}</span></div>
           {!c.aprobado && faltan.length === 0 && <button type="button" className="btn sm" disabled={!!ocupada} onClick={aprobarCurso}>{ocupada === 'curso' ? 'Aprobando…' : 'Aprobar el curso'}</button>}
         </div>
       )}
@@ -166,7 +166,7 @@ function Recurso({ r, nivel, onAbrir }) {
     </li>
   )
 }
-// Un tema con sus recursos. El primer auditor lo envía al general cuando está completo; lo ya enviado queda recogido y solo se consulta.
+// Un tema con sus recursos. El primer auditor lo envía al de calidad cuando está completo; lo ya enviado queda recogido y solo se consulta.
 function TemaAuditor({ t, nivel, recursos, filtrado, ocupada, onAbrir, onEnviar }) {
   const enviado = nivel === 1 && t.estado !== 'con_auditor'
   const [ver, setVer] = useState(false)
@@ -178,10 +178,10 @@ function TemaAuditor({ t, nivel, recursos, filtrado, ocupada, onAbrir, onEnviar 
     <section className={'aud-tema' + (enviado ? ' enviado' : '')}>
       <div className="aud-tema-cab">
         <h3>Tema {t.tema}</h3>
-        {enviado ? <span className={'aud-chip ' + (t.estado === 'aprobado' ? (t.cambios > 0 ? 'cambio' : 'aprobado') : 'general')}>{t.estado === 'aprobado' ? (t.cambios > 0 ? 'Cambió después de aprobado' : 'Aprobado por el auditor general') : 'Con el auditor general · ' + t.aprobados + ' de ' + t.total + ' aprobados'}</span>
+        {enviado ? <span className={'aud-chip ' + (t.estado === 'aprobado' ? (t.cambios > 0 ? 'cambio' : 'aprobado') : 'general')}>{t.estado === 'aprobado' ? (t.cambios > 0 ? 'Cambió después de aprobado' : 'Aprobado por el auditor de calidad') : 'Con el auditor de calidad · ' + t.aprobados + ' de ' + t.total + ' aprobados'}</span>
           : temaCompleto(t) && <span className="aud-chip aprobado">Tema aprobado</span>}
         {enviado && !filtrado && <button type="button" className="mx4-q" aria-expanded={ver} aria-label={(ver ? 'Ocultar' : 'Ver') + ' los recursos del Tema ' + t.tema} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver recursos'}</button>}
-        {lista && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor general'} onClick={() => onEnviar(t)}>Enviar al auditor general{FLECHA}</button>}
+        {lista && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor de calidad'} onClick={() => onEnviar(t)}>Enviar al auditor de calidad{FLECHA}</button>}
       </div>
       {abierto && pres.length > 0 && <><h4>Presentación de la unidad <small>va con el Tema {t.tema}</small></h4><ul>{pres.map((r) => <Recurso key={r.id} r={r} nivel={nivel} onAbrir={onAbrir} />)}</ul></>}
       {abierto && suyos.length > 0 && <>{pres.length > 0 && <h4>Recursos del tema</h4>}<ul>{suyos.map((r) => <Recurso key={r.id} r={r} nivel={nivel} onAbrir={onAbrir} />)}</ul></>}
@@ -200,7 +200,7 @@ function UnidadAuditor({ u, nivel, cual, ocupada, onChat, onAbrir, onAprobar, on
   const porEnviar = u.temas.filter((t) => t.estado === 'con_auditor')
   const deTema = (t) => u.recursos.filter((r) => r.auditoria.tema === t.tema && (!visto || grupoAud(r.auditoria, nivel) === visto)).sort((a, b) => orden(a).localeCompare(orden(b), undefined, { numeric: true }))
   // Lo que sigue: revisar, aprobar la unidad o esperar a otro.
-  const espera = u.aprobada ? ['aprobado', 'Unidad aprobada'] : nivel === 1 && !porEnviar.length ? ['general', 'Con el auditor general'] : nivel === 1 && porEnviar.some(temaCompleto) ? ['aprobado', 'Puede enviar ' + listaTemas(porEnviar.filter(temaCompleto).map((t) => t.tema))] : cuenta.correccion || u.temas.some((t) => t.faltan.length) || nivel === 1 || !u.porLlegar.length ? ['espera', 'Esperando al diseñador'] : ['espera', 'Falta que llegue ' + listaTemas(u.porLlegar)]
+  const espera = u.aprobada ? ['aprobado', 'Unidad aprobada'] : nivel === 1 && !porEnviar.length ? ['general', 'Con el auditor de calidad'] : nivel === 1 && porEnviar.some(temaCompleto) ? ['aprobado', 'Puede enviar ' + listaTemas(porEnviar.filter(temaCompleto).map((t) => t.tema))] : cuenta.correccion || u.temas.some((t) => t.faltan.length) || nivel === 1 || !u.porLlegar.length ? ['espera', 'Esperando al diseñador'] : ['espera', 'Falta que llegue ' + listaTemas(u.porLlegar)]
   return (
     <article className="aud-card">
       <header className="aud-card-cab">

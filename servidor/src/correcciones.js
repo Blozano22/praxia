@@ -4,6 +4,7 @@
 import { conTransaccion, sinUsuario } from './db.js'
 import { Q } from './consultas.js'
 import { estadoDiseno } from './diseno.js'
+import { trazar } from './trazabilidad/registro.js'
 
 export const MENSAJE_PENDIENTE = 'Este recurso tiene una corrección pendiente'
 const esAdmin = (u) => (u.roles || []).includes('admin')
@@ -12,6 +13,8 @@ const SIN_PERMISO = () => falla(403, 'No tiene permiso para esto')
 const texto = (v) => (typeof v === 'string' ? v.trim().slice(0, 4000) : '')
 
 const esDisenador = (u, curso) => Boolean(curso) && (esAdmin(u) || (curso.disenador_ids || []).includes(u.id))
+// Cada cambio de estado de una corrección queda en la trazabilidad del curso (los mensajes se leen de su tabla).
+const paso = (f, tipo, usuario) => trazar(f.propietario_id, f.proyecto_id, 'correccion_' + tipo, usuario.id, { recursoId: f.recurso_id, codigo: f.codigo, datos: { correccion_id: f.id } })
 const cargar = async (id) => (await sinUsuario(Q.corrObtener, [id])).rows[0] || null
 
 export async function crear(usuario, { propietario, proyecto, recursoId, mensaje }, auditar) {
@@ -29,6 +32,7 @@ export async function crear(usuario, { propietario, proyecto, recursoId, mensaje
     return nueva
   })
   if (auditar) await auditar('correccion.pedir', 'correccion', id)
+  await paso({ id, propietario_id: propietario, proyecto_id: proyecto, recurso_id: rec.id, codigo: rec.codigo || null }, 'pedida', usuario)
   return { codigo: 201, cuerpo: { ok: true, id, estado: 'abierta', curso: 'asignado' } }
 }
 
@@ -63,6 +67,7 @@ export async function marcarCorregida(usuario, id, mensaje, auditar) {
   if (!(await sinUsuario(Q.corrEstado, [id, ['abierta'], 'corregida'])).rowCount) return falla(409, 'Solo se puede marcar como corregida una solicitud abierta.')
   if (msg) await sinUsuario(Q.corrMensajeCrear, [id, usuario.id, 'docente', msg])
   if (auditar) await auditar('correccion.corregida', 'correccion', id)
+  await paso(f, 'corregida', usuario)
   return { codigo: 200, cuerpo: { ok: true, estado: 'corregida' } }
 }
 
@@ -75,6 +80,7 @@ export async function devolverADiseno(usuario, proyecto, auditar) {
   const conDisenador = (await sinUsuario(Q.disenoActuales, [usuario.id, proyecto])).rows.length > 0
   if (!(await sinUsuario(Q.corrCursoEstado, [usuario.id, proyecto, conDisenador ? 'asignado' : 'en_diseno', ['en_revision_docente']])).rowCount) return falla(409, 'El curso no está en revisión del docente.')
   if (auditar) await auditar('correccion.devolver', 'curso_diseno', String(proyecto).slice(0, 80))
+  await trazar(usuario.id, proyecto, 'devuelto_diseno', usuario.id)
   return { codigo: 200, cuerpo: { ok: true, estado: 'asignado' } }
 }
 
@@ -84,6 +90,7 @@ export async function cerrar(usuario, id, auditar) {
   if (!esDisenador(usuario, { disenador_ids: f.disenador_ids })) return SIN_PERMISO()
   if (!(await sinUsuario(Q.corrEstado, [id, ['corregida'], 'cerrada'])).rowCount) return falla(409, 'Solo se puede cerrar una solicitud ya corregida por el docente.')
   if (auditar) await auditar('correccion.cerrar', 'correccion', id)
+  await paso(f, 'cerrada', usuario)
   return { codigo: 200, cuerpo: { ok: true, estado: 'cerrada' } }
 }
 
@@ -101,6 +108,7 @@ export async function reabrir(usuario, id, mensaje, auditar) {
   })
   if (!ok) return falla(409, 'Solo se puede reabrir una solicitud corregida o cerrada.')
   if (auditar) await auditar('correccion.reabrir', 'correccion', id)
+  await paso(f, 'reabierta', usuario)
   return { codigo: 200, cuerpo: { ok: true, estado: 'abierta', curso: 'asignado' } }
 }
 

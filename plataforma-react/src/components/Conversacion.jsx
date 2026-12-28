@@ -8,7 +8,7 @@ import './asignacion-diseno.css'
 import './conversacion.css'
 
 // Conversación entre un auditor y el diseñador: la usan el hilo de cada recurso (PanelAuditoria), el chat general de la unidad y el envío de temas.
-// nivel: con cuál auditor es (1 = de unidades, 2 = general). Son conversaciones separadas.
+// nivel: con cuál auditor es (1 = pedagógico, 2 = de calidad). Son conversaciones separadas.
 const ico = (d, t = 16) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 export const ENVIAR = <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
 const ENLACE = <><path d="M10 14a4 4 0 006 .5l3-3a4 4 0 00-6-6l-1 1" /><path d="M14 10a4 4 0 00-6-.5l-3 3a4 4 0 006 6l1-1" /></>
@@ -17,8 +17,8 @@ const CHECK = <path d="M5 12.5l4.5 4.5L19 7" />
 const ABRIR = <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
 const LAPIZ = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>
 const CANECA = <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
-// En la conversación del auditor general, lo que trae temas es la nota con que el auditor de unidades se los envió.
-const cargo = (m) => (m.rol === 'disenador' ? 'Diseñador' : m.nivel !== 2 ? 'Auditor' : m.temas ? 'Auditor de unidades' : 'Auditor general')
+// En la conversación del auditor de calidad, lo que trae temas es la nota con que el auditor pedagógico se los envió.
+const cargo = (m) => ({ disenador: 'Diseñador', docente: 'Docente' }[m.rol] || (m.nivel === 2 && !m.temas ? 'Auditor de calidad' : 'Auditor pedagógico'))
 
 // «docs.google.com/…» → con https:// delante. '' si está vacío; null si no parece un enlace.
 export function enlaceLimpio(v) {
@@ -77,7 +77,8 @@ function EdicionMensaje({ m, modo, conEnlace, avisoAlEliminar, guardar, eliminar
 
 // mensajes: { id, rol, autor, autor_id, texto, enlace?, tipo?, creado_en, editado_en?, envio?: 'enviando'|'error' }. Los de quien mira van a la derecha.
 // propios: { guardar(m, { texto, enlace }), eliminar(m), eliminable?(m), aviso?(m), conEnlace? } si puede editar y eliminar los suyos.
-export function Burbujas({ mensajes, propios, vacio, onReintentar }) {
+// derecha(m): para quien solo mira (Seguimiento), cuáles van a la derecha.
+export function Burbujas({ mensajes, propios, vacio, onReintentar, derecha }) {
   const [tocando, setTocando] = useState(null) // { id, modo: 'editar'|'eliminar' }
   const caja = useRef(null)
   const ultimo = mensajes.length ? mensajes[mensajes.length - 1].id : ''
@@ -86,7 +87,7 @@ export function Burbujas({ mensajes, propios, vacio, onReintentar }) {
     <div className="cnv-lista" ref={caja} role="log" aria-label="Mensajes" tabIndex={0}>
       {mensajes.length === 0 && <div className="cnv-vacio"><span aria-hidden="true">{ico(CHAT, 28)}</span>{vacio}</div>}
       {mensajes.map((m, i) => {
-        const antes = mensajes[i - 1], mio = esMio(m), abierto = tocando && tocando.id === m.id
+        const antes = mensajes[i - 1], mio = derecha ? derecha(m) : esMio(m), abierto = tocando && tocando.id === m.id
         const otroDia = !antes || dia(antes.creado_en) !== dia(m.creado_en)
         const sigue = !otroDia && antes.rol === m.rol && antes.autor === m.autor && !m.tipo?.startsWith('corr') && !m.temas
         const quien = m.autor || cargo(m)
@@ -107,7 +108,7 @@ export function Burbujas({ mensajes, propios, vacio, onReintentar }) {
                     <button type="button" aria-label="Editar el mensaje" title="Editar" onClick={() => setTocando({ id: m.id, modo: 'editar' })}>{ico(LAPIZ, 14)}</button>
                     {(!propios.eliminable || propios.eliminable(m)) && <button type="button" className="borrar" aria-label="Eliminar el mensaje" title="Eliminar" onClick={() => setTocando({ id: m.id, modo: 'eliminar' })}>{ico(CANECA, 14)}</button>}
                   </span>
-                )}{m.envio === 'enviando' ? 'Enviando…' : m.envio === 'error' ? <>No se envió. <button type="button" onClick={() => onReintentar(m)}>Reintentar</button></> : <>{m.editado_en && 'Editado · '}{hora(m.creado_en)}{mio && <span className="cnv-ok" title="Enviado">{ico(CHECK, 13)}<span className="asd-sr">Enviado</span></span>}</>}</small>}
+                )}{m.envio === 'enviando' ? 'Enviando…' : m.envio === 'error' ? <>No se envió. <button type="button" onClick={() => onReintentar(m)}>Reintentar</button></> : <>{m.editado_en && 'Editado · '}{hora(m.creado_en)}{mio && !derecha && <span className="cnv-ok" title="Enviado">{ico(CHECK, 13)}<span className="asd-sr">Enviado</span></span>}</>}</small>}
               </div>
             </div>
           </div>
@@ -143,7 +144,7 @@ export function BotonChat({ cual, total, onClick }) {
   const nuevos = cuantosNuevos(lista, cual), ultimo = lista.find((n) => !n.leida && esDelChat(n, cual))
   return <button type="button" className={'cnv-boton' + (nuevos ? ' nuevos' : '')} aria-haspopup="dialog" onClick={() => onClick(ultimo ? ultimo.nivel || 1 : 0)}>{ico(CHAT, 17)}Chat de la unidad{nuevos > 0 ? <span className="cnv-nuevos">{nuevos} {nuevos === 1 ? 'nuevo' : 'nuevos'}</span> : total > 0 && <span className="cnv-total">{total}</span>}</button>
 }
-// «chat=2» o «chat=2.2» (el del auditor general) en la dirección: se llega desde una notificación. → { unidad, nivel } o null.
+// «chat=2» o «chat=2.2» (el del auditor de calidad) en la dirección: se llega desde una notificación. → { unidad, nivel } o null.
 export const chatDeHash = (v) => { const [u, n] = String(v || '').split('.').map(Number); return u >= 0 && v ? { unidad: u, nivel: n === 2 ? 2 : 1 } : null }
 
 // Chat general de una unidad. cual: { rol, nivel, proyecto, propietario, unidad }. pedir(metodo, cuerpo, idMensaje?): la ruta del chat según quien lo abre.
@@ -181,8 +182,8 @@ export function ChatUnidad({ cual, niveles = [], onNivel, pedir, onCerrar }) {
   return (
     <CajonLateral titulo={'Chat de la Unidad ' + cual.unidad} chip={<small className="cnv-sub">Para lo general de la unidad. Lo de un recurso se escribe en ese recurso.</small>} onCerrar={onCerrar}>
       <div className="cnv">
-        {niveles.length > 1 && <div className="cnv-hilos" role="group" aria-label="Con quién">{niveles.map((n) => { const k = n === cual.nivel ? 0 : cuantosNuevos(lista, { ...cual, nivel: n }); return <button key={n} type="button" aria-pressed={n === cual.nivel} onClick={() => onNivel(n)}>{n === 2 ? 'Auditor general' : 'Auditor de unidades'}{k > 0 && <span className="cnv-nuevos">{k}</span>}</button> })}</div>}
-        {mensajes === null && !error ? <p className="cnv-carga" role="status">Cargando…</p> : <Burbujas mensajes={[...(mensajes || []), ...saliendo]} propios={propios} onReintentar={mandar} vacio={<><b>Empiece la conversación</b><p>{cual.rol === 'auditor' ? 'Escríbale al diseñador lo que aplica a toda la unidad. Si tiene las correcciones en un documento, puede dejar el enlace.' : 'Escríbale al ' + (cual.nivel === 2 ? 'auditor general' : 'auditor') + ' lo que deba saber de toda la unidad. También puede dejar un enlace.'}</p></>} />}
+        {niveles.length > 1 && <div className="cnv-hilos" role="group" aria-label="Con quién">{niveles.map((n) => { const k = n === cual.nivel ? 0 : cuantosNuevos(lista, { ...cual, nivel: n }); return <button key={n} type="button" aria-pressed={n === cual.nivel} onClick={() => onNivel(n)}>{n === 2 ? 'Auditor de calidad' : 'Auditor pedagógico'}{k > 0 && <span className="cnv-nuevos">{k}</span>}</button> })}</div>}
+        {mensajes === null && !error ? <p className="cnv-carga" role="status">Cargando…</p> : <Burbujas mensajes={[...(mensajes || []), ...saliendo]} propios={propios} onReintentar={mandar} vacio={<><b>Empiece la conversación</b><p>{cual.rol === 'auditor' ? 'Escríbale al diseñador lo que aplica a toda la unidad. Si tiene las correcciones en un documento, puede dejar el enlace.' : 'Escríbale al ' + (cual.nivel === 2 ? 'auditor de calidad' : 'auditor pedagógico') + ' lo que deba saber de toda la unidad. También puede dejar un enlace.'}</p></>} />}
         <form className="cnv-red" onSubmit={(e) => { e.preventDefault(); enviar() }}>
           {error && <p className="er-msg bad" role="alert"><span>{error}</span></p>}
           <CampoEnlace key={enlace ? 'con' : 'sin'} valor={enlace} onCambiar={setEnlace} alEnviar={enviar} />
@@ -197,7 +198,7 @@ export function ChatUnidad({ cual, niveles = [], onNivel, pedir, onCerrar }) {
 }
 
 // Enviar temas de una unidad: cuáles, a quién van, nota y enlace opcionales, y la confirmación de que salieron. enviar({ temas, texto?, enlace? }) debe fallar si no se pudo.
-// envio: { unidad, tema (el que se pulsó), nivel (a quién van), opciones: temas que se pueden enviar juntos }. desde: 'disenador' o 'auditor' (el de unidades, al general).
+// envio: { unidad, tema (el que se pulsó), nivel (a quién van), opciones: temas que se pueden enviar juntos }. desde: 'disenador' o 'auditor' (el pedagógico, al de calidad).
 export function EnviarTemas({ envio, desde = 'disenador', revisores, enviar, onCerrar }) {
   const { unidad, tema, nivel, opciones } = envio
   const [temas, setTemas] = useState([tema])
@@ -205,7 +206,7 @@ export function EnviarTemas({ envio, desde = 'disenador', revisores, enviar, onC
   const [enlace, setEnlace] = useState('')
   const [paso, setPaso] = useState('') // '' | 'enviando' | 'listo'
   const [error, setError] = useState('')
-  const url = enlaceLimpio(enlace), a = nivel === 2 ? 'auditor general' : 'auditor'
+  const url = enlaceLimpio(enlace), a = nivel === 2 ? 'auditor de calidad' : 'auditor pedagógico'
   const van = opciones.filter((t) => temas.includes(t.tema)), total = van.reduce((s, t) => s + t.total, 0)
   const nombres = revisores.join(', ').replace(/, ([^,]*)$/, ' y $1')
   const mandar = async () => {
@@ -221,7 +222,7 @@ export function EnviarTemas({ envio, desde = 'disenador', revisores, enviar, onC
         <div className="env-listo" role="status">
           <span className="env-sello" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{CHECK}</svg></span>
           <h3>{listaTemas(van.map((t) => t.tema)).replace(/^e/, 'E').replace(/^l/, 'L')} de la Unidad {unidad} ya {uno ? 'está' : 'están'} con el {a}</h3>
-          <p>{revisores.length ? 'Ya le llegó el aviso a ' + nombres + '. ' + (desde === 'auditor' ? 'Usted puede seguir viendo cómo va.' : 'Usted recibirá una notificación cuando le pidan un cambio.') : nivel === 2 ? 'Todavía no hay nadie con el rol «Auditor general»: queda en espera hasta que administración lo asigne.' : 'El curso todavía no tiene auditor: queda en espera hasta que la coordinación asigne uno.'}</p>
+          <p>{revisores.length ? 'Ya le llegó el aviso a ' + nombres + '. ' + (desde === 'auditor' ? 'Usted puede seguir viendo cómo va.' : 'Usted recibirá una notificación cuando le pidan un cambio.') : nivel === 2 ? 'Todavía no hay nadie con el rol «Auditor de calidad»: queda en espera hasta que administración lo asigne.' : 'El curso todavía no tiene auditor: queda en espera hasta que la coordinación asigne uno.'}</p>
           <button type="button" className="btn" onClick={onCerrar}>Entendido</button>
         </div>
       </CajonLateral>
@@ -247,13 +248,13 @@ export function EnviarTemas({ envio, desde = 'disenador', revisores, enviar, onC
         </div>
         <div>
           <h3>Quién lo revisa</h3>
-          {revisores.length ? <ul className="env-quien">{revisores.map((r) => <li key={r}><span className="asd-av" style={colorAv(r)} aria-hidden="true">{iniciales(r)}</span>{r}</li>)}</ul> : <p className="env-aviso">{nivel === 2 ? 'Todavía no hay nadie con el rol «Auditor general». Puede enviarlo: quedará en espera hasta que administración lo asigne en «Usuarios».' : 'El curso todavía no tiene auditor. Puede enviarlo: quedará en espera hasta que la coordinación asigne uno.'}</p>}
+          {revisores.length ? <ul className="env-quien">{revisores.map((r) => <li key={r}><span className="asd-av" style={colorAv(r)} aria-hidden="true">{iniciales(r)}</span>{r}</li>)}</ul> : <p className="env-aviso">{nivel === 2 ? 'Todavía no hay nadie con el rol «Auditor de calidad». Puede enviarlo: quedará en espera hasta que administración lo asigne en «Usuarios».' : 'El curso todavía no tiene auditor. Puede enviarlo: quedará en espera hasta que la coordinación asigne uno.'}</p>}
         </div>
         <div>
           <h3>Mensaje para el {a} <small>(opcional)</small></h3>
           <textarea rows={4} maxLength={4000} value={texto} aria-label={'Mensaje para el ' + a + ' (opcional)'} placeholder="Algo que deba tener en cuenta" onChange={(e) => setTexto(e.target.value)} />
           <CampoEnlace valor={enlace} onCambiar={setEnlace} />
-          {desde === 'auditor' && <p className="cnv-nota env-nota">El mensaje queda en el chat del auditor general con el diseñador: los dos lo leen.</p>}
+          {desde === 'auditor' && <p className="cnv-nota env-nota">El mensaje queda en el chat del auditor de calidad con el diseñador: los dos lo leen.</p>}
         </div>
         {error && <p className="er-msg bad" role="alert"><span>{error}</span></p>}
         <div className="env-bt">

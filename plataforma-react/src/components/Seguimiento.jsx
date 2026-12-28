@@ -1,86 +1,161 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { normalizar } from '../lib/store.js'
+import { FASES, ORDENES, ORDEN_FASES, PARADO, desdeCuando, diasParado, duracion, enFase, fechaCorta, fechaLarga, haceCuanto, mayuscula, nombresCortos, ordenar, personasDe, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from '../lib/trazabilidad.js'
+import { ArteVacio, FiltroDisenador } from './AsignacionDiseno.jsx'
+import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import Titulo from './Titulo.jsx'
 import Workspace from './Workspace.jsx'
-
+import { Caras, Ico, Pista, Selector, conCodigos } from './traza-comun.jsx'
 import './seguimiento.css'
 
-// Estado de diseño del curso (null = lo tiene el docente).
-const ESTADOS = [
-  ['docente', 'Con el docente'],
-  ['en_diseno', 'En diseño'],
-  ['asignado', 'Asignado'],
-  ['en_revision_docente', 'Revisión solicitada']
-]
-const claveEstado = (f) => f.estado_diseno || 'docente'
-const textoEstado = (k) => (ESTADOS.find(([c]) => c === k) || [k, k])[1]
+// Al volver de un curso la lista queda como estaba: búsqueda, filtros, orden, filas abiertas y posición (solo en esta pestaña).
+const MEMORIA = 'praxia:seguimiento'
+const recordado = (k) => { try { return JSON.parse(sessionStorage.getItem(k)) } catch { return null } }
+const recordar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
+const TANDA = 25
+const PERSONAS = { filtrar: 'Filtrar por persona', quitar: 'Quitar el filtro de persona', todos: 'Todas las personas', lista: 'Personas' }
+const INICIAL = { fase: '', q: '', persona: '', programa: '', orden: 'reciente' }
 
-// Etapa más avanzada que alcanzó el curso: syllabus → unidades → guiones → recursos.
-const ETAPAS = [
-  ['syllabus', 'Solo syllabus'],
-  ['unidades', 'Hasta unidades'],
-  ['guiones', 'Hasta guiones'],
-  ['recursos', 'Con recursos']
-]
-const etapaDe = (f) => (f.recursos_listos > 0 ? 'recursos' : (f.unidades_con_guion > 0 || f.guiones_cargados > 0) ? 'guiones' : f.unidades > 0 ? 'unidades' : 'syllabus')
-
-const fecha = (t) => { try { return new Date(t).toLocaleDateString() } catch { return '' } }
-// «hoy», «ayer», «hace 3 días»… y la fecha completa al pasar el cursor.
-const relativa = (t) => {
-  const d = new Date(t)
-  if (isNaN(d)) return ''
-  const dias = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000)
-  if (dias <= 0) return 'Hoy'
-  if (dias === 1) return 'Ayer'
-  if (dias < 30) return 'Hace ' + dias + ' días'
-  return d.toLocaleDateString()
-}
-const iniciales = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('')
-
-function Pasos({ etapa }) {
-  const n = ETAPAS.findIndex(([k]) => k === etapa)
+function EsqueletoLista() {
   return (
-    <span className="sg-pasos" aria-hidden="true">
-      {ETAPAS.map(([k, t], i) => <i key={k} className={i <= n ? 'on' : ''} title={t} />)}
+    <div role="status">
+      <span className="asd-sr">Cargando los cursos…</span>
+      <div aria-hidden="true">
+        <div className="tz-flujo">{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="pl-sk tz-sk-paso" />)}</div>
+        <div className="tz-barra"><span className="pl-sk tz-sk-busca" /><span className="pl-sk tz-sk-sel" /><span className="pl-sk tz-sk-sel" /></div>
+        <div className="tz-lista">{[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="tz-fila tz-sk-fila">
+            <span className="tz-sk-dos"><span className="pl-sk" /><span className="pl-sk" /></span><span className="tz-sk-dos"><span className="pl-sk" /><span className="pl-sk" /></span>
+            <span className="tz-sk-dos"><span className="pl-sk" /><span className="pl-sk" /></span><span className="tz-sk-dos"><span className="pl-sk" /><span className="pl-sk" /></span><span />
+          </div>
+        ))}</div>
+      </div>
+    </div>
+  )
+}
+
+// Las cinco fases en orden y «Aprobados», con cuántos cursos tiene cada una. Tocar una deja solo esos.
+function Flujo({ cursos, fase, onFase }) {
+  return (
+    <div className="tz-flujo" role="group" aria-label="Filtrar los cursos por fase">
+      {[...ORDEN_FASES, 'aprobado'].map((k) => {
+        const n = cursos.filter((c) => enFase(c, k)).length, nombre = k === 'aprobado' ? 'Aprobados' : FASES[k].nombre
+        return (
+          <button key={k} type="button" className={'tz-paso' + (k === 'aprobado' ? ' fin' : '') + (fase === k ? ' on' : '') + (n ? '' : ' cero')} aria-pressed={fase === k} title={k === 'aprobado' ? 'Cursos que ya pasaron las dos auditorías.' : FASES[k].que} onClick={() => onFase(fase === k ? '' : k)}>
+            <span className="tz-paso-ico"><Ico n={k} t={20} g={1.8} /></span>
+            <span className="tz-paso-tx"><b>{n}</b><span>{nombre}</span></span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// Quién tiene el curso ahora. Con varias personas, sus nombres cortos; el título las nombra completas y dice qué hace cada una.
+function LoTiene({ c }) {
+  if (c.aprobado) return <span className="tz-tiene listo"><span className="tz-punto aprobado" aria-hidden="true"><Ico n="check" t={13} g={3} /></span><span className="tz-dos"><b>Terminado</b><small>Lo aprobó {c.aprobado.por || 'el auditor de calidad'} · {fechaCorta(c.aprobado.en)}</small></span></span>
+  const t = c.tiene[0]
+  if (!t) return <span className="tz-no">—</span>
+  const gente = [...new Map(c.tiene.flatMap((x) => x.personas).map((p) => [p.id, p])).values()]
+  const fases = new Set(c.tiene.map((x) => x.fase)).size
+  const todos = c.tiene.map((x) => (x.personas.map((p) => p.nombre).join(', ') || 'Coordinación') + ': ' + queHace(x)).join('\n')
+  if (!gente.length) return <span className="tz-tiene falta" title={todos}><span className="tz-av-falta" aria-hidden="true"><Ico n="persona" t={16} /></span><span className="tz-dos"><b>Coordinación</b><small>{queHace(t)}</small></span></span>
+  return (
+    <span className="tz-tiene" title={todos}>
+      <Caras personas={gente} />
+      <span className="tz-dos"><b>{nombresCortos(gente)}</b><small>{fases > 1 ? 'Trabajan en ' + fases + ' fases a la vez' : queHace(c.tiene.find((x) => x.motivo) || t)}</small></span>
     </span>
   )
 }
 
-// Esqueleto de la lista mientras llegan los cursos (misma forma que la pantalla final).
-function EsqueletoLista() {
+function Fila({ c, i, onAbrir }) {
+  const parado = diasParado(c), corregir = porCorregir(c), u = c.ultimo, ev = u && textoEvento(u)
+  const abrir = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); onAbrir(c) }
   return (
-    <div aria-busy="true">
-      <span className="sg-sk-oculto" role="status">Cargando el seguimiento…</span>
-      <div aria-hidden="true">
-        <section className="sg2-resumen">
-          <div className="sg-sk-total"><span className="pl-sk n" /><span className="pl-sk t" /></div>
-          <div className="sg2-embudo">
-            <div className="pl-sk sg-sk-barra" />
-            <div className="sg2-leyenda">{[0, 1, 2, 3].map((i) => <span key={i} className="pl-sk sg-sk-f" />)}</div>
+    <a className={'tz-fila' + (c.aprobado ? ' ok' : '')} href={'#/seguimiento/' + c.propietario_id + '/' + c.id} onClick={abrir} style={{ '--i': Math.min(i, 12) }}>
+      <span className="tz-f-curso"><b>{c.curso}</b>{c.programa && <small>{c.programa}</small>}</span>
+      <span className="tz-f-va">
+        <Pista fases={c.fases} />
+        <span className="tz-f-fase"><b>{titular(c)}</b><span>{c.aprobado ? 'en ' + duracion(new Date(c.aprobado.en) - new Date(c.creado_en)) : duracion(Date.now() - new Date(desdeCuando(c)))}</span></span>
+        {corregir > 0 && <span className="tz-chip corregir"><Ico n="lapiz" t={12} />{corregir} por corregir</span>}
+      </span>
+      <span className="tz-f-tiene"><span className="tz-rot">Lo tiene</span><LoTiene c={c} /></span>
+      <span className="tz-f-mov">
+        <span className="tz-rot">Último movimiento</span>
+        <b className={parado >= PARADO ? 'parado' : ''} title={fechaLarga(ultimoMovimiento(c))}>{parado >= PARADO && <Ico n="reloj" t={14} g={2.3} />}{parado >= PARADO ? parado + ' días sin movimiento' : mayuscula(haceCuanto(ultimoMovimiento(c)))}</b>
+        {ev && <small>{u.actor ? u.actor + ' ' : ''}{conCodigos(ev.texto)}</small>}
+      </span>
+      <span className="tz-f-ir" aria-hidden="true"><Ico n="flecha" t={18} g={2.4} /></span>
+    </a>
+  )
+}
+
+// «Seguimiento» (administración, coordinación y auditor de calidad): todos los cursos en resumen. Al abrir uno se ve su trazabilidad completa (TrazaCurso.jsx).
+export default function Seguimiento({ onAbrir }) {
+  const [cursos, setCursos] = useState(null)
+  const [error, setError] = useState('')
+  const [f, setF] = useState(() => ({ ...INICIAL, ...(recordado(MEMORIA) || {}).f }))
+  const [pag, setPag] = useState(() => (recordado(MEMORIA) || {}).pag || { firma: '', n: TANDA })
+  const firma = JSON.stringify(f), tope = pag.firma === firma ? pag.n : TANDA // «Ver más» vale mientras no cambien los filtros
+  const poner = (k, v) => setF((a) => ({ ...a, [k]: v }))
+  useEffect(() => { recordar(MEMORIA, { f, pag }) }, [f, pag])
+  const cargar = () => { setError(''); api('GET', '/trazabilidad').then((r) => setCursos(r.cursos)).catch((e) => setError(e.message || 'No se pudo cargar el seguimiento.')) }
+  useEffect(cargar, [])
+  useLayoutEffect(() => { // la posición se repone cuando ya están las filas
+    if (!cursos) return
+    const y = recordado(MEMORIA + ':y')
+    if (y) window.scrollTo(0, y)
+    try { sessionStorage.removeItem(MEMORIA + ':y') } catch { /* sin almacenamiento */ }
+  }, [cursos])
+  const abrir = (c) => { recordar(MEMORIA + ':y', window.scrollY); onAbrir(c.propietario_id, c.id) }
+
+  const programas = useMemo(() => [...new Set((cursos || []).map((c) => c.programa).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [cursos])
+  const personas = useMemo(() => {
+    const m = new Map()
+    for (const c of cursos || []) for (const id of new Set(personasDe(c).map((p) => p.id))) { const p = personasDe(c).find((x) => x.id === id); m.set(id, { id, nombre: p.nombre, n: ((m.get(id) || {}).n || 0) + 1 }) }
+    return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  }, [cursos])
+  // La fase se aplica al final: así los números del flujo cuentan solo lo que dejan los demás filtros.
+  const base = useMemo(() => (cursos || []).filter((c) => (!f.programa || c.programa === f.programa) && (!f.persona || personasDe(c).some((p) => p.id === f.persona))
+    && (!f.q.trim() || coincideCurso({ curso: c.curso, programa: c.programa + ' ' + personasDe(c).map((p) => p.nombre).join(' ') }, f.q))), [cursos, f.programa, f.persona, f.q])
+  const visibles = useMemo(() => ordenar(f.fase ? base.filter((c) => enFase(c, f.fase)) : base, ORDENES[f.orden] ? f.orden : 'reciente'), [base, f.fase, f.orden])
+  const filtra = f.fase || f.q.trim() || f.persona || f.programa
+  const limpiar = () => setF((a) => ({ ...INICIAL, orden: a.orden }))
+
+  return (
+    <div className="wrapx fade tz">
+      <Titulo icono="seguimiento">
+        <h1>Seguimiento de cursos</h1>
+        <p className="lead">Dónde está cada curso, quién lo tiene y cuánto lleva ahí. Abra uno para ver todo su recorrido.</p>
+      </Titulo>
+      {error && <div className="msg bad tz-error" role="alert"><span>{error}</span><button type="button" className="btn sec sm" onClick={cargar}>Reintentar</button></div>}
+      {!cursos && !error && <EsqueletoLista />}
+      {cursos && cursos.length === 0 && <div className="asd-vacio"><ArteVacio /><b>Todavía no hay cursos</b><span>Aquí aparecerá cada curso desde que un docente lo cree.</span></div>}
+      {cursos && cursos.length > 0 && (
+        <>
+          <Flujo cursos={base} fase={f.fase} onFase={(k) => poner('fase', k)} />
+          <div className="tz-barra">
+            <BuscarCurso valor={f.q} onCambiar={(v) => poner('q', v)} n={visibles.length} texto="Buscar curso, programa o persona" />
+            <FiltroDisenador valor={f.persona} opciones={personas} onCambiar={(v) => poner('persona', v)} textos={PERSONAS} />
+            {programas.length > 1 && <Selector etiqueta="Programa" valor={f.programa} onCambiar={(v) => poner('programa', v)} className={f.programa ? 'on' : ''}><option value="">Todos los programas</option>{programas.map((p) => <option key={p} value={p}>{p}</option>)}</Selector>}
+            <Selector etiqueta="Ordenar por" valor={f.orden} onCambiar={(v) => poner('orden', v)} className="tz-orden">{Object.entries(ORDENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</Selector>
           </div>
-        </section>
-        <div className="sg2-filtros">
-          <span className="pl-sk sg-sk-busca" />
-          {[0, 1, 2, 3].map((i) => <span key={i} className="pl-sk sg-sk-sel" />)}
-        </div>
-        <div className="pl-sk sg-sk-cuenta" />
-        <div className="card sg2-caja">
-          <div className="sg-sk-tabla">
-            <div className="sg-sk-fila cab">{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="pl-sk" />)}</div>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="sg-sk-fila">
-                <div className="sg-sk-dos"><span className="pl-sk a" /><span className="pl-sk b" /></div>
-                <div className="sg-sk-pers"><span className="pl-sk sg-sk-av" /><div className="sg-sk-dos"><span className="pl-sk a" /><span className="pl-sk b" /></div></div>
-                <span className="pl-sk sg-sk-pastilla" />
-                <span className="pl-sk sg-sk-barrita" />
-                <span className="pl-sk sg-sk-barrita" />
-                <span className="pl-sk sg-sk-boton" />
-              </div>
-            ))}
+          <div className="tz-cuenta">
+            <span role="status">{filtra ? visibles.length + ' de ' + cursos.length + ' cursos' : cursos.length + (cursos.length === 1 ? ' curso' : ' cursos')}</span>
+            {filtra ? <button type="button" className="lnk" onClick={limpiar}>Quitar los filtros</button> : <small>Un curso puede estar en varias fases a la vez: los temas avanzan por separado.</small>}
           </div>
-        </div>
-      </div>
+          {visibles.length === 0
+            ? <div className="asd-vacio"><ArteVacio /><b>Ningún curso coincide</b><span>Pruebe con otra fase, otra persona u otro nombre.</span><button type="button" className="btn sec" onClick={limpiar}>Quitar los filtros</button></div>
+            : (
+              <>
+                <div className="tz-cab" aria-hidden="true"><span>Curso</span><span>En qué va</span><span>Lo tiene</span><span>Último movimiento</span><span /></div>
+                <div className="tz-lista" key={f.fase + f.orden}>{visibles.slice(0, tope).map((c, i) => <Fila key={c.propietario_id + c.id} c={c} i={i} onAbrir={abrir} />)}</div>
+                {visibles.length > tope && <div className="tz-ver-mas"><button type="button" className="btn sec" onClick={() => setPag({ firma, n: tope + TANDA })}>Ver {Math.min(TANDA, visibles.length - tope)} más</button></div>}
+              </>
+            )}
+        </>
+      )}
     </div>
   )
 }
@@ -89,7 +164,7 @@ function EsqueletoLista() {
 function EsqueletoCurso({ onVolver }) {
   return (
     <div className="wrapx fade" aria-busy="true">
-      <span className="sg-sk-oculto" role="status">Cargando el curso…</span>
+      <span className="asd-sr" role="status">Cargando el curso…</span>
       <div className="crumbs sg-sk-miga">
         <button className="lnk" onClick={onVolver}>Seguimiento</button>
         <span aria-hidden="true">›</span><span className="pl-sk" aria-hidden="true" />
@@ -111,170 +186,7 @@ function EsqueletoCurso({ onVolver }) {
   )
 }
 
-// Al volver de un curso la lista queda como estaba: búsqueda, filtros, orden, filas abiertas y posición (solo en esta pestaña).
-const MEMORIA = 'praxia:seguimiento'
-const recordado = (k) => { try { return JSON.parse(sessionStorage.getItem(k)) } catch { return null } }
-const recordar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
-const TANDA = 25
-
-// Vista de la coordinación: en qué va cada curso, de todas las personas. Solo lectura y solo cifras.
-export default function Seguimiento({ onAbrir }) {
-  const [filas, setFilas] = useState(null)
-  const [error, setError] = useState('')
-  const [g] = useState(() => recordado(MEMORIA) || {})
-  const [etapa, setEtapa] = useState(g.etapa || 'todas')
-  const [responsable, setResponsable] = useState(g.responsable || 'todos')
-  const [programa, setPrograma] = useState(g.programa || 'todos')
-  const [disenador, setDisenador] = useState(g.disenador || 'todos')
-  const [estadoDis, setEstadoDis] = useState(g.estadoDis || 'todos')
-  const [buscar, setBuscar] = useState(g.buscar || '')
-  const [orden, setOrden] = useState(g.orden || { k: 'actualizado', d: -1 })
-  // Las filas abiertas valen mientras no cambien los filtros ni el orden.
-  const firma = JSON.stringify([etapa, responsable, programa, disenador, estadoDis, buscar, orden])
-  const [pag, setPag] = useState(g.pag || { firma: '', n: TANDA })
-  const tope = pag.firma === firma ? pag.n : TANDA
-  useEffect(() => { recordar(MEMORIA, { etapa, responsable, programa, disenador, estadoDis, buscar, orden, pag }) }, [etapa, responsable, programa, disenador, estadoDis, buscar, orden, pag])
-  // La posición se repone cuando ya están las filas.
-  useLayoutEffect(() => {
-    if (!filas) return
-    const y = recordado(MEMORIA + ':y')
-    if (y) window.scrollTo(0, y)
-    try { sessionStorage.removeItem(MEMORIA + ':y') } catch { /* sin almacenamiento */ }
-  }, [filas])
-  const abrir = (f) => { recordar(MEMORIA + ':y', window.scrollY); onAbrir(f.propietario_id, f.id) }
-
-  useEffect(() => {
-    api('GET', '/seguimiento').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar el seguimiento.'))
-  }, [])
-
-  const conEtapa = useMemo(() => (filas || []).map((f) => ({ ...f, etapa: etapaDe(f) })), [filas])
-  const responsables = useMemo(() => [...new Set(conEtapa.map((f) => f.responsable))].sort((a, b) => a.localeCompare(b)), [conEtapa])
-  const programas = useMemo(() => [...new Set(conEtapa.map((f) => f.programa))].sort((a, b) => a.localeCompare(b)), [conEtapa])
-  const disenadores = useMemo(() => [...new Set(conEtapa.flatMap((f) => (f.disenadores || []).map((d) => d.nombre)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [conEtapa])
-  const visibles = conEtapa.filter((f) =>
-    (etapa === 'todas' || f.etapa === etapa) && (responsable === 'todos' || f.responsable === responsable) &&
-    (disenador === 'todos' || (disenador === '__sin' ? !(f.disenadores || []).length : (f.disenadores || []).some((d) => d.nombre === disenador))) &&
-    (estadoDis === 'todos' || claveEstado(f) === estadoDis) &&
-    (programa === 'todos' || f.programa === programa) && (!buscar.trim() || (f.curso + ' ' + f.programa).toLowerCase().includes(buscar.trim().toLowerCase())))
-    .sort((a, b) => {
-      const v = orden.k === 'curso' ? a.curso.localeCompare(b.curso)
-        : orden.k === 'etapa' ? ETAPAS.findIndex(([k]) => k === a.etapa) - ETAPAS.findIndex(([k]) => k === b.etapa)
-        : new Date(a.actualizado) - new Date(b.actualizado)
-      return v * orden.d
-    })
-  const cuenta = (k) => conEtapa.filter((f) => f.etapa === k).length
-  const hayFiltros = etapa !== 'todas' || responsable !== 'todos' || programa !== 'todos' || disenador !== 'todos' || estadoDis !== 'todos' || buscar.trim() !== ''
-  const limpiar = () => { setEtapa('todas'); setResponsable('todos'); setPrograma('todos'); setDisenador('todos'); setEstadoDis('todos'); setBuscar('') }
-  const ordenar = (k) => setOrden((o) => (o.k === k ? { k, d: -o.d } : { k, d: k === 'actualizado' ? -1 : 1 }))
-  const Th = ({ k, children }) => (
-    <th aria-sort={orden.k === k ? (orden.d === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button className={'sg2-th' + (orden.k === k ? ' on' : '')} onClick={() => ordenar(k)}>{children}<span aria-hidden="true">{orden.k === k ? (orden.d === 1 ? '↑' : '↓') : '↕'}</span></button>
-    </th>
-  )
-
-  return (
-    <div className="wrapx fade sg-pag">
-      <Titulo icono="seguimiento">
-        <h1>Seguimiento de cursos</h1>
-        <p className="lead">En qué etapa va cada curso de la facultad. Abra cualquier curso para revisarlo completo; es solo de consulta.</p>
-      </Titulo>
-      {error && <div className="msg bad" role="alert">{error}</div>}
-      {!filas && !error && <EsqueletoLista />}
-      {filas && (
-        <>
-          <section className="sg2-resumen" aria-label="Resumen por etapa">
-            <div className="sg2-total"><b>{conEtapa.length}</b><span>Cursos</span></div>
-            <div className="sg2-embudo">
-              <div className="sg2-barra" role="img" aria-label={ETAPAS.map(([k, t]) => cuenta(k) + ' ' + t.toLowerCase()).join(', ')}>
-                {conEtapa.length === 0 ? <i className="vacia" style={{ flexGrow: 1 }} /> : ETAPAS.map(([k], i) => cuenta(k) > 0 && <i key={k} className={'e' + i} style={{ flexGrow: cuenta(k) }} />)}
-              </div>
-              <div className="sg2-leyenda">
-                {ETAPAS.map(([k, t], i) => (
-                  <button key={k} className={'sg2-f e' + i + (etapa === k ? ' on' : '')} aria-pressed={etapa === k} onClick={() => setEtapa(etapa === k ? 'todas' : k)}>
-                    <i /><b>{cuenta(k)}</b><span>{t}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <div className="sg2-filtros">
-            <label className="pl2-busca">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-              <input aria-label="Buscar curso o programa" placeholder="Buscar curso o programa" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-            </label>
-            <select aria-label="Responsable" value={responsable} onChange={(e) => setResponsable(e.target.value)}>
-              <option value="todos">Todas las personas</option>
-              {responsables.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-            <select aria-label="Programa" value={programa} onChange={(e) => setPrograma(e.target.value)}>
-              <option value="todos">Todos los programas</option>
-              {programas.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <select aria-label="Diseñador" value={disenador} onChange={(e) => setDisenador(e.target.value)}>
-              <option value="todos">Todos los diseñadores</option>
-              <option value="__sin">Sin diseñador</option>
-              {disenadores.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <select aria-label="Estado de diseño" value={estadoDis} onChange={(e) => setEstadoDis(e.target.value)}>
-              <option value="todos">Todos los estados de diseño</option>
-              {ESTADOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-            </select>
-            {hayFiltros && <button className="btn sec sm" onClick={limpiar}>Limpiar filtros</button>}
-          </div>
-          <p className="help sg2-cuenta" role="status">{visibles.length === conEtapa.length ? conEtapa.length + ' cursos' : visibles.length + ' de ' + conEtapa.length + ' cursos'}</p>
-
-          {visibles.length === 0 ? (
-            <div className="drop"><p>No hay cursos con esos filtros.</p><div className="row center"><button className="btn sec sm" onClick={limpiar}>Quitar los filtros</button></div></div>
-          ) : (
-            <div className="card sg2-caja">
-              <table className="sg-tabla sg2-tabla">
-                <colgroup><col className="sg2-c-curso" /><col className="sg2-c-doc" /><col className="sg2-c-etapa" /><col className="sg2-c-avance" /><col className="sg2-c-diseno" /><col className="sg2-c-fecha" /><col className="sg2-c-ver" /></colgroup>
-                <thead><tr><Th k="curso">Curso</Th><th>Docente</th><Th k="etapa">Etapa</Th><th>Avance</th><th>Diseño</th><Th k="actualizado">Actualizado</Th><th aria-label="Abrir" /></tr></thead>
-                <tbody>
-                  {visibles.slice(0, tope).map((f) => {
-                    const i = ETAPAS.findIndex(([k]) => k === f.etapa)
-                    const dis = f.disenadores || []
-                    return (
-                      <tr key={f.propietario_id + f.id} className="sup-fila" onClick={() => abrir(f)}>
-                        <td className="sg2-d-curso"><b title={f.curso}>{f.curso}</b><small title={f.programa}>{f.programa}</small></td>
-                        <td data-l="Docente"><div className="sg2-resp" title={f.responsable + ' · ' + f.correo}><span className="sg2-av" aria-hidden="true">{iniciales(f.responsable)}</span><div><span>{f.responsable}</span><small>{f.correo}</small></div></div></td>
-                        <td data-l="Etapa"><span className={'sg2-etapa e' + i}><Pasos etapa={f.etapa} />{ETAPAS[i][1]}</span></td>
-                        <td data-l="Avance">
-                          <dl className="sg2-avance">
-                            <div><dt>Unidades</dt><dd>{f.unidades ? f.unidades_aprobadas + ' de ' + f.unidades + ' aprobadas' : <span className="sg2-no">—</span>}</dd></div>
-                            <div><dt>Guiones</dt><dd>{f.unidades_con_guion ? f.unidades_con_guion + (f.unidades ? ' de ' + f.unidades : '') + ' unidades' : f.guiones_cargados ? f.guiones_cargados + ' cargados' : <span className="sg2-no">—</span>}</dd></div>
-                            <div><dt>Recursos</dt><dd>{f.recursos_total ? <b>{f.recursos_listos || 0} de {f.recursos_total}</b> : <span className="sg2-no">—</span>}</dd></div>
-                          </dl>
-                        </td>
-                        <td data-l="Diseño">
-                          <div className="sg2-diseno">
-                            <div className="sg2-estado">
-                              <span className={'pill ' + (f.estado_diseno ? 'warn' : 'ok')}>{textoEstado(claveEstado(f))}</span>
-                              {f.correcciones_abiertas > 0 && <span className="pill warn" title="Correcciones abiertas">{f.correcciones_abiertas} {f.correcciones_abiertas === 1 ? 'corrección' : 'correcciones'}</span>}
-                            </div>
-                            {dis.length
-                              ? <ul className="sg2-dis">{dis.map((d) => <li key={d.id} title={d.nombre + ' · ' + d.correo}><span className="sg2-av" aria-hidden="true">{iniciales(d.nombre)}</span><span>{d.nombre}</span><small>{d.correo}</small></li>)}</ul>
-                              : <span className="sg2-no">Sin asignar</span>}
-                          </div>
-                        </td>
-                        <td data-l="Actualizado" title={fecha(f.actualizado)}>{relativa(f.actualizado)}</td>
-                        <td className="sg2-d-ver"><button className="btn sec sm" aria-label={'Ver curso ' + f.curso} onClick={(e) => { e.stopPropagation(); abrir(f) }}>Ver curso</button></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              {visibles.length > tope && <div className="sg2-mas"><button type="button" className="btn sec sm" onClick={() => setPag({ firma, n: tope + TANDA })}>Ver más ({visibles.length - tope})</button></div>}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
-// Un curso ajeno abierto en el espacio de trabajo, todo en solo lectura (el servidor tampoco deja escribir).
+// El contenido de un curso ajeno en el espacio de trabajo, todo en solo lectura (el servidor tampoco deja escribir). Se abre desde su trazabilidad.
 export function SeguimientoCurso({ propietario, id, tab, setTab, unidadSel, setUnidadSel, recSel, setRecSel, aviso, onVolver }) {
   const [c, setC] = useState(null)
   const [error, setError] = useState('')

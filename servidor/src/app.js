@@ -30,6 +30,7 @@ import { rutasGuia } from './guia/rutas.js'
 import { rutasResultados } from './resultados/rutas.js'
 import { comprimirJson } from './comprimir.js'
 import { rutasTaller } from './plantillas/taller.js'
+import { rutasTrazabilidad } from './trazabilidad/lectura.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
 
 export function crearApp() {
@@ -73,6 +74,7 @@ const app = express()
   app.use('/api/piloto', exigirCabecera, rutasPiloto)
   app.use('/api/auditor', exigirCabecera, rutasAuditor) // pantalla «Auditor de guiones» (permiso guiones.auditar)
   app.use('/api/auditoria-unidades', exigirCabecera, rutasAuditoriaUnidades) // el diseñador envía unidades y el auditor las aprueba o manda a corregir (migración 062)
+  app.use('/api/trazabilidad', exigirCabecera, rutasTrazabilidad) // «Seguimiento»: el recorrido completo de cada curso (permiso cursos.trazabilidad, migración 068)
   app.use('/api/notificaciones', exigirCabecera, rutasNotificaciones) // campana y avisos en vivo de quien diseña y quien audita (migración 063)
   app.use('/api/evaluaciones-explorar', rutasConfirmarExploracion) // n8n confirma una exploración de carpeta (token de un solo uso), sin sesión ni x-ova
   app.use('/api/evaluaciones-aviso', rutasAvisoEvaluaciones) // aviso de n8n al terminar los bancos: sin sesión ni x-ova, con token de un solo uso
