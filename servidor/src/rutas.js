@@ -5,7 +5,7 @@ import { Router } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { z } from 'zod'
 import { conUsuario, conTransaccion, sinUsuario } from './db.js'
-import { Q } from './consultas.js'
+import { Q, QGuardarAuditor } from './consultas.js'
 import { config } from './config.js'
 import { extraerEnlaces } from './enlaces.js'
 import { armarSubida, compararEsquemas, esquemaDe, sobranSinImagenes, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
@@ -24,7 +24,7 @@ import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
-import { correccionesDeDisenador, estadoAuditoria, lecturaAuditor } from './auditoria-unidades.js'
+import { correccionesDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAuditor, soloCambianTextos } from './auditoria-unidades.js'
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
@@ -267,7 +267,8 @@ const MAX_CONTENIDO_EDITADO = 400 * 1024
 const EsquemaContenidoEditado = z.object({ contenido: z.record(z.string(), z.any()), parte: z.enum(['recurso', 'actividad', 'bibliografia']).default('recurso'),
   // Control de versión (opcional): lo que el cliente tenía al cargar o guardar por última vez. Sin ellos, el PUT se comporta como antes.
   actualizadoEn: z.string().max(64).nullable().optional(), editadoEn: z.string().max(64).nullable().optional() })
-rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, pipelineCurso('proyectos.crear'), limiteEditarRecurso,
+// Con ?auditor=1|2 guarda un auditor: ahí ni las imágenes ni la cantidad de elementos de una lista pueden cambiar.
+rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, escrituraAuditor(pipelineCurso('proyectos.crear')), limiteEditarRecurso,
   validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), validar(EsquemaContenidoEditado, 'body'), async (req, res, next) => {
     try {
       const nuevo = req.bodyOk.contenido
@@ -276,6 +277,8 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       const parte = req.bodyOk.parte
       const actual = parte === 'recurso' ? f?.contenido : f?.[parte]?.contenido
       if (!f || !actual) return res.status(404).json({ error: parte === 'recurso' ? 'Este recurso no tiene contenido guardado para editar.' : 'Este recurso no tiene esa parte guardada para editar.' })
+      const { auditor } = req.pipe
+      if (auditor && !soloCambianTextos(actual, nuevo)) return res.status(400).json({ error: 'Aquí solo puede cambiar textos. Para otro cambio, pídale la corrección al diseñador.' })
       const cmp = compararEsquemas(esquemaDe(actual), esquemaDe(nuevo))
       // Única excepción: «imagen» (texto) de primer nivel es la descripción de la imagen principal (el servicio la lee para generarla). Hay plantillas
       // cuyo contenido no la trae; el editor la agrega al pedir «Generar imagen nueva». Se acepta solo si no existía.
@@ -298,12 +301,14 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
       const esperada = req.bodyOk.editadoEn === undefined ? null : (req.bodyOk.editadoEn || '')
       // Las imágenes que el cambio deja de usar se borran del bucket si nadie más las usa (ver conLimpiezaDeImagenes).
       const r = await conLimpiezaDeImagenes(sinUsuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, () => (parte === 'recurso'
-        ? sinUsuario(Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo), esperada])
-        : sinUsuario(parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])))
+        ? sinUsuario(auditor ? QGuardarAuditor.recurso : Q.pipeContenidoGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify(nuevo), esperada])
+        : sinUsuario(auditor ? QGuardarAuditor[parte] : parte === 'actividad' ? Q.pipeActividadGuardar : Q.pipeBibliografiaGuardar, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, JSON.stringify({ ...f[parte], contenido: nuevo }), esperada])))
       if (!r.rowCount) return res.status(409).json({ error: MSG_VERSION, version: true }) // cambió entre la lectura y el guardado
       auditar(req.usuario.id, 'recurso.contenido_editar', 'proyecto', req.paramsOk.id, req)
-      res.json({ ok: true, actualizadoEn: f.actualizadoEn, editadoEn: r.rows[0].editadoEn })
-    } catch (err) { next(err) }
+      // La huella nueva: con ella el auditor aprueba exactamente lo que acaba de guardar.
+      const huella = auditor ? (await sinUsuario(Q.audHuella, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0].huella : undefined
+      res.json({ ok: true, actualizadoEn: f.actualizadoEn, editadoEn: r.rows[0].editadoEn, ...(huella ? { huella } : {}) })
+    } catch (err) { req.pipe.auditor && err && err.code === '42703' ? res.status(503).json({ error: 'Esto todavía no está activo: falta actualizar la base de datos.' }) : next(err) }
   })
 
 // Aprobar el contenido de un recurso y pedir su publicación: n8n arma el .h5p y lo sube a Drive (si ya había archivo, reemplaza su contenido). El resultado llega por aviso.

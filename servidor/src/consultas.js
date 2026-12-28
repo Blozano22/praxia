@@ -316,6 +316,9 @@ export const Q = Object.freeze({
     SELECT r.id, ` + HUELLA_AUDITADA + ` AS huella
       FROM pipeline_recursos r JOIN auditoria_temas a ON a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.unidad = r.unidad AND a.tema = ` + TEMA_DE + `
      WHERE r.propietario_id = $1 AND r.proyecto_id = $2`,
+  // Los recursos cuya última edición la hizo un auditor (sql/067).
+  audEdiciones: `SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND auditor_editado_en >= greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en, actividad_cambiada_en)`,
+  audHuella: `SELECT ` + HUELLA_AUDITADA + ` AS huella, ` + CAMBIOS_SIN_APROBAR + ` AS cambios FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // Temas ($4: la lista). Cada cambio exige el estado de partida: si otra persona ya lo hizo, no devuelve filas.
   audTemasEnviar: `INSERT INTO auditoria_temas (propietario_id, proyecto_id, unidad, tema, enviada_por) SELECT $1::uuid, $2::text, $3::int, unnest($4::int[]), $5::uuid ON CONFLICT DO NOTHING RETURNING tema`,
   audTemasReenviar: `
@@ -1356,4 +1359,6 @@ const _donde = 'WHERE (pipeline_recursos.actualizado_en, pipeline_recursos.secue
 export const QConservar = Q.pipeRecursoGuardar.replace(_donde, _donde + " AND NOT (EXCLUDED.estado IN ('PENDIENTE','EN_PROCESO') AND pipeline_recursos.estado <> 'PENDIENTE')")
 
 // Aprobar la actividad de un video: la misma marca atómica, pero la fila no tiene contenido propio (pipeline/actividad-video.js).
+// Los mismos guardados, dejando dicho que los hizo un auditor (sql/067).
+export const QGuardarAuditor = Object.fromEntries([['recurso', Q.pipeContenidoGuardar], ['actividad', Q.pipeActividadGuardar], ['bibliografia', Q.pipeBibliografiaGuardar]].map(([k, q]) => [k, q.replace('_editado_en = now()', '_editado_en = now(), auditor_editado_en = now()')]))
 export const QAprobarActividad = Q.pipeAprobar.replace('AND contenido IS NOT NULL', 'AND actividad IS NOT NULL')

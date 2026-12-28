@@ -1,0 +1,187 @@
+// Los auditores corrigen textos (sql/067): solo textos, solo lo que tienen en sus manos, y al aprobar se publica como cuando aprueba el diseñador.
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import EmbeddedPostgres from 'embedded-postgres'
+import pg from 'pg'
+
+const aqui = path.dirname(fileURLToPath(import.meta.url))
+const PUERTO_PG = 56467
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ova-pg-audt-'))
+const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'duenio', port: PUERTO_PG, persistent: false })
+const CLAVE = 'ClaveSegura123'
+let servidor, base, pool, dueno, n8n, codigoN8n = 200, soloCambianTextos
+const ids = {}, pide = {}, ordenes = []
+
+before(async () => {
+  await servidorPg.initialise()
+  await servidorPg.start()
+  await servidorPg.createDatabase('ova')
+  dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await dueno.connect()
+  await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
+  const sql = path.join(aqui, '..', 'sql')
+  for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
+  await dueno.query(fs.readFileSync(path.join(sql, '067_textos_del_auditor.sql'), 'utf8')) // idempotente
+  n8n = http.createServer((req, res) => {
+    const partes = []
+    req.on('data', (c) => partes.push(c))
+    req.on('end', () => { ordenes.push(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}')); res.writeHead(codigoN8n, { 'content-type': 'application/json' }); res.end('{"ok":true}') })
+  }).listen(0)
+  Object.assign(process.env, { DATABASE_URL: `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`, JWT_SECRET: crypto.randomBytes(48).toString('hex'), PRUEBAS_PLANTILLAS: '0', LIMITE_LOGIN: '1000', LIMITE_EDITAR_RECURSO: '500',
+    N8N_PUBLICAR_URL: 'http://127.0.0.1:' + n8n.address().port + '/webhook/publicar' })
+  const { crearApp } = await import('../src/app.js')
+  const { hashClave } = await import('../src/seguridad.js')
+  const { Q } = await import('../src/consultas.js')
+  ;({ soloCambianTextos } = await import('../src/auditoria-unidades.js'))
+  pool = (await import('../src/db.js')).pool
+  const clave = await hashClave(CLAVE)
+  for (const [n, roles] of [['ana', ['docente']], ['dina', ['disenador']], ['dario', ['disenador', 'auditor_unidades']], ['aura', ['auditor_unidades']], ['otro', ['auditor_unidades']], ['gala', ['auditor_general']], ['coco', ['coordinador']]]) ids[n] = (await pool.query(Q.usuarioCrear, [n, n + '@u.co', clave, roles])).rows[0].id
+  servidor = crearApp().listen(0)
+  base = 'http://127.0.0.1:' + servidor.address().port
+  for (const n of Object.keys(ids)) pide[n] = await entrar(n + '@u.co')
+})
+
+after(async () => {
+  servidor && servidor.close()
+  n8n && n8n.close()
+  dueno && (await dueno.end())
+  pool && (await pool.end())
+  await servidorPg.stop()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+async function entrar(correo) {
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo, clave: CLAVE }) })
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0]
+  return async (metodo, ruta, cuerpo) => {
+    const x = await fetch(base + '/api' + ruta, { method: metodo, headers: { cookie, 'x-ova': '1', 'content-type': 'application/json' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
+    return { estado: x.status, datos: await x.json().catch(() => null) }
+  }
+}
+const espera = async (promesa, estado) => { const r = await promesa; assert.equal(r.estado, estado, JSON.stringify(r.datos)); return r.datos }
+const A = '/auditoria-unidades'
+const raiz = (nivel) => A + (nivel === 2 ? '/general/' : '/cursos/') + ids.ana + '/c1'
+const contenido = (r, auditor) => '/proyectos/c1/pipeline/recursos/' + r + '/contenido?propietario=' + ids.ana + (auditor ? '&auditor=' + auditor : '')
+const rec = async (id, nivel = 1) => (await espera(pide[nivel === 2 ? 'gala' : 'aura']('GET', raiz(nivel)), 200)).unidades.flatMap((u) => u.recursos).find((r) => r.id === id).auditoria
+const fila = async (id) => (await pool.query('SELECT * FROM pipeline_recursos WHERE id = $1', [id])).rows[0]
+const aprobar = (id, nivel, huella) => pide[nivel === 2 ? 'gala' : 'aura']('POST', raiz(nivel) + '/recursos/' + id + '/aprobar', { huella })
+const publicado = (id) => pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', actualizado_en = clock_timestamp() WHERE id = $1", [id]) // el aviso de n8n
+const C = { titulo: 'Uno', lista: ['a', 'b'], foto_url: 'https://x.co/1.jpg', icono: 'casa' }
+
+test('preparación: un tema con el auditor de unidades', async () => {
+  const curso = { id: 'c1', programa: 'P', curso: 'Curso c1', creado: Date.now(), syllabusUrl: 'https://docs.google.com/document/d/syllabusX1234', carpetaUrl: 'https://drive.google.com/drive/folders/carpeta1',
+    syllabus: { estado: 'listo', mensaje: '', documentos: [{ unidad: 1, nombre: 'Uno', url: 'https://docs.google.com/document/d/g1abcdefghij', aprobado: true, visto: true, temas: [] }] }, recursos: [], guiones: [], info: { nivel: 'Profesional' },
+    guionesUnidad: { 1: { fecha: 1, archivos: [{ nombre: 'G', tema: 1, url: 'https://docs.google.com/document/d/u1g1abcdefghij', aprobado: true, info: {} }] } } }
+  await espera(pide.ana('PUT', '/proyectos/c1', curso), 200)
+  await espera(pide.ana('POST', '/proyectos/c1/enviar-diseno', {}), 200)
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina, ids.dario] }), 200)
+  await espera(pide.coco('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [ids.aura, ids.dario] }), 200)
+  for (const [id, enlace] of [['U1-T1-R1', 'https://drive.google.com/file/d/archivo1/view'], ['U1-T1-R2', null]]) {
+    await pool.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, generador, estado, plantilla, contenido, actividad, enlace_recurso, aprobado_en, actualizado_en)
+      VALUES ($1, 'c1', $2, 1, 1, $2, 'Rec', 'H5P', 'GENERADO', 'g-08-tec-v01', $3::jsonb, $4::jsonb, $5, now(), now() + interval '10 milliseconds')`, [ids.ana, id, JSON.stringify(C), JSON.stringify({ plantilla: 'act-g-01-v01', contenido: { pregunta: '¿Qué es?' } }), enlace])
+  }
+  await espera(pide.dina('POST', A + '/proyectos/c1/unidades/1/enviar?propietario=' + ids.ana, { temas: [1] }), 200)
+})
+
+test('qué cuenta como cambio de texto', () => {
+  const con = (x) => soloCambianTextos(C, { ...C, ...x })
+  assert.ok(con({}) && con({ titulo: 'Dos' }) && con({ titulo: '' }) && con({ lista: ['a', 'c'] }))
+  for (const x of [{ lista: ['a'] }, { lista: ['a', 'b', 'c'] }, { foto_url: '' }, { foto_url: 'https://x.co/2.jpg' }, { icono: 'sol' }, { titulo: 'https://x.co' }, { titulo: 3 }, { titulo: null }, { otro: 'x' }, { lista: { 0: 'a', 1: 'b' } }]) assert.equal(con(x), false, JSON.stringify(x))
+  assert.equal(soloCambianTextos(C, { titulo: 'Uno' }), false)
+})
+
+test('el auditor guarda textos y nada más; el recurso sigue en sus manos y el diseñador lo ve sin aprobar', async () => {
+  const id = 'U1-T1-R1', nuevo = { ...C, titulo: 'Uno corregido' }
+  await espera(pide.aura('PUT', contenido(id), { contenido: nuevo }), 403) // sin decir que audita, la autorización de siempre
+  await espera(pide.aura('PUT', contenido(id, 2), { contenido: nuevo }), 403)
+  for (const n of ['otro', 'ana', 'dina', 'coco', 'gala']) await espera(pide[n]('PUT', contenido(id, 1), { contenido: nuevo }), 403)
+  await espera(pide.gala('PUT', contenido(id, 2), { contenido: nuevo }), 403) // todavía no le ha llegado
+  for (const x of [{ foto_url: 'https://x.co/2.jpg' }, { lista: ['a'] }, { icono: 'sol' }]) assert.match((await espera(pide.aura('PUT', contenido(id, 1), { contenido: { ...C, ...x } }), 400)).error, /solo puede cambiar textos/)
+  assert.equal((await fila(id)).contenido_editado_en, null)
+  const r = await espera(pide.aura('PUT', contenido(id, 1), { contenido: nuevo, editadoEn: '' }), 200)
+  assert.equal((await espera(pide.aura('PUT', contenido(id, 1), { contenido: C, editadoEn: '' }), 409)).version, true) // el control de versión es el mismo
+  const a = await rec(id)
+  assert.deepEqual([a.listo, a.editado, a.estado, a.huella], [true, true, 'sin_revisar', r.huella])
+  assert.equal((await espera(pide.aura('GET', contenido(id)), 200)).contenido.titulo, 'Uno corregido')
+  const p = await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)
+  assert.equal(p.recursos.find((x) => x.id === id).cambiosSinAprobar, true)
+  assert.equal(ordenes.length, 0) // guardar no publica
+  // lo demás sigue cerrado
+  const q = '?propietario=' + ids.ana + '&auditor=1'
+  for (const [met, ruta, cuerpo] of [['POST', '/recursos/' + id + '/aprobar', {}], ['POST', '/h5p', { regenerar: [id] }], ['PUT', '/recursos/imagen', { recursoId: id, imagenUrl: '' }], ['POST', '/recursos/' + id + '/dividir', {}]]) await espera(pide.aura(met, '/proyectos/c1/pipeline' + ruta + q, cuerpo), 403)
+})
+
+test('al aprobar se publica con sus textos y sigue aprobado cuando termina; si no se puede publicar, no queda aprobado', async () => {
+  const id = 'U1-T1-R1', { huella } = await rec(id)
+  codigoN8n = 500
+  await aprobar(id, 1, huella).then((r) => assert.ok(r.estado >= 400, String(r.estado)))
+  assert.deepEqual([(await rec(id)).estado, (await rec(id)).editado], ['sin_revisar', true])
+  codigoN8n = 200; ordenes.length = 0
+  await espera(aprobar(id, 1, 'otra'), 409)
+  assert.equal((await espera(aprobar(id, 1, huella), 200)).publicado, true)
+  const o = ordenes.find((x) => x.parte !== 'entregable')
+  assert.deepEqual([o.id, o.contenido.titulo, o.reemplazar, o.enlace_recurso], [id, 'Uno corregido', true, 'https://drive.google.com/file/d/archivo1/view'])
+  const a = await rec(id)
+  assert.deepEqual([a.estado, a.cambio, a.editado, a.listo, a.motivo], ['aprobado', false, false, false, 'se está publicando'])
+  await espera(pide.aura('PUT', contenido(id, 1), { contenido: C }), 409) // mientras se publica no se edita
+  await publicado(id)
+  const b = await rec(id)
+  assert.deepEqual([b.estado, b.cambio, b.listo], ['aprobado', false, true])
+  // sin cambios suyos, aprobar no publica nada
+  ordenes.length = 0
+  assert.equal((await espera(aprobar('U1-T1-R2', 1, (await rec('U1-T1-R2')).huella), 200)).publicado, false)
+  assert.equal(ordenes.length, 0)
+})
+
+test('si después lo edita el diseñador, vuelve a ser cosa suya', async () => {
+  const id = 'U1-T1-R2'
+  await espera(pide.aura('PUT', contenido(id, 1), { contenido: { pregunta: '¿Qué es esto?' }, parte: 'actividad' }), 200) // también la actividad, y aunque ya estuviera aprobado
+  assert.deepEqual([(await rec(id)).editado, (await rec(id)).listo, (await rec(id)).cambio], [true, true, true])
+  await espera(pide.dina('PUT', contenido(id), { contenido: { ...C, titulo: 'De Dina' } }), 200)
+  const a = await rec(id)
+  assert.deepEqual([a.editado, a.listo, a.motivo], [false, false, 'tiene cambios sin aprobar'])
+  await espera(pide.aura('PUT', contenido(id, 1), { contenido: C }), 409)
+  await espera(pide.dina('POST', '/proyectos/c1/pipeline/recursos/' + id + '/aprobar?propietario=' + ids.ana, {}), 202)
+  await publicado(id)
+  await espera(aprobar(id, 1, (await rec(id)).huella), 200)
+})
+
+test('quien diseña y audita el curso edita como auditor desde su pantalla de auditoría', async () => {
+  const id = 'U1-T1-R2'
+  await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, titulo: 'De Dario' } }), 200)
+  assert.deepEqual([(await rec(id)).editado, (await rec(id)).listo], [true, true])
+  await espera(aprobar(id, 1, (await rec(id)).huella), 200)
+  await publicado(id)
+})
+
+test('el auditor general hace lo mismo cuando el tema es suyo, y el primero ya no', async () => {
+  const id = 'U1-T1-R1'
+  await espera(pide.aura('POST', raiz(1) + '/unidades/1/enviar', { temas: [1] }), 200)
+  await espera(pide.aura('PUT', contenido(id, 1), { contenido: C }), 409)
+  const r = await espera(pide.gala('PUT', contenido(id, 2), { contenido: { ...C, titulo: 'De Gala' } }), 200)
+  ordenes.length = 0
+  await espera(aprobar(id, 2, r.huella), 200)
+  assert.equal(ordenes.find((x) => x.parte !== 'entregable').contenido.titulo, 'De Gala')
+  await publicado(id)
+  await espera(aprobar('U1-T1-R2', 2, (await rec('U1-T1-R2', 2)).huella), 200)
+  await espera(pide.gala('POST', raiz(2) + '/unidades/1/aprobar', {}), 200)
+  await espera(pide.gala('POST', raiz(2) + '/aprobar', {}), 200)
+  // corrige algo ya aprobado: el curso deja de verse aprobado y, al aprobarlo de nuevo, vuelve
+  const g = await espera(pide.gala('PUT', contenido(id, 2), { contenido: { ...C, titulo: 'Último' } }), 200)
+  const ver = async () => Boolean((await espera(pide.gala('GET', raiz(2)), 200)).aprobado)
+  assert.equal(await ver(), false)
+  await espera(aprobar(id, 2, g.huella), 200); await publicado(id)
+  assert.equal(await ver(), true)
+})
+
+test('sin la migración 067, la auditoría sigue y solo falla el guardado del auditor', async () => {
+  await dueno.query('ALTER TABLE pipeline_recursos DROP COLUMN auditor_editado_en')
+  assert.equal((await rec('U1-T1-R1', 2)).estado, 'aprobado')
+  await espera(pide.gala('PUT', contenido('U1-T1-R1', 2), { contenido: { ...C, titulo: 'X' } }), 503)
+})

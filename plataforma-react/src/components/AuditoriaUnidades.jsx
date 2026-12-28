@@ -7,7 +7,7 @@ import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import EditorRecurso from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { ESTADOS_AUD, estadoAud, grupoAud, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
+import { ESTADOS_AUD, estadoAud, grupoAud, publicaSuCambio, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
@@ -115,6 +115,8 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor ya recibieron el aviso.' })
   const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor ya recibieron el aviso.' })
   const nombre = (c && (c.curso || c.id)) || 'Curso'
+  // Puede corregir textos mientras el tema esté con él y el diseñador no lo esté cambiando.
+  const { auditoria: av } = (viendo && recursos.find((r) => r.id === viendo.id)) || viendo || {}
   const faltan = c ? c.unidadesPorAprobar : []
   return (
     <div className="wrapx fade">
@@ -139,7 +141,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
       </div>
       {envio && <EnviarTemas envio={envio} desde="auditor" revisores={c ? c.generales : []} enviar={async (cuerpo) => { await api('POST', base + '/unidades/' + envio.unidad + '/enviar', cuerpo); cargar() }} onCerrar={() => setEnvio(null)} />}
       {chat != null && c && !viendo && c.unidades.some((u) => u.unidad === chat) && <ChatUnidad key={chat} cual={cual(chat)} pedir={(m, cuerpo, id) => api(m, base + '/unidades/' + chat + '/chat' + (id ? '/' + id : ''), cuerpo)} onCerrar={() => { setChat(null); cargar() }} />}
-      {viendo && <EditorRecurso auditor={nivel} proyecto={proyecto} propietario={propietario} soloLectura recurso={viendo} recursos={recursos.filter((r) => r.auditoria.listo || r.id === viendo.id)} parteInicial={parte} onParte={setParte} onElegir={(r, p) => { setParte(p || 'recurso'); setViendo(r) }} onActualizar={cargar} onCerrar={() => { setViendo(null); cargar() }} />}
+      {viendo && <EditorRecurso auditor={nivel} proyecto={proyecto} propietario={propietario} soloLectura={av.nivel !== nivel || !av.listo} recurso={viendo} recursos={recursos.filter((r) => r.auditoria.listo || r.id === viendo.id)} parteInicial={parte} onParte={setParte} onElegir={(r, p) => { setParte(p || 'recurso'); setViendo(r) }} onActualizar={cargar} onCerrar={() => { setViendo(null); cargar() }} />}
     </div>
   )
 }
@@ -155,7 +157,7 @@ function Recurso({ r, nivel, onAbrir }) {
   const a = r.auditoria, g = grupoAud(a, nivel), n = a.mensajes.length, codigo = r.codigo || r.id
   return (
     <li>
-      <button type="button" className={'aud-rec ' + g} disabled={!a.listo} title={a.listo ? undefined : 'El diseñador lo está cambiando: ' + a.motivo} onClick={() => onAbrir(r)}>
+      <button type="button" className={'aud-rec ' + g} disabled={!a.listo} title={a.listo ? undefined : publicaSuCambio(a) ? 'Se está publicando: podrá abrirlo cuando termine' : 'El diseñador lo está cambiando: ' + a.motivo} onClick={() => onAbrir(r)}>
         <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{ICONO[g]}</svg></span>
         <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{codigo}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small></span>
         {(g !== 'sin' || a.cambio || !a.listo) && <span className="aud-est">{estadoAud(a, nivel).texto}</span>}

@@ -694,7 +694,7 @@ function MenuAcciones({ items }) {
   )
 }
 
-// `auditor`: lo abre un auditor (1 = de unidades, 2 = general). La misma vista, con el guion al lado, pero solo para leer: sin menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
+// `auditor`: lo abre un auditor (1 = de unidades, 2 = general). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
 export default function EditorRecurso({ auditor = false, respondeAuditor = false, proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
@@ -723,7 +723,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   const [estado, setEstado] = useState('cargando') // cargando | listo | error
   const [error, setError] = useState('')
   const [pagina, setPagina] = useState(null) // { html, token } de la vista; cada página nueva va en un iframe nuevo
-  const [activo, setActivo] = useState(!soloLectura)
+  const [activo, setActivo] = useState(!soloLectura || !!auditor)
   const [sucio, setSucio] = useState(false)
   const [msg, setMsg] = useState(null) // { tipo: 'ok' | 'bad' | 'warn', texto }
   const textoMsg = msg ? (puedeVariante && msg.textoConPermiso) || msg.texto : '' // los permisos pueden llegar después del aviso
@@ -766,6 +766,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   const relojMapa = useRef(null) // respaldo para armar el mapa si la vista no avisa que está lista
   const colaImg = useRef(Promise.resolve()) // los PUT de la imagen principal van en orden
   const guardando = useRef(null) // promesa del guardado en curso
+  const huellaGuardada = useRef(null) // del último guardado de un auditor
   const msgAlCargar = useRef(null)
   const cargadoId = useRef(null) // recurso cuyo contenido ya se cargó
   const [marcada, setMarcada] = useState(null) // { parte, html, token } de la página marcada que se está mapeando
@@ -919,7 +920,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     setEstado('cargando'); setError(''); setSucio(false); setMsg(null); setPagina(null); setParte(propia); setPartesDisp([propia]); setPartesCargando([]); setHayNueva(false); setSinPlantilla('')
     setMarcada(null); setCampos([]); setBorrador(false)
     clearTimeout(reloj.current); clearTimeout(relojMapa.current)
-    ref.current = refVacio(soloLectura ? false : ref.current.activo, propia) // nada del recurso anterior debe seguir vivo; conserva «Editar con clic»
+    ref.current = refVacio(!soloLectura && (auditor ? activo : ref.current.activo), propia) // nada del recurso anterior debe seguir vivo; conserva «Editar con clic»
     ediciones.current = {}; cajaRef.current = CAJA_CERRADA; panelRef.current = null; marcadaRef.current = null; versionCargada.current = null
     if (sinContenido) { setEstado('sinContenido'); return () => { vivo = false } }
     ;(async () => {
@@ -970,7 +971,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
           const x = fuentes[k]
           const [html, publicado] = await Promise.all([k === primera ? principal() : bajar(x.plantilla), k === 'bibliografia' ? null : bajarEsquema(x.plantilla)])
           const esquema = publicado && publicado.esquema
-          llego(k, html, vivo && html !== null && esquema ? await completarFotos(html, x.contenido, esquema, (x.contenido && x.contenido.titulo) || c.titulo, c.formacion) : null, publicado && publicado.ejemplo)
+          llego(k, html, vivo && html !== null && esquema && !auditor ? await completarFotos(html, x.contenido, esquema, (x.contenido && x.contenido.titulo) || c.titulo, c.formacion) : null, publicado && publicado.ejemplo)
         }))
         if (!vivo) return
         if (!pintado) throw Object.assign(new Error('No se pudo cargar la plantilla ' + plantilla.toUpperCase() + '. Revise la conexión y vuelva a abrir el recurso.'), noExiste.has(plantilla) ? { sinPlantilla: plantilla } : {})
@@ -996,9 +997,9 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     const m = ref.current.mapas[ref.current.parte]
     if (m) enviar({ tipo: 'mapa', entradas: m, token: ref.current.tokenVista })
   }
-  const enviarModo = () => enviar({ tipo: 'modo', activo: !!ref.current.activo && !lecturaRef.current })
+  const enviarModo = () => enviar({ tipo: 'modo', activo: !!ref.current.activo && !lecturaRef.current, soloTextos: !!auditor })
   // Si la edición se desactiva, primero se aplica lo escrito (antes de mandar el modo apagado).
-  useEffect(() => { if (lecturaRef.current) confirmarBorradores(); enviarModo() }, [bloqueado, soloLectura]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lecturaRef.current) confirmarBorradores(); else if (auditor) ref.current.activo = activo; enviarModo() }, [bloqueado, soloLectura]) // eslint-disable-line react-hooks/exhaustive-deps
   const deshacerRef = useRef(() => {})
   // Mensajes del módulo del iframe
   useEffect(() => {
@@ -1066,7 +1067,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
       if (d.tipo === 'lista') return
       if (d.tipo === 'posicion') { if (Array.isArray(d.puntos) && Array.isArray(d.clics)) r.posiciones[r.parte] = { puntos: d.puntos, clics: d.clics }; return }
       if (d.tipo === 'deshacer') { deshacerRef.current(); return }
-      if (lecturaRef.current && d.tipo === 'imagen_clic') return
+      if ((lecturaRef.current || auditor) && d.tipo === 'imagen_clic') return
       if (d.tipo === 'campo' && typeof d.ruta === 'string' && typeof d.valor === 'string') {
         if (!pv) return
         if (d.origen !== 'panel') { // «panel» es la respuesta a un «actualizar»: puede traer un valor viejo y no se escribe
@@ -1140,7 +1141,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   }
   // API para el panel: listasContenido (cada una { ruta, etiqueta, n, min, max, tipo, plantillaElemento }), agregarEnLista(ruta, indice?), quitarDeLista(ruta, indice), moverEnLista(ruta, indice, delta)
   const parteActual = ref.current.partes[ref.current.parte]
-  const listasContenido = estado === 'listo' && parteActual ? listasDe(parteActual.contenido, { esEditable: editorMarcas() && editorMarcas().esEditable }) : []
+  const listasContenido = estado === 'listo' && parteActual && !auditor ? listasDe(parteActual.contenido, { esEditable: editorMarcas() && editorMarcas().esEditable }) : []
   const agregarEnLista = (rutaLista, indice) => cambiarLista((c, o) => agregarElemento(c, rutaLista, indice, o))
   const quitarDeLista = (rutaLista, indice) => cambiarLista((c, o) => quitarElemento(c, rutaLista, indice, o))
   const moverEnLista = (rutaLista, indice, delta) => cambiarLista((c, o) => moverElemento(c, rutaLista, indice, delta, o))
@@ -1153,7 +1154,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   const cambiarModo = (v) => {
     if (!v) confirmarBorradores()
     ref.current.activo = v; setActivo(v)
-    enviar({ tipo: 'modo', activo: v })
+    enviar({ tipo: 'modo', activo: v, soloTextos: !!auditor })
   }
   // La imagen principal se guarda aparte (al publicar se manda la del recurso): se iguala a la del contenido.
   const igualarPrincipal = (parteImg, id, valor, r = ref.current) => {
@@ -1228,7 +1229,8 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         const cuerpo = { contenido, ...(k === 'recurso' ? {} : { parte: k }) }
         if (forzar) { cuerpo.actualizadoEn = String(nueva.actualizadoEn || ''); cuerpo.editadoEn = nueva[k === 'recurso' ? 'editadoEn' : k + 'EditadoEn'] || '' }
         else { cuerpo.editadoEn = v.partes[k] || ''; if (v.actualizadoEn) cuerpo.actualizadoEn = String(v.actualizadoEn) }
-        const resp = await api('PUT', dir, cuerpo)
+        const resp = await api('PUT', auditor ? dir + '?auditor=' + auditor : dir, cuerpo)
+        if (auditor) huellaGuardada.current = (resp && resp.huella) || null
         if (resp && resp.editadoEn !== undefined) v.partes[k] = resp.editadoEn || ''
         if (forzar) p.contenido = conSusImagenes(p.contenido) // el de este momento: puede haber algo escrito mientras tanto
         p.guardado = JSON.stringify(contenido); p.fotosAgregadas = 0
@@ -1245,7 +1247,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
       const quedan = r.sucias.size > 0
       if (ref.current === r) {
         setSucio(quedan); setVozTick((n) => n + 1); setVersionListas((n) => n + 1)
-        const ok = sinImagen ? { tipo: 'bad', texto: 'Los cambios se guardaron, pero no la imagen principal: ' + sinImagen + '. Pulse «Guardar cambios» otra vez.' } : quedan ? { tipo: 'warn', texto: 'Se guardó, pero hubo cambios mientras se guardaba: quedan cambios sin guardar.' } : { tipo: 'ok', texto: forzar ? 'Cambios guardados sobre la versión nueva.' : 'Cambios guardados.' }
+        const ok = sinImagen ? { tipo: 'bad', texto: 'Los cambios se guardaron, pero no la imagen principal: ' + sinImagen + '. Pulse «Guardar cambios» otra vez.' } : quedan ? { tipo: 'warn', texto: 'Se guardó, pero hubo cambios mientras se guardaba: quedan cambios sin guardar.' } : { tipo: 'ok', texto: forzar ? 'Cambios guardados sobre la versión nueva.' : auditor ? 'Cambios guardados. Se publican cuando apruebe el recurso.' : 'Cambios guardados.' }
         setMsg(ok)
         if (forzar) {
           v.actualizadoEn = nueva.actualizadoEn || v.actualizadoEn
@@ -1254,6 +1256,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
           if (!hayPendiente()) { msgAlCargar.current = ok; cargarNueva() } // con algo escrito mientras tanto no se recarga: se perdería
         }
       }
+      if (auditor && onActualizar) await onActualizar()
       return !quedan
     } catch (e) {
       if (ref.current === r) {
@@ -1276,6 +1279,17 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     if (guardando.current) { while (guardando.current) await guardando.current; if (!ref.current.sucias.size) return true }
     const p = hacerGuardado(); guardando.current = p
     try { return await p } finally { if (guardando.current === p) guardando.current = null }
+  }
+
+  // El auditor aprueba con lo que tenga escrito: primero se guarda. false = no se pudo guardar; si guardó algo, la huella del contenido que quedó.
+  const guardarParaAprobar = async () => {
+    if (guardando.current) await guardando.current
+    confirmarBorradores()
+    if (!ref.current.sucias.size) return undefined
+    huellaGuardada.current = null
+    if (!(await guardar())) return false
+    setMsg(null) // «se publican cuando apruebe» sobra: es lo que está haciendo
+    return huellaGuardada.current || undefined
   }
 
   const esPres = /^U\d+-PRES$/.test(String(recurso.codigo || ''))
@@ -1552,7 +1566,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     } catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, 'No se pudo quitar de la cola.') }); return false }
     finally { setOcupado('') }
   }
-  const puedePedirCorr = !!propietario && !soloLectura && !actual.correccion
+  const puedePedirCorr = !!propietario && !soloLectura && !auditor && !actual.correccion
   const [guionEdita, setGuionEdita] = useState(() => { try { return !auditor && localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
   const urlGuion = vistaGuion(actual.enlaceGuion, guionEdita)
@@ -1837,8 +1851,8 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
           {ocupado === 'h5p' && <div className="er-toast info" role="status"><i className="er-toast-ic" aria-hidden="true"><span className="er-gira" /></i><p className="er-toast-tx">Armando el {enHtml ? 'HTML' : 'H5P'} con los cambios. Suele tardar unos 3 segundos; en algunos casos hasta 90. No cierre esta ventana.</p></div>}
         </div>
 
-        {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
+        {propietario && !soloLectura && !auditor && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion && !ocupado} onCambio={onActualizar} pendiente={!!auditor && (sucio || borrador)} guardarAntes={guardarParaAprobar}
           siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
         {!auditor && !actVideo && noRegenerado(actual) && (
           <div className="er-alerta-act ver" role="status">
@@ -1957,7 +1971,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
               {arrastre && <div className={'er-capa ' + arrastre.tipo} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} />}
             </div>
 
-        {estado === 'listo' && !auditor && (
+        {estado === 'listo' && !(auditor && soloLectura) && (
             <footer className={'er-estadobar' + (sucio || borrador ? ' sucio' : '')}>
               <span className="er-punto" aria-hidden="true" />
               <b>{sucio || borrador ? 'Cambios sin guardar' : msg && msg.tipo === 'ok' ? 'Guardado' : 'Sin cambios pendientes'}</b>

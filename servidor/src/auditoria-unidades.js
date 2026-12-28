@@ -9,6 +9,7 @@
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
 // Las conversaciones de los dos auditores son separadas: ninguno ve la del otro. El contenido de un recurso lo leen por la ruta de siempre, con lecturaAuditor.
+// Cada auditor puede además corregir TEXTOS del recurso que tiene en sus manos (escrituraAuditor, migración 067), y nada más. Al aprobarlo, ese cambio se publica como cuando aprueba el diseñador.
 import { Router } from 'express'
 import { z } from 'zod'
 import { conTransaccion, sinUsuario } from './db.js'
@@ -20,6 +21,7 @@ import { leerProyectos } from './asignar-diseno.js'
 import { corregirNotificaciones, notificar } from './notificaciones.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
+import { lanzarPublicar } from './pipeline/lanzar.js'
 
 export const PERMISO_AUDITAR = 'unidades.auditar'
 export const PERMISO_GENERAL = 'unidades.auditar_general'
@@ -83,12 +85,13 @@ const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todo
 // recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
 //   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
-//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, listo, motivo, huella, mensajes, ronda } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, mensajes, ronda } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
   try {
     const [t, r, m, a, g, h, ch, cu] = await Promise.all([Q.audTemas, Q.audRecursos, Q.audMensajes, Q.audActuales, Q.audGenerales, Q.audHuellas, Q.audChatCuentas, Q.audCursoLeer].map((q) => sinUsuario(q, q === Q.audGenerales ? [] : p)))
+    const deAuditor = new Set((await sinUsuario(Q.audEdiciones, p).catch((x) => { if (sinMigrar(x)) return { rows: [] }; throw x })).rows.map((x) => x.id))
     const enviados = new Map(t.rows.map(({ unidad, tema, ...x }) => [unidad + '/' + tema, x]))
     const filas = new Map(r.rows.map((x) => [x.recurso_id, x]))
     const huellas = new Map(h.rows.map((x) => [x.id, x.huella]))
@@ -98,9 +101,10 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
     const porRecurso = new Map(), unidades = new Map()
     for (const x of recursos.filter((y) => y.unidad != null && seAudita(y))) {
       const tema = temaDe(x), env = enviados.get(x.unidad + '/' + tema)
-      const f = filas.get(x.id), motivo = motivoNoListo(x), huella = huellas.get(x.id) || null
+      const editado = Boolean(x.cambiosSinAprobar && deAuditor.has(x.id))
+      const f = filas.get(x.id), motivo = motivoNoListo(editado ? { ...x, cambiosSinAprobar: false } : x), huella = huellas.get(x.id) || null
       const nivel = env && nivelDe(env.estado), todos = mensajes.get(x.id) || []
-      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), listo: !motivo, motivo, huella, mensajes: todos,
+      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos,
         ronda: f && f.estado !== 'aprobado' ? rondaDe(todos.filter((m) => m.nivel === nivel), f.pedida_en) : [] }
       if (e) porRecurso.set(x.id, e)
       const u = unidades.get(x.unidad) || { unidad: x.unidad, total: 0, chat: { 1: 0, 2: 0, ...charlas.get(x.unidad) }, temas: new Map() }
@@ -172,9 +176,38 @@ export const lecturaAuditor = (siguiente) => async (req, res, next) => {
     const a = aud && aud.porRecurso.get(req.params.recurso)
     if (!a || !niveles.some((n) => n <= a.nivel)) return res.status(403).json({ error: NO_ENVIADO })
     if (!a.listo) return res.status(409).json({ error: 'El diseñador está trabajando en este recurso: ' + a.motivo + '.' })
-    req.pipe = { propietarioId: dueno, usuario: { id: dueno, permisos: new Set(['proyectos.ver_propios']), roles: [] }, delegado: true, soloLectura: true }
+    req.pipe = { propietarioId: dueno, usuario: comoDueno(dueno), delegado: true, soloLectura: true }
     next()
   } catch (e) { next(e) }
+}
+
+// Para guardar el contenido de un recurso (rutas.js). Con ?auditor=1|2 guarda ese auditor: solo lo que tiene en sus manos y está listo. Sin él, la autorización de siempre.
+export const escrituraAuditor = (siguiente) => async (req, res, next) => {
+  try {
+    const nivel = Number(req.query.auditor), dueno = String(req.query.propietario || '').toLowerCase()
+    if (![1, 2].includes(nivel)) return siguiente(req, res, next)
+    const veto = RE_UUID.test(dueno) ? await vetoAuditor(req.usuario, dueno, req.params.id, nivel) : SIN_PERMISO
+    if (veto) return res.status(403).json({ error: veto })
+    const { aud } = await cargar(dueno, req.params.id)
+    const a = aud && aud.porRecurso.get(req.params.recurso)
+    const no = alcance(a, nivel) || (a.listo ? null : falla(409, 'Ahora no se puede guardar: ' + a.motivo + '.'))
+    if (no) return res.status(no.codigo).json(no.cuerpo)
+    req.pipe = { propietarioId: dueno, usuario: comoDueno(dueno), delegado: true, auditor: nivel }
+    next()
+  } catch (e) { next(e) }
+}
+const comoDueno = (id) => ({ id, permisos: new Set(['proyectos.ver_propios']), roles: [] })
+// ¿Entre los dos contenidos solo cambian textos? Mismos campos y misma cantidad de elementos; ni imágenes, ni enlaces, ni valores internos de la plantilla (las claves de editor-campos.js).
+const RE_NO_TEXTO = /^(variante|plantilla|nombre_plantilla|altura|nivel)$|(^|_)(url|src|imagen|image|href|link|enlace|color|colores|fondo|icono|id|codigo)$|(Url|Src|Href|Color)$/i
+const RE_ENLACE = /^\s*(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|data:|mailto:)/i
+export function soloCambianTextos(antes, despues, clave = '') {
+  if (antes === despues) return true
+  if (Array.isArray(antes)) return Array.isArray(despues) && antes.length === despues.length && antes.every((x, i) => soloCambianTextos(x, despues[i], clave))
+  if (antes && typeof antes === 'object') {
+    const k = Object.keys(antes)
+    return Boolean(despues) && typeof despues === 'object' && !Array.isArray(despues) && Object.keys(despues).length === k.length && k.every((x) => Object.hasOwn(despues, x) && soloCambianTextos(antes[x], despues[x], x))
+  }
+  return typeof antes === 'string' && typeof despues === 'string' && !RE_NO_TEXTO.test(clave) && !RE_ENLACE.test(antes) && !RE_ENLACE.test(despues)
 }
 
 // ---- envíos
@@ -352,6 +385,7 @@ export async function pedirCorreccion(usuario, propietarioId, proyectoId, recurs
 }
 
 // huella: la del contenido que el auditor tenía en pantalla. Si el recurso cambió entretanto, no se aprueba a ciegas.
+// Si él mismo corrigió textos, aprobar también los publica (el mismo «Aprobar y publicar» del diseñador; la voz se rehace solo si cambió la indicación).
 export async function aprobarRecurso(propietarioId, proyectoId, recursoId, nivel, huella) {
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
@@ -359,9 +393,20 @@ export async function aprobarRecurso(propietarioId, proyectoId, recursoId, nivel
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
   if (a.huella !== huella) return falla(409, 'El recurso cambió desde que lo abrió: revíselo de nuevo antes de aprobarlo.', { cambio: true })
   const p = [propietarioId, String(proyectoId)]
-  return conTema(p, recursos.find((x) => x.id === recursoId).unidad, a.tema, nivel, async (c) => {
-    await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', a.huella])
-    return bien({ estado: 'aprobado' })
+  const enTema = (trabajo) => conTema(p, recursos.find((x) => x.id === recursoId).unidad, a.tema, nivel, trabajo)
+  let final = a.huella
+  if (a.editado) {
+    const sigue = await enTema(() => bien())
+    if (sigue.codigo !== 200) return sigue
+    const r = await lanzarPublicar({ usuario: comoDueno(propietarioId), proyectoId: p[1], recursoId, regenerarVoz: true })
+    if (r.codigo !== 202) return r
+    // Al publicar, las imágenes pueden pasar a la carpeta del curso (cambia su dirección): se aprueba el contenido como quedó, salvo que alguien lo haya editado en ese momento.
+    const h = (await sinUsuario(Q.audHuella, [...p, recursoId])).rows[0]
+    if (h && !h.cambios) final = h.huella
+  }
+  return enTema(async (c) => {
+    await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', final])
+    return bien({ estado: 'aprobado', publicado: a.editado })
   })
 }
 
@@ -397,7 +442,7 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
 }
 
 // Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los de Drive y sin la conversación del otro auditor.
-const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion']
+const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta']
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')

@@ -16,11 +16,14 @@ const ALERTA = <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>
 const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
 const REVISOR = { 1: 'auditor', 2: 'auditor general' }
 
+// Lo que aprobó un auditor con textos suyos y todavía se está publicando: no es que el diseñador lo esté cambiando.
+export const publicaSuCambio = (a) => !a.listo && a.estado === 'aprobado' && !a.cambio && a.motivo === 'se está publicando'
 // Estado de un recurso → { clase, texto, corto }. El texto dice qué parte se mandó a corregir; `corto`, para las listas. A quien no lo está revisando se le dice de quién depende.
 export function estadoAud(a, vista = 0) {
   if (!a) return null
   const partes = partesPedidas(a)
   if (vista === a.nivel) {
+    if (publicaSuCambio(a)) return { clase: 'aprobado', texto: 'Aprobado: se está publicando', corto: 'Aprobado' }
     if (!a.listo) return { clase: a.estado === 'correccion' ? 'correccion' : 'espera', texto: 'El diseñador lo está cambiando' }
     if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: 'Cambió después de aprobarlo' } : { clase: 'aprobado', texto: 'Aprobado' }
     if (a.estado === 'correccion') return { clase: 'correccion', corto: 'Corrección pedida', texto: 'Corrección pedida' + (partes.length ? ': ' + nombres(partes) : '') }
@@ -48,13 +51,13 @@ export function siguientePorRevisar(recursos, actualId, vista = 1) {
 export const ChipAud = ({ a, vista = 0 }) => { const e = estadoAud(a, vista); return e && <span className={'aud-chip ' + e.clase}>{e.texto}</span> }
 
 const HECHO = {
-  aprobar: (n, r) => ({ tono: 'verde', titulo: ' aprobado', texto: 'Quedó aprobado completo: ' + nombres(partesDe(r)) + '.' }),
+  aprobar: (n, r, c, x) => ({ tono: 'verde', titulo: ' aprobado', texto: x && x.publicado ? 'Quedó aprobado con sus cambios. Se está publicando la versión nueva.' : 'Quedó aprobado completo: ' + nombres(partesDe(r)) + '.' }),
   corregir: (n, r, c) => ({ tono: 'naranja', icono: 'lapiz', titulo: ': corrección enviada', texto: 'El diseñador ya recibió el aviso para corregir ' + (c.parte ? PARTES[c.parte].con : 'el recurso') + '.' }),
   corregida: (n) => ({ tono: 'azul', titulo: ' devuelto al ' + REVISOR[n], texto: 'Ya recibió el aviso para revisarlo.' })
 }
-// Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' (con su nivel) | 'disenador' | '' (solo mira). parte: la pestaña abierta, que es la que se propone corregir.
+// Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' (con su nivel) | 'disenador' | '' (solo mira). parte: la pestaña abierta, que es la que se propone corregir. pendiente: el auditor tiene textos sin guardar; guardarAntes() los guarda antes de aprobar.
 // Cada revisión tiene su conversación: el auditor ve la suya; el diseñador, las dos, y escribe en la de quien tiene el tema.
-export default function PanelAuditoria({ proyecto, propietario, recurso, parte = 'recurso', rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente }) {
+export default function PanelAuditoria({ proyecto, propietario, recurso, parte = 'recurso', rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente, pendiente = false, guardarAntes }) {
   const a = recurso.auditoria
   const [texto, setTexto, limpiar] = useBorrador('auditoria:' + (propietario || '') + ':' + proyecto + ':' + recurso.id, '')
   // «hilo=1» o «hilo=2» en la dirección (se llega desde una notificación): se abre esa conversación.
@@ -84,13 +87,18 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const hacer = async (accion, cuerpo, conservar = false) => {
     setOcupado(accion); setError('')
     try {
-      await api('POST', ruta(accion), cuerpo)
+      const resp = await api('POST', ruta(accion), cuerpo)
       if ('mensaje' in cuerpo && !conservar) limpiar()
       setElegido('')
-      if (HECHO[accion]) { const h = HECHO[accion](a.nivel, recurso, cuerpo); avisar({ ...h, titulo: (recurso.codigo || recurso.id) + h.titulo }) }
+      if (HECHO[accion]) { const h = HECHO[accion](a.nivel, recurso, cuerpo, resp); avisar({ ...h, titulo: (recurso.codigo || recurso.id) + h.titulo }) }
       if (onCambio) await onCambio()
     } catch (e) { setError(e.message || 'No se pudo completar la acción.'); if (e.datos && e.datos.cambio && onCambio) onCambio() }
     finally { setOcupado('') }
+  }
+  const aprobar = async () => {
+    setOcupado('aprobar'); setError('')
+    const h = guardarAntes ? await guardarAntes() : undefined
+    if (h === false) setOcupado(''); else await hacer('aprobar', { huella: h || a.huella })
   }
   const t = texto.trim(), el = REVISOR[a.nivel]
   const msgs = todos.filter((m) => m.nivel === enHilo)
@@ -98,7 +106,8 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const quien = (m) => (m.rol === 'disenador' ? 'Diseñador' : m.nivel === 2 ? 'Auditor general' : 'Auditor')
   const mira = esAuditor && a.nivel !== nivel // el primer auditor ya lo pasó al general: solo consulta
   const cerrada = enHilo !== a.nivel // la conversación de la primera revisión, con el tema ya en la segunda
-  const puedeAprobar = esAuditor && !mira && a.listo && (a.estado !== 'aprobado' || a.cambio)
+  const puedeAprobar = esAuditor && !mira && a.listo && (a.estado !== 'aprobado' || a.cambio || pendiente)
+  const conCambios = esAuditor && !mira && a.listo && (pendiente || a.editado)
   const puedeCorregir = esAuditor && !mira && a.listo // también con una ya pedida: puede faltar otra parte
   const puedeDevolver = rol === 'disenador' && a.estado === 'correccion'
   // Lo que puede hacer el mensaje además de comentar: el auditor pide la corrección y el diseñador la devuelve ya hecha.
@@ -121,9 +130,9 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
     <>
       <div className={'er-corr aud-franja ' + (estadoAud(a, nivel) || {}).clase}>
         <ChipAud a={a} vista={nivel} />
-        <span className="er-corr-res" title={ultimo && !mira ? ultimo.texto : undefined}>{mira ? 'Usted ya lo aprobó. Ahora lo revisa el auditor general y aquí puede consultarlo.' : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Si algo está mal, pida corregir solo esa parte.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
+        <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{mira ? 'Usted ya lo aprobó. Ahora lo revisa el auditor general y aquí puede consultarlo.' : conCambios ? 'Al aprobar se publican sus cambios.' : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Si algo está mal, pida corregir solo esa parte.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? (a.estado === 'correccion' ? 'Pedir otra corrección' : 'Pedir corrección o comentar') : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
-        {puedeAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={() => hacer('aprobar', { huella: a.huella })}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar ' + nombres(partes)}</button>}
+        {puedeAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={aprobar}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar ' + nombres(partes)}</button>}
         {esAuditor && !puedeAprobar && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}
       </div>
       {!abierto && error && aviso}

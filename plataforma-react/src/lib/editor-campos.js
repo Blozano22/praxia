@@ -572,7 +572,8 @@
     return alto || enlace;                      // los enlaces internos o «javascript:» son controles aunque no muestren la mano
   }
   // Un control encima de una imagen (flechas de un carrusel) manda sobre ella; con la imagen dentro del control (tarjeta con foto) manda la imagen.
-  function imagenBajo(e, c) { var im = imagenEn(e); return im && c && c !== im.el && !c.contains(im.el) ? null : im; }
+  // Con «solo textos» (los auditores) las imágenes no se tocan: el clic pasa al texto que haya.
+  function imagenBajo(e, c) { var im = est.soloTextos ? null : imagenEn(e); return im && c && c !== im.el && !c.contains(im.el) ? null : im; }
   // El cursor de «imagen» va en la propia imagen: en <html> se heredaría y todo parecería un control para controlDe.
   function ponerCursorImagen(el) { quitarCursorImagen(); est.imgCursor = { el: el, antes: el.style.cursor }; el.style.cursor = 'pointer'; }
   function quitarCursorImagen() { if (est.imgCursor) { est.imgCursor.el.style.cursor = est.imgCursor.antes; est.imgCursor = null; } }
@@ -682,7 +683,7 @@
   function alMensaje(e) {
     if (e.source !== global.parent) return;     // la propia ventana no se envía mensajes: solo vale lo que viene del padre
     var d = e.data; if (!d || d.fuente !== FUENTE) return;
-    if (d.tipo === 'modo') modo(!!d.activo);
+    if (d.tipo === 'modo') { est.soloTextos = d.soloTextos === true; modo(!!d.activo); }
     else if (d.tipo === 'actualizar') { if (typeof d.ruta === 'string' && typeof d.valor === 'string') aplicar(d.ruta, d.valor, null, false); }
     else if (d.tipo === 'mapa') { if (d.token === undefined || d.token === est.token) recibirMapa(d.entradas); }
     else if (d.tipo === 'resaltar') { if (typeof d.ruta === 'string') resaltarRuta(d.ruta); }
