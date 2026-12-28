@@ -3,12 +3,12 @@ import { api } from '../lib/api.js'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useConfirmar, usePedirTexto } from './Confirmar.jsx'
 import { useFocoDialogo } from '../lib/foco.js'
-import { NOMBRE_ROL, ORDEN_ROLES as ROLES, resumenRoles } from '../lib/roles.js'
+import { GRUPOS_ROLES, NOMBRE_ROL, resumenRoles } from '../lib/roles.js'
 const DETALLE_ROL = {
   admin: 'Gestiona cuentas, roles y auditoría',
   coordinador: 'Crea syllabus y ve el avance de todos',
   docente: 'Crea y edita sus propios syllabus',
-  disenador: 'Solo ve las plantillas HTML',
+  disenador: 'Trabaja los recursos H5P de los cursos que le asignan',
   editor_html: 'Ve la galería de plantillas HTML y sube variantes; no aprueba ni revisa',
   editor_imagenes: 'Solo ve, valida y edita las imágenes de las plantillas HTML',
   generador_rubricas: 'Solo genera la rúbrica de evaluación de una asignatura',
@@ -45,15 +45,23 @@ function SelectorRoles({ valor, onCambio }) {
   return (
     <fieldset className="us-roles">
       <legend>Roles <small>Puede asignar más de uno; los permisos se suman.</small></legend>
-      <div className="us-roles-grid">
-        {ROLES.map((r) => (
-          <label key={r} className="rol">
-            <input type="checkbox" checked={valor.includes(r)} onChange={() => onCambio(alternar(valor, r))} />
-            <span className={'rol-ic r-' + r}><IconoRol r={r} size={22} /></span>
-            <span className="rol-tx"><b>{NOMBRE_ROL[r]}</b><small>{DETALLE_ROL[r]}</small></span>
-            <span className="rol-ck"><Svg size={14} sw={3.2}><path d="M5 12.5l4.5 4.5L19 7" /></Svg></span>
-          </label>
-        ))}
+      <div className="us-grupos">
+        {GRUPOS_ROLES.map((g) => {
+          const n = g.roles.filter((r) => valor.includes(r)).length
+          return (
+            <div key={g.id} className="us-grupo" role="group" aria-labelledby={'us-g-' + g.id}>
+              <div className="us-grupo-cab"><b id={'us-g-' + g.id}>{g.nombre}</b><small>{g.detalle}</small>{n > 0 && <span>{n} {n === 1 ? 'elegido' : 'elegidos'}</span>}</div>
+              {g.roles.map((r) => (
+                <label key={r} className="rol">
+                  <input type="checkbox" checked={valor.includes(r)} onChange={() => onCambio(alternar(valor, r))} />
+                  <span className={'rol-ic r-' + r}><IconoRol r={r} size={22} /></span>
+                  <span className="rol-tx"><b>{NOMBRE_ROL[r]}</b><small>{DETALLE_ROL[r]}</small></span>
+                  <span className="rol-ck"><Svg size={14} sw={3.2}><path d="M5 12.5l4.5 4.5L19 7" /></Svg></span>
+                </label>
+              ))}
+            </div>
+          )
+        })}
       </div>
     </fieldset>
   )
@@ -86,12 +94,16 @@ function MenuRoles({ u, ancla, onCambio, onCerrar }) {
   if (!pos) return null
   return (
     <div className="us-pop" ref={caja} role="group" aria-label={'Roles de ' + u.nombre} style={pos}>
-      <h5>ROLES</h5>
-      {ROLES.map((r) => (
-        <label key={r}>
-          <input type="checkbox" checked={u.roles.includes(r)} onChange={() => onCambio(alternar(u.roles, r))} />
-          <span className={'mini r-' + r}><IconoRol r={r} size={15} /></span>{NOMBRE_ROL[r]}
-        </label>
+      {GRUPOS_ROLES.map((g) => (
+        <div key={g.id} className="us-pop-gr" role="group" aria-label={g.nombre}>
+          <h5>{g.nombre}</h5>
+          {g.roles.map((r) => (
+            <label key={r}>
+              <input type="checkbox" checked={u.roles.includes(r)} onChange={() => onCambio(alternar(u.roles, r))} />
+              <span className={'mini r-' + r}><IconoRol r={r} size={15} /></span>{NOMBRE_ROL[r]}
+            </label>
+          ))}
+        </div>
       ))}
       <div className="fin">Los cambios se guardan al marcar.</div>
     </div>
@@ -299,7 +311,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
             </div>
             <select className="us-filtro" aria-label="Filtrar por rol" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
               <option value="todos">Todos los roles</option>
-              {ROLES.map((r) => <option key={r} value={r}>{NOMBRE_ROL[r]}</option>)}
+              {GRUPOS_ROLES.map((g) => <optgroup key={g.id} label={g.nombre}>{g.roles.map((r) => <option key={r} value={r}>{NOMBRE_ROL[r]}</option>)}</optgroup>)}
             </select>
           </div>
         </div>
