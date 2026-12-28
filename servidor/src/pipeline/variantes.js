@@ -4,7 +4,8 @@
 //   POST /api/proyectos/:id/pipeline/variantes/desde-guiones  { unidad }
 // Los cambios se validan y se aplican juntos, bajo el mismo candado que reparte variantes (asign:<persona>:<curso>), validando el ESTADO FINAL de la unidad (un intercambio
 // entre dos recursos es válido aunque uno a uno chocaría). Lo que ya estaba generado se manda a regenerar COMPLETO con la plantilla nueva (ver «plantilla_pendiente» en
-// sql/035 y lanzarH5p): la hoja de la matriz sigue con la variante vieja hasta que n8n la reescribe. Solo recursos (R) y presentación (PRES): las actividades (A) quedan fuera.
+// sql/035 y lanzarH5p): la hoja de la matriz sigue con la variante vieja hasta que n8n la reescribe.
+// La ACTIVIDAD de un recurso (código U1-T1-A2 ↔ recurso U1-T1-R2) también se cambia, con sus propias reglas: ver «cambiarVarianteActividad».
 import { z } from 'zod'
 import { conTransaccion, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
@@ -12,7 +13,8 @@ import * as correcciones from '../correcciones.js'
 import { exportarDocHtml } from '../piloto/google.js'
 import { bloquesDeHtml } from '../piloto/documento.js'
 import { guionEstructurado } from '../piloto/guion.js'
-import { elegibles } from './asignaciones.js'
+import { conActividadDeVideo } from './actividad-video.js'
+import { completarDelNombre, elegibles } from './asignaciones.js'
 import { lanzarH5p, leerCurso } from './lanzar.js'
 import { modoPruebasPlantillas } from './preparacion.js'
 
@@ -25,7 +27,8 @@ export const EsquemaVariantesGuiones = z.object({ unidad: z.number().int().min(1
 const falla = (codigo, error, extra = {}) => ({ codigo, cuerpo: { error, ...extra } })
 const MENSAJES = {
   no_existe: () => 'Este recurso no tiene una variante asignada en el curso.',
-  actividad_no_soportada: () => 'Por ahora solo se puede cambiar la variante de recursos y presentaciones; las actividades quedan fuera.',
+  actividad_sin_asignar: () => 'Esta actividad no tiene una variante asignada. Use «Actualizar actividades asignadas» en su unidad.',
+  sin_generar: () => 'El recurso todavía no está generado: genérelo primero y después cambie la variante de su actividad.',
   categoria_no_cambiable: () => 'La categoría de este recurso ya no existe o no es de recursos.',
   plantilla_inexistente: () => 'Esa plantilla no existe.',
   otra_categoria: (x) => 'Esa plantilla no es de la misma categoría del recurso' + (x.categoria ? ' (' + x.categoria + ')' : '') + '.',
@@ -37,7 +40,7 @@ const MENSAJES = {
   correccion_abierta: () => 'El recurso tiene una corrección pendiente del docente.',
   guion_sin_plantilla: () => 'El guion de este recurso no indica una plantilla.'
 }
-const ESTADO_HTTP = { no_existe: 404, actividad_no_soportada: 400, categoria_no_cambiable: 400, plantilla_inexistente: 400, otra_categoria: 400, no_elegible: 400 } // el resto, 409
+const ESTADO_HTTP = { no_existe: 404, actividad_sin_asignar: 404, categoria_no_cambiable: 400, plantilla_inexistente: 400, otra_categoria: 400, no_elegible: 400 } // el resto, 409
 const mensajeDe = (motivo, extra = {}) => (MENSAJES[motivo] || (() => 'No se pudo cambiar la variante.'))(extra)
 const ESTADOS_REGENERABLES = ['POR_REVISAR', 'GENERADO', 'ERROR']
 const mismaUnidad = (a, b) => (a ?? -1) === (b ?? -1)
@@ -63,7 +66,7 @@ async function bloqueosDe(propietarioId, proyectoId, codigos) {
 }
 
 export async function opcionesVariante({ propietarioId, proyectoId, codigo }) {
-  if (RE_ACTIVIDAD.test(codigo)) return falla(400, mensajeDe('actividad_no_soportada'), { motivo: 'actividad_no_soportada' })
+  if (RE_ACTIVIDAD.test(codigo)) return opcionesActividad({ propietarioId, proyectoId, codigo })
   const todas = (await sinUsuario(Q.asignConsultar, [propietarioId, proyectoId, null, null])).rows
   const ex = todas.find((f) => f.codigo === codigo)
   if (!ex) return falla(404, mensajeDe('no_existe'), { motivo: 'no_existe' })
@@ -108,7 +111,6 @@ export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedid
       const reintentos = [] // misma variante, aún sin generar: la asignación no se toca, solo se marca y se vuelve a lanzar
       for (const p of unicos) {
         const f = ex.get(p.codigo)
-        if (RE_ACTIVIDAD.test(p.codigo)) { omitir(p.codigo, 'actividad_no_soportada'); continue }
         if (!f) { omitir(p.codigo, 'no_existe'); continue }
         if (tipos.get(f.categoria) !== 'recurso') { omitir(p.codigo, 'categoria_no_cambiable'); continue }
         const vars = await cargar(f.categoria)
@@ -175,7 +177,90 @@ export async function aplicarCambios({ usuario, propietarioId, proyectoId, pedid
   return { resultados: codigos.map((c) => resultados.get(c)), regeneracion, pendientes }
 }
 
+// ---- La variante de la ACTIVIDAD de un recurso
+// Reglas: misma categoría (el tipo de actividad lo decide el guion), misma formación y mismo uso que la actual (una calificable no pasa a práctica ni al revés). Puede
+// repetirse en la unidad, como al repartirlas. Se regenera SOLO la actividad: el texto, las imágenes y la bibliografía del recurso no se tocan.
+const recursoDe = (codigo) => codigo.replace(/-A(\d+)$/, '-R$1')
+function opcionesDeActividad(ex, vars, formaciones, pruebas) {
+  const todas = vars.map(completarDelNombre)
+  const nombre = ex.plantilla || ex.plantilla_anterior
+  const actual = nombre ? todas.find((v) => v.nombre === nombre) || completarDelNombre({ nombre }) : {}
+  const delUso = typeof actual.calificable === 'boolean' ? todas.filter((v) => v.calificable === actual.calificable) : todas
+  return { ...elegibles(delUso, ex.formacion, formaciones, true, pruebas), calificable: actual.calificable === true }
+}
+const actividadPorGenerar = (fila, plantilla) => !!fila && !!plantilla && ESTADOS_REGENERABLES.includes(fila.estado) && fila.actividadPlantilla !== plantilla
+// La unidad ya tiene esa variante en otra actividad (la original: es la que bloquea en la base).
+const usadaEn = (todas, ex, plantilla) => { const f = todas.find((x) => x.codigo !== ex.codigo && x.plantilla === plantilla && !x.repetida && x.categoria === ex.categoria && mismaUnidad(x.unidad, ex.unidad)); return f ? recursoDe(f.codigo) : null }
+
+async function opcionesActividad({ propietarioId, proyectoId, codigo }) {
+  const todas = (await sinUsuario(Q.asignConsultar, [propietarioId, proyectoId, null, null])).rows
+  const ex = todas.find((f) => f.codigo === codigo)
+  if (!ex) return falla(404, mensajeDe('actividad_sin_asignar'), { motivo: 'actividad_sin_asignar' })
+  const tipos = new Map((await sinUsuario(Q.categoriasListar)).rows.map((k) => [k.id, k.tipo]))
+  if (tipos.get(ex.categoria) !== 'actividad') return falla(400, mensajeDe('categoria_no_cambiable'), { motivo: 'categoria_no_cambiable' })
+  const formaciones = (await sinUsuario(Q.formacionesListar)).rows.filter((x) => x.categoria === ex.categoria).map((x) => x.formacion)
+  const pruebas = await modoPruebasPlantillas()
+  const { lista, motivo, calificable } = opcionesDeActividad(ex, (await sinUsuario(Q.asignElegibles, [ex.categoria])).rows, formaciones, pruebas)
+  const recurso = recursoDe(codigo)
+  const { bloqueos, filas } = await bloqueosDe(propietarioId, proyectoId, [recurso])
+  const fila = filas.get(recurso)
+  const bloqueo = bloqueos.get(recurso) || (fila && ESTADOS_REGENERABLES.includes(fila.estado) ? null : 'sin_generar')
+  return { codigo: 200, cuerpo: {
+    codigo, recurso, deActividad: true, calificable, categoria: ex.categoria, unidad: ex.unidad, formacion: ex.formacion, plantillaActual: ex.plantilla || null, plantillaGenerada: (fila && fila.actividadPlantilla) || null,
+    ...(pruebas ? { modoPruebas: true } : {}), ...(motivo ? { motivo } : {}), bloqueo: bloqueo ? { motivo: bloqueo, mensaje: mensajeDe(bloqueo) } : null,
+    opciones: lista.map((v) => {
+      const falta = v.nombre === ex.plantilla && actividadPorGenerar(fila, v.nombre)
+      return { plantilla: v.nombre, formacion: v.formacion || null, actual: v.nombre === ex.plantilla && !falta, ...(falta ? { porGenerar: true } : {}), usadaPor: null, tambienEn: usadaEn(todas, ex, v.nombre) }
+    }) } }
+}
+
+export async function cambiarVarianteActividad({ usuario, propietarioId, proyectoId, codigo, plantilla, pedidoPor = null, publicarFn }) {
+  const recurso = recursoDe(codigo)
+  const { bloqueos, filas } = await bloqueosDe(propietarioId, proyectoId, [recurso])
+  const fila = filas.get(recurso)
+  const pruebas = await modoPruebasPlantillas()
+  const no = (motivo, extra = {}) => ({ error: falla(ESTADO_HTTP[motivo] || 409, mensajeDe(motivo, extra), { motivo }) })
+  let r
+  try {
+    r = await conTransaccion(async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['asign:' + propietarioId + ':' + proyectoId])
+      const todas = (await c.query(Q.asignConsultar, [propietarioId, proyectoId, null, null])).rows
+      const ex = todas.find((f) => f.codigo === codigo)
+      if (!ex) return no('actividad_sin_asignar')
+      if (((await c.query(Q.categoriasListar)).rows.find((k) => k.id === ex.categoria) || {}).tipo !== 'actividad') return no('categoria_no_cambiable')
+      const vars = (await c.query(Q.asignElegibles, [ex.categoria])).rows
+      if (!vars.some((v) => v.nombre === plantilla)) return no((await c.query(Q.subidaDueno, [plantilla])).rows.length ? 'otra_categoria' : 'plantilla_inexistente', { categoria: ex.categoria })
+      const formaciones = (await c.query(Q.formacionesListar)).rows.filter((x) => x.categoria === ex.categoria).map((x) => x.formacion)
+      const { lista, calificable } = opcionesDeActividad(ex, vars, formaciones, pruebas)
+      if (!lista.some((v) => v.nombre === plantilla)) return no('no_elegible')
+      const misma = ex.estado === 'asignada' && ex.plantilla === plantilla
+      if (misma && !actividadPorGenerar(fila, plantilla)) return { igual: true }
+      if (bloqueos.has(recurso)) return no(bloqueos.get(recurso))
+      if (!fila || !ESTADOS_REGENERABLES.includes(fila.estado)) return no('sin_generar')
+      if (!misma) {
+        const repetida = !!usadaEn(todas, ex, plantilla)
+        await c.query(Q.varAsignarActividad, [propietarioId, proyectoId, codigo, plantilla, repetida, repetida ? (calificable ? 'calificable_repetida' : 'variante_repetida') : null])
+      }
+      return { desde: (misma ? ex.plantilla_anterior : ex.plantilla) || null }
+    })
+  } catch (e) {
+    if (e && e.code === '23505') return falla(409, 'Otra petición cambió variantes a la vez; repita la acción.', { motivo: 'conflicto_concurrente' })
+    throw e
+  }
+  if (r.error) return r.error
+  if (r.igual) return { codigo: 200, cuerpo: { ok: true, codigo, recurso, resultado: 'igual', plantilla, regeneracion: null, pendiente: false } }
+  // Sin contenido del recurso (falló al generarse) no hay nada que conservar: sale completo; la plantilla de la actividad la agrega lanzarH5p desde lo asignado.
+  const item = fila.conContenido || conActividadDeVideo({ ...fila, codigo: recurso }) ? { codigo: recurso, partes: ['actividad'] } : recurso
+  const l = await lanzarH5p({ usuario, proyectoId, regenerar: [item], encolar: true, pedidoPor, ...(publicarFn ? { publicarFn } : {}) })
+  const lanzada = l.codigo === 202
+  const regeneracion = lanzada
+    ? { lanzada, codigos: [recurso], ...(l.cuerpo.encolado ? { encolado: true, en_cola: l.cuerpo.en_cola } : { trabajo_id: l.cuerpo.trabajo_id }) }
+    : { lanzada, codigos: [recurso], estado: l.codigo, error: l.cuerpo.error }
+  return { codigo: 200, cuerpo: { ok: true, codigo, recurso, resultado: 'cambiada', desde: r.desde, hasta: plantilla, regenerando: lanzada, pendiente: false, regeneracion } }
+}
+
 export async function cambiarVariante({ usuario, propietarioId, proyectoId, codigo, plantilla, pedidoPor, publicarFn }) {
+  if (RE_ACTIVIDAD.test(codigo)) return cambiarVarianteActividad({ usuario, propietarioId, proyectoId, codigo, plantilla, pedidoPor, publicarFn })
   const r = await aplicarCambios({ usuario, propietarioId, proyectoId, pedidos: [{ codigo, plantilla }], pedidoPor, publicarFn })
   if (r.error) return r.error
   const x = r.resultados[0]

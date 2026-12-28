@@ -705,7 +705,8 @@ export const Q = Object.freeze({
     SELECT codigo, id, estado, plantilla,
            (estado = 'EN_PROCESO' AND actualizado_en > now() - interval '30 minutes') AS "enProceso",
            COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz > now() - interval '15 minutes', false) AS publicando,
-           to_jsonb(r) ->> 'plantilla_pendiente' AS pendiente
+           to_jsonb(r) ->> 'plantilla_pendiente' AS pendiente, to_jsonb(r) #>> '{actividad,plantilla}' AS "actividadPlantilla", contenido IS NOT NULL AS "conContenido",
+           generador, formato, con_actividad AS "conActividad", actividad IS NOT NULL AS "tieneActividad", estado_previo AS "estadoPrevio"
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
   varMarcar: `UPDATE pipeline_recursos SET plantilla_pendiente = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3 RETURNING id`,
   varLimpiar: `UPDATE pipeline_recursos SET plantilla_pendiente = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND plantilla_pendiente = $4`,
@@ -713,6 +714,9 @@ export const Q = Object.freeze({
   varLiberar: `UPDATE asignacion_variantes SET plantilla_anterior = plantilla, plantilla = NULL, estado = 'pendiente', motivo = 'cambio_de_variante', repetida = false, actualizado = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[]) AND plantilla IS NOT NULL`,
   varAsignar: `UPDATE asignacion_variantes SET plantilla = $4, estado = 'asignada', motivo = NULL, repetida = false, asignada_en = now(), actualizado = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3`,
+  // Variante de una ACTIVIDAD: puede repetirse en la unidad (como al repartirlas), así que va con su marca «repetida» en un solo paso.
+  varAsignarActividad: `UPDATE asignacion_variantes SET plantilla_anterior = coalesce(plantilla, plantilla_anterior), plantilla = $4, estado = 'asignada', repetida = $5::boolean, motivo = $6, asignada_en = now(), actualizado = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3`,
   // Marca EN_PROCESO sin tocar enlace_recurso, imagen_url, consumo ni contenido; actualizado_en = ahora para que el vencimiento (30 min) cuente desde aquí.
   pipeRegenerarMarcar: `

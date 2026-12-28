@@ -11,7 +11,9 @@ const SIN_OPCIONES = {
 
 // «Cambiar variante» de un recurso: lista las variantes de su categoría elegibles para la formación del curso (las que ya usa otro recurso de la unidad salen
 // deshabilitadas) y, tras confirmar, pide al servidor el cambio: el recurso se regenera COMPLETO con la plantilla nueva. Estilos mínimos con prefijo er-var- (el diseño fino queda para después).
-export default function CambiarVariante({ proyecto, recurso, api, confirmar, onCerrar, onHecho }) {
+// Con deActividad se cambia la de su ACTIVIDAD (U1-T1-R2 → U1-T1-A2): se regenera solo ella y sus variantes sí pueden repetirse en la unidad.
+export default function CambiarVariante({ proyecto, recurso, deActividad = false, api, confirmar, onCerrar, onHecho }) {
+  const codigo = deActividad ? String(recurso.codigo).replace(/-R(\d+)$/, '-A$1') : recurso.codigo
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   const [sel, setSel] = useState('')
@@ -21,7 +23,7 @@ export default function CambiarVariante({ proyecto, recurso, api, confirmar, onC
   const ruta = '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/variantes/'
   useEffect(() => {
     let vivo = true
-    api('GET', ruta + encodeURIComponent(recurso.codigo)).then((x) => {
+    api('GET', ruta + encodeURIComponent(codigo)).then((x) => {
       if (!vivo) return
       setD(x)
       const libres = x.opciones.filter((o) => !o.usadaPor && !o.actual)
@@ -32,29 +34,34 @@ export default function CambiarVariante({ proyecto, recurso, api, confirmar, onC
   const aplicar = async () => {
     if (!sel || enviando) return
     const generado = ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(recurso.estado)
-    const texto = generado
+    const texto = deActividad
+      ? 'Se generará de nuevo solo la actividad, con la plantilla ' + sel.toUpperCase() + '. Se pierden las ediciones hechas a mano en la actividad y sus imágenes; el recurso y la bibliografía no se tocan. Volverá a «Por revisar».'
+      : generado
       ? 'Se regenerará el recurso completo con la plantilla ' + sel.toUpperCase() + '. Se pierden las ediciones hechas a mano, el texto y las imágenes actuales; volverá a «Por revisar».'
       : 'Se cambiará la variante de este recurso a ' + sel.toUpperCase() + '. Todavía no está generado: la hoja de la matriz conserva la anterior hasta que se regenere.'
-    if (!(await confirmar({ titulo: '¿Cambiar la variante de ' + recurso.codigo + '?', texto, tono: 'peligro', textoConfirmar: generado ? 'Cambiar y regenerar' : 'Cambiar' }))) return
+    if (!(await confirmar({ titulo: '¿Cambiar la variante de ' + (deActividad ? 'la actividad de ' : '') + recurso.codigo + '?', texto, tono: 'peligro', textoConfirmar: generado ? 'Cambiar y regenerar' : 'Cambiar' }))) return
     setEnviando(true); setError('')
-    try { onHecho(await api('POST', ruta + 'cambiar', { codigo: recurso.codigo, plantilla: sel })) } catch (e) { setError(e.message || 'No se pudo cambiar la variante.') } finally { setEnviando(false) }
+    try { onHecho(await api('POST', ruta + 'cambiar', { codigo, plantilla: sel })) } catch (e) { setError(e.message || 'No se pudo cambiar la variante.') } finally { setEnviando(false) }
   }
   // La plantilla que el recurso tiene de verdad: puede no ser la asignada (se eliminó, o la elegida aún no se generó).
   let actualTxt = d && d.plantillaActual ? d.plantillaActual.toUpperCase() : 'ninguna'
-  if (d && recurso.plantilla && (!d.plantillaActual || d.opciones.some((o) => o.porGenerar))) {
+  if (d && deActividad && d.plantillaGenerada) {
+    actualTxt = d.plantillaGenerada.toUpperCase() + (d.opciones.some((o) => o.plantilla === d.plantillaGenerada) ? '' : ' (ya no está disponible)')
+  } else if (d && !deActividad && recurso.plantilla && (!d.plantillaActual || d.opciones.some((o) => o.porGenerar))) {
     const vigente = d.opciones.some((o) => o.plantilla === recurso.plantilla)
     actualTxt = recurso.plantilla.toUpperCase() + (vigente ? '' : ' (ya no está disponible)')
   }
   return (
-    <div className="er-var-fondo" role="dialog" aria-modal="true" aria-label={'Cambiar la variante de ' + recurso.codigo} onMouseDown={(e) => { if (e.target === e.currentTarget && !enviando) onCerrar() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!enviando) onCerrar() } }}>
+    <div className="er-var-fondo" role="dialog" aria-modal="true" aria-label={'Cambiar la variante de ' + (deActividad ? 'la actividad de ' : '') + recurso.codigo} onMouseDown={(e) => { if (e.target === e.currentTarget && !enviando) onCerrar() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!enviando) onCerrar() } }}>
       <div className="er-var-caja" ref={caja}>
-        <h3 className="er-var-tit">Cambiar variante · {recurso.codigo}</h3>
+        <h3 className="er-var-tit">{deActividad ? 'Cambiar variante de la actividad' : 'Cambiar variante'} · {recurso.codigo}</h3>
         {!d && !error && <p className="er-var-nota">Cargando variantes…</p>}
         {d && (
           <>
-            <p className="er-var-nota">Categoría {d.categoria}. Actual: <b>{actualTxt}</b>. Las que ya usa otro recurso de la unidad no se pueden elegir.</p>
+            <p className="er-var-nota">Categoría {d.categoria}. Actual: <b>{actualTxt}</b>. {deActividad ? 'Solo salen las del mismo tipo de actividad' + (d.calificable ? ', calificables.' : ', de práctica.') : 'Las que ya usa otro recurso de la unidad no se pueden elegir.'}</p>
             {d.bloqueo && <p className="er-var-mal" role="alert">{d.bloqueo.mensaje}</p>}
             {d.opciones.length === 0 && <p className="er-var-nota">{SIN_OPCIONES[d.motivo] || 'No hay otras variantes disponibles para este curso en esa categoría.'}</p>}
+            {d.opciones.length === 1 && d.opciones[0].actual && <p className="er-var-nota">Es la única variante disponible para este curso.</p>}
             <ul className="er-var-lista">
               {d.opciones.map((o) => {
                 const off = !!o.usadaPor || o.actual || !!d.bloqueo
@@ -65,6 +72,7 @@ export default function CambiarVariante({ proyecto, recurso, api, confirmar, onC
                       <span className="er-var-nom">{o.plantilla.toUpperCase()}</span>
                       {o.actual && <em>actual</em>}
                       {o.porGenerar && <em>elegida, falta generarla</em>}
+                      {!o.actual && !o.porGenerar && o.tambienEn && <em>también en {o.tambienEn}</em>}
                       {o.usadaPor && <em>en uso por {o.usadaPor}</em>}
                     </label>
                   </li>

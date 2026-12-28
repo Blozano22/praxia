@@ -311,12 +311,18 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     // Ítems con partes: se manda lo vigente en Praxia (contenido editado incluido) para que n8n regenere solo esas partes; sin partes, el código como texto.
     const conPartes = itemsReg.filter((x) => x.partes).map((x) => x.codigo)
     const actuales = new Map(conPartes.length ? (await sinUsuario(Q.pipeRegenerarActual, [usuario.id, proyectoId, conPartes])).rows.map((f) => [f.codigo, f]) : [])
+    const asignadaDe = new Map(filasReg.map((f) => [f.codigo, f.actividadAsignada]))
     ordenReg = itemsReg.map((x) => {
       if (deVideo.has(x.codigo)) return ordenDeVideo(x, deVideo.get(x.codigo).actividadAsignada, (actuales.get(x.codigo) || {}).actividad)
-      if (x.plantilla) return { codigo: x.codigo, plantilla: x.plantilla }
-      if (!x.partes) return x.codigo
+      // La actividad sale con la variante ASIGNADA en Praxia: la columna «Actividad usada» de la hoja puede tener la anterior (se cambió después de armar la matriz).
+      // Si solo se rehacen imágenes u otra parte, manda la plantilla con la que está hecha la actividad vigente.
       const f = actuales.get(x.codigo) || {}
-      return { codigo: x.codigo, partes: x.partes, ...(x.imagenes ? { imagenes: x.imagenes } : {}),
+      const rehace = !x.partes || x.plantilla || x.partes.includes('actividad')
+      const act = rehace ? asignadaDe.get(x.codigo) : f.actividad && f.actividad.plantilla
+      const conAct = act ? { actividad_plantilla: act } : {}
+      if (x.plantilla) return { codigo: x.codigo, plantilla: x.plantilla, ...conAct }
+      if (!x.partes) return act ? { codigo: x.codigo, ...conAct } : x.codigo
+      return { codigo: x.codigo, partes: x.partes, ...conAct, ...(x.imagenes ? { imagenes: x.imagenes } : {}),
         actual: { contenido: f.contenido ?? null, actividad: parteDe(f.actividad), bibliografia: parteDe(f.bibliografia), imagen_url: f.imagenUrl || null, imagen_url_actividad: (f.actividad && f.actividad.imagen_url) || null } }
     })
     const idsVideo = [...deVideo.values()].map((f) => f.id)

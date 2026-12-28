@@ -145,7 +145,7 @@ test('opciones: las de la categoría elegibles para la formación (sin las no ap
   assert.equal(j.opciones.find((o) => o.plantilla === 'tst-01-v01').actual, true)
   assert.equal(j.opciones.find((o) => o.plantilla === 'tst-01-v02').usadaPor, 'U1-T1-R2')
   assert.equal(j.opciones.find((o) => o.plantilla === 'tst-01-v03').usadaPor, null)
-  assert.equal((await ana('GET', U + 'U1-T1-A1')).status, 400) // las actividades quedan fuera
+  assert.equal((await ana('GET', U + 'U1-T1-A1')).status, 404) // ese recurso no tiene actividad asignada
   assert.equal((await ana('GET', U + 'U1-T1-R9')).status, 404)
   assert.equal((await ana('GET', U + 'malo')).status, 400)
   assert.equal((await beto('GET', U + 'U1-T1-R1')).status, 403)
@@ -160,7 +160,7 @@ test('cambiar: ok guarda la anterior y la marca y manda a n8n {codigo, plantilla
   r = await cambiar('U1-T1-R2', 'tst-02-v01'); assert.equal(r.status, 400); assert.equal((await r.json()).motivo, 'otra_categoria')
   r = await cambiar('U1-T1-R2', 'tst-01-v05'); assert.equal(r.status, 400); assert.equal((await r.json()).motivo, 'no_elegible')
   r = await cambiar('U1-T1-R2', 'tst-01-v99'); assert.equal(r.status, 400); assert.equal((await r.json()).motivo, 'plantilla_inexistente')
-  r = await cambiar('U1-T1-A1', 'tst-01-v03'); assert.equal(r.status, 400)
+  r = await cambiar('U1-T1-A1', 'tst-01-v03'); assert.equal(r.status, 404); assert.equal((await r.json()).motivo, 'actividad_sin_asignar')
   r = await cambiar('U1-T1-R8', 'tst-01-v03'); assert.equal(r.status, 404)
   assert.equal((await ana('POST', U + 'cambiar', { codigo: 'U1-T1-R2', plantilla: 'MAL NOMBRE' })).status, 400)
   assert.equal((await beto('POST', U + 'cambiar', { codigo: 'U1-T1-R2', plantilla: 'tst-01-v03' })).status, 403)
@@ -321,4 +321,52 @@ test('recurso generado con una plantilla que ya no existe y otra repartida sin m
   assert.equal(j.resultado, 'cambiada'); assert.equal(j.regeneracion.lanzada, true)
   assert.equal(recibidas.length, antes + 1)
   assert.deepEqual(recibidas.at(-1).regenerar, [{ codigo: 'U1-T1-R1', plantilla: 'tst-01-v02' }])
+})
+
+test('variante de la ACTIVIDAD: solo las del mismo uso (práctica o calificable), puede repetirse, regenera solo la actividad con la nueva y no toca la plantilla del recurso', async () => {
+  const ana = await entrar('ana@u.co')
+  const beto = await entrar('beto@u.co')
+  await dueno.query("INSERT INTO plantilla_categorias (id, nombre, tipo) VALUES ('ACT-T-01', 'Act', 'actividad')")
+  await dueno.query("INSERT INTO plantilla_categoria_formacion (categoria, formacion) VALUES ('ACT-T-01', 'profesional')")
+  for (const n of ['act-t-01-pro-p-v1', 'act-t-01-pro-p-v2', 'act-t-01-pro-p-v3', 'act-t-01-pro-c-v1']) {
+    await dueno.query("INSERT INTO plantilla_subidas (nombre, html_crudo, html, subida_nombre, formacion) VALUES ($1, 'x', 'x', 'prueba', 'profesional')", [n])
+    await dueno.query("INSERT INTO plantilla_categoria (plantilla, categoria) VALUES ($1, 'ACT-T-01')", [n])
+    await dueno.query("INSERT INTO plantilla_historial (plantilla, estado, observacion, usuario_nombre) VALUES ($1, 'aprobada', 'ok', 'Dani')", ['pub-' + n])
+  }
+  const C = 'curso-act', V = '/proyectos/' + C + '/pipeline/variantes/'
+  await prepararCurso(ana, C, 2)
+  await asignar(C, 'U1-T1-R1', 1, 'TST-01', 'tst-01-v06')
+  await asignar(C, 'U1-T1-A1', 1, 'ACT-T-01', 'act-t-01-pro-p-v1')
+  await asignar(C, 'U1-T1-A2', 1, 'ACT-T-01', 'act-t-01-pro-p-v2')
+  await pool.query("UPDATE pipeline_recursos SET actividad = $2 WHERE proyecto_id = $1 AND id = 'r1'", [C, JSON.stringify({ plantilla: 'act-t-01-pro-p-v1', contenido: { q: 1 } })])
+  const j = await (await ana('GET', V + 'U1-T1-A1')).json()
+  assert.equal(j.recurso, 'U1-T1-R1'); assert.equal(j.plantillaActual, 'act-t-01-pro-p-v1'); assert.equal(j.calificable, false); assert.equal(j.bloqueo, null)
+  assert.deepEqual(j.opciones.map((o) => [o.plantilla, o.actual, o.usadaPor, o.tambienEn]), [['act-t-01-pro-p-v1', true, null, null], ['act-t-01-pro-p-v2', false, null, 'U1-T1-R2'], ['act-t-01-pro-p-v3', false, null, null]])
+  const cambiar = (plantilla, quien = ana) => quien('POST', V + 'cambiar', { codigo: 'U1-T1-A1', plantilla })
+  let r = await cambiar('act-t-01-pro-c-v1'); assert.equal(r.status, 400); assert.equal((await r.json()).motivo, 'no_elegible')
+  r = await cambiar('tst-01-v03'); assert.equal((await r.json()).motivo, 'otra_categoria')
+  r = await cambiar('act-t-01-pro-p-v1'); assert.equal((await r.json()).resultado, 'igual')
+  assert.equal((await cambiar('act-t-01-pro-p-v3', beto)).status, 403)
+  // una que ya tiene otra actividad de la unidad: se acepta como repetida
+  r = await cambiar('act-t-01-pro-p-v2'); assert.equal(r.status, 200)
+  const k = await r.json()
+  assert.equal(k.resultado, 'cambiada'); assert.equal(k.desde, 'act-t-01-pro-p-v1'); assert.equal(k.regeneracion.lanzada, true)
+  assert.deepEqual(await fila(C, 'U1-T1-A1'), { plantilla: 'act-t-01-pro-p-v2', plantilla_anterior: 'act-t-01-pro-p-v1', estado: 'asignada', motivo: 'variante_repetida', repetida: true })
+  assert.equal((await fila(C, 'U1-T1-R1')).plantilla, 'tst-01-v06')
+  assert.equal((await marca(C, 'r1')).plantilla_pendiente, null)
+  const item = recibidas.at(-1).regenerar[0]
+  assert.deepEqual(item.partes, ['actividad']); assert.equal(item.actividad_plantilla, 'act-t-01-pro-p-v2'); assert.deepEqual(item.actual.contenido, { v: 1 }); assert.ok(!('plantilla' in item))
+  // mientras se genera no se cambia otra vez
+  r = await cambiar('act-t-01-pro-p-v3'); assert.equal(r.status, 409); assert.equal((await r.json()).motivo, 'en_proceso')
+  assert.equal((await fin(C, k.regeneracion.trabajo_id, 2, 'ej-act-b')).status, 200)
+  // aún con la anterior: la asignada sale «por generar» y elegirla la vuelve a lanzar
+  await pool.query("UPDATE pipeline_recursos SET estado = 'POR_REVISAR' WHERE proyecto_id = $1 AND id = 'r1'", [C])
+  const d = await (await ana('GET', V + 'U1-T1-A1')).json()
+  assert.equal(d.opciones.find((o) => o.plantilla === 'act-t-01-pro-p-v2').porGenerar, true)
+  // si n8n falla, el cambio queda guardado y se avisa
+  n8nFalla = true
+  try { r = await cambiar('act-t-01-pro-p-v3') } finally { n8nFalla = false }
+  const m = await r.json()
+  assert.equal(m.regeneracion.lanzada, false)
+  assert.deepEqual(await fila(C, 'U1-T1-A1'), { plantilla: 'act-t-01-pro-p-v3', plantilla_anterior: 'act-t-01-pro-p-v2', estado: 'asignada', motivo: null, repetida: false })
 })

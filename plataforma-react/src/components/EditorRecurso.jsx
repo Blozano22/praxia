@@ -707,6 +707,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
   const publicandoAhora = !!actual.publicando && !actual.publicandoSinRespuesta
   // Quién puede cambiar la variante de este recurso (sin mirar su estado): lo usan el menú y los avisos.
   const puedeVariante = puedePublicar && puedeGenerar && !!onActualizar && !soloLectura && !actVideo && /-(PRES|T\d+-R\d+)$/.test(actual.codigo || '')
+  const puedeVarianteAct = puedePublicar && puedeGenerar && !!onActualizar && !soloLectura && !!(actual.tieneActividad || actual.aplicaActividad) && /-T\d+-R\d+$/.test(actual.codigo || '')
   // Mientras se regenera, espera en la cola o se publica, el contenido cambiará o ya está en manos de n8n: no se edita ni se guarda (el servidor también lo rechaza).
   const bloqueado = actual.estado === 'EN_PROCESO' || !!actual.enColaRegenerar || publicandoAhora
   const lecturaRef = useRef(false)
@@ -1506,13 +1507,15 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     finally { setOcupado('') }
   }
   // Cambiar variante: el servidor regenera el recurso completo con la plantilla nueva (no usa lo guardado, así que no hace falta guardar antes; las ediciones se pierden).
+  // «actividad»: se cambia solo la de su actividad y se regenera solo ella.
   const [varAbierto, setVarAbierto] = useState(false)
   const varHecho = (r) => {
+    const deAct = varAbierto === 'actividad'
     setVarAbierto(false)
     const g = r && r.regeneracion
-    if (r && r.resultado === 'igual') setMsg({ tipo: 'warn', texto: 'El recurso ya tenía esa variante.' })
-    else if (g && g.lanzada) setMsg({ tipo: g.encolado ? 'warn' : 'ok', texto: g.encolado ? 'Variante cambiada. El recurso quedó en cola para regenerarse apenas termine la corrida en curso.' : 'Variante cambiada. Regenerando el recurso con la plantilla nueva… aparecerá como «Por revisar».' })
-    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + String(g.error || 'error').replace(/\.$/, '') + '. ' + (estado === 'error' ? 'Vuelva a intentarlo con «Cambiar variante».' : 'Use «Regenerar» para reintentarlo; usará la plantilla nueva.') })
+    if (r && r.resultado === 'igual') setMsg({ tipo: 'warn', texto: (deAct ? 'La actividad' : 'El recurso') + ' ya tenía esa variante.' })
+    else if (g && g.lanzada) setMsg({ tipo: g.encolado ? 'warn' : 'ok', texto: g.encolado ? 'Variante cambiada. El recurso quedó en cola para regenerarse apenas termine la corrida en curso.' : deAct ? 'Variante cambiada. Generando la actividad con la plantilla nueva… el recurso aparecerá como «Por revisar».' : 'Variante cambiada. Regenerando el recurso con la plantilla nueva… aparecerá como «Por revisar».' })
+    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + String(g.error || 'error').replace(/\.$/, '') + '. ' + (deAct || estado === 'error' ? 'Vuelva a intentarlo con «Cambiar variante' + (deAct ? ' de la actividad' : '') + '».' : 'Use «Regenerar» para reintentarlo; usará la plantilla nueva.') })
     else setMsg({ tipo: 'ok', texto: 'Variante cambiada. El recurso aún no está generado: se usará la nueva al generarlo.' })
     if (onActualizar) onActualizar()
   }
@@ -1742,7 +1745,7 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
     <div className="er-fondo" ref={raiz} tabIndex={-1} role="dialog" aria-modal="true" aria-label={'Editar ' + (recurso.codigo || recurso.id)}>
       <span className="er-foco" tabIndex={0} onFocus={(e) => enfocarExtremo(e.relatedTarget === raiz.current ? 0 : -1)} />
       {dialogo}
-      {varAbierto && <CambiarVariante proyecto={proyecto} recurso={actual} api={api} confirmar={confirmar} onCerrar={() => setVarAbierto(false)} onHecho={varHecho} />}
+      {varAbierto && <CambiarVariante proyecto={proyecto} recurso={actual} deActividad={varAbierto === 'actividad'} api={api} confirmar={confirmar} onCerrar={() => setVarAbierto(false)} onHecho={varHecho} />}
       <div className="er-caja">
         <header className="er-cab">
           <button type="button" className="er-volver" onClick={cerrar} aria-label="Volver a Matrices y H5P" title="Volver a Matrices y H5P"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg><span>Volver</span></button>
@@ -1777,7 +1780,8 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
                 puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },
                 puedePublicar && puedeGenerar && onRegenerar && rutasVacias.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'imgfalta', texto: 'Generar imágenes que faltan (' + rutasVacias.length + ')', icono: 'M4 5h16v14H4zM8 11l3 3 2-2 4 4', onClick: generarImagenesFaltan, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo las imágenes vacías (elementos nuevos), sin tocar las existentes' },
-                puedeVariante && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'var', texto: 'Cambiar variante', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto(true), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante de plantilla de la misma categoría y regenerar el recurso completo con ella' },
+                puedeVariante && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'var', texto: puedeVarianteAct ? 'Cambiar variante del recurso' : 'Cambiar variante', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto(true), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante de plantilla de la misma categoría y regenerar el recurso completo con ella' },
+                puedeVarianteAct && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'varact', texto: 'Cambiar variante de la actividad', icono: 'M4 7h12M4 12h8M4 17h12M19 5v14', onClick: () => setVarAbierto('actividad'), deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Elegir otra variante del mismo tipo de actividad y generar solo la actividad con ella; el recurso no se toca' },
                 puedePedirCorr && !actual.alertaActividad && { k: 'corr', texto: 'Pedir corrección al docente', icono: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z', onClick: pedirCorr, deshab: !!ocupado, titulo: 'El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva' },
                 plantillaVista && { k: 'plant', texto: parte === 'actividad' ? 'Abrir la plantilla de la actividad' : parte === 'bibliografia' ? 'Abrir la plantilla de la bibliografía' : 'Abrir la plantilla usada', icono: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', onClick: () => {
                   // La plantilla de la pestaña abierta (recurso, actividad o bibliografía). Categoría: en el recurso «g-08» del nombre; en actividad y bibliografía, el nombre sin la versión («act-g-01-v02» → «ACT-G-01»).
