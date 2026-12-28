@@ -40,22 +40,23 @@ const ICONO = {
 }
 const IconoRol = ({ r, size = 20 }) => <Svg size={size}>{ICONO[r]}</Svg>
 
-// Selector de roles en tarjetas (formulario de nuevo usuario).
-function SelectorRoles({ valor, onCambio }) {
+// Selector de roles por grupos: en el formulario de nuevo usuario y, en `corto` (sin la descripción), al editar los de una persona.
+function SelectorRoles({ valor, onCambio, corto = false }) {
+  const id = corto ? 'us-gc-' : 'us-g-'
   return (
-    <fieldset className="us-roles">
+    <fieldset className={'us-roles' + (corto ? ' corto' : '')}>
       <legend>Roles <small>Puede asignar más de uno; los permisos se suman.</small></legend>
       <div className="us-grupos">
         {GRUPOS_ROLES.map((g) => {
           const n = g.roles.filter((r) => valor.includes(r)).length
           return (
-            <div key={g.id} className="us-grupo" role="group" aria-labelledby={'us-g-' + g.id}>
-              <div className="us-grupo-cab"><b id={'us-g-' + g.id}>{g.nombre}</b><small>{g.detalle}</small>{n > 0 && <span>{n} {n === 1 ? 'elegido' : 'elegidos'}</span>}</div>
+            <div key={g.id} className="us-grupo" role="group" aria-labelledby={id + g.id}>
+              <div className="us-grupo-cab"><b id={id + g.id}>{g.nombre}</b><small>{g.detalle}</small>{n > 0 && <span>{n} {n === 1 ? 'elegido' : 'elegidos'}</span>}</div>
               {g.roles.map((r) => (
-                <label key={r} className="rol">
+                <label key={r} className="rol" title={corto ? DETALLE_ROL[r] : undefined}>
                   <input type="checkbox" checked={valor.includes(r)} onChange={() => onCambio(alternar(valor, r))} />
                   <span className={'rol-ic r-' + r}><IconoRol r={r} size={22} /></span>
-                  <span className="rol-tx"><b>{NOMBRE_ROL[r]}</b><small>{DETALLE_ROL[r]}</small></span>
+                  <span className="rol-tx"><b>{NOMBRE_ROL[r]}</b>{!corto && <small>{DETALLE_ROL[r]}</small>}</span>
                   <span className="rol-ck"><Svg size={14} sw={3.2}><path d="M5 12.5l4.5 4.5L19 7" /></Svg></span>
                 </label>
               ))}
@@ -67,45 +68,41 @@ function SelectorRoles({ valor, onCambio }) {
   )
 }
 
-// Menú flotante para cambiar los roles de una persona ya creada.
-function MenuRoles({ u, ancla, onCambio, onCerrar }) {
+// Ventana para cambiar los roles de una persona ya creada. onGuardar(roles) devuelve true si se guardaron.
+function EditarRoles({ u, onGuardar, onCerrar }) {
+  const [roles, setRoles] = useState(u.roles)
+  const [ocupado, setOcupado] = useState(false)
   const caja = useRef(null)
-  const [pos, setPos] = useState(null)
+  useFocoDialogo(caja)
   useEffect(() => {
-    const r = ancla.getBoundingClientRect()
-    const ancho = 260
-    // Abre hacia abajo si cabe; si no, hacia arriba; y limita el alto al espacio disponible (con desplazamiento interno).
-    const abajo = window.innerHeight - r.bottom - 14
-    const arriba = r.top - 14
-    const alto = caja.current ? caja.current.scrollHeight : 420
-    const haciaArriba = abajo < Math.min(alto, 320) && arriba > abajo
-    const libre = Math.max(160, haciaArriba ? arriba : abajo)
-    const top = haciaArriba ? Math.max(8, r.top - 6 - Math.min(alto, libre)) : r.bottom + 6
-    setPos({ top, maxHeight: libre, left: Math.max(12, Math.min(r.right - ancho, window.innerWidth - ancho - 12)) })
-    const fuera = (e) => { if (caja.current && !caja.current.contains(e.target) && !ancla.contains(e.target)) onCerrar() }
-    const tecla = (e) => { if (e.key === 'Escape') { onCerrar(); ancla.focus() } }
-    document.addEventListener('mousedown', fuera)
+    const tecla = (e) => { if (e.key === 'Escape' && !ocupado) onCerrar() }
     document.addEventListener('keydown', tecla)
-    window.addEventListener('resize', onCerrar)
-    const alDesplazar = (e) => { if (!(caja.current && caja.current.contains(e.target))) onCerrar() }
-    window.addEventListener('scroll', alDesplazar, true)
-    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); window.removeEventListener('resize', onCerrar); window.removeEventListener('scroll', alDesplazar, true) }
-  }, [ancla, onCerrar])
-  if (!pos) return null
+    return () => document.removeEventListener('keydown', tecla)
+  }, [onCerrar, ocupado])
+  const sinCambios = roles.length === u.roles.length && roles.every((r) => u.roles.includes(r))
+  const guardar = async (e) => {
+    e.preventDefault()
+    setOcupado(true)
+    if (await onGuardar(roles)) onCerrar(); else setOcupado(false)
+  }
   return (
-    <div className="us-pop" ref={caja} role="group" aria-label={'Roles de ' + u.nombre} style={pos}>
-      {GRUPOS_ROLES.map((g) => (
-        <div key={g.id} className="us-pop-gr" role="group" aria-label={g.nombre}>
-          <h5>{g.nombre}</h5>
-          {g.roles.map((r) => (
-            <label key={r}>
-              <input type="checkbox" checked={u.roles.includes(r)} onChange={() => onCambio(alternar(u.roles, r))} />
-              <span className={'mini r-' + r}><IconoRol r={r} size={15} /></span>{NOMBRE_ROL[r]}
-            </label>
-          ))}
+    <div className="us-modal-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCerrar() }}>
+      <form ref={caja} className="us-card us-modal us-mod-roles" role="dialog" aria-modal="true" aria-labelledby="us-er-t" onSubmit={guardar}>
+        <div className="us-mod-cab">
+          <span className={'us-av r-' + rolPrincipal(u.roles)} aria-hidden="true">{iniciales(u.nombre)}</span>
+          <div className="us-mod-tx">
+            <h2 id="us-er-t">Roles de {u.nombre}</h2>
+            <p>{u.correo}</p>
+          </div>
+          <button type="button" className="us-mod-x" aria-label="Cerrar" disabled={ocupado} onClick={onCerrar}><Svg size={18}><path d="M6 6l12 12M18 6L6 18" /></Svg></button>
         </div>
-      ))}
-      <div className="fin">Los cambios se guardan al marcar.</div>
+        <div className="us-mod-cuerpo"><SelectorRoles corto valor={roles} onCambio={setRoles} /></div>
+        <div className="us-acciones us-mod-pie">
+          {!roles.length && <span className="help">Elija al menos un rol.</span>}
+          <button className="btn sec" type="button" disabled={ocupado} onClick={onCerrar}>Cancelar</button>
+          <button className="btn" type="submit" disabled={ocupado || sinCambios || !roles.length}>{ocupado ? 'Guardando…' : 'Guardar roles'}</button>
+        </div>
+      </form>
     </div>
   )
 }
@@ -163,11 +160,10 @@ const MOTIVO_PROPIA = 'No puede hacerlo en su propia cuenta'
 
 // Botón solo con icono: el nombre va como etiqueta de accesibilidad y como aviso al pasar el cursor.
 // Si la acción no está permitida sigue visible, pero en gris y sin efecto.
-function BotonIcono({ texto, etiqueta, tipo = '', desactivado = false, motivo = '', abierto, onClick, children }) {
+function BotonIcono({ texto, etiqueta, tipo = '', desactivado = false, motivo = '', onClick, children }) {
   return (
     <button type="button" className={'us-bi ' + (desactivado ? 'off' : tipo)} aria-label={etiqueta || texto} title={desactivado ? motivo : texto}
-      aria-disabled={desactivado || undefined} aria-expanded={abierto === undefined ? undefined : !!abierto} aria-haspopup={abierto === undefined ? undefined : 'true'}
-      data-abierto={abierto ? 'true' : undefined} onClick={desactivado ? undefined : onClick}>{children}</button>
+      aria-disabled={desactivado || undefined} onClick={desactivado ? undefined : onClick}>{children}</button>
   )
 }
 
@@ -191,9 +187,9 @@ export default function Usuarios({ yo, aviso, onYo }) {
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState('todos')
-  const [menu, setMenu] = useState(null) // { id, ancla }
+  const [rolesDe, setRolesDe] = useState(null) // id de la persona cuyos roles se editan
   const [editando, setEditando] = useState(null) // id de la persona cuyo nombre/correo se edita
-  const cerrarMenu = useCallback(() => setMenu(null), [])
+  const cerrarRoles = useCallback(() => setRolesDe(null), [])
 
   const cargar = useCallback(() => api('GET', '/usuarios').then((d) => { setLista(d); setFalloLista(false) }).catch(() => setFalloLista(true)), [])
   useEffect(() => { cargar() }, [cargar])
@@ -201,7 +197,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
   const una = async (clave, fn) => {
     if (enCurso.current.has(clave)) return
     enCurso.current.add(clave)
-    try { await fn() } finally { enCurso.current.delete(clave) }
+    try { return await fn() } finally { enCurso.current.delete(clave) }
   }
   const crear = (e) => {
     e.preventDefault()
@@ -218,11 +214,11 @@ export default function Usuarios({ yo, aviso, onYo }) {
     })
   }
   const cambiar = async (ruta, cuerpo, ok) => {
-    try { await api('PATCH', ruta, cuerpo); aviso(ok); await cargar() } catch (err) { aviso(err.message) }
+    try { await api('PATCH', ruta, cuerpo); aviso(ok); await cargar(); return true } catch (err) { aviso(err.message); return false }
   }
   const eliminar = (u) => una('eliminar' + u.id, async () => {
     if (!(await confirmar({ titulo: '¿Eliminar a ' + u.nombre + '?', texto: '(' + u.correo + ')\nSe borrará la cuenta y también todos sus syllabus, enlaces y lecturas de bibliografía. Esta acción NO se puede deshacer.\nSi solo quiere quitarle el acceso, use «Desactivar».', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
-    try { await api('DELETE', '/usuarios/' + u.id); aviso('Usuario eliminado'); setMenu(null); await cargar() } catch (err) { aviso(err.message) }
+    try { await api('DELETE', '/usuarios/' + u.id); aviso('Usuario eliminado'); await cargar() } catch (err) { aviso(err.message) }
   })
   const activar = (u) => una('activo' + u.id, async () => {
     if (u.activo && !(await confirmar({ titulo: '¿Desactivar a ' + u.nombre + '?', texto: 'No podrá entrar a Praxia hasta que alguien vuelva a activar la cuenta. No se borra nada de lo que ha hecho.', tono: 'peligro', textoConfirmar: 'Desactivar' }))) return
@@ -233,29 +229,28 @@ export default function Usuarios({ yo, aviso, onYo }) {
     if (clave) await cambiar('/usuarios/' + u.id + '/clave', { clave }, 'Clave actualizada')
   }
   const cambiarRoles = (u, nuevos) => una('roles' + u.id, async () => {
-    if (!nuevos.length) { aviso('Debe tener al menos un rol'); return }
     const quita = u.roles.filter((r) => !nuevos.includes(r))
     const propio = yo && u.id === yo.id
     if (quita.length) {
-      setMenu(null)
       const adminPropio = propio && quita.includes('admin')
       if (!(await confirmar({
         titulo: adminPropio ? '¿Quitarse el rol «Administrador»?' : '¿Quitar el rol «' + quita.map((r) => NOMBRE_ROL[r]).join(', ') + '» a ' + u.nombre + '?',
         texto: adminPropio ? 'Es su propia cuenta: dejará de ver «Usuarios» y no podrá devolverse el rol. Solo otra persona administradora podrá hacerlo.' : u.nombre + ' dejará de poder hacer lo que da ese rol:',
         items: quita.map((r) => NOMBRE_ROL[r] + ': ' + DETALLE_ROL[r]),
         tono: 'peligro', textoConfirmar: adminPropio ? 'Sí, quitarme el rol' : 'Quitar rol'
-      }))) return
+      }))) return false
     }
-    await cambiar('/usuarios/' + u.id + '/roles', { roles: nuevos }, 'Roles actualizados')
+    if (!(await cambiar('/usuarios/' + u.id + '/roles', { roles: nuevos }, 'Roles actualizados'))) return false
     // Si cambió los suyos, se vuelven a leer sus permisos (el menú y las pantallas se ajustan a lo nuevo).
     if (propio && onYo) onYo()
+    return true
   })
 
   const visibles = useMemo(() => {
     const t = q.trim().toLowerCase()
     return (lista || []).filter((u) => (filtro === 'todos' || u.roles.includes(filtro)) && (!t || u.nombre.toLowerCase().includes(t) || u.correo.toLowerCase().includes(t)))
   }, [lista, q, filtro])
-  const usuarioMenu = menu && (lista || []).find((u) => u.id === menu.id)
+  const usuarioRoles = rolesDe && (lista || []).find((u) => u.id === rolesDe)
 
   return (
     <div className="wrapx fade us">
@@ -344,12 +339,10 @@ export default function Usuarios({ yo, aviso, onYo }) {
                     <td><span className={'us-chip estado ' + (u.activo ? 'on' : 'off')}>{u.activo ? 'Activo' : 'Desactivado'}</span></td>
                     <td>
                       <div className="us-acc">
-                        <BotonIcono texto="Editar nombre y correo" etiqueta={'Editar el nombre y el correo de ' + u.nombre} onClick={() => { setMenu(null); setEditando(u.id) }}>
+                        <BotonIcono texto="Editar nombre y correo" etiqueta={'Editar el nombre y el correo de ' + u.nombre} onClick={() => setEditando(u.id)}>
                           <Svg size={17} sw={1.9}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-1a5 5 0 015-5h2M14 21l1-4 5.5-5.5a1.4 1.4 0 012 2L17 19l-3 2z" /></Svg>
                         </BotonIcono>
-                        <BotonIcono texto="Editar roles" abierto={menu?.id === u.id}
-                          etiqueta={'Editar los roles de ' + u.nombre}
-                          onClick={(e) => setMenu(menu?.id === u.id ? null : { id: u.id, ancla: e.currentTarget })}>
+                        <BotonIcono texto="Editar roles" etiqueta={'Editar los roles de ' + u.nombre} onClick={() => setRolesDe(u.id)}>
                           <Svg size={17} sw={1.9}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Svg>
                         </BotonIcono>
                         <BotonIcono texto="Cambiar clave" etiqueta={'Cambiar la clave de ' + u.nombre} onClick={() => nuevaClave(u)}>
@@ -378,7 +371,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
         <EditarDatos key={editando} u={lista.find((u) => u.id === editando)} onCerrar={() => setEditando(null)}
           onGuardado={() => { const propio = editando === yo.id; setEditando(null); aviso('Datos actualizados'); cargar(); if (propio && onYo) onYo() }} />
       )}
-      {menu && usuarioMenu && <MenuRoles u={usuarioMenu} ancla={menu.ancla} onCambio={(n) => cambiarRoles(usuarioMenu, n)} onCerrar={cerrarMenu} />}
+      {usuarioRoles && <EditarRoles key={rolesDe} u={usuarioRoles} onGuardar={(n) => cambiarRoles(usuarioRoles, n)} onCerrar={cerrarRoles} />}
       {dialogo}
       {dialogoTexto}
     </div>

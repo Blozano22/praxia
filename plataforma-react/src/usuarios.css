@@ -105,22 +105,11 @@
 .us-bi{flex:none;width:38px;height:38px;border-radius:11px;border:1.5px solid var(--line2);background:#fff;color:var(--nav);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:border-color .15s,background-color .15s,color .15s,transform .12s}
 .us-bi:hover{border-color:var(--nav);background:color-mix(in srgb,var(--nav) 4%,#fff)}
 .us-bi:active{transform:scale(.95)}
-.us-bi[data-abierto=true]{border-color:var(--brand);color:var(--brand);background:color-mix(in srgb,var(--brand) 7%,#fff)}
 .us-bi.peligro{border-color:#f0b8b0;color:#b3261e}
 .us-bi.peligro:hover{background:#fdf0ee;border-color:#e39a90}
 .us-bi.off{background:color-mix(in srgb,var(--nav) 4%,#fff);border:1.5px dashed color-mix(in srgb,var(--nav) 18%,#fff);color:color-mix(in srgb,var(--nav) 36%,#fff);cursor:not-allowed}
 .us-bi.off:hover{background:color-mix(in srgb,var(--nav) 4%,#fff);border-color:color-mix(in srgb,var(--nav) 18%,#fff)}
 .us-bi.off:active{transform:none}
-
-/* Menú de roles de una persona (flotante, no lo recorta la tabla) */
-.us-pop{position:fixed;z-index:60;width:260px;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:8px;box-shadow:0 18px 40px rgba(var(--sombra),.22);animation:us-pop .14s ease-out}
-@keyframes us-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.us-pop-gr+.us-pop-gr{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-.us-pop h5{margin:0;padding:6px 10px 4px;font-size:.78rem;color:var(--muted);font-weight:700}
-.us-pop label{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;font-weight:600;font-size:.88rem;margin:0}
-.us-pop label:hover{background:var(--tint)}
-.us-pop .mini{flex:none;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}
-.us-pop .fin{margin:6px 4px 2px;font-size:.75rem;color:var(--muted)}
 
 @media(max-width:720px){
   .us-cab{flex-direction:column}
@@ -128,7 +117,6 @@
   .us-buscar,.us-filtro{width:100%}
   .us-form{padding:20px 16px}
 }
-@media (prefers-reduced-motion:reduce){.us-pop{animation:none}}
 
 /* Selector de cómo empezar (Crear unidades): dos tarjetas de opción, reutilizan el estilo .rol */
 .modo-sel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 20px;max-width:900px}
@@ -159,6 +147,22 @@
 .us-modal .us-campos{padding:22px 24px 4px;gap:18px}
 .us-modal .msg{margin:14px 24px 0!important}
 .us-mod-pie{margin:0;padding:20px 24px 24px;justify-content:flex-end}
+/* Ventana «Roles de…»: los cuatro grupos a la vista; en pantallas bajas se desplaza solo el centro */
+.us-mod-roles{display:flex;flex-direction:column;max-width:680px;max-height:calc(100dvh - 32px)}
+.us-mod-roles .us-mod-cab,.us-mod-roles .us-mod-pie{flex:none}
+.us-mod-roles .us-mod-cab{align-items:center}
+.us-mod-roles .us-mod-pie{border-top:1px solid var(--line);padding:16px 24px}
+.us-mod-roles .us-mod-pie .help{margin-right:auto}
+.us-mod-cuerpo{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 24px}
+.us-roles.corto{position:relative;margin:0}
+.us-roles.corto>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.corto .us-grupos{gap:16px}
+.corto .us-grupo-cab small{display:none}
+.corto .rol{min-height:52px;padding:7px 12px}
+.corto .rol-ic{width:34px;height:34px;border-radius:10px}
+.corto .rol-ic svg{width:18px;height:18px}
+@media(max-width:600px){.corto .us-grupos{grid-template-columns:minmax(0,1fr)}.us-mod-cuerpo{padding:16px}.us-mod-roles .us-mod-pie .btn{flex:1}}
+@media(min-width:601px){.corto .us-grupos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @keyframes us-fade{from{opacity:0}}
 @keyframes us-sube{from{opacity:0;transform:translateY(10px) scale(.98)}}
 @media(prefers-reduced-motion:reduce){.us-modal-fondo,.us-modal{animation:none}}
