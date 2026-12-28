@@ -135,7 +135,9 @@ BEGIN
 
   UPDATE curso_eventos SET datos = datos || '{"reconstruido":true}'::jsonb;
   UPDATE curso_eventos e SET actor_nombre = u.nombre FROM usuarios u WHERE u.id = e.actor_id;
-  INSERT INTO configuracion (clave, valor) VALUES ('trazabilidad.desde', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) ON CONFLICT (clave) DO NOTHING;
+  -- Desde cuándo hay detalle completo. En tabla propia: «configuracion» puede ser de otro usuario y quien migra no podría escribirla.
+  CREATE TABLE trazabilidad_inicio (desde timestamptz NOT NULL);
+  INSERT INTO trazabilidad_inicio VALUES (now());
   PERFORM set_config('app.ver_todos', '', true);
 END $$;
 
@@ -143,6 +145,7 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ova_app') THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON curso_eventos TO ova_app;
+    GRANT SELECT ON trazabilidad_inicio TO ova_app;
     GRANT USAGE, SELECT ON SEQUENCE curso_eventos_id_seq TO ova_app;
   END IF;
 END $$;

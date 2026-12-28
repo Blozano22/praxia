@@ -1239,6 +1239,7 @@ export const Q = Object.freeze({
   trazaEventos: `
     SELECT e.id, e.tipo, e.nivel, e.unidad, e.temas, e.recurso_id, e.codigo, e.actor_id, coalesce(u.nombre, e.actor_nombre) AS actor, e.datos, e.creado_en
       FROM curso_eventos e LEFT JOIN usuarios u ON u.id = e.actor_id WHERE e.propietario_id = $1 AND e.proyecto_id = $2 ORDER BY e.creado_en DESC, e.id DESC LIMIT 5000`,
+  trazaDesde: `SELECT desde FROM trazabilidad_inicio LIMIT 1`,
   trazaCharlas: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, m.autor_id, m.nivel, m.unidad, m.temas, m.editado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
   // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).
   seguimientoCurso: `

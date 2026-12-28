@@ -53,6 +53,10 @@ before(async () => {
   await act('ana', 'login', 'usuario', ids.ana, 5) // nada que ver con un curso
   await dueno.query("INSERT INTO auditoria_temas (propietario_id, proyecto_id, unidad, tema, enviada_por, enviada_en) VALUES ($1, 'viejo', 1, 1, $2, $3)", [ids.ana, ids.dina, hace(10)])
   await dueno.query("INSERT INTO pipeline_eventos (evento_id, tipo, etapa, propietario_id, proyecto_id, fecha_evento, resultado, carga) VALUES ('e1', 'matrices_fin', 'matrices', $1, 'viejo', $2, 'aplicado', $3)", [ids.ana, hace(25), JSON.stringify({ resultados: [{ unidad: 1, resultado: 'creada', filas: 4 }, { unidad: 2, resultado: 'error', filas: null }] })])
+  // Como en producción: quien migra es dueño de las tablas pero no superusuario, y «configuracion» es de otro usuario.
+  await dueno.query(`CREATE ROLE migrador NOLOGIN NOSUPERUSER NOBYPASSRLS; GRANT USAGE, CREATE ON SCHEMA public TO migrador;
+    DO $$ DECLARE x record; BEGIN FOR x IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'configuracion' LOOP EXECUTE format('ALTER TABLE %I OWNER TO migrador', x.tablename); END LOOP; END $$`)
+  await dueno.query('SET ROLE migrador'); await correr('068_trazabilidad.sql'); await dueno.query('RESET ROLE')
   for (const f of todas.filter((x) => x >= '068')) await correr(f)
   const n = (await dueno.query('SELECT count(*)::int AS n FROM curso_eventos')).rows[0].n
   await correr('068_trazabilidad.sql'); await correr('065_auditor_general.sql'); await correr('068_trazabilidad.sql')

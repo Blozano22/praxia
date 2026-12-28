@@ -121,7 +121,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   if (!f) return null
   const [datos, { recursos, aud }, eventos, hitos, correcciones, mensajes, charlas, desde] = await Promise.all([
     leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
-    tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.configLeer, [['trazabilidad.desde']])])
+    tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
   // De calidad no se asigna a nadie: son quienes ya hicieron algo en este curso o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
   const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
@@ -132,7 +132,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   personas.auditores = personas.auditores.map((x) => ({ ...x, ...asignado('auditor_asignado', x.id) }))
   const fases = fasesDe(f, hitosDe(hitos), ahora)
   return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
-    unidades: armarUnidades(datos, recursos, aud, eventos), conversaciones: armarConversaciones(charla, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, charla, recursos), desde: (desde[0] || {}).valor || null }
+    unidades: armarUnidades(datos, recursos, aud, eventos), conversaciones: armarConversaciones(charla, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, charla, recursos), desde: (desde[0] || {}).desde || null }
 }
 
 export const rutasTrazabilidad = Router()
