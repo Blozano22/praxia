@@ -32,11 +32,15 @@ const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHER
 
 // Fragmentos FIJOS de la auditoría por temas (migración 065). La presentación de la unidad y lo que no tiene tema van con el Tema 1 (la misma regla de auditoria-unidades.js).
 const TEMA_DE = 'COALESCE(NULLIF(r.tema, 0), 1)'
-// Cómo va la auditoría del curso «d», contada en temas: con quién están, cuántas unidades quedaron aprobadas completas y las correcciones abiertas de cada revisión.
+// Huella de lo que ve el auditor en un recurso «r»: si cambia después de aprobarlo, hay que revisarlo de nuevo.
+const HUELLA_AUDITADA = "md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url))"
+// Cómo va la auditoría del curso «d», contada en temas (uno aprobado que cambió después cuenta en «cambiados», no en «aprobados»): con quién están, cuántas unidades quedaron aprobadas completas y las correcciones abiertas de cada revisión.
 const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
-        SELECT coalesce(sum(y.temas), 0)::int AS temas, coalesce(sum(y.con_auditor), 0)::int AS con_auditor, coalesce(sum(y.con_general), 0)::int AS con_general, coalesce(sum(y.aprobados), 0)::int AS aprobados,
+        SELECT coalesce(sum(y.temas), 0)::int AS temas, coalesce(sum(y.con_auditor), 0)::int AS con_auditor, coalesce(sum(y.con_general), 0)::int AS con_general, coalesce(sum(y.aprobados), 0)::int AS aprobados, coalesce(sum(y.cerrados - y.aprobados), 0)::int AS cambiados,
                count(*) FILTER (WHERE y.temas = y.aprobados)::int AS unidades_aprobadas
-          FROM (SELECT x.unidad, count(*) AS temas, count(*) FILTER (WHERE t.estado = 'con_auditor') AS con_auditor, count(*) FILTER (WHERE t.estado = 'con_general') AS con_general, count(*) FILTER (WHERE t.estado = 'aprobado') AS aprobados
+          FROM (SELECT x.unidad, count(*) AS temas, count(*) FILTER (WHERE t.estado = 'con_auditor') AS con_auditor, count(*) FILTER (WHERE t.estado = 'con_general') AS con_general, count(*) FILTER (WHERE t.estado = 'aprobado') AS cerrados, count(*) FILTER (WHERE t.estado = 'aprobado' AND NOT EXISTS (
+                         SELECT 1 FROM auditoria_recursos a JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id
+                          WHERE a.propietario_id = d.propietario_id AND a.proyecto_id = d.proyecto_id AND r.unidad = x.unidad AND ` + TEMA_DE + ` = x.tema AND a.estado = 'aprobado' AND a.huella IS DISTINCT FROM ` + HUELLA_AUDITADA + `)) AS aprobados
                   FROM (SELECT DISTINCT r.unidad, ` + TEMA_DE + ` AS tema FROM pipeline_recursos r WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND r.unidad IS NOT NULL
                            AND (upper(coalesce(r.generador, '')) = 'H5P' OR (r.contenido IS NOT NULL AND r.contenido <> 'null'::jsonb))) x
                   LEFT JOIN auditoria_temas t ON t.propietario_id = d.propietario_id AND t.proyecto_id = d.proyecto_id AND t.unidad = x.unidad AND t.tema = x.tema GROUP BY x.unidad) y) av ON true
@@ -46,8 +50,8 @@ const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
           FROM auditoria_recursos a JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id
           JOIN auditoria_temas t ON t.propietario_id = a.propietario_id AND t.proyecto_id = a.proyecto_id AND t.unidad = r.unidad AND t.tema = ` + TEMA_DE + `
          WHERE a.propietario_id = d.propietario_id AND a.proyecto_id = d.proyecto_id) co ON true`
-const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.unidades_aprobadas, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos,
-           EXISTS (SELECT 1 FROM auditoria_cursos z WHERE z.propietario_id = d.propietario_id AND z.proyecto_id = d.proyecto_id) AS curso_aprobado,
+const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, av.unidades_aprobadas, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos,
+           av.temas = av.aprobados AND EXISTS (SELECT 1 FROM auditoria_cursos z WHERE z.propietario_id = d.propietario_id AND z.proyecto_id = d.proyecto_id) AS curso_aprobado,
            CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END AS unidades`
 
 export const Q = Object.freeze({
@@ -300,16 +304,16 @@ export const Q = Object.freeze({
       FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
-     WHERE av.con_general + av.aprobados > 0 ORDER BY av.con_general DESC, p.curso NULLS LAST, d.proyecto_id`,
+     WHERE av.con_general + av.aprobados + av.cambiados > 0 ORDER BY av.con_general DESC, p.curso NULLS LAST, d.proyecto_id`,
   audTemas: `
     SELECT a.unidad, a.tema, a.estado, a.enviada_en, u1.nombre AS enviada_por, a.general_en, u2.nombre AS general_por, a.aprobada_en, u3.nombre AS aprobada_por
       FROM auditoria_temas a LEFT JOIN usuarios u1 ON u1.id = a.enviada_por LEFT JOIN usuarios u2 ON u2.id = a.general_por LEFT JOIN usuarios u3 ON u3.id = a.aprobada_por
      WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
   audRecursos: `SELECT recurso_id, estado, huella, to_jsonb(auditoria_recursos) ->> 'pedida_en' AS pedida_en FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2`,
   audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, m.autor_id, m.nivel, m.editado_en, to_jsonb(m) ->> 'parte' AS parte, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
-  // Huella de lo que ve el auditor, solo de los temas enviados: si cambia después de aprobarlo, hay que revisarlo de nuevo.
+  // La huella de cada recurso, solo de los temas enviados.
   audHuellas: `
-    SELECT r.id, md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url)) AS huella
+    SELECT r.id, ` + HUELLA_AUDITADA + ` AS huella
       FROM pipeline_recursos r JOIN auditoria_temas a ON a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.unidad = r.unidad AND a.tema = ` + TEMA_DE + `
      WHERE r.propietario_id = $1 AND r.proyecto_id = $2`,
   // Temas ($4: la lista). Cada cambio exige el estado de partida: si otra persona ya lo hizo, no devuelve filas.

@@ -111,8 +111,10 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
       if (e) { if (e.cambio) g2.cambios++; else if (e.estado === 'aprobado') g2.aprobados++; if (e.estado === 'correccion') g2.correcciones++; if (e.estado === 'corregido') g2.corregidos++ }
       u.temas.set(tema, g2); unidades.set(x.unidad, u)
     }
-    const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado') } })
-    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso: cu.rows[0] || null, porRecurso }
+    const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado' && x.aprobados === x.total) } })
+    // Si algo aprobado cambió después, la unidad y el curso dejan de verse aprobados hasta que el general lo revise (volver a publicar sin cambios no cuenta).
+    const curso = lista.every((u) => u.aprobada) ? cu.rows[0] || null : null
+    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso, porRecurso }
   } catch (e) { if (sinMigrar(e)) return null; throw e }
 }
 

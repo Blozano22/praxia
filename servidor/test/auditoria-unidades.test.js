@@ -269,7 +269,18 @@ test('aprobar el curso: con todas las unidades; un cambio o una corrección post
   await espera(pide.gala('POST', curso, {}), 409)
   assert.equal((await verCurso()).aprobado.aprobado_por, 'gala'); assert.equal((await verPipe()).auditoria.curso.aprobado_por, 'gala')
   assert.deepEqual((await espera(pide.coco('GET', A + '/asignacion'), 200)).cursos.map((x) => [x.aprobados, x.unidades_aprobadas, x.curso_aprobado]), [[3, 2, true]])
-  // cambia un recurso ya aprobado: el tema se envía de nuevo y va al general, sin pasar por el primero
+  // cambia un recurso ya aprobado: la unidad y el curso dejan de verse aprobados en todas partes; si el general lo aprueba de nuevo, vuelven
+  const marcas = async () => { const { unidades: [u], curso } = (await verPipe()).auditoria, [f] = (await espera(pide.coco('GET', A + '/asignacion'), 200)).cursos; return [u.aprobada, Boolean(curso), Boolean((await verCurso('gala')).aprobado), f.aprobados, f.cambiados, f.unidades_aprobadas, f.curso_aprobado] }
+  assert.deepEqual(await marcas(), [true, true, true, 3, 0, 2, true])
+  await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"casi\"}'::jsonb WHERE id = 'U1-T1-R1'")
+  assert.deepEqual(await marcas(), [false, false, false, 2, 1, 1, false])
+  await pool.query("UPDATE auditoria_temas SET estado = 'con_auditor' WHERE NOT (unidad = 1 AND tema = 1)") // aunque sea el único tema del general, el curso sigue en su lista
+  assert.deepEqual((await espera(pide.gala('GET', A + '/general/mias'), 200)).map((x) => [x.con_general, x.aprobados, x.cambiados]), [[0, 0, 1]])
+  await pool.query("UPDATE auditoria_temas SET estado = 'aprobado' WHERE NOT (unidad = 1 AND tema = 1)")
+  assert.match((await espera(pide.gala('POST', curso, {}), 409)).error, /Falta la Unidad 1/)
+  await aprobar('U1-T1-R1', 'gala')
+  assert.deepEqual(await marcas(), [true, true, true, 3, 0, 2, true])
+  // si el diseñador lo cambia y lo envía de nuevo, el tema va al general, sin pasar por el primero
   await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"otro\"}'::jsonb WHERE id = 'U1-T1-R1'")
   const t = (await verCurso('gala')).unidades[0].temas[0]
   assert.deepEqual([t.estado, t.cambios, t.aprobados], ['aprobado', 1, 1])

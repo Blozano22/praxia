@@ -64,7 +64,8 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
                   {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} con el general</span>}
                   {!f.curso_aprobado && f.aprobados > 0 && <span className="aud-chip aprobado">{f.aprobados} de {f.temas} aprobados</span>}
-                  {f.con_auditor + f.con_general + f.aprobados === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
+                  {f.cambiados > 0 && <span className="aud-chip correccion">{f.cambiados === 1 ? '1 cambió después de aprobado' : f.cambiados + ' cambiaron después de aprobados'}</span>}
+                  {f.con_auditor + f.con_general + f.aprobados + (f.cambiados || 0) === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
                 </div>
                 <div className="aud-acc"><button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button></div>
               </div>
