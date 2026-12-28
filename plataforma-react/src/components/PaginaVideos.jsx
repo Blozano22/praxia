@@ -1,7 +1,7 @@
 // «Generación de videos»: página propia del curso con el diseño del servicio de videos DIEPO (videos de los guiones del curso, opciones de generación,
 // avance con fases y reloj, historial) y la revisión previa del servicio dentro de Praxia. Praxia ya sabe la carpeta del curso y sus guiones:
 // aquí no se suben guiones ni se elige carpeta. La generación sigue en el servicio de videos (lo llama el servidor de Praxia con su clave: aquí nunca se usa).
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { useConfirmar } from './Confirmar.jsx'
@@ -138,9 +138,21 @@ const datosVer = (titulo, archivos) => {
 }
 const verVideo = (d) => window.dispatchEvent(new CustomEvent('praxia:ver-video', { detail: d }))
 
+// Mientras se ve un video, las tarjetas de la galería sueltan los suyos: el navegador abre 6 conexiones a la vez con el almacenamiento y las
+// portadas las ocupaban todas, así que el video abierto se quedaba esperando su turno. Al cerrarlo, las portadas se vuelven a pedir.
+let viendo = 0
+const alCambiar = new Set()
+const suscribir = (f) => { alCambiar.add(f); return () => alCambiar.delete(f) }
+const hayVideoAbierto = () => viendo > 0
+const useVideoAbierto = () => useLayoutEffect(() => {
+  viendo += 1; alCambiar.forEach((f) => f())
+  return () => { viendo -= 1; alCambiar.forEach((f) => f()) }
+}, [])
+
 // Ventana con el video del pedido: la página completa (video + transcripción) en un marco; los videos antiguos, solo el mp4 y el enlace a Drive.
 export function VerVideo({ d, cerrar }) {
   const caja = useRef(null)
+  useVideoAbierto()
   useFocoDialogo(caja)
   useEffect(() => {
     const f = (e) => { if (e.key === 'Escape') cerrar() }
@@ -170,17 +182,20 @@ function TarjetaGaleria({ it, i, abrir }) {
   const k = tipoDe(it.formato)
   const raiz = useRef(null), vid = useRef(null)
   const [src, setSrc] = useState('')
+  const suelta = useSyncExternalStore(suscribir, hayVideoAbierto)
+  useLayoutEffect(() => { if (suelta && vid.current) vid.current.load() }, [suelta]) // quitar el src no corta la descarga: la corta load()
   useEffect(() => { // el video se pide solo cuando la tarjeta está por verse
     if (!it.videoUrl || !raiz.current) return undefined
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSrc(it.videoUrl + '#t=0.8'); io.disconnect() } }, { rootMargin: '240px' })
     io.observe(raiz.current)
     return () => io.disconnect()
   }, [it.videoUrl])
-  const jugar = () => { const v = vid.current; if (v && !sinMovimiento()) { v.currentTime = 0; v.play().catch(() => {}) } }
+  const jugar = () => { const v = vid.current; if (v && !suelta && !sinMovimiento()) { v.currentTime = 0; v.play().catch(() => {}) } }
   const parar = () => { const v = vid.current; if (v) { v.pause(); v.currentTime = 0.8 } }
   const portada = (
     <>
-      {src ? <video ref={vid} src={src} muted loop playsInline preload="metadata" /> : <span className="vg-sin"><IcoFormato f={it.formato} /></span>}
+      {src && <video ref={vid} src={suelta ? undefined : src} muted loop playsInline preload="metadata" />}
+      {(!src || suelta) && <span className="vg-sin"><IcoFormato f={it.formato} /></span>}
       {it.videoUrl && <span className="vg-play">{IcoPlay}</span>}
       <span className="vg-chip">{it.formato || 'Video'}</span>
     </>
@@ -210,6 +225,7 @@ function TarjetaGaleria({ it, i, abrir }) {
 
 function Visor({ lista, id, cerrar, ir }) {
   const caja = useRef(null)
+  useVideoAbierto()
   useFocoDialogo(caja)
   const it = lista.find((x) => x.id === id)
   useEffect(() => {
