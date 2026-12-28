@@ -51,7 +51,7 @@ export default function MisCursosDiseno() {
             ['warn', ICO_H5P, filas.filter((f) => pasoDe(f) === 1).length, 'en H5P'],
             ['info', ICO_APR, filas.filter((f) => pasoDe(f) === 2).length, 'por aprobar'],
             ['ok', ICO_LISTO, filas.filter((f) => pasoDe(f) === 3).length, 'terminados'],
-            ['corr', ICO_CORR, filas.filter((f) => pasosDe(f).correcciones > 0 || f.correcciones_listas > 0).length, 'con correcciones']
+            ['corr', ICO_CORR, filas.filter((f) => pasosDe(f).correcciones > 0 || f.correcciones_listas > 0 || f.correcciones_auditor > 0).length, 'con correcciones']
           ].map(([cls, dibujo, n, texto]) => {
             const pct = Math.round((n / filas.length) * 100)
             return (
@@ -115,6 +115,7 @@ export default function MisCursosDiseno() {
                   <span className="asd-lbl">Estado</span>
                   <span className={'pill ' + cls}>{ICO_ESTADO[f.estado] && ico(ICO_ESTADO[f.estado], 13)}{txt}</span>
                   {f.correcciones_listas > 0 && <span className="pill mcd-corr">{ico(ICO_CORR, 13)}{f.correcciones_listas} {f.correcciones_listas === 1 ? 'corrección lista' : 'correcciones listas'} para revisar</span>}
+                  {f.correcciones_auditor > 0 && <span className="pill mcd-corr">{ico(ICO_CORR, 13)}{f.correcciones_auditor} {f.correcciones_auditor === 1 ? 'corrección' : 'correcciones'} del auditor</span>}
                 </div>
                 <Avance f={f} />
                 <div className="mcd-acc">

@@ -30,6 +30,13 @@ const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenid
 const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.estado = 'asignada' AND a.plantilla IS NOT NULL
               AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1') LIMIT 1)`
 
+// Fragmento FIJO: cómo va la auditoría de unidades de un curso (migración 062), para la asignación y para «Unidades por auditar».
+const CUENTAS_AUDITORIA = `(SELECT count(*)::int FROM auditoria_unidades u WHERE u.propietario_id = d.propietario_id AND u.proyecto_id = d.proyecto_id AND u.estado = 'en_auditoria') AS en_auditoria,
+           (SELECT count(*)::int FROM auditoria_unidades u WHERE u.propietario_id = d.propietario_id AND u.proyecto_id = d.proyecto_id AND u.estado = 'aprobada') AS aprobadas,
+           (SELECT count(*)::int FROM auditoria_recursos r WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND r.estado = 'correccion') AS correcciones,
+           (SELECT count(*)::int FROM auditoria_recursos r WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND r.estado = 'corregido') AS corregidos,
+           CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END AS unidades`
+
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -245,6 +252,52 @@ export const Q = Object.freeze({
   corrCursoEstado: `UPDATE curso_diseno SET estado = $3, actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = ANY($4::text[]) RETURNING estado`,
   corrPorRecurso: `SELECT id, recurso_id, codigo, estado FROM correcciones WHERE propietario_id = $1 AND proyecto_id = $2 AND estado <> 'cerrada'`,
   corrAbiertasDeCodigos: `SELECT id FROM correcciones WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'abierta' AND codigo = ANY($3::text[]) LIMIT 1`,
+  // ---- auditoría de unidades (sql/062; sin RLS: auditoria-unidades.js decide quién puede qué)
+  audActuales: `SELECT x.auditor_id AS id, u.nombre, u.correo FROM curso_auditores x JOIN usuarios u ON u.id = x.auditor_id WHERE x.propietario_id = $1 AND x.proyecto_id = $2 ORDER BY x.asignado_en, u.nombre`,
+  audAuditores: `
+    SELECT u.id, u.nombre, u.correo, (SELECT count(*)::int FROM curso_auditores x WHERE x.auditor_id = u.id) AS carga
+      FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_unidades'
+     WHERE u.activo ORDER BY u.nombre`,
+  audQuitar: `DELETE FROM curso_auditores WHERE propietario_id = $1 AND proyecto_id = $2 AND NOT (auditor_id = ANY($3::uuid[]))`,
+  audAgregar: `INSERT INTO curso_auditores (propietario_id, proyecto_id, auditor_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING`,
+  audAsignacion: `
+    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente, up.correo AS docente_correo,
+           coalesce((SELECT json_agg(json_build_object('id', u.id, 'nombre', u.nombre, 'correo', u.correo) ORDER BY x.asignado_en, u.nombre) FROM curso_auditores x JOIN usuarios u ON u.id = x.auditor_id
+                      WHERE x.propietario_id = d.propietario_id AND x.proyecto_id = d.proyecto_id), '[]'::json) AS auditores,
+           ` + CUENTAS_AUDITORIA + `
+      FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
+      LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
+     ORDER BY p.curso NULLS LAST, d.proyecto_id`,
+  audMias: `
+    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
+           (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,
+           ` + CUENTAS_AUDITORIA + `
+      FROM curso_auditores x JOIN curso_diseno d ON d.propietario_id = x.propietario_id AND d.proyecto_id = x.proyecto_id
+      JOIN usuarios up ON up.id = d.propietario_id
+      LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
+     WHERE x.auditor_id = $1 ORDER BY 7 DESC, p.curso NULLS LAST`,
+  audUnidades: `SELECT a.unidad, a.estado, a.enviada_en, u.nombre AS enviada_por, a.aprobada_en FROM auditoria_unidades a LEFT JOIN usuarios u ON u.id = a.enviada_por WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
+  audRecursos: `SELECT recurso_id, estado, huella FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2`,
+  audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
+  // Huella de lo que ve el auditor, solo de las unidades enviadas: si cambia después de aprobarlo, hay que revisarlo de nuevo.
+  audHuellas: `
+    SELECT r.id, md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url)) AS huella
+      FROM pipeline_recursos r JOIN auditoria_unidades a ON a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.unidad = r.unidad
+     WHERE r.propietario_id = $1 AND r.proyecto_id = $2`,
+  audUnidadEnviar: `
+    INSERT INTO auditoria_unidades (propietario_id, proyecto_id, unidad, enviada_por) VALUES ($1, $2, $3, $4)
+    ON CONFLICT (propietario_id, proyecto_id, unidad) DO UPDATE SET estado = 'en_auditoria', enviada_por = EXCLUDED.enviada_por, enviada_en = now(), aprobada_por = NULL, aprobada_en = NULL
+     WHERE auditoria_unidades.estado = 'aprobada' RETURNING unidad`,
+  audUnidadAprobar: `UPDATE auditoria_unidades SET estado = 'aprobada', aprobada_por = $4, aprobada_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND estado = 'en_auditoria' RETURNING unidad`,
+  audUnidadReabrir: `UPDATE auditoria_unidades SET estado = 'en_auditoria', aprobada_por = NULL, aprobada_en = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND estado = 'aprobada'`,
+  audRecursoGuardar: `
+    INSERT INTO auditoria_recursos (propietario_id, proyecto_id, recurso_id, estado, huella) VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (propietario_id, proyecto_id, recurso_id) DO UPDATE SET estado = EXCLUDED.estado, huella = EXCLUDED.huella, actualizado_en = now()`,
+  audRecursoCorregido: `UPDATE auditoria_recursos SET estado = 'corregido', actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = 'correccion' RETURNING recurso_id`,
+  audMensajeCrear: `INSERT INTO auditoria_mensajes (propietario_id, proyecto_id, recurso_id, autor_id, rol, tipo, texto) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+  audPorDisenador: `
+    SELECT r.propietario_id, r.proyecto_id, count(*)::int AS n FROM auditoria_recursos r JOIN curso_disenadores x ON x.propietario_id = r.propietario_id AND x.proyecto_id = r.proyecto_id
+     WHERE x.disenador_id = $1 AND r.estado = 'correccion' GROUP BY 1, 2`,
   disenoCursoDatos: `SELECT p.propietario_id, p.id, p.curso, p.programa, p.datos, up.nombre AS docente FROM proyectos p JOIN usuarios up ON up.id = p.propietario_id WHERE p.propietario_id = $1 AND p.id = $2`,
   // ---- pipeline: avisos de n8n guardados ligados al curso (sin sesión: la persona sale de pipeline_origen)
   pipeCarpetaDeProyecto: `SELECT datos->>'carpetaUrl' AS carpeta FROM proyectos WHERE propietario_id = $1 AND id = $2`,

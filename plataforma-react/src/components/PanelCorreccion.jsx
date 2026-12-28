@@ -96,7 +96,7 @@ export default function PanelCorreccion({ proyecto, propietario, recurso, onCamb
 }
 
 // Panel lateral deslizable (a la derecha, sobre la vista): se cierra con la X, con Esc o con un clic fuera. Esc no cierra el editor.
-function CajonLateral({ titulo, chip, onCerrar, children }) {
+export function CajonLateral({ titulo, chip, onCerrar, children }) {
   const caja = useRef(null)
   useFocoDialogo(caja)
   return (

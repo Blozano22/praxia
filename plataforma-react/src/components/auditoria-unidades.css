@@ -1,0 +1,91 @@
+/* Auditoría de unidades: pantalla del auditor, franjas en «Matrices y H5P» y en el editor, y pestaña «Auditores» de la asignación.
+   Las filas se apoyan en asignacion-diseno.css (asd-*); aquí solo lo propio. */
+.aud-chip{display:inline-flex;align-items:center;flex:none;padding:4px 11px;border-radius:99px;background:#e8edf5;color:#33415f;font-size:.76rem;font-weight:700;line-height:1.35;white-space:nowrap}
+.aud-chip.sin,.aud-chip.espera{background:#e3eefb;color:#1d4f8a}
+.aud-chip.espera{background:#e8edf5;color:#4a5672}
+.aud-chip.correccion,.aud-chip.cambio{background:#ffe3c2;color:#7d3f00}
+.aud-chip.corregido{background:#ece4f8;color:#563189}
+.aud-chip.aprobado{background:#d8f2e3;color:#1a6039}
+.aud-nada,.aud-cargando{color:var(--muted);font-size:.88rem}
+
+/* Listas de cursos */
+.asd-buscar.aud-buscar{margin:0 0 20px}
+.asd-fila.aud-fila{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 200px 110px;padding:18px 20px}
+.asd-fila.aud-asig{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 170px minmax(0,1.7fr);padding:18px 20px}
+.asd-fila.aud-fila.asd-cab,.asd-fila.aud-asig.asd-cab{padding-top:10px;padding-bottom:10px}
+.asd-fila.aud-fila.pend{--c:#2c6cb8}
+.asd-fila.aud-fila.hecha,.asd-fila.aud-asig.hecha{--c:#1f7a4d}
+.aud-cuentas{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.aud-acc{display:flex;justify-content:flex-end}
+.aud-acc .btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;margin:0;white-space:nowrap}
+.asd-tabs.aud-vistas{width:fit-content;margin:0 0 22px}
+
+/* Unidades de un curso */
+.aud-unidades{display:flex;flex-direction:column;gap:22px;margin-top:22px}
+.aud-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(var(--sombra),.06);padding:22px 24px 24px}
+.aud-card-cab{display:flex;align-items:center;gap:16px}
+.aud-n{flex:none}
+.aud-card-tit{flex:1;min-width:0}
+.aud-card-tit h2{margin:0;font-size:1.15rem;color:var(--nav)}
+.aud-card-tit small{display:block;margin-top:4px;color:var(--muted);font-size:.86rem}
+.aud-card-cab .btn{min-height:44px;margin:0;flex:none}
+.aud-avance{display:flex;align-items:center;gap:18px;margin:20px 0 4px;color:var(--ink);font-size:.9rem}
+.aud-barra{flex:1;min-width:80px;height:8px;border-radius:99px;background:#e6ebf2;overflow:hidden}
+.aud-barra i{display:block;height:100%;border-radius:99px;background:#1f7a4d;transition:width .3s}
+.aud-tema h3{margin:22px 0 10px;font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.aud-tema ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.aud-rec{display:grid;grid-template-columns:110px minmax(0,1fr) auto 96px;align-items:center;gap:16px;padding:12px 16px;min-height:44px}
+.aud-rec+.aud-rec{border-top:1px solid var(--line)}
+.aud-cod{font-size:.86rem;color:var(--nav)}
+.aud-rt{min-width:0;overflow-wrap:anywhere;font-size:.93rem}
+.aud-rt small{display:block;margin-top:2px;color:var(--muted);font-size:.8rem}
+.aud-rec .btn{min-height:40px;margin:0;justify-content:center}
+
+/* Franja en la tarjeta de la unidad (diseñador) */
+.aud-unidad{--a:#33415f;--f:#f5f7fb;--b:#d9e0eb;display:flex;align-items:center;gap:14px;margin:18px 20px 20px;padding:14px 16px;border:1px solid var(--b);border-radius:14px;background:var(--f)}
+.aud-unidad.lista,.aud-unidad.aprobado{--a:#1a6039;--f:#eefaf3;--b:#b5dfc7}
+.aud-unidad.correccion,.aud-unidad.cambio{--a:#7d3f00;--f:#fff6ea;--b:#f0cd9f}
+.aud-unidad.corregido{--a:#1d4f8a;--f:#f0f6fd;--b:#c0d7f0}
+.aud-unidad-ic{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--b);color:var(--a)}
+.aud-unidad-tx{flex:1;min-width:0}
+.aud-unidad-tx>b{display:block;color:var(--a);font-size:.95rem}
+.aud-unidad-tx>span{display:block;margin-top:3px;color:var(--ink);font-size:.86rem;line-height:1.45}
+.aud-unidad ul{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:.84rem}
+.aud-unidad .btn,.aud-unidad .mx4-q{flex:none;min-height:42px;margin:0}
+
+/* Franja del editor */
+.er-corr.aud-franja{border-bottom-color:#c0d7f0;background:#f0f6fd;padding:8px 18px}
+.er-corr.aud-franja.correccion,.er-corr.aud-franja.cambio{border-bottom-color:#e6c98f;background:#fff6dd}
+.er-corr.aud-franja.aprobado{border-bottom-color:#a9d9bd;background:#eaf7ef}
+.er-corr.aud-franja .er-b.er-b-s{min-height:36px}
+.er-herr[hidden]{display:none}
+.er-b.aud-pedir{border-color:#d9a35c;color:#7d3f00}
+.er-corr-hilo.aud-hilo li.auditor{background:#fff8ec}
+
+@media(max-width:1180px){
+  .asd-fila.aud-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 190px}
+  .aud-fila .aud-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
+  .aud-fila.asd-cab>span:last-child{display:none}
+  .asd-fila.aud-asig{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 170px}
+  .aud-asig .asd-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
+  .aud-asig.asd-cab>span:last-child{display:none}
+}
+@media(max-width:900px){
+  .asd-fila.aud-fila,.asd-fila.aud-asig{grid-template-columns:minmax(0,1fr)}
+  .asd-fila.aud-fila.asd-cab,.asd-fila.aud-asig.asd-cab{display:none}
+  .aud-fila .aud-acc .btn{flex:1;justify-content:center;min-height:44px}
+}
+@media(max-width:720px){
+  .aud-card{padding:18px 16px}
+  .aud-card-cab,.aud-unidad{flex-wrap:wrap}
+  .aud-card-cab .btn,.aud-unidad .btn,.aud-unidad .mx4-q{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-unidad{margin:16px 14px 18px}
+  .aud-unidad-tx{flex:1 1 200px}
+  .aud-avance{flex-direction:column;align-items:stretch;gap:10px}
+  .aud-barra{flex:none}
+  .aud-rec{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+  .aud-rt,.aud-rec .btn{grid-column:1/-1}
+  .aud-rec .btn{min-height:44px}
+  .aud-rec .aud-chip{grid-row:1;grid-column:2}
+}
+@media(prefers-reduced-motion:reduce){.aud-barra i{transition:none}}

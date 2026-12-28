@@ -26,6 +26,7 @@ import PlantillasImagenes from './components/PlantillasImagenes.jsx'
 import GenerarRubrica from './components/GenerarRubrica.jsx'
 import GenerarEvaluaciones from './components/GenerarEvaluaciones.jsx'
 import AuditorGuiones from './components/AuditorGuiones.jsx'
+import AuditoriaUnidades from './components/AuditoriaUnidades.jsx'
 import { arrancarSondeo, detenerSondeo, fijarAnfitrion } from './lib/trabajosGuiones.js'
 import { arrancarSondeoUnidades, detenerSondeoUnidades, fijarAnfitrionUnidades } from './lib/trabajosUnidades.js'
 import UnidadesEnCurso from './components/UnidadesEnCurso.jsx'
@@ -92,6 +93,7 @@ function inicioDe(yo) {
   if (puede('proyectos.ver_propios')) return 'dashboard'
   if (puede('usuarios.gestionar')) return 'usuarios'
   if (yo.roles.includes('disenador')) return 'mis-cursos-diseno'
+  if (puede('unidades.auditar')) return 'auditoria-unidades'
   if (puede('plantillas.ver')) return 'plantillas'
   if (puede('plantillas.imagenes')) return 'plantillas-imagenes'
   if (puede('rubricas.generar')) return 'rubricas'
@@ -105,7 +107,7 @@ const PANTALLAS = {
   seguimiento: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
   'matriz-aula': 'Matriz del aula', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
   bibliografia: 'Bibliografía', 'taller-plantillas': 'Taller de plantillas', plantillas: 'Plantillas HTML', 'plantillas-imagenes': 'Plantillas con imágenes',
-  evaluaciones: 'Generar evaluaciones', rubricas: 'Generar rúbrica', 'auditor-guiones': 'Auditor de guiones', conexion: 'Conexión n8n', usuarios: 'Usuarios'
+  evaluaciones: 'Generar evaluaciones', rubricas: 'Generar rúbrica', 'auditor-guiones': 'Auditor de guiones', 'auditoria-unidades': 'Auditoría de unidades', conexion: 'Conexión n8n', usuarios: 'Usuarios'
 }
 
 // Un curso «ya no existe» solo si el servidor lo dice: al desplegar, el servidor anterior responde 404 a rutas que aún no tiene.
@@ -215,6 +217,7 @@ export default function App() {
     else if (p[0] === 'rubricas' && perm('rubricas.generar')) setVista('rubricas')
     else if (p[0] === 'evaluaciones' && perm('proyectos.ver_propios')) setVista('evaluaciones')
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
+    else if (p[0] === 'auditoria-unidades' && perm('unidades.auditar')) setVista('auditoria-unidades')
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
     else if (p[0] === 'mis-cursos-diseno' && yo.roles.includes('disenador')) setVista('mis-cursos-diseno')
     else if (p[0] === 'galeria-videos') setVista('galeria-videos')
@@ -256,7 +259,7 @@ export default function App() {
     const acomoda = sinEntrada.current || !location.hash || Date.now() - atrasEn.current < 400 // redirecciones tras «Atrás»: no se apilan
     sinEntrada.current = false
     if (location.hash.split('?')[0] !== h.split('?')[0]) history[acomoda ? 'replaceState' : 'pushState'](acomoda ? history.state : null, '', h)
-    else if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
+    else if (location.hash !== h && !(['auditor-guiones', 'auditoria-unidades', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
   }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel, marca]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const preguntarSalida = (texto) => confirmar({ titulo: 'Hay cambios sin guardar', texto, tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí', enfocarCancelar: true })
@@ -393,7 +396,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { dashboard: 'proyectos.ver_propios', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { dashboard: 'proyectos.ver_propios', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'auditoria-unidades': 'unidades.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'proyectos.ver_todos', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) { sinEntrada.current = true; setVista(inicioDe(yo)) }
   }, [yo, vista])
 
@@ -736,6 +739,7 @@ export default function App() {
   const verPlantillas = yo.permisos.includes('plantillas.ver')
   const verRubricas = yo.permisos.includes('rubricas.generar') // rol «Generador de rúbricas»
   const verAuditor = yo.permisos.includes('guiones.auditar') // rol «Auditor de guiones» y administración
+  const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor de unidades»: revisa las unidades que le envían los diseñadores
   const verSustento = yo.permisos.includes('sustento.generar') // Administración, Coordinación y Diseñador (migración 049)
   const verGuia = yo.permisos.includes('guia.generar') // Administración, Coordinación y Diseñador (migración 051)
   const verPresentaciones = yo.permisos.includes('presentaciones.crear') // rol «Presentación de tema», Diseñador y administración
@@ -803,6 +807,7 @@ export default function App() {
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
         {esDisenador && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
+        {verAuditoria && <ItemMenu on={vista === 'auditoria-unidades'} icono="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.800-7-5.500-7-10V6zM9 12l2 2 4-4" texto="Auditoría de unidades" onClick={() => ir('auditoria-unidades')} />}
         {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
         {/* La galería de videos la ve todo el mundo */}
@@ -827,6 +832,7 @@ export default function App() {
       {vista === 'rubricas' && verRubricas && <GenerarRubrica />}
       {vista === 'evaluaciones' && puedeVer && <GenerarEvaluaciones />}
       {vista === 'auditor-guiones' && verAuditor && <AuditorGuiones />}
+      {vista === 'auditoria-unidades' && verAuditoria && <AuditoriaUnidades />}
       {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}

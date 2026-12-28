@@ -24,6 +24,7 @@ import { aplicar, ErrorCambios, MAX_CAMBIOS } from './cambios.js'
 import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcionesVariante, RE_CODIGO_VARIANTE, usarVariantesDeGuiones } from './pipeline/variantes.js'
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
+import { correccionesDeDisenador, estadoAuditoria, lecturaAuditor } from './auditoria-unidades.js'
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
@@ -204,12 +205,15 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     // Dirección en el S3 del HTML de presentaciones y entregables (la que se pone en Moodle). La de una actividad de video que no es entregable no se muestra: es de antes de salir como .h5p.
     const htmlCurso = await htmlS3Curso(req.pipe.propietarioId, req.paramsOk.id)
     recursos = recursos.map((x) => (htmlCurso.has(x.id) && conHtmlS3(x) ? { ...x, htmlS3: htmlCurso.get(x.id) } : x))
+    // Auditoría de unidades (sql/062): qué se envió al auditor y qué pidió corregir en cada recurso.
+    const aud = await estadoAuditoria(...p, recursos)
+    if (aud) recursos = recursos.map((x) => (aud.porRecurso.has(x.id) ? { ...x, auditoria: aud.porRecurso.get(x.id) } : x))
     // Tokens y costos solo los ve un administrador.
     if (!req.usuario.roles.includes('admin')) {
       recursos = recursos.map(({ consumo, ...x }) => x)
       delete desactualizados.costoEstimadoUsd; delete desactualizados.sinCosto
     }
-    res.json({ matrices: m.rows, recursos, colaRegenerar: cola.length, republicandoPendientes: colaRep ? colaRep.size : 0, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
+    res.json({ matrices: m.rows, recursos, auditoria: aud ? { unidades: aud.unidades, auditores: aud.auditores, puede: req.usuario.roles.includes('admin') || Boolean(req.pipe.delegado && !req.pipe.soloLectura) } : null, colaRegenerar: cola.length, republicandoPendientes: colaRep ? colaRep.size : 0, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
   } catch (err) { next(err) }
 })
 
@@ -235,7 +239,7 @@ rutas.put('/proyectos/:id/pipeline/recursos/imagen', exigirSesion, pipelineCurso
   })
 
 // El contenido (JSON) con el que el flujo de H5P generó un recurso, para editarlo en pantalla. Solo el de esa persona y ese curso.
-rutas.get('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
+rutas.get('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, lecturaAuditor(pipelineCurso('proyectos.ver_propios', false)), validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
   try {
     const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
     if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
@@ -247,7 +251,7 @@ rutas.get('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, p
 })
 
 // Imágenes del recurso cuyo enlace ya no abre: { rotas: [dirección] }. El editor las cuenta como faltantes.
-rutas.get('/proyectos/:id/pipeline/recursos/:recurso/imagenes-rotas', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
+rutas.get('/proyectos/:id/pipeline/recursos/:recurso/imagenes-rotas', exigirSesion, lecturaAuditor(pipelineCurso('proyectos.ver_propios', false)), validar(z.object({ id: IdProyecto, recurso: z.string().min(1).max(100) }), 'params'), async (req, res, next) => {
   try {
     const f = (await sinUsuario(Q.pipeLeerContenido, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso])).rows[0]
     if (!f) return res.status(404).json({ error: 'No hay un recurso con ese identificador en este curso.' })
@@ -608,7 +612,8 @@ rutas.get('/diseno/disenadores', exigirSesion, exigirPermiso('diseno.asignar'), 
 rutas.get('/diseno/mios', exigirSesion, async (req, res, next) => {
   try {
     if (!req.usuario.roles.includes('disenador')) return res.status(403).json({ error: 'No tiene permiso para esto' })
-    res.json(await asignarDiseno.misCursos(req.usuario))
+    const [cursos, delAuditor] = await Promise.all([asignarDiseno.misCursos(req.usuario), correccionesDeDisenador(req.usuario.id)])
+    res.json(cursos.map((c) => ({ ...c, correcciones_auditor: delAuditor.get(c.propietario_id + '/' + c.proyecto_id) || 0 })))
   } catch (e) { next(e) }
 })
 rutas.get('/diseno/cursos/:propietario/:id', exigirSesion, validar(z.object({ propietario: IdUuid, id: IdProyecto }), 'params'), async (req, res, next) => {
@@ -759,7 +764,7 @@ rutas.post('/guion-url', exigirSesion, exigirPermiso('proyectos.crear'), limiteG
   })
 
 // ------------------------------------------------------------------ usuarios (solo con usuarios.gestionar)
-const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'presentador_tema'])
+const Rol = z.enum(['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'presentador_tema', 'auditor_unidades'])
 const Roles = z.array(Rol).min(1).max(Rol.options.length).refine((a) => new Set(a).size === a.length)
 const admin = [exigirSesion, exigirPermiso('usuarios.gestionar')]
 

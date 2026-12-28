@@ -230,7 +230,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-conf{margin:0 22px 14px;padding:14px 16px;border-radius:12px;background:#fdf3f2;border:1px solid #f0cbc7;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .mx4-conf p{margin:0;flex:1 1 320px;font-size:.85rem;line-height:1.5;color:#7a1f19}
 .mx4-card .mx-detalle{margin:0 22px 14px}
-.mx4-rec{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:18px}
+.mx4-rec{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding-bottom:18px}
 .mx4-fila-h5p{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .mx4-cifra{display:block}.mx4-cifra strong{font-size:1.5rem;letter-spacing:-.02em;color:var(--nav);margin-right:2px}
 .mx4-card.ok .mx4-cifra strong{color:var(--brand)}

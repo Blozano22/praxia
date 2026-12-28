@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
+import { ChipAud, FranjaUnidad } from './PanelAuditoria.jsx'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
@@ -234,6 +235,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       {r.estado === 'GENERADO' && r.cambiosSinAprobar && <span className="mx4-cambios" title="Se editó después de publicarlo: apruébelo para que la publicación tenga los cambios">Cambios sin aprobar</span>}
       {r.alertaActividad && <span className="mx4-alerta" title={avisoActividad(r.alertaActividad, !!r.tieneActividad || !!r.actividadVideo).texto}>Alerta de actividad</span>}
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
+      {r.auditoria && r.auditoria.estado !== 'sin_revisar' && <ChipAud a={r.auditoria} />}
       <span className="mx4-rl">
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? (av ? 'Ver actividad' : 'Ver recurso') : 'Editar textos'}</button>}
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'ERROR'].includes(r.estado) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title={av ? 'Aprobar la actividad: se arma su ' + formatoDe(r) + ' y se sube a Drive. El video no se toca.' : 'Aprobar el contenido: se arma el H5P y se sube a Drive'}>Aprobar y publicar</button>}
@@ -267,7 +269,7 @@ const listasAbiertas = {}
 // Id del Google Doc de un enlace (…/document/d/<id>/…), para comparar guiones sin importar el resto de la URL.
 const docDe = (u) => (/document\/d\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || ''
 
-function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false }) {
+function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false, auditoria, enviarAuditoria }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -419,6 +421,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
           )}
         </div>
       )}
+      {fase === 2 && auditoria && <FranjaUnidad u={auditoria.unidades.find((x) => x.unidad === unidad)} auditores={auditoria.auditores} puede={auditoria.puede && !soloLectura} enviar={enviarAuditoria} />}
     </article>
   )
 }
@@ -607,6 +610,18 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     setCargando(false)
   }, [s.id])
   useEffect(() => { cargar() }, [cargar])
+
+  // Auditoría de unidades: el diseñador da la unidad por terminada y se la pasa al auditor del curso.
+  const enviarAuditoria = async (u) => {
+    const quien = (d.auditoria && d.auditoria.auditores) || []
+    if (!(await confirmar({ titulo: '¿Enviar la Unidad ' + u.unidad + ' al auditor?', texto: 'Revisará sus ' + u.total + (u.total === 1 ? ' recurso' : ' recursos') + ' y le pedirá cambios si hace falta.' + (quien.length ? '' : '\nEl curso todavía no tiene auditor: la unidad quedará en espera hasta que la coordinación asigne uno.'), textoConfirmar: 'Enviar al auditor' }))) return
+    setError(''); setAviso('')
+    try {
+      await api('POST', '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + u.unidad + '/enviar', {})
+      setAviso('La Unidad ' + u.unidad + ' se envió al auditor.')
+    } catch (e) { setError(e.message || 'No se pudo enviar la unidad.') }
+    await cargar()
+  }
 
   // Las unidades pedidas ya tienen su resultado (matriz lista o con error, avisado DESPUÉS de pedirla): no hay nada más que esperar,
   // aunque no hayan pasado los 2 minutos de margen que se dan para que n8n avise del inicio.
@@ -941,7 +956,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={enviarAuditoria} />
             ))}
           </div>
         </>
@@ -970,7 +985,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           {aviso && <div className="msg ok" role="status"><span>{aviso}</span><button type="button" aria-label="Cerrar el aviso" onClick={() => setAviso('')}>×</button></div>}
         </div>
       )}
-      {editando && <EditorRecurso proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
+      {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
     </div>
   )
 }

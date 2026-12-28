@@ -9,7 +9,7 @@ export const CLAVE_COMPARTIR = 'n8n.compartir_carpeta'
 // Los datos del curso (nombre, carpeta) pertenecen a otra persona: se leen con la misma política de filas que usa el seguimiento (ver_todos),
 // solo para estas consultas ya acotadas a curso_diseno.
 const comoLector = (usuario) => ({ id: usuario.id, permisos: new Set([...usuario.permisos, 'proyectos.ver_todos']) })
-const leerProyectos = (usuario, consulta, valores = []) => conUsuario(comoLector(usuario), async (c) => (await c.query(consulta, valores)).rows)
+export const leerProyectos = (usuario, consulta, valores = []) => conUsuario(comoLector(usuario), async (c) => (await c.query(consulta, valores)).rows)
 
 export const bandeja = (usuario) => leerProyectos(usuario, Q.disenoBandeja)
 export const misCursos = (usuario) => leerProyectos(usuario, Q.disenoMios, [usuario.id])

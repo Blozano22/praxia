@@ -417,6 +417,17 @@ Drive: si «Conexión n8n» tiene la dirección «Compartir la carpeta» (`n8n.c
 
 Tablas `correcciones` (por recurso: `abierta` → `corregida` → `cerrada`) y `correccion_mensajes` (hilo, rol `disenador`|`docente`). Rutas: `POST /api/diseno/correcciones {propietario, proyecto, recursoId, mensaje}` (diseñador asignado o admin, curso `asignado`; el curso pasa a `en_revision_docente`), `GET /api/diseno/correcciones[?propietario=&proyecto=]` (sin parámetros: las abiertas/corregidas del propio docente), `POST …/:id/mensajes {texto}`, `POST …/:id/corregida` (solo el docente dueño), `POST …/:id/cerrar` y `POST …/:id/reabrir {mensaje}` (diseñador), `POST /api/proyectos/:id/devolver-diseno` (docente; sin solicitudes abiertas → `asignado`). Mientras un recurso tenga una corrección abierta o corregida no se aprueba/publica (409 «Este recurso tiene una corrección pendiente»); regenerarlo solo se permite si está corregida. `GET /proyectos/:id/pipeline` añade `correccion: {id, estado}` a cada recurso afectado y `/diseno/mios` trae `correcciones_listas`. Cada acción queda en auditoría (`correccion.*`). Sin correos.
 
+### Auditoría de unidades (migración 062, módulo `src/auditoria-unidades.js`)
+
+Paso posterior al diseño: el diseñador envía una unidad terminada y un **auditor de unidades** (rol `auditor_unidades`, permiso `unidades.auditar`) la revisa recurso por recurso. No confundir con el auditor de guiones (`auditor_guiones`) ni con el registro de actividad (`auditoria`).
+
+- Tablas: `curso_auditores` (quién audita cada curso), `auditoria_unidades` (`en_auditoria` | `aprobada`), `auditoria_recursos` (`correccion` | `corregido` | `aprobado`, con la `huella` del recurso que se aprobó) y `auditoria_mensajes` (hilo). Dependen de `curso_diseno`: solo hay auditoría en cursos enviados a diseño.
+- Coordinación (`diseno.asignar`): `GET /api/auditoria-unidades/asignacion`, `POST …/asignar {propietarioId, proyectoId, auditorIds}`. Nadie audita un curso que diseña o que es suyo.
+- Diseñador asignado o admin (`?propietario=`): `POST …/proyectos/:id/unidades/:unidad/enviar`, `POST …/proyectos/:id/recursos/:recurso/corregida` y `/comentar`. Una unidad se envía solo si todos sus H5P (y las actividades de sus videos) están aprobados y publicados.
+- Auditor: `GET …/mias`, `GET …/cursos/:propietario/:id` (solo las unidades enviadas), `POST …/recursos/:recurso/{aprobar|corregir|comentar}` y `POST …/unidades/:unidad/aprobar`. No edita: de las rutas del curso solo puede leer el contenido de los recursos enviados.
+- Pedir una corrección en una unidad aprobada la devuelve a auditoría. Si un recurso cambia después de aprobado (otra huella), deja de contar como aprobado.
+- `GET /proyectos/:id/pipeline` trae `auditoria: { unidades, auditores, puede }` y `/diseno/mios`, `correcciones_auditor`. Sin la migración, `auditoria` es `null` y todo lo demás funciona igual. No bloquea la publicación ni la entrega a Moodle. Sin correos.
+
 - Matriz del aula: se arma leyendo los documentos de unidad (Google Docs compartidos con enlace, `syllabus.documentos[].url`), no los guiones; ver `src/matriz-aula/documento-unidad.js`.
 
 ## Arreglos de la auditoría (dic-2026)

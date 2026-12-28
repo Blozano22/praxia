@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
-import { useSinGuardar } from '../lib/sin-guardar.js'
+import { sinGuardar, useSinGuardar } from '../lib/sin-guardar.js'
 import { useConfirmar } from './Confirmar.jsx'
 import Titulo from './Titulo.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
+import AsignarAuditores from './AsignarAuditores.jsx'
 import './asignacion-diseno.css'
 
 // «Asignación a diseño» (coordinación): cursos que los docentes enviaron a diseño; se asignan a uno o varios diseñadores (chips + panel de búsqueda), a mano o con «Asignación rápida» (el de menor carga).
@@ -54,7 +55,9 @@ const MAX_CHIPS = 4
 // Panel flotante (en el body, para que no lo recorte la tarjeta) anclado al botón; se reubica si no cabe abajo o a la derecha.
 // `aplicar` ({ texto, onAplicar }): modo «en masa», el pie trae Cancelar + el botón que aplica a los cursos marcados.
 // `detalle(o)`: texto bajo el nombre en lugar de la carga (p. ej. «en 3 de 5 cursos»); `sinMenor` oculta «Menor carga».
-function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar, aplicar, guardar, detalle, sinMenor }) {
+// `textos`: cómo se llama a las personas de la lista (los auditores usan el mismo panel).
+const DE_DISENO = { buscar: 'Buscar diseñador', lista: 'Diseñadores disponibles' }
+export function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle, onCerrar, aplicar, guardar, detalle, sinMenor, textos = DE_DISENO }) {
   const panel = useRef(null)
   const [q, setQ] = useState('')
   const [pos, setPos] = useState({ top: -9999, left: 0, width: 340 })
@@ -104,8 +107,8 @@ function PanelDisenadores({ id, ancla, titulo, opciones, ids, ocupado, onToggle,
 
   return createPortal(
     <div className="asd-pop" id={id} ref={panel} role="dialog" aria-label={titulo} style={{ top: pos.top, left: pos.left, width: pos.width }} onKeyDown={flechas}>
-      <input type="search" className="asd-pop-q" placeholder="Buscar por nombre o correo" aria-label="Buscar diseñador" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="asd-pop-lista" role="group" aria-label="Diseñadores disponibles">
+      <input type="search" className="asd-pop-q" placeholder="Buscar por nombre o correo" aria-label={textos.buscar} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="asd-pop-lista" role="group" aria-label={textos.lista}>
         {lista.length === 0 && <p className="asd-pop-vacio">Nadie coincide con la búsqueda.</p>}
         {lista.map((o) => (
           <label key={o.id} className={'asd-op' + (ids.includes(o.id) ? ' on' : '')}>
@@ -216,6 +219,7 @@ function FiltroDisenador({ valor, opciones, sinN, onCambiar }) {
 }
 
 export default function AsignacionDiseno() {
+  const [vista, setVista] = useState('disenadores') // disenadores | auditores
   const [filas, setFilas] = useState(null)
   const [disenadores, setDisenadores] = useState([])
   const [filtro, setFiltro] = useState('sin')
@@ -325,13 +329,23 @@ export default function AsignacionDiseno() {
     setOcupado('')
   }
 
+  const cambiarVista = async (v) => {
+    if (v === vista) return
+    if (vista === 'auditores' && sinGuardar() && !(await confirmar({ titulo: 'Hay cambios sin guardar', texto: 'Si sale de «Auditores» se pierde lo que eligió y no ha guardado.', tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí' }))) return
+    setVista(v)
+  }
+
   return (
     <div className="wrapx fade asd-pag">
       {dialogo}
       <Titulo icono="inicio">
         <h1>Asignación a diseño</h1>
-        <p className="lead">Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.</p>
+        <p className="lead">{vista === 'auditores' ? 'Quién revisa las unidades que los diseñadores dan por terminadas en cada curso.' : 'Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.'}</p>
       </Titulo>
+      <div className="asd-tabs aud-vistas" role="group" aria-label="Qué asignar">
+        {[['disenadores', 'Diseñadores'], ['auditores', 'Auditores']].map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => cambiarVista(k)}>{t}</button>)}
+      </div>
+      {vista === 'auditores' ? <AsignarAuditores /> : <>
       {error && <div className="msg err" role="alert">{error}</div>}
       {aviso && (
         <div className="msg ok asd-aviso" role="status">
@@ -498,6 +512,7 @@ export default function AsignacionDiseno() {
           })}
         </div>
       )}
+      </>}
     </div>
   )
 }

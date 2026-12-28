@@ -1,0 +1,211 @@
+// Auditoría de unidades (sql/062): el diseñador envía la unidad, el auditor asignado aprueba o manda a corregir cada recurso, y no puede hacer nada más.
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import EmbeddedPostgres from 'embedded-postgres'
+import pg from 'pg'
+
+const aqui = path.dirname(fileURLToPath(import.meta.url))
+const PUERTO_PG = 56462
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ova-pg-audu-'))
+const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'duenio', port: PUERTO_PG, persistent: false })
+const CLAVE = 'ClaveSegura123'
+let servidor, base, pool, dueno
+const ids = {}, pide = {}
+
+before(async () => {
+  await servidorPg.initialise()
+  await servidorPg.start()
+  await servidorPg.createDatabase('ova')
+  dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await dueno.connect()
+  await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
+  const sql = path.join(aqui, '..', 'sql')
+  for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
+  await dueno.query(fs.readFileSync(path.join(sql, '062_auditoria_unidades.sql'), 'utf8')) // idempotente
+  process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
+  process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
+  process.env.PRUEBAS_PLANTILLAS = '0'
+  process.env.LIMITE_LOGIN = '1000'
+  process.env.LIMITE_EDITAR_RECURSO = '500'
+  const { crearApp } = await import('../src/app.js')
+  const db = await import('../src/db.js')
+  const { hashClave } = await import('../src/seguridad.js')
+  const { Q } = await import('../src/consultas.js')
+  pool = db.pool
+  const clave = await hashClave(CLAVE)
+  for (const [n, roles] of [['ana', ['docente']], ['dina', ['disenador']], ['dario', ['disenador', 'auditor_unidades']], ['aura', ['auditor_unidades']], ['otro', ['auditor_unidades']], ['coco', ['coordinador']], ['admin', ['admin']]]) ids[n] = (await pool.query(Q.usuarioCrear, [n, n + '@u.co', clave, roles])).rows[0].id
+  servidor = crearApp().listen(0)
+  base = 'http://127.0.0.1:' + servidor.address().port
+  for (const n of Object.keys(ids)) pide[n] = await entrar(n + '@u.co')
+})
+
+after(async () => {
+  servidor && servidor.close()
+  dueno && (await dueno.end())
+  pool && (await pool.end())
+  await servidorPg.stop()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+async function entrar(correo) {
+  const r = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo, clave: CLAVE }) })
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0]
+  return async (metodo, ruta, cuerpo) => {
+    const x = await fetch(base + '/api' + ruta, { method: metodo, headers: { cookie, 'x-ova': '1', 'content-type': 'application/json' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
+    return { estado: x.status, datos: await x.json().catch(() => null) }
+  }
+}
+const espera = async (promesa, estado) => { const r = await promesa; assert.equal(r.estado, estado, JSON.stringify(r.datos)); return r.datos }
+const A = '/auditoria-unidades'
+const cur = () => A + '/cursos/' + ids.ana + '/c1'
+const dis = (ruta) => A + '/proyectos/c1' + ruta + '?propietario=' + ids.ana
+const contenido = (r) => '/proyectos/c1/pipeline/recursos/' + r + '/contenido?propietario=' + ids.ana
+const verCurso = async () => (await espera(pide.aura('GET', cur()), 200))
+const huella = async (id) => (await verCurso()).unidades.flatMap((u) => u.recursos).find((r) => r.id === id).auditoria.huella
+const recurso = (id, unidad, estado, generador = 'H5P') => pool.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, generador, estado, plantilla, contenido, enlace_guion, aprobado_en, actualizado_en)
+  VALUES ($1, 'c1', $2, $3, 1, $2, 'Rec ' || $2, $5, $4, 'pub-x', '{"a":"b"}'::jsonb, 'https://docs.google.com/document/d/guion12345', now() - interval '1 minute', now())`, [ids.ana, id, unidad, estado, generador])
+
+test('preparación: curso c1 de Ana con Dina de diseñadora, dos unidades', async () => {
+  const curso = { id: 'c1', programa: 'P', curso: 'Curso c1', creado: Date.now(), syllabusUrl: 'https://docs.google.com/document/d/syllabusX1234', carpetaUrl: 'https://drive.google.com/drive/folders/carpeta1',
+    syllabus: { estado: 'listo', mensaje: '', documentos: [1, 2].map((u) => ({ unidad: u, nombre: 'Nombre ' + u, url: 'https://docs.google.com/document/d/g' + u + 'abcdefghij', aprobado: true, visto: true, temas: [] })) },
+    recursos: [], guiones: [], info: { nivel: 'Profesional' },
+    guionesUnidad: Object.fromEntries([1, 2].map((u) => [u, { fecha: 1, archivos: [{ nombre: 'G', tema: 1, url: 'https://docs.google.com/document/d/u' + u + 'g1abcdefghij', aprobado: true, info: {} }] }])) }
+  await espera(pide.ana('PUT', '/proyectos/c1', curso), 200)
+  await espera(pide.ana('POST', '/proyectos/c1/enviar-diseno', {}), 200)
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)
+  await recurso('U1-T1-R1', 1, 'GENERADO'); await recurso('U1-T1-R2', 1, 'POR_REVISAR'); await recurso('U1-T1-R3', 1, 'PENDIENTE', 'VIDEO')
+  await recurso('U2-T1-R1', 2, 'GENERADO')
+})
+
+test('asignar auditores: solo coordinación o administración, y nunca a quien diseña el curso', async () => {
+  const cuerpo = (l) => ({ propietarioId: ids.ana, proyectoId: 'c1', auditorIds: l })
+  for (const n of ['ana', 'dina', 'aura']) { await espera(pide[n]('POST', A + '/asignar', cuerpo([ids.aura])), 403); await espera(pide[n]('GET', A + '/asignacion'), 403) }
+  await espera(pide.coco('POST', A + '/asignar', cuerpo([ids.dina])), 400) // no es auditora
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina, ids.dario] }), 200)
+  assert.match((await espera(pide.coco('POST', A + '/asignar', cuerpo([ids.dario])), 409)).error, /diseñador/)
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)
+  await espera(pide.coco('POST', A + '/asignar', cuerpo([ids.aura, ids.dario])), 200)
+  const a = await espera(pide.coco('GET', A + '/asignacion'), 200)
+  assert.deepEqual(a.cursos[0].auditores.map((x) => x.nombre), ['aura', 'dario'])
+  assert.deepEqual(a.auditores.map((x) => [x.nombre, x.carga]), [['aura', 1], ['dario', 1], ['otro', 0]])
+  assert.equal(a.cursos[0].unidades, 2)
+  // Dario pasa a ser diseñador del curso después: pierde la auditoría aunque siga en la lista.
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina, ids.dario] }), 200)
+  assert.match((await espera(pide.dario('GET', cur()), 403)).error, /participa en este curso/)
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)
+  await espera(pide.coco('POST', A + '/asignar', cuerpo([ids.aura])), 200)
+  await espera(pide.dario('GET', cur()), 403)
+})
+
+test('el auditor no ve nada hasta que le envían la unidad, y solo se envía completa', async () => {
+  assert.deepEqual((await verCurso()).unidades, [])
+  await espera(pide.aura('GET', contenido('U1-T1-R1')), 403)
+  const p = await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)
+  assert.deepEqual(p.auditoria.auditores, ['aura'])
+  // solo quien diseña (o administración) envía y responde; la docente y la coordinación solo miran
+  assert.equal(p.auditoria.puede, true)
+  assert.equal((await espera(pide.admin('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)).auditoria.puede, true)
+  assert.equal((await espera(pide.coco('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)).auditoria.puede, false)
+  assert.equal((await espera(pide.ana('GET', '/proyectos/c1/pipeline'), 200)).auditoria.puede, false)
+  assert.deepEqual(p.auditoria.unidades[0].faltan, [{ codigo: 'U1-T1-R2', motivo: 'falta aprobarlo' }]) // el video no cuenta
+  assert.equal(p.auditoria.unidades[0].total, 2)
+  assert.match((await espera(pide.dina('POST', dis('/unidades/1/enviar'), {}), 409)).error, /U1-T1-R2 falta aprobarlo/)
+  await espera(pide.dina('POST', dis('/unidades/9/enviar'), {}), 404)
+  await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO' WHERE id = 'U1-T1-R2'")
+  for (const n of ['aura', 'dario', 'coco']) await espera(pide[n]('POST', dis('/unidades/1/enviar'), {}), 403)
+  await espera(pide.ana('POST', A + '/proyectos/c1/unidades/1/enviar', {}), 409) // la docente no diseña
+  await espera(pide.dina('POST', dis('/unidades/1/enviar'), {}), 200)
+  await espera(pide.dina('POST', dis('/unidades/1/enviar'), {}), 409)
+})
+
+test('el auditor ve solo la unidad enviada, sin guion ni Drive, y no puede editar, aprobar en Drive ni leer el resto del curso', async () => {
+  const c = await verCurso()
+  assert.deepEqual(c.unidades.map((u) => [u.unidad, u.nombre, u.estado, u.enviada_por, u.recursos.length]), [[1, 'Nombre 1', 'en_auditoria', 'dina', 2]])
+  assert.equal(c.unidades[0].recursos[0].enlaceGuion, undefined); assert.equal(c.unidades[0].recursos[0].enlaceRecurso, undefined)
+  assert.deepEqual((await espera(pide.aura('GET', contenido('U1-T1-R1')), 200)).contenido, { a: 'b' })
+  await espera(pide.aura('GET', contenido('U2-T1-R1')), 403)   // unidad sin enviar
+  await espera(pide.otro('GET', contenido('U1-T1-R1')), 403)   // auditor de otro curso
+  await espera(pide.otro('GET', cur()), 403)
+  const q = '?propietario=' + ids.ana
+  await espera(pide.aura('PUT', contenido('U1-T1-R1'), { contenido: { a: 'x' } }), 403)
+  await espera(pide.aura('POST', '/proyectos/c1/pipeline/recursos/U1-T1-R1/aprobar' + q, {}), 403)
+  await espera(pide.aura('POST', '/proyectos/c1/pipeline/recursos/U1-T1-R1/h5p' + q, {}), 403)
+  await espera(pide.aura('POST', '/proyectos/c1/pipeline/h5p' + q, { regenerar: ['U1-T1-R1'] }), 403)
+  await espera(pide.aura('PUT', '/proyectos/c1/pipeline/recursos/imagen' + q, { recursoId: 'U1-T1-R1', imagenUrl: '' }), 403)
+  for (const r of ['/proyectos/c1/pipeline' + q, '/proyectos', '/diseno/cursos/' + ids.ana + '/c1', '/diseno/mios', '/diseno/bandeja', '/usuarios', '/seguimiento/cursos/' + ids.ana + '/c1']) await espera(pide.aura('GET', r), 403)
+  const mias = await espera(pide.aura('GET', A + '/mias'), 200)
+  assert.deepEqual(mias.map((x) => [x.curso, x.docente, x.disenador, x.en_auditoria, x.aprobadas]), [['Curso c1', 'ana', 'dina', 1, 0]])
+  assert.deepEqual(await espera(pide.otro('GET', A + '/mias'), 200), [])
+  for (const n of ['ana', 'dina', 'coco']) await espera(pide[n]('GET', A + '/mias'), 403)
+})
+
+test('pedir corrección: exige comentario, el diseñador la ve, corrige y la devuelve', async () => {
+  const r1 = cur() + '/recursos/U1-T1-R1'
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: '  ' }), 400)
+  await espera(pide.dina('POST', r1 + '/corregir', { mensaje: 'x' }), 403)
+  await espera(pide.aura('POST', cur() + '/recursos/U2-T1-R1/corregir', { mensaje: 'x' }), 404)
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'La imagen está cortada' }), 200)
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'otra vez' }), 409)
+  assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200))[0].correcciones_auditor, 1)
+  const p = await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)
+  const a = p.recursos.find((x) => x.id === 'U1-T1-R1').auditoria
+  assert.deepEqual([a.estado, a.mensajes.map((m) => [m.rol, m.tipo, m.autor, m.texto])], ['correccion', [['auditor', 'correccion', 'aura', 'La imagen está cortada']]])
+  assert.equal(p.recursos.find((x) => x.id === 'U2-T1-R1').auditoria, undefined)
+  // mientras lo arregla (editado sin aprobar) no se puede devolver, ni el auditor lo ve a medias
+  await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"nuevo\"}'::jsonb, contenido_editado_en = now() WHERE id = 'U1-T1-R1'")
+  assert.match((await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), {}), 409)).error, /cambios sin aprobar/)
+  await espera(pide.aura('GET', contenido('U1-T1-R1')), 409)
+  await pool.query("UPDATE pipeline_recursos SET aprobado_en = now() + interval '1 second', actualizado_en = now() + interval '2 seconds' WHERE id = 'U1-T1-R1'")
+  await espera(pide.aura('POST', A + '/proyectos/c1/recursos/U1-T1-R1/corregida?propietario=' + ids.ana, {}), 403)
+  await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), { mensaje: 'Listo' }), 200)
+  await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), {}), 409)
+  await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/comentar'), { mensaje: 'Cambié la foto' }), 200)
+  const v = (await verCurso()).unidades[0].recursos[0].auditoria
+  assert.deepEqual([v.estado, v.mensajes.map((m) => m.tipo)], ['corregido', ['correccion', 'corregido', 'comentario']])
+  assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200))[0].correcciones_auditor, 0)
+})
+
+test('aprobar: recurso por recurso, con la versión que se vio, y luego la unidad', async () => {
+  const vieja = await huella('U1-T1-R1')
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 409)
+  await espera(pide.aura('POST', cur() + '/unidades/2/aprobar', {}), 404)
+  assert.equal((await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R1/aprobar', { huella: 'otra' }), 409)).cambio, true)
+  await espera(pide.dina('POST', cur() + '/recursos/U1-T1-R1/aprobar', { huella: vieja }), 403)
+  await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R1/aprobar', { huella: vieja }), 200)
+  await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R2/aprobar', { huella: await huella('U1-T1-R2') }), 200)
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 200)
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 409)
+  await espera(pide.dina('POST', dis('/unidades/1/enviar'), {}), 409) // aprobada y sin cambios
+  // volver a publicar sin tocar el contenido no cuenta como cambio
+  await pool.query("UPDATE pipeline_recursos SET aprobado_en = now() + interval '3 seconds', actualizado_en = now() + interval '4 seconds' WHERE id = 'U1-T1-R2'")
+  assert.equal((await verCurso()).unidades[0].cambios, 0)
+})
+
+test('si un recurso cambia después de aprobado, se nota y la unidad se puede volver a enviar', async () => {
+  await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"otro\"}'::jsonb WHERE id = 'U1-T1-R2'")
+  const u = (await verCurso()).unidades[0]
+  assert.deepEqual([u.estado, u.cambios, u.aprobados, u.recursos[1].auditoria.cambio], ['aprobada', 1, 1, true])
+  await espera(pide.dina('POST', dis('/unidades/1/enviar'), {}), 200)
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 409)
+  await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R2/aprobar', { huella: await huella('U1-T1-R2') }), 200)
+  await espera(pide.aura('POST', cur() + '/unidades/1/aprobar', {}), 200)
+  // una corrección sobre una unidad aprobada la devuelve a auditoría
+  await espera(pide.aura('POST', cur() + '/recursos/U1-T1-R2/corregir', { mensaje: 'Me faltó esto' }), 200)
+  assert.equal((await verCurso()).unidades[0].estado, 'en_auditoria')
+})
+
+test('quitar al auditor le quita el acceso; sin la migración el resto de Praxia sigue funcionando', async () => {
+  await espera(pide.admin('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [] }), 200)
+  await espera(pide.aura('GET', cur()), 403)
+  await espera(pide.aura('GET', contenido('U1-T1-R1')), 403)
+  await dueno.query('DROP TABLE curso_auditores, auditoria_unidades, auditoria_recursos, auditoria_mensajes')
+  assert.equal((await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)).auditoria, null)
+  assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200)).length, 1)
+  await espera(pide.dina('GET', contenido('U1-T1-R1')), 200)
+  await espera(pide.dina('POST', dis('/unidades/2/enviar'), {}), 503)
+})
