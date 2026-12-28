@@ -26,6 +26,8 @@ test('avance y duración de cada fase', () => {
   assert.deepEqual([duracionFase(fase('guiones', 'hecha', { aprox: true }), AHORA), duracionFase(fase('diseno', 'en_curso'), AHORA), duracionFase(fase('calidad', 'pendiente'), AHORA)], ['≈ 5 días', '10 días', ''])
   assert.equal(queHace({ fase: 'guiones', motivo: 'enviar' }), 'Falta enviarlo a diseño')
   assert.equal(queHace({ fase: 'diseno', motivo: null }), 'Arma y aprueba los recursos')
+  assert.equal(queHace({ fase: 'diseno', personas: [{}, {}] }), 'Arman y aprueban los recursos')
+  assert.deepEqual(['pedagogica', 'calidad'].map((f) => queHace({ fase: f, personas: [{}] })), ['Hace la auditoría pedagógica', 'Hace la auditoría de calidad'])
 })
 
 test('la línea de tiempo: un solo eje, sin marcas encima de «Hoy», y la espera de diseñador aparte', () => {

@@ -57,9 +57,9 @@ export const duracionFase = (f, ahora = new Date()) => (f.estado === 'pendiente'
 // Desde cuándo está en lo que está ahora: la fase abierta que empezó primero.
 export const desdeCuando = (c) => { const l = activas(c).map((f) => f.desde).sort((a, b) => ms(a) - ms(b)); return l[0] || c.creado_en }
 
-const MOTIVOS = { enviar: 'Falta enviarlo a diseño', correcciones: 'Con correcciones por atender', asignar_disenador: 'Falta asignar diseñador', asignar_auditor: 'Falta asignar auditor pedagógico', aprobar_curso: 'Falta aprobar el curso' }
-const HACE = { unidades: 'Crea y aprueba las unidades', guiones: 'Genera y aprueba los guiones', diseno: 'Arma y aprueba los recursos', pedagogica: 'Revisa los temas recibidos', calidad: 'Hace la segunda revisión' }
-export const queHace = (t) => MOTIVOS[t.motivo] || HACE[t.fase] || ''
+const MOTIVOS = { enviar: 'Falta enviarlo a diseño', correcciones: 'Con correcciones por atender', asignar_disenador: 'Falta asignar diseñador', asignar_auditor: 'Falta asignar auditor pedagógico', aprobar_curso: 'Auditoría de calidad: falta aprobar el curso' }
+const HACE = { unidades: ['Crea y aprueba las unidades', 'Crean y aprueban las unidades'], guiones: ['Genera y aprueba los guiones', 'Generan y aprueban los guiones'], diseno: ['Arma y aprueba los recursos', 'Arman y aprueban los recursos'], pedagogica: ['Hace la auditoría pedagógica', 'Hacen la auditoría pedagógica'], calidad: ['Hace la auditoría de calidad', 'Hacen la auditoría de calidad'] } // [una persona, varias]
+export const queHace = (t) => MOTIVOS[t.motivo] || (HACE[t.fase] || ['', ''])[(t.personas || []).length > 1 ? 1 : 0]
 
 export const PARADO = 7 // días sin movimiento desde los que se avisa
 export const ultimoMovimiento = (c) => (c.ultimo ? c.ultimo.creado_en : c.creado_en)
