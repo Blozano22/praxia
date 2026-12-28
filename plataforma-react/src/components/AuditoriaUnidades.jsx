@@ -16,12 +16,12 @@ const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="a
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 
 // Inicio del auditor: los cursos que le asignó la coordinación. Solo ve las unidades que el diseñador ya le envió; no edita nada.
-export default function AuditoriaUnidades() {
+export default function AuditoriaUnidades({ pestanas }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [abierto, setAbierto] = useState(() => (leerHash('p') && leerHash('c') ? { propietario_id: leerHash('p'), proyecto_id: leerHash('c') } : null))
-  useEffect(() => { if (location.hash.startsWith('#/auditoria-unidades')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
+  useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
   const cargar = useCallback(async () => { try { setFilas(await api('GET', '/auditoria-unidades/mias')); setError('') } catch (e) { setError(e.message || 'No se pudo cargar.') } }, [])
   useEffect(() => { if (!abierto) cargar() }, [abierto, cargar])
   if (abierto) return <CursoAuditor propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
@@ -29,9 +29,10 @@ export default function AuditoriaUnidades() {
   return (
     <div className="wrapx fade">
       <Titulo icono="inicio">
-        <h1>Auditoría de unidades</h1>
-        <p className="lead">Cursos que la coordinación le asignó. Revise cada recurso de las unidades enviadas y apruébelo o pida una corrección.</p>
+        <h1>Cursos asignados a mí</h1>
+        <p className="lead">Cursos que la coordinación le asignó para auditar. Revise cada recurso de las unidades enviadas y apruébelo o pida una corrección.</p>
       </Titulo>
+      {pestanas}
       {error && <div className="msg err" role="alert">{error}</div>}
       {filas === null && !error && <p className="aud-cargando" role="status">Cargando…</p>}
       {filas && filas.length === 0 && <Vacio titulo="Aún no tiene cursos asignados">Cuando la coordinación le asigne un curso, aparecerá aquí.</Vacio>}
@@ -97,7 +98,7 @@ function CursoAuditor({ propietario, proyecto, onVolver }) {
   return (
     <div className="wrapx fade">
       {dialogo}
-      <div className="crumbs"><button className="lnk" onClick={onVolver}>Auditoría de unidades</button> <span aria-hidden="true">›</span> <b>{nombre}</b></div>
+      <div className="crumbs"><button className="lnk" onClick={onVolver}>Cursos asignados</button> <span aria-hidden="true">›</span> <b>{nombre}</b></div>
       <Titulo icono="inicio">
         <h1>{nombre}</h1>
         <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error ? '' : 'Cargando…'}</p>

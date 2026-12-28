@@ -1,7 +1,7 @@
 // «Auditoría de unidades» (migración 062): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera).
 //   El diseñador envía una unidad terminada → el auditor asignado al curso aprueba o manda a corregir cada recurso H5P → con todos aprobados, aprueba la unidad.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
-//   Auditor (unidades.auditar + curso asignado, nunca en un curso que él mismo diseña o del que es docente):
+//   Auditor (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
 //     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/aprobar
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
@@ -87,15 +87,18 @@ async function cargar(propietarioId, proyectoId) {
 }
 
 // ---- quién puede auditar
-// null si puede; si no, el mensaje. Nadie audita un curso que él mismo diseña o del que es docente, aunque lo hayan asignado.
+// null si puede; si no, el mensaje.
 async function vetoAuditor(usuario, propietarioId, proyectoId) {
   if (!usuario.permisos.has(PERMISO_AUDITAR)) return 'No tiene permiso para esto'
   let ids
   try { ids = (await sinUsuario(Q.audActuales, [propietarioId, String(proyectoId)])).rows.map((x) => x.id) } catch (e) { if (sinTabla(e)) return 'No tiene permiso para esto'; throw e }
-  if (!ids.includes(usuario.id)) return 'No tiene permiso para esto'
+  return ids.includes(usuario.id) ? null : 'No tiene permiso para esto'
+}
+// ¿Ya puede leer el curso por otro lado (docente dueño, diseñador asignado, coordinación o administración)? Entonces no se le aplican los límites del auditor.
+async function leeSinAuditar(usuario, propietarioId, proyectoId) {
+  if (propietarioId === usuario.id || usuario.roles.includes('admin') || usuario.permisos.has('proyectos.ver_todos')) return true
   const curso = await estadoDiseno(propietarioId, proyectoId)
-  if (propietarioId === usuario.id || (curso && curso.disenador_ids.includes(usuario.id))) return 'Usted participa en este curso como docente o diseñador: no puede auditarlo.'
-  return null
+  return Boolean(curso && curso.disenador_ids.includes(usuario.id))
 }
 
 // Para las rutas que LEEN un recurso (rutas.js): deja pasar al auditor asignado si el recurso es de una unidad enviada y está listo; los demás siguen por `siguiente` (pipelineCurso).
@@ -103,7 +106,7 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const lecturaAuditor = (siguiente) => async (req, res, next) => {
   try {
     const dueno = String(req.query.propietario || '').toLowerCase()
-    if (!req.usuario.permisos.has(PERMISO_AUDITAR) || !RE_UUID.test(dueno) || (await vetoAuditor(req.usuario, dueno, req.params.id))) return siguiente(req, res, next)
+    if (!req.usuario.permisos.has(PERMISO_AUDITAR) || !RE_UUID.test(dueno) || (await vetoAuditor(req.usuario, dueno, req.params.id)) || (await leeSinAuditar(req.usuario, dueno, req.params.id))) return siguiente(req, res, next)
     const { aud } = await cargar(dueno, req.params.id)
     const a = aud && aud.porRecurso.get(req.params.recurso)
     if (!a) return res.status(403).json({ error: 'Ese recurso no es de una unidad enviada a auditoría.' })
@@ -186,8 +189,8 @@ export async function aprobarUnidad(usuario, propietarioId, proyectoId, unidad) 
   return bien({ estado: 'aprobada' })
 }
 
-// Lo que recibe el auditor de cada recurso: sin enlaces al guion ni a Drive.
-const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn']
+// Lo que recibe el auditor de cada recurso: con el enlace al guion (lo compara al lado, solo lectura) y sin los de Drive.
+const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion']
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId) {
   const p = (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
   if (!p) return falla(404, 'No encontrado')
@@ -202,13 +205,11 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId) {
 
 // ---- coordinación
 export async function asignarAuditores({ propietarioId, proyectoId, auditorIds }) {
-  const curso = await estadoDiseno(propietarioId, proyectoId)
-  if (!curso) return falla(409, 'El curso no fue enviado a diseño.')
+  if (!(await estadoDiseno(propietarioId, proyectoId))) return falla(409, 'El curso no fue enviado a diseño.')
   const ya = (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows.map((x) => x.id)
-  const activos = new Map((await sinUsuario(Q.audAuditores, [])).rows.map((x) => [x.id, x]))
+  const activos = new Set((await sinUsuario(Q.audAuditores, [])).rows.map((x) => x.id))
   for (const id of auditorIds) {
     if (!activos.has(id) && !ya.includes(id)) return falla(400, 'La persona elegida no es un auditor activo.')
-    if (!ya.includes(id) && (id === propietarioId || curso.disenador_ids.includes(id))) return falla(409, ((activos.get(id) || {}).nombre || 'Esa persona') + ' ya participa en este curso como docente o diseñador: no puede auditarlo.')
   }
   await conTransaccion(async (c) => {
     await c.query(Q.audQuitar, [propietarioId, proyectoId, auditorIds])

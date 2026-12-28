@@ -689,7 +689,7 @@ function MenuAcciones({ items }) {
   )
 }
 
-// `auditor`: lo abre un auditor de unidades. Solo mira: sin menú de acciones ni descargas; aprueba o pide correcciones en la franja de PanelAuditoria.
+// `auditor`: lo abre un auditor de unidades. La misma vista, con el guion al lado, pero solo para leer: sin menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
 export default function EditorRecurso({ auditor = false, respondeAuditor = false, proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
@@ -748,7 +748,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   const marco = useRef(null)
   const devolverFoco = useRef(false) // el foco estaba en la vista al repintar: pasa al iframe nuevo
   const [campos, setCampos] = useState([]) // lista de textos de la parte activa (la envía el iframe)
-  const [textosAbierto, setTextosAbierto] = useState(() => { try { return !auditor && localStorage.getItem(CLAVE_TEXTOS) === '1' } catch { return false } })
+  const [textosAbierto, setTextosAbierto] = useState(() => { try { return localStorage.getItem(CLAVE_TEXTOS) === '1' } catch { return false } })
   const estadoTextos = useEstadoTextos()
   const [ladoVista, setLadoVista] = useState(() => { try { return localStorage.getItem(CLAVE_LADO) === 'textos' ? 'textos' : 'guion' } catch { return 'guion' } })
   const cambiarLado = (v) => { setLadoVista(v); try { localStorage.setItem(CLAVE_LADO, v) } catch { /* sin almacenamiento */ } }
@@ -1423,7 +1423,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   // ---- Distribución de la pantalla (solo aspecto): dividida, panel flotante o solo recurso. El iframe NO cambia de sitio en el árbol: solo cambian clases y medidas,
   // así no se recarga ni pierde su estado.
   const [inicial] = useState(() => { try { return leerDistribucion(localStorage.getItem(CLAVE_DISTRIBUCION)) } catch { return leerDistribucion(null) } })
-  const [modo, setModo] = useState(auditor ? 'recurso' : inicial.modo) // dividida | flotante | recurso (el auditor ve solo el recurso)
+  const [modo, setModo] = useState(inicial.modo) // dividida | flotante | recurso
   const [orient, setOrient] = useState(inicial.orient) // h = lado a lado, v = arriba/abajo
   const [invertido, setInvertido] = useState(inicial.invertido) // el panel de textos va primero
   const [frac, setFrac] = useState(inicial.frac) // parte del espacio para la vista del recurso
@@ -1431,7 +1431,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
   const [arrastre, setArrastre] = useState(null)
   const cuerpo = useRef(null)
   useEffect(() => { // se recuerda al terminar cada cambio, no en cada movimiento del arrastre
-    if (arrastre || auditor) return
+    if (arrastre) return
     try { localStorage.setItem(CLAVE_DISTRIBUCION, JSON.stringify({ modo, orient, invertido, frac, flota })) } catch { /* sin almacenamiento */ }
   }, [arrastre, modo, orient, invertido, frac, flota])
   // Arrastre con pointer events: el elemento captura el puntero, así no se pierde al salir del área ni sobre el iframe, y siempre se suelta.
@@ -1548,7 +1548,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     finally { setOcupado('') }
   }
   const puedePedirCorr = !!propietario && !soloLectura && !actual.correccion
-  const [guionEdita, setGuionEdita] = useState(() => { try { return localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
+  const [guionEdita, setGuionEdita] = useState(() => { try { return !auditor && localStorage.getItem(CLAVE_MODO_GUION) === 'editar' } catch { return false } })
   const cambiarModoGuion = (v) => { setGuionEdita(v); try { localStorage.setItem(CLAVE_MODO_GUION, v ? 'editar' : 'leer') } catch { /* sin almacenamiento */ } }
   const urlGuion = vistaGuion(actual.enlaceGuion, guionEdita)
   // Si el recurso se regeneró (la lista del curso trae una fecha nueva y ya no está en proceso): sin cambios sin guardar se recarga solo; con cambios se avisa.
@@ -1849,14 +1849,14 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
           )
         })()}
 
-        <div className="er-herr" hidden={auditor && partesDisp.length < 2}>
+        <div className="er-herr">
         {estado === 'listo' && partesDisp.length > 1 && (
           <div className="er-partes" role="tablist" aria-label="Partes del recurso">
             {partesDisp.map((k) => <button key={k} type="button" role="tab" aria-selected={parte === k} className={parte === k ? 'on' : ''} disabled={partesCargando.includes(k)} title={partesCargando.includes(k) ? 'Cargando…' : undefined} onClick={() => cambiarParte(k)}>{NOMBRE_PARTE[k]}</button>)}
           </div>
         )}
 
-        {estado === 'listo' && !auditor && (
+        {estado === 'listo' && (
           <div className="er-barra">
               <div className="er-modos" role="tablist" aria-label="Distribución">
                 {[['dividida', 'Dividida', 'M3 5h18v14H3zM12 5v14'], ['flotante', 'Panel flotante', 'M3 5h18v14H3zM11 11h8v6h-8z'], ['recurso', 'Solo recurso', 'M4 5h16v14H4zM4 9h16']].map(([k, t, d]) => (
@@ -1923,7 +1923,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
                     <button type="button" role="tab" aria-selected={ladoVista === 'guion'} className={ladoVista === 'guion' ? 'on' : ''} onClick={() => cambiarLado('guion')}>Guion</button>
                     <button type="button" role="tab" aria-selected={ladoVista === 'textos'} className={ladoVista === 'textos' ? 'on' : ''} onClick={() => cambiarLado('textos')}>Textos</button>
                   </div>
-                  {urlGuion && ladoVista === 'guion' && <div className="er-guion-modo" role="group" aria-label="Modo del guion">
+                  {urlGuion && !auditor && ladoVista === 'guion' && <div className="er-guion-modo" role="group" aria-label="Modo del guion">
                     <button type="button" className={guionEdita ? '' : 'on'} aria-pressed={!guionEdita} onClick={() => cambiarModoGuion(false)}>Solo lectura</button>
                     <button type="button" className={guionEdita ? 'on' : ''} aria-pressed={guionEdita} onClick={() => cambiarModoGuion(true)}>Editar</button>
                   </div>}

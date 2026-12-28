@@ -26,7 +26,7 @@ const ICO_CORR = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l
 // Inicio del diseñador: los cursos que la coordinación le asignó; cada uno abre su vista de diseño (matrices y H5P).
 const ESTADOS = { asignado: ['ok', 'Asignado'], en_revision_docente: ['info', 'En revisión del docente'], en_diseno: ['warn', 'Sin asignar'] }
 
-export default function MisCursosDiseno() {
+export default function MisCursosDiseno({ pestanas }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
@@ -43,6 +43,7 @@ export default function MisCursosDiseno() {
         <h1>Cursos asignados a mí</h1>
         <p className="lead">Cursos que la coordinación le asignó para diseñar.</p>
       </Titulo>
+      {pestanas}
       {error && <div className="msg err" role="alert">{error}</div>}
       {filas && filas.length > 0 && (
         <div className="asd-resumen mcd-resumen">
