@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pendientesPorTope, omitidasDe, soloDesactualizados, motivoAlerta, detalleFaltantes } from './avisos-h5p.js'
+import { pendientesPorTope, omitidasDe, soloDesactualizados, motivoAlerta, avisoActividad, detalleFaltantes } from './avisos-h5p.js'
 
 const plan = { omitidas: Array.from({ length: 18 }, () => ({ motivo: 'supera_maximo' })) }
 
@@ -22,6 +22,16 @@ test('motivoAlerta: en palabras claras también con alertas viejas', () => {
   assert.equal(motivoAlerta('ALERTA actividad no generada: se creó, pero no se entregó: al abrir casi no se ve texto; regenere el recurso'), 'se creó, pero no se entregó: al abrir casi no se ve texto')
   assert.ok(!/render|roto/.test(motivoAlerta('ALERTA actividad no generada: render: render vacío/roto: texto visible | guion: x; regenere el recurso')))
   assert.equal(motivoAlerta(null), '')
+})
+test('avisoActividad: dice qué pasó y qué hacer, sin términos técnicos', () => {
+  const vieja = 'ALERTA actividad no generada: render: render vacío/roto: texto visible al abrir: 678 caracteres frente a 5167 del ejemplo | entregable.extension: 2 palabras; rango 800-1200; regenere el recurso'
+  const a = avisoActividad(vieja)
+  assert.equal(a.texto, 'Este recurso no tiene actividad. Motivo: se creó, pero no se entregó: al abrirla se veía incompleta.')
+  assert.match(a.hacer, /«Más acciones» y elija «Generar actividad»/)
+  assert.match(avisoActividad(vieja, true).texto, /se conserva la anterior/)
+  assert.match(avisoActividad(vieja, true).hacer, /«Regenerar»/)
+  assert.match(avisoActividad('ALERTA actividad no generada: el guion no trae el tipo; regenere el recurso').hacer, /revise la actividad en el guion/)
+  assert.deepEqual(avisoActividad(null), { texto: '', hacer: '' })
 })
 test('detalleFaltantes: qué falta y el motivo solo si falta la actividad', () => {
   const r = [{ codigo: 'A', alertaActividad: 'ALERTA actividad no generada: sin tipo; regenere el recurso' }, { codigo: 'B', alertaActividad: 'vieja' }]

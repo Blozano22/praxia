@@ -13,7 +13,7 @@ import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
 import { mensajeDeError } from '../lib/syllabus.js'
-import { pendientesPorTope, omitidasDe, soloDesactualizados, detalleFaltantes } from '../lib/avisos-h5p.js'
+import { pendientesPorTope, omitidasDe, soloDesactualizados, avisoActividad, detalleFaltantes } from '../lib/avisos-h5p.js'
 import { enEditor, enlacePublicado, formatoDe } from '../lib/actividad-video.js'
 import './matrices.css'
 
@@ -232,7 +232,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       })()}
       {r.entregable && <button type="button" className="mx4-chev" aria-expanded={abierto} aria-label={(abierto ? 'Ocultar' : 'Mostrar') + ' el entregable de ' + (r.codigo || r.id)} onClick={() => setAbierto((v) => !v)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>}
       {r.estado === 'GENERADO' && r.cambiosSinAprobar && <span className="mx4-cambios" title="Se editó después de publicarlo: apruébelo para que la publicación tenga los cambios">Cambios sin aprobar</span>}
-      {r.alertaActividad && <span className="mx4-alerta" title={r.alertaActividad}>Alerta de actividad</span>}
+      {r.alertaActividad && <span className="mx4-alerta" title={avisoActividad(r.alertaActividad, !!r.tieneActividad || !!r.actividadVideo).texto}>Alerta de actividad</span>}
       {r.correccion && <span className={'mx4-corr ' + r.correccion.estado}>{textoCorreccion(r.correccion)}</span>}
       <span className="mx4-rl">
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? (av ? 'Ver actividad' : 'Ver recurso') : 'Editar textos'}</button>}
@@ -579,7 +579,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const aprobarDesdeFila = async (r) => {
     setError('')
     if (r.alertaActividad) {
-      const dec = await confirmar({ titulo: r.actividadVideo ? 'Esta actividad tiene una alerta' : 'Este recurso tiene una alerta', texto: r.alertaActividad + (r.actividadVideo ? '\nSi la aprueba ahora, se publicará la actividad que ya tenía. Lo' : '\nSi lo aprueba ahora, se publicará sin actividad. Lo') + ' recomendable es pedir la corrección al docente.', tono: 'aviso', textoConfirmar: 'Abrir el recurso para pedir corrección', textoSecundario: 'Aprobar de todas formas' })
+      const dec = await confirmar({ titulo: r.actividadVideo ? 'Esta actividad tiene una alerta' : 'Este recurso tiene una alerta', texto: avisoActividad(r.alertaActividad, !!r.tieneActividad || !!r.actividadVideo).texto + (r.actividadVideo || r.tieneActividad ? '\nSi la aprueba ahora, se publicará la actividad que ya tenía. Lo' : '\nSi lo aprueba ahora, se publicará sin actividad. Lo') + ' recomendable es abrir el recurso y generar la actividad o, si le falta algo al guion, pedir la corrección al docente.', tono: 'aviso', textoConfirmar: 'Abrir el recurso', textoSecundario: 'Aprobar de todas formas' })
       if (!dec) return
       if (dec === true) { setEditando(r); return }
     }

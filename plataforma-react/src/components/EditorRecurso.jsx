@@ -4,6 +4,7 @@ import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
+import { avisoActividad } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
@@ -1825,17 +1826,17 @@ export default function EditorRecurso({ proyecto, propietario, soloLectura = fal
 
         {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
         {actual.alertaActividad && (() => {
-          const ver = alertaVer === actual.id
+          const ver = alertaVer === actual.id, aviso = avisoActividad(actual.alertaActividad, !!actual.tieneActividad || !!actual.actividadVideo)
           return (
             <div className={'er-alerta-act' + (ver ? ' ver' : '')} role="alert">
               <div className="er-alerta-fila">
                 <svg className="er-alerta-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.01" /></svg>
                 <b>Alerta de actividad</b>
-                <span className="er-alerta-res" title={ver ? undefined : actual.alertaActividad}>{actual.alertaActividad}</span>
+                <span className="er-alerta-res" title={ver ? undefined : aviso.texto + ' ' + aviso.hacer}>{aviso.texto}</span>
                 <button type="button" className="er-alerta-mas" aria-expanded={ver} onClick={() => setAlertaVer(ver ? null : actual.id)}>{ver ? 'ver menos' : 'ver más'}</button>
                 {puedePedirCorr && <button type="button" className="er-alerta-btn" onClick={pedirCorr} title="El problema depende del guion: se lo envía al docente y este recurso queda bloqueado hasta que lo resuelva">Pedir corrección al docente</button>}
               </div>
-              {ver && <small className="er-alerta-pie">Corrija el guion o la tabla de tipos de actividad y use «Regenerar» en este recurso</small>}
+              {ver && <small className="er-alerta-pie">{aviso.hacer}</small>}
             </div>
           )
         })()}

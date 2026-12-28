@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { useBorrador } from '../lib/borrador.js'
 import { useFocoDialogo } from '../lib/foco.js'
+import { avisoActividad } from '../lib/avisos-h5p.js'
 
 // Fase 4: correcciones del guion que el diseñador le pide al docente, por recurso. Aquí el diseñador pide, conversa, cierra o reabre.
 // Diseño compacto: una franja delgada (estado + último mensaje + «Ver conversación») y el hilo completo en un panel lateral.
@@ -19,7 +20,7 @@ export default function PanelCorreccion({ proyecto, propietario, recurso, onCamb
   const [abierto, setAbierto] = useState(false) // conversación abierta en el panel lateral
 
   // `senal`: el padre la incrementa para abrir el formulario (los botones de pedir viven en la cabecera y en el aviso de alerta).
-  useEffect(() => { if (senal > 0) { setTexto((t) => t || recurso.alertaActividad || ''); setPidiendo(true) } }, [senal])
+  useEffect(() => { if (senal > 0) { setTexto((t) => t || avisoActividad(recurso.alertaActividad, !!recurso.tieneActividad || !!recurso.actividadVideo).texto); setPidiendo(true) } }, [senal])
 
   const cargar = useCallback(async () => {
     if (!corr) { setHilo(null); return }

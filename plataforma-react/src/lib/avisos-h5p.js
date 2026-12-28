@@ -25,6 +25,19 @@ export function motivoAlerta(alerta) {
   return /render/i.test(t) ? 'se creó, pero no se entregó: al abrirla se veía incompleta' : t
 }
 
+// El aviso completo de la pantalla: qué pasó y qué hacer. `conActividad`: el recurso conserva una actividad anterior.
+export function avisoActividad(alerta, conActividad = false) {
+  const motivo = motivoAlerta(alerta)
+  if (!motivo) return { texto: '', hacer: '' }
+  const creada = /^se creó, pero no se entregó/i.test(motivo)
+  return {
+    texto: (conActividad ? 'La actividad nueva no quedó; se conserva la anterior. Motivo: ' : 'Este recurso no tiene actividad. Motivo: ') + motivo.replace(/\.$/, '') + '.',
+    hacer: creada
+      ? 'Qué hacer: abra «Más acciones» y elija «' + (conActividad ? 'Regenerar' : 'Generar actividad') + '». Si vuelve a salir este aviso, revise que la actividad esté completa en el guion.'
+      : 'Qué hacer: revise la actividad en el guion y, cuando esté corregida, abra «Más acciones» y elija «' + (conActividad ? 'Regenerar' : 'Generar actividad') + '».',
+  }
+}
+
 // Una línea por recurso: qué falta y qué revisar.
 export function detalleFaltantes(completar, recursos) {
   const porCodigo = new Map((recursos || []).map((r) => [r.codigo, r]))
