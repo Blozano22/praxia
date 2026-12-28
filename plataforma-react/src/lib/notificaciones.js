@@ -103,18 +103,26 @@ export function useAlNotificar(f) {
   }, [])
 }
 
-// Qué dice cada notificación → { tono, icono, titulo }.
+// [2] → «el Tema 2»; [1, 2] → «los temas 1 y 2».
+export const listaTemas = (l) => (!l || !l.length ? 'un tema' : l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1])
+
+// Qué dice cada notificación → { tono, icono, titulo }. Al diseñador se le aclara cuando es del auditor general (nivel 2).
 const cuantos = (n, uno, varios) => (n.veces > 1 ? n.veces + ' ' + varios : uno)
 export function textoNota(n) {
-  const quien = n.autor || 'Alguien', unidad = 'la Unidad ' + n.unidad
+  const quien = n.autor || 'Alguien', unidad = 'la Unidad ' + n.unidad, temas = listaTemas(n.temas) + ' de ' + unidad
+  const cargo = n.para === 'disenador' && n.nivel === 2 ? ' (auditor general)' : ''
   switch (n.tipo) {
+    case 'temas_enviados': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió ' + temas }
+    case 'temas_reenviados': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + temas }
+    case 'temas_aprobados': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó ' + temas + ' y ' + (n.temas && n.temas.length > 1 ? 'los' : 'lo') + ' envió al auditor general' }
+    case 'curso_aprobado': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó el curso completo' }
     case 'unidad_enviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió ' + unidad }
     case 'unidad_reenviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + unidad }
     case 'unidad_aprobada': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó ' + unidad }
-    case 'correccion': return { tono: 'naranja', icono: 'lapiz', titulo: quien + ' pide un cambio en ' + n.codigo }
+    case 'correccion': return { tono: 'naranja', icono: 'lapiz', titulo: quien + cargo + ' pide un cambio en ' + n.codigo }
     case 'corregido': return { tono: 'azul', icono: 'check', titulo: quien + ' corrigió ' + n.codigo }
-    case 'comentario': return { tono: 'azul', icono: 'chat', titulo: quien + ' dejó ' + cuantos(n, 'un comentario', 'comentarios') + ' en ' + n.codigo }
-    case 'chat': return { tono: 'azul', icono: 'chat', titulo: quien + ' escribió ' + cuantos(n, '', 'mensajes ') + 'en el chat de ' + unidad }
+    case 'comentario': return { tono: 'azul', icono: 'chat', titulo: quien + cargo + ' dejó ' + cuantos(n, 'un comentario', 'comentarios') + ' en ' + n.codigo }
+    case 'chat': return { tono: 'azul', icono: 'chat', titulo: quien + cargo + ' escribió ' + cuantos(n, '', 'mensajes ') + 'en el chat de ' + unidad }
     case 'asignado': return { tono: 'verde', icono: 'curso', titulo: quien + ' le asignó un curso para auditar' }
     default: return { tono: 'azul', icono: 'chat', titulo: 'Hay una novedad en ' + unidad }
   }

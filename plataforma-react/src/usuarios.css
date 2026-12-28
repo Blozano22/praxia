@@ -1,5 +1,5 @@
 /* Pantalla de Usuarios: encabezado, formulario con selector de roles en tarjetas y tabla de personas. */
-.us{--c-admin:#5b3fd1;--c-admin-bg:#ece8ff;--c-coord:#185cb0;--c-coord-bg:#dfeeff;--c-doc:#0a6b5c;--c-doc-bg:#d9f3e8;--c-dis:#8a5000;--c-dis-bg:#fff0d2;--c-edi:#0e7490;--c-edi-bg:#d8f2f8;--c-img:#9d2b6b;--c-img-bg:#fde4f1;--c-rub:#5a4a00;--c-rub-bg:#fff1b8;--c-aud:#1a6039;--c-aud-bg:#d8f2e3;--c-gui:#9a3412;--c-gui-bg:#ffe6d9;--c-pre:#3f4a9c;--c-pre-bg:#e3e7fb}
+.us{--c-admin:#5b3fd1;--c-admin-bg:#ece8ff;--c-coord:#185cb0;--c-coord-bg:#dfeeff;--c-doc:#0a6b5c;--c-doc-bg:#d9f3e8;--c-dis:#8a5000;--c-dis-bg:#fff0d2;--c-edi:#0e7490;--c-edi-bg:#d8f2f8;--c-img:#9d2b6b;--c-img-bg:#fde4f1;--c-rub:#5a4a00;--c-rub-bg:#fff1b8;--c-aud:#1a6039;--c-aud-bg:#d8f2e3;--c-gen:#563189;--c-gen-bg:#ece4f8;--c-gui:#9a3412;--c-gui-bg:#ffe6d9;--c-pre:#3f4a9c;--c-pre-bg:#e3e7fb}
 .us-cab{display:flex;gap:16px;align-items:flex-start}
 .us-cab h1{margin:0;line-height:1.1}
 .us-cab .lead{margin:6px 0 0;max-width:780px}
@@ -63,6 +63,7 @@
 .r-editor_imagenes{background:var(--c-img-bg);color:var(--c-img)}
 .r-generador_rubricas{background:var(--c-rub-bg);color:var(--c-rub)}
 .r-auditor_unidades{background:var(--c-aud-bg);color:var(--c-aud)}
+.r-auditor_general{background:var(--c-gen-bg);color:var(--c-gen)}
 .r-auditor_guiones{background:var(--c-gui-bg);color:var(--c-gui)}
 .r-presentador_tema{background:var(--c-pre-bg);color:var(--c-pre)}
 

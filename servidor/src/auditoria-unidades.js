@@ -1,13 +1,14 @@
-// «Auditoría de unidades» (migración 062): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera).
-//   El diseñador envía una unidad terminada → el auditor asignado al curso aprueba o manda a corregir cada recurso H5P → con todos aprobados, aprueba la unidad.
+// «Auditoría de unidades» (migraciones 062 y 065): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera). Todo se envía POR TEMA y pasa por dos revisiones:
+//   diseñador → auditor de unidades (nivel 1, el asignado al curso) → auditor general (nivel 2, ve todos los cursos con temas que ya aprobó el primero).
+//   Cada auditor aprueba o manda a corregir recurso por recurso; el diseñador le responde al que tiene el tema en ese momento. El general aprueba después la unidad y al final el curso.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
-//   Auditor (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
-//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/aprobar
+//   Auditor de unidades (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
+//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor general)
+//   Auditor general (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
-//     POST /proyectos/:id/unidades/:unidad/enviar · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
-//   Los dos: GET y POST …/unidades/:unidad/chat (chat general de la unidad, con enlace opcional; migración 063). Cada acción avisa a la otra parte (notificaciones.js).
-//   Los dos: PATCH y DELETE …/recursos/:recurso/mensajes/:mensaje y …/unidades/:unidad/chat/:mensaje, solo de lo que escribió cada uno (migración 064).
-// El auditor solo ve recursos de unidades enviadas y ya publicados por el diseñador; el contenido lo lee por la ruta de siempre, con lecturaAuditor.
+//     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
+//   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
+// Las conversaciones de los dos auditores son separadas: ninguno ve la del otro. El contenido de un recurso lo leen por la ruta de siempre, con lecturaAuditor.
 import { Router } from 'express'
 import { z } from 'zod'
 import { conTransaccion, sinUsuario } from './db.js'
@@ -21,23 +22,33 @@ import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
 
 export const PERMISO_AUDITAR = 'unidades.auditar'
+export const PERMISO_GENERAL = 'unidades.auditar_general'
 const falla = (codigo, error, mas = {}) => ({ codigo, cuerpo: { error, ...mas } })
 const bien = (mas = {}) => ({ codigo: 200, cuerpo: { ok: true, ...mas } })
-const sinTabla = (e) => Boolean(e && e.code === '42P01') // migración 062 pendiente
+const sinMigrar = (e) => Boolean(e && (e.code === '42P01' || e.code === '42703')) // falta una tabla o una columna: migración pendiente
 
 const SIN_ACTIVAR = 'Esto todavía no está activo: falta actualizar la base de datos.'
+const NO_ENVIADO = 'Ese recurso no es de un tema enviado a auditoría.'
+const YA_PASO = 'Este tema ya está con el auditor general: aquí solo puede consultarlo.'
 
-// Avisa a la otra parte: para 'auditor' (los auditores del curso) o 'disenador' (los diseñadores y quien envió la unidad).
-async function avisar(para, usuario, propietarioId, proyectoId, unidad, tipo, mas = {}) {
+// El tema con el que va un recurso: la presentación de la unidad y lo que no tiene tema van con el 1 (la misma regla de consultas.js y sql/065).
+const temaDe = (r) => Number(r.tema) || 1
+const nivelDe = (estado) => (estado === 'con_auditor' ? 1 : 2) // quién tiene el tema; lo ya aprobado sigue siendo del general
+const listaTemas = (l) => (l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1])
+
+// Avisa a la otra parte: para 'auditor' (los del curso o, en el nivel 2, todos los generales) o 'disenador' (los diseñadores y quien envió algo de la unidad).
+const personas = async (para, nivel, propietarioId, proyectoId, unidad) => {
   const p = [propietarioId, String(proyectoId)]
-  const { rows } = para === 'auditor' ? await sinUsuario(Q.audActuales, p) : await sinUsuario(Q.audDisenadores, [...p, unidad])
-  await notificar({ usuarios: rows.map((x) => x.id), autorId: usuario.id, para, tipo, propietarioId, proyectoId, unidad, ...mas })
+  const { rows } = para === 'disenador' ? await sinUsuario(Q.audDisenadores, [...p, unidad]) : nivel === 2 ? await sinUsuario(Q.audGenerales, []) : await sinUsuario(Q.audActuales, p)
+  return rows.map((x) => x.id)
 }
-// Un mensaje editado o eliminado: se corrige en las notificaciones y en las pantallas abiertas de los demás del curso.
+async function avisar(para, nivel, usuario, propietarioId, proyectoId, unidad, tipo, mas = {}) {
+  await notificar({ usuarios: await personas(para, nivel, propietarioId, proyectoId, unidad), autorId: usuario.id, para, nivel, tipo, propietarioId, proyectoId, unidad, ...mas })
+}
+// Un mensaje editado o eliminado: se corrige en las notificaciones y en las pantallas abiertas de los demás de esa conversación.
 async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m, nuevo, recursoId = null) {
-  const p = [propietarioId, String(proyectoId)]
-  const [a, d] = await Promise.all([sinUsuario(Q.audActuales, p), sinUsuario(Q.audDisenadores, [...p, unidad])])
-  await corregirNotificaciones({ usuarios: [...a.rows, ...d.rows].map((x) => x.id), autorId: usuario.id, tipo, propietarioId, proyectoId, unidad, recursoId, desde: m.creado_en, antes: m.texto || m.enlace, nuevo })
+  const [a, d] = await Promise.all(['auditor', 'disenador'].map((x) => personas(x, m.nivel, propietarioId, proyectoId, unidad)))
+  await corregirNotificaciones({ usuarios: [...a, ...d], autorId: usuario.id, tipo, propietarioId, proyectoId, unidad, recursoId, desde: m.creado_en, antes: m.texto || m.enlace, nuevo })
 }
 const delRec = (r) => ({ recursoId: r.id, codigo: r.codigo || r.id })
 
@@ -56,39 +67,40 @@ export function motivoNoListo(r) {
   if (r.entregable && r.entregableEstado === 'ERROR') return 'su entregable no se publicó'
   return null
 }
+const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todos sus recursos aprobados por quien lo tiene
 
-// recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, porRecurso } o null sin la migración.
+// recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
+//   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, listo, motivo, huella, mensajes } — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
   try {
-    const [u, r, m, a, h, ch] = await Promise.all([sinUsuario(Q.audUnidades, p), sinUsuario(Q.audRecursos, p), sinUsuario(Q.audMensajes, p), sinUsuario(Q.audActuales, p), sinUsuario(Q.audHuellas, p),
-      sinUsuario(Q.audChatCuentas, p).catch((e) => { if (sinTabla(e)) return { rows: [] }; throw e })])
-    const charlas = new Map(ch.rows.map((x) => [x.unidad, x.n]))
-    const enviadas = new Map(u.rows.map((x) => [x.unidad, x]))
+    const [t, r, m, a, g, h, ch, cu] = await Promise.all([Q.audTemas, Q.audRecursos, Q.audMensajes, Q.audActuales, Q.audGenerales, Q.audHuellas, Q.audChatCuentas, Q.audCursoLeer].map((q) => sinUsuario(q, q === Q.audGenerales ? [] : p)))
+    const enviados = new Map(t.rows.map(({ unidad, tema, ...x }) => [unidad + '/' + tema, x]))
     const filas = new Map(r.rows.map((x) => [x.recurso_id, x]))
     const huellas = new Map(h.rows.map((x) => [x.id, x.huella]))
-    const mensajes = new Map()
+    const mensajes = new Map(), charlas = new Map()
     for (const { recurso_id: id, ...x } of m.rows) mensajes.set(id, [...(mensajes.get(id) || []), x])
-    const porRecurso = new Map()
-    const unidades = new Map()
+    for (const x of ch.rows) charlas.set(x.unidad, { ...charlas.get(x.unidad), [x.nivel]: x.n })
+    const porRecurso = new Map(), unidades = new Map()
     for (const x of recursos.filter((y) => y.unidad != null && seAudita(y))) {
-      const env = enviadas.get(x.unidad)
-      const f = filas.get(x.id)
-      const motivo = motivoNoListo(x)
-      const huella = huellas.get(x.id) || null
-      if (env) porRecurso.set(x.id, { estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), listo: !motivo, motivo, huella, mensajes: mensajes.get(x.id) || [] })
-      const g = unidades.get(x.unidad) || { unidad: x.unidad, estado: env ? env.estado : null, enviada_en: env ? env.enviada_en : null, enviada_por: env ? env.enviada_por : null, aprobada_en: env ? env.aprobada_en : null,
-        chat: charlas.get(x.unidad) || 0, total: 0, aprobados: 0, correcciones: 0, corregidos: 0, cambios: 0, faltan: [] }
-      g.total++
-      if (motivo) g.faltan.push({ codigo: x.codigo || x.id, motivo })
-      const e = porRecurso.get(x.id)
-      if (e) { if (e.cambio) g.cambios++; else if (e.estado === 'aprobado') g.aprobados++; if (e.estado === 'correccion') g.correcciones++; if (e.estado === 'corregido') g.corregidos++ }
-      unidades.set(x.unidad, g)
+      const tema = temaDe(x), env = enviados.get(x.unidad + '/' + tema)
+      const f = filas.get(x.id), motivo = motivoNoListo(x), huella = huellas.get(x.id) || null
+      const e = env && { nivel: nivelDe(env.estado), tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), listo: !motivo, motivo, huella, mensajes: mensajes.get(x.id) || [] }
+      if (e) porRecurso.set(x.id, e)
+      const u = unidades.get(x.unidad) || { unidad: x.unidad, total: 0, chat: { 1: 0, 2: 0, ...charlas.get(x.unidad) }, temas: new Map() }
+      const g2 = u.temas.get(tema) || { tema, presentacion: false, estado: null, ...env, total: 0, aprobados: 0, correcciones: 0, corregidos: 0, cambios: 0, faltan: [] }
+      u.total++; g2.total++
+      if (!Number(x.tema)) g2.presentacion = true
+      if (motivo) g2.faltan.push({ codigo: x.codigo || x.id, motivo })
+      if (e) { if (e.cambio) g2.cambios++; else if (e.estado === 'aprobado') g2.aprobados++; if (e.estado === 'correccion') g2.correcciones++; if (e.estado === 'corregido') g2.corregidos++ }
+      u.temas.set(tema, g2); unidades.set(x.unidad, u)
     }
-    return { unidades: [...unidades.values()].sort((x, y) => x.unidad - y.unidad), auditores: a.rows.map((x) => x.nombre), porRecurso }
-  } catch (e) { if (sinTabla(e)) return null; throw e }
+    const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado') } })
+    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso: cu.rows[0] || null, porRecurso }
+  } catch (e) { if (sinMigrar(e)) return null; throw e }
 }
 
 // La lista del curso con lo que hace falta para auditar (la misma que arma GET /pipeline, sin voz ni costos).
@@ -106,14 +118,23 @@ async function cargar(propietarioId, proyectoId) {
   const recursos = await recursosDelCurso(propietarioId, proyectoId)
   return { recursos, aud: await estadoAuditoria(propietarioId, proyectoId, recursos) }
 }
+// Hace `trabajo` con el tema bloqueado y solo si sigue en manos de `nivel` (null = de cualquiera): así un clic no se cruza con el envío de otra persona. trabajo(cliente, estado del tema).
+const conTema = (p, unidad, tema, nivel, trabajo) => conTransaccion(async (c) => {
+  const t = (await c.query(Q.audTemaBloquear, [...p, unidad, tema])).rows[0]
+  if (!t) return falla(404, NO_ENVIADO)
+  return nivel && nivelDe(t.estado) !== nivel ? falla(409, YA_PASO) : trabajo(c, t.estado)
+})
 
 // ---- quién puede auditar
-// null si puede; si no, el mensaje.
-async function vetoAuditor(usuario, propietarioId, proyectoId) {
-  if (!usuario.permisos.has(PERMISO_AUDITAR)) return 'No tiene permiso para esto'
-  let ids
-  try { ids = (await sinUsuario(Q.audActuales, [propietarioId, String(proyectoId)])).rows.map((x) => x.id) } catch (e) { if (sinTabla(e)) return 'No tiene permiso para esto'; throw e }
-  return ids.includes(usuario.id) ? null : 'No tiene permiso para esto'
+const SIN_PERMISO = 'No tiene permiso para esto'
+// null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: cualquier curso que ya tenga algo en la segunda revisión.
+async function vetoAuditor(usuario, propietarioId, proyectoId, nivel) {
+  if (!usuario.permisos.has(nivel === 2 ? PERMISO_GENERAL : PERMISO_AUDITAR)) return SIN_PERMISO
+  const p = [propietarioId, String(proyectoId)]
+  try {
+    const puede = nivel === 2 ? (await sinUsuario(Q.audConGeneral, p)).rowCount > 0 : (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id)
+    return puede ? null : SIN_PERMISO
+  } catch (e) { if (sinMigrar(e)) return SIN_PERMISO; throw e }
 }
 // ¿Ya puede leer el curso por otro lado (docente dueño, diseñador asignado, coordinación o administración)? Entonces no se le aplican los límites del auditor.
 async function leeSinAuditar(usuario, propietarioId, proyectoId) {
@@ -122,111 +143,153 @@ async function leeSinAuditar(usuario, propietarioId, proyectoId) {
   return Boolean(curso && curso.disenador_ids.includes(usuario.id))
 }
 
-// Para las rutas que LEEN un recurso (rutas.js): deja pasar al auditor asignado si el recurso es de una unidad enviada y está listo; los demás siguen por `siguiente` (pipelineCurso).
+// Para las rutas que LEEN un recurso (rutas.js): deja pasar al auditor si el recurso es de un tema que le enviaron y está listo; los demás siguen por `siguiente` (pipelineCurso).
+// El auditor de unidades sigue viendo lo que ya pasó al general; el general solo lo que le llegó.
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const lecturaAuditor = (siguiente) => async (req, res, next) => {
   try {
     const dueno = String(req.query.propietario || '').toLowerCase()
-    if (!req.usuario.permisos.has(PERMISO_AUDITAR) || !RE_UUID.test(dueno) || (await vetoAuditor(req.usuario, dueno, req.params.id)) || (await leeSinAuditar(req.usuario, dueno, req.params.id))) return siguiente(req, res, next)
+    if (![PERMISO_AUDITAR, PERMISO_GENERAL].some((x) => req.usuario.permisos.has(x)) || !RE_UUID.test(dueno)) return siguiente(req, res, next)
+    const vetos = await Promise.all([1, 2].map((n) => vetoAuditor(req.usuario, dueno, req.params.id, n)))
+    const niveles = [1, 2].filter((n) => !vetos[n - 1])
+    if (!niveles.length || (await leeSinAuditar(req.usuario, dueno, req.params.id))) return siguiente(req, res, next)
     const { aud } = await cargar(dueno, req.params.id)
     const a = aud && aud.porRecurso.get(req.params.recurso)
-    if (!a) return res.status(403).json({ error: 'Ese recurso no es de una unidad enviada a auditoría.' })
+    if (!a || !niveles.some((n) => n <= a.nivel)) return res.status(403).json({ error: NO_ENVIADO })
     if (!a.listo) return res.status(409).json({ error: 'El diseñador está trabajando en este recurso: ' + a.motivo + '.' })
     req.pipe = { propietarioId: dueno, usuario: { id: dueno, permisos: new Set(['proyectos.ver_propios']), roles: [] }, delegado: true, soloLectura: true }
     next()
   } catch (e) { next(e) }
 }
 
-// ---- diseñador
-// nota: { texto, enlace } opcionales; queda como mensaje en el chat de la unidad.
-export async function enviarUnidad(usuario, propietarioId, proyectoId, unidad, nota = {}) {
+// ---- envíos
+const queFalta = (l) => l.slice(0, 6).map((x) => x.codigo + ' ' + x.motivo).join('; ') + (l.length > 6 ? ' y ' + (l.length - 6) + ' más' : '')
+const ponerNota = async (c, p, unidad, usuario, rol, nivel, temas, nota) => { if (nota.texto || nota.enlace) await c.query(Q.audChatCrear, [...p, unidad, usuario.id, rol, nota.texto || '', nota.enlace || null, nivel, temas]) }
+
+// El diseñador envía temas de una unidad: los nuevos van al auditor de unidades; los que el general ya aprobó y cambiaron después vuelven directo al general.
+// nota: { texto, enlace } opcionales; queda en el chat de la unidad con quien los recibe.
+export async function enviarTemas(usuario, propietarioId, proyectoId, unidad, temas, nota = {}) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return falla(409, 'El curso no fue enviado a diseño.')
   const { aud } = await cargar(propietarioId, proyectoId)
-  if (!aud) return falla(503, 'La auditoría todavía no está activa: falta actualizar la base de datos.')
+  if (!aud) return falla(503, SIN_ACTIVAR)
   const u = aud.unidades.find((x) => x.unidad === unidad)
   if (!u) return falla(404, 'Esa unidad no tiene recursos H5P.')
-  if (u.estado === 'en_auditoria') return falla(409, 'Esta unidad ya está con el auditor.')
-  if (u.estado === 'aprobada' && u.aprobados === u.total) return falla(409, 'El auditor ya aprobó esta unidad y no ha cambiado.')
-  if (u.faltan.length) return falla(409, 'Aún no se puede enviar la Unidad ' + unidad + ': ' + u.faltan.slice(0, 6).map((x) => x.codigo + ' ' + x.motivo).join('; ') + (u.faltan.length > 6 ? ' y ' + (u.faltan.length - 6) + ' más' : '') + '.', { faltan: u.faltan })
-  const p = [propietarioId, String(proyectoId), unidad, usuario.id]
-  const r = await conTransaccion(async (c) => {
-    if (!(await c.query(Q.audUnidadEnviar, p)).rowCount) return falla(409, 'Esta unidad ya está con el auditor.')
-    if (nota.texto || nota.enlace) await c.query(Q.audChatCrear, [...p, 'disenador', nota.texto || '', nota.enlace || null])
-    return bien({ estado: 'en_auditoria', auditores: aud.auditores })
+  const destino = { 1: [], 2: [] }
+  for (const n of temas) {
+    const t = u.temas.find((x) => x.tema === n), el = 'El Tema ' + n + ' de la Unidad ' + unidad
+    if (!t) return falla(404, el + ' no tiene recursos H5P.')
+    if (t.estado === 'con_auditor') return falla(409, el + ' ya está con el auditor.')
+    if (t.estado === 'con_general') return falla(409, el + ' ya está con el auditor general.')
+    if (t.estado === 'aprobado' && t.aprobados === t.total) return falla(409, el + ' ya está aprobado y no ha cambiado.')
+    if (t.faltan.length) return falla(409, el + ' aún no se puede enviar: ' + queFalta(t.faltan) + '.', { faltan: t.faltan })
+    destino[t.estado ? 2 : 1].push(n)
+  }
+  const p = [propietarioId, String(proyectoId)]
+  const enviados = await conTransaccion(async (c) => {
+    const van = { 1: [], 2: [] }
+    if (destino[1].length) van[1] = (await c.query(Q.audTemasEnviar, [...p, unidad, destino[1], usuario.id])).rows.map((x) => x.tema)
+    if (destino[2].length) van[2] = (await c.query(Q.audTemasReenviar, [...p, unidad, destino[2], usuario.id])).rows.map((x) => x.tema)
+    await c.query(Q.audCursoReabrir, p) // llega algo por revisar: el curso deja de estar aprobado
+    for (const n of [1, 2]) if (van[n].length) await ponerNota(c, p, unidad, usuario, 'disenador', n, van[n], nota)
+    return van
   })
-  if (r.codigo === 200) await avisar('auditor', usuario, propietarioId, proyectoId, unidad, u.estado ? 'unidad_reenviada' : 'unidad_enviada', { texto: nota.texto || nota.enlace })
-  return r
+  for (const n of [1, 2]) if (enviados[n].length) await avisar('auditor', n, usuario, propietarioId, proyectoId, unidad, n === 1 ? 'temas_enviados' : 'temas_reenviados', { temas: enviados[n], texto: nota.texto || nota.enlace })
+  return enviados[1].length + enviados[2].length ? bien({ enviados }) : falla(409, 'Otra persona ya lo envió.')
 }
 
+// El auditor de unidades pasa al auditor general los temas que ya aprobó completos. La segunda revisión empieza de cero, con su propia conversación; la nota la leen el general y el diseñador.
+export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad, temas, nota = {}) {
+  const { aud } = await cargar(propietarioId, proyectoId)
+  const u = aud && aud.unidades.find((x) => x.unidad === unidad)
+  for (const n of temas) {
+    const t = u && u.temas.find((x) => x.tema === n && x.estado)
+    if (!t) return falla(404, 'El Tema ' + n + ' de la Unidad ' + unidad + ' no se ha enviado a auditoría.')
+    if (t.estado !== 'con_auditor') return falla(409, 'El Tema ' + n + ' ya está con el auditor general.')
+    if (!completo(t)) return falla(409, 'Para enviar el Tema ' + n + ', apruebe primero todos sus recursos (' + t.aprobados + ' de ' + t.total + ').')
+  }
+  const p = [propietarioId, String(proyectoId)]
+  const van = await conTransaccion(async (c) => {
+    const x = (await c.query(Q.audTemasAlGeneral, [...p, unidad, temas, usuario.id])).rows.map((y) => y.tema)
+    if (x.length) { await c.query(Q.audTemasLimpiar, [...p, unidad, x]); await ponerNota(c, p, unidad, usuario, 'auditor', 2, x, nota) }
+    return x
+  })
+  if (!van.length) return falla(409, 'Otra persona ya lo envió.')
+  await avisar('auditor', 2, usuario, propietarioId, proyectoId, unidad, 'temas_enviados', { temas: van, texto: nota.texto || nota.enlace })
+  await avisar('disenador', 1, usuario, propietarioId, proyectoId, unidad, 'temas_aprobados', { temas: van })
+  return bien({ enviados: van })
+}
+
+// ---- diseñador: devuelve el recurso corregido a quien lo pidió, que es quien tiene el tema
 export async function marcarCorregida(usuario, propietarioId, proyectoId, recursoId, mensaje) {
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId)
   if (!a || a.estado !== 'correccion') return falla(409, 'Este recurso no tiene una corrección pedida por el auditor.')
   if (!a.listo) return falla(409, 'Antes de devolverlo al auditor debe quedar aprobado y publicado: ' + a.motivo + '.')
-  const r = await conTransaccion(async (c) => {
-    if (!(await c.query(Q.audRecursoCorregido, [propietarioId, String(proyectoId), recursoId])).rowCount) return falla(409, 'Este recurso no tiene una corrección pedida por el auditor.')
+  const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
+  const r = await conTema(p, rec.unidad, a.tema, a.nivel, async (c) => {
+    if (!(await c.query(Q.audRecursoCorregido, [...p, recursoId])).rowCount) return falla(409, 'Este recurso no tiene una corrección pedida por el auditor.')
     // Sin mensaje también queda en la conversación, para que se vea cuándo se devolvió.
-    await c.query(Q.audMensajeCrear, [propietarioId, String(proyectoId), recursoId, usuario.id, 'disenador', 'corregido', mensaje || 'Listo para revisar de nuevo.'])
+    await c.query(Q.audMensajeCrear, [...p, recursoId, usuario.id, 'disenador', 'corregido', mensaje || 'Listo para revisar de nuevo.', a.nivel])
     return bien({ estado: 'corregido' })
   })
-  const rec = recursos.find((x) => x.id === recursoId)
-  if (r.codigo === 200) await avisar('auditor', usuario, propietarioId, proyectoId, rec.unidad, 'corregido', { ...delRec(rec), texto: mensaje })
+  if (r.codigo === 200) await avisar('auditor', a.nivel, usuario, propietarioId, proyectoId, rec.unidad, 'corregido', { ...delRec(rec), texto: mensaje })
   return r
 }
 
-// ---- auditor y diseñador
-export async function comentar(usuario, propietarioId, proyectoId, recursoId, rol, mensaje) {
+// ---- auditores y diseñador
+// Los de un auditor: { rol: 'auditor', nivel }. El diseñador ({ rol: 'disenador' }) le escribe a quien tiene el tema.
+const alcance = (a, nivel) => (!a || (nivel && a.nivel < nivel) ? falla(404, NO_ENVIADO) : nivel && a.nivel > nivel ? falla(409, YA_PASO) : null)
+export async function comentar(usuario, propietarioId, proyectoId, recursoId, { rol, nivel = null }, mensaje) {
   if (!mensaje) return falla(400, 'Escriba el mensaje.')
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
-  if (!aud || !aud.porRecurso.has(recursoId)) return falla(404, 'Ese recurso no es de una unidad enviada a auditoría.')
-  await sinUsuario(Q.audMensajeCrear, [propietarioId, String(proyectoId), recursoId, usuario.id, rol, 'comentario', mensaje])
+  const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
+  if (no) return no
+  await sinUsuario(Q.audMensajeCrear, [propietarioId, String(proyectoId), recursoId, usuario.id, rol, 'comentario', mensaje, a.nivel])
   const rec = recursos.find((x) => x.id === recursoId)
-  await avisar(rol === 'auditor' ? 'disenador' : 'auditor', usuario, propietarioId, proyectoId, rec.unidad, 'comentario', { ...delRec(rec), texto: mensaje })
+  await avisar(rol === 'auditor' ? 'disenador' : 'auditor', a.nivel, usuario, propietarioId, proyectoId, rec.unidad, 'comentario', { ...delRec(rec), texto: mensaje })
   return bien()
 }
 
-// Chat general de la unidad: existe desde que se envía. El enlace (p. ej. un documento con las correcciones) es opcional.
-const hayUnidad = async (propietarioId, proyectoId, unidad) => (await sinUsuario(Q.audUnidadEnviada, [propietarioId, String(proyectoId), unidad])).rowCount > 0
-export async function leerChat(propietarioId, proyectoId, unidad) {
-  try {
-    if (!(await hayUnidad(propietarioId, proyectoId, unidad))) return falla(404, 'Esa unidad no se ha enviado a auditoría.')
-    return { codigo: 200, cuerpo: { mensajes: (await sinUsuario(Q.audChatLeer, [propietarioId, String(proyectoId), unidad])).rows } }
-  } catch (e) { if (sinTabla(e)) return falla(503, SIN_ACTIVAR); throw e }
+// Chat general de la unidad con cada auditor: existe desde que se le envía el primer tema. El enlace (p. ej. un documento con las correcciones) es opcional.
+const hayChat = async (propietarioId, proyectoId, unidad, nivel) => (await sinUsuario(Q.audUnidadEnviada, [propietarioId, String(proyectoId), unidad, nivel])).rowCount > 0
+const SIN_CHAT = 'Esa unidad todavía no tiene temas enviados.'
+export async function leerChat(propietarioId, proyectoId, unidad, nivel) {
+  if (!(await hayChat(propietarioId, proyectoId, unidad, nivel))) return falla(404, SIN_CHAT)
+  return { codigo: 200, cuerpo: { mensajes: (await sinUsuario(Q.audChatLeer, [propietarioId, String(proyectoId), unidad, nivel])).rows } }
 }
-export async function escribirChat(usuario, propietarioId, proyectoId, unidad, rol, { texto = '', enlace = '' }) {
+export async function escribirChat(usuario, propietarioId, proyectoId, unidad, rol, nivel, { texto = '', enlace = '' }) {
   if (!texto && !enlace) return falla(400, 'Escriba el mensaje o ponga un enlace.')
-  try {
-    if (!(await hayUnidad(propietarioId, proyectoId, unidad))) return falla(404, 'Esa unidad no se ha enviado a auditoría.')
-    const m = (await sinUsuario(Q.audChatCrear, [propietarioId, String(proyectoId), unidad, usuario.id, rol, texto, enlace || null])).rows[0]
-    await avisar(rol === 'auditor' ? 'disenador' : 'auditor', usuario, propietarioId, proyectoId, unidad, 'chat', { texto: texto || enlace })
-    return bien({ mensaje: { ...m, autor: usuario.nombre } })
-  } catch (e) { if (sinTabla(e)) return falla(503, SIN_ACTIVAR); throw e }
+  if (!(await hayChat(propietarioId, proyectoId, unidad, nivel))) return falla(404, SIN_CHAT)
+  const m = (await sinUsuario(Q.audChatCrear, [propietarioId, String(proyectoId), unidad, usuario.id, rol, texto, enlace || null, nivel, null])).rows[0]
+  await avisar(rol === 'auditor' ? 'disenador' : 'auditor', nivel, usuario, propietarioId, proyectoId, unidad, 'chat', { texto: texto || enlace })
+  return bien({ mensaje: { ...m, autor: usuario.nombre } })
 }
 
-// ---- editar y eliminar lo que uno mismo escribió
+// ---- editar y eliminar lo que uno mismo escribió. nivel: el del auditor que lo pide; null si es el diseñador (escribe en los dos).
 const NO_ES_SUYO = 'Ese mensaje ya no está o no lo escribió usted.'
-const sinColumna = (e) => Boolean(e && e.code === '42703') // migración 064 pendiente
-export async function editarMensaje(usuario, propietarioId, proyectoId, recursoId, mensajeId, texto) {
+const mio = (m, nivel) => Boolean(m && (!nivel || m.nivel === nivel))
+export async function editarMensaje(usuario, propietarioId, proyectoId, recursoId, nivel, mensajeId, texto) {
   if (!texto) return falla(400, 'Escriba el mensaje.')
-  const m = (await sinUsuario(Q.audMensajeMio, [propietarioId, String(proyectoId), recursoId, mensajeId, usuario.id])).rows[0]
-  if (!m) return falla(404, NO_ES_SUYO)
-  try { if (!(await sinUsuario(Q.audMensajeEditar, [m.id, usuario.id, texto])).rowCount) return falla(404, NO_ES_SUYO) } catch (e) { if (sinColumna(e)) return falla(503, SIN_ACTIVAR); throw e }
-  const unidad = await unidadDe(propietarioId, proyectoId, recursoId)
-  await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, m, texto, recursoId)
+  const p = [propietarioId, String(proyectoId), recursoId]
+  const m = (await sinUsuario(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
+  if (!mio(m, nivel) || !(await sinUsuario(Q.audMensajeEditar, [m.id, usuario.id, texto])).rowCount) return falla(404, NO_ES_SUYO)
+  const t = (await sinUsuario(Q.audTemaDeRecurso, p)).rows[0]
+  await avisarCambio(usuario, propietarioId, proyectoId, t ? t.unidad : null, m.tipo, m, texto, recursoId)
   return bien()
 }
-const unidadDe = async (propietarioId, proyectoId, recursoId) => ((await sinUsuario(Q.pipeLeerRecursos, [propietarioId, String(proyectoId)])).rows.find((x) => x.id === recursoId) || {}).unidad ?? null
-// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es el último paso: si la otra parte ya actuó, el historial no se deshace.
-export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, mensajeId) {
+// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es el último paso: si la otra parte ya actuó o el tema pasó al auditor general, el historial no se deshace.
+export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, nivel, mensajeId) {
   const p = [propietarioId, String(proyectoId), recursoId]
-  let m
+  let m, unidad = null
   const r = await conTransaccion(async (c) => {
+    const t = (await c.query(Q.audTemaDeRecurso, p)).rows[0]
+    if (t) { unidad = t.unidad; await c.query(Q.audTemaBloquear, [p[0], p[1], t.unidad, t.tema]) }
     const fila = (await c.query(Q.audRecursoBloquear, p)).rows[0]
     m = (await c.query(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
-    if (!m) return falla(404, NO_ES_SUYO)
+    if (!mio(m, nivel)) return falla(404, NO_ES_SUYO)
     if (m.tipo !== 'comentario') {
-      const [ultimo, anterior] = (await c.query(Q.audPasos, p)).rows
-      if (!fila || fila.estado !== m.tipo || ultimo.id !== m.id) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
+      const [ultimo, anterior] = (await c.query(Q.audPasos, [...p, m.nivel])).rows
+      if (!t || nivelDe(t.estado) !== m.nivel || !fila || fila.estado !== m.tipo || ultimo.id !== m.id) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
       if (m.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'correccion', null])
       else if (anterior && anterior.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
       else await c.query(Q.audRecursoQuitar, p)
@@ -234,79 +297,102 @@ export async function eliminarMensaje(usuario, propietarioId, proyectoId, recurs
     await c.query(Q.audMensajeBorrar, [m.id, usuario.id])
     return bien()
   })
-  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, await unidadDe(propietarioId, proyectoId, recursoId), m.tipo, m, null, recursoId)
+  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, m, null, recursoId)
   return r
 }
-export async function editarChat(usuario, propietarioId, proyectoId, unidad, mensajeId, { texto = '', enlace = '' }) {
+export async function editarChat(usuario, propietarioId, proyectoId, unidad, nivel, mensajeId, { texto = '', enlace = '' }) {
   if (!texto && !enlace) return falla(400, 'Escriba el mensaje o ponga un enlace.')
-  try {
-    const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
-    if (!m || !(await sinUsuario(Q.audChatEditar, [m.id, usuario.id, texto, enlace || null])).rowCount) return falla(404, NO_ES_SUYO)
-    await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, texto || enlace)
-    return bien()
-  } catch (e) { if (sinTabla(e) || sinColumna(e)) return falla(503, SIN_ACTIVAR); throw e }
+  const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
+  if (!mio(m, nivel) || !(await sinUsuario(Q.audChatEditar, [m.id, usuario.id, texto, enlace || null])).rowCount) return falla(404, NO_ES_SUYO)
+  await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, texto || enlace)
+  return bien()
 }
-export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, mensajeId) {
-  try {
-    const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
-    if (!m || !(await sinUsuario(Q.audChatBorrar, [m.id, usuario.id])).rowCount) return falla(404, NO_ES_SUYO)
-    await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, null)
-    return bien()
-  } catch (e) { if (sinTabla(e)) return falla(503, SIN_ACTIVAR); throw e }
+export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, nivel, mensajeId) {
+  const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
+  if (!mio(m, nivel) || !(await sinUsuario(Q.audChatBorrar, [m.id, usuario.id])).rowCount) return falla(404, NO_ES_SUYO)
+  await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, null)
+  return bien()
 }
 
-// ---- auditor
-export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, mensaje) {
+// ---- auditores
+export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, nivel, mensaje) {
   if (!mensaje) return falla(400, 'Escriba qué debe corregir el diseñador.')
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
-  const a = aud && aud.porRecurso.get(recursoId)
-  if (!a) return falla(404, 'Ese recurso no es de una unidad enviada a auditoría.')
+  const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
+  if (no) return no
   if (a.estado === 'correccion') return falla(409, 'Ya pidió una corrección de este recurso: agregue un comentario.')
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
-  const rec = recursos.find((x) => x.id === recursoId), unidad = rec.unidad
-  await conTransaccion(async (c) => {
-    await c.query(Q.audRecursoGuardar, [propietarioId, String(proyectoId), recursoId, 'correccion', null])
-    await c.query(Q.audMensajeCrear, [propietarioId, String(proyectoId), recursoId, usuario.id, 'auditor', 'correccion', mensaje])
-    await c.query(Q.audUnidadReabrir, [propietarioId, String(proyectoId), unidad]) // una unidad ya aprobada vuelve a auditoría
+  const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
+  const r = await conTema(p, rec.unidad, a.tema, nivel, async (c, estado) => {
+    await c.query(Q.audRecursoGuardar, [...p, recursoId, 'correccion', null])
+    await c.query(Q.audMensajeCrear, [...p, recursoId, usuario.id, 'auditor', 'correccion', mensaje, nivel])
+    if (estado === 'aprobado') { await c.query(Q.audTemaReabrir, [...p, rec.unidad, a.tema]); await c.query(Q.audCursoReabrir, p) } // la unidad y el curso dejan de estar aprobados
+    return bien({ estado: 'correccion' })
   })
-  await avisar('disenador', usuario, propietarioId, proyectoId, unidad, 'correccion', { ...delRec(rec), texto: mensaje })
-  return bien({ estado: 'correccion' })
+  if (r.codigo === 200) await avisar('disenador', nivel, usuario, propietarioId, proyectoId, rec.unidad, 'correccion', { ...delRec(rec), texto: mensaje })
+  return r
 }
 
 // huella: la del contenido que el auditor tenía en pantalla. Si el recurso cambió entretanto, no se aprueba a ciegas.
-export async function aprobarRecurso(propietarioId, proyectoId, recursoId, huella) {
-  const { aud } = await cargar(propietarioId, proyectoId)
-  const a = aud && aud.porRecurso.get(recursoId)
-  if (!a) return falla(404, 'Ese recurso no es de una unidad enviada a auditoría.')
+export async function aprobarRecurso(propietarioId, proyectoId, recursoId, nivel, huella) {
+  const { recursos, aud } = await cargar(propietarioId, proyectoId)
+  const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
+  if (no) return no
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
   if (a.huella !== huella) return falla(409, 'El recurso cambió desde que lo abrió: revíselo de nuevo antes de aprobarlo.', { cambio: true })
-  await sinUsuario(Q.audRecursoGuardar, [propietarioId, String(proyectoId), recursoId, 'aprobado', a.huella])
-  return bien({ estado: 'aprobado' })
+  const p = [propietarioId, String(proyectoId)]
+  return conTema(p, recursos.find((x) => x.id === recursoId).unidad, a.tema, nivel, async (c) => {
+    await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', a.huella])
+    return bien({ estado: 'aprobado' })
+  })
 }
 
+// ---- auditor general: cuando aprobó todos los recursos de una unidad, aprueba la unidad; con todas, el curso.
+const porLlegar = (u) => u.temas.filter((t) => !t.estado || t.estado === 'con_auditor').map((t) => t.tema)
 export async function aprobarUnidad(usuario, propietarioId, proyectoId, unidad) {
   const { aud } = await cargar(propietarioId, proyectoId)
-  const u = aud && aud.unidades.find((x) => x.unidad === unidad && x.estado)
-  if (!u) return falla(404, 'Esa unidad no se ha enviado a auditoría.')
-  if (u.estado === 'aprobada') return falla(409, 'Esta unidad ya está aprobada.')
-  if (u.faltan.length || u.aprobados < u.total) return falla(409, 'Para aprobar la unidad, apruebe primero todos sus recursos (' + u.aprobados + ' de ' + u.total + ').')
+  const u = aud && aud.unidades.find((x) => x.unidad === unidad && x.temas.some((t) => t.estado && t.estado !== 'con_auditor'))
+  if (!u) return falla(404, 'Esa unidad no se le ha enviado.')
+  if (u.aprobada) return falla(409, 'Esta unidad ya está aprobada.')
+  const faltan = porLlegar(u)
+  if (faltan.length) return falla(409, 'Para aprobar la Unidad ' + unidad + ' todavía ' + (faltan.length === 1 ? 'falta que le envíen ' : 'faltan que le envíen ') + listaTemas(faltan) + '.')
+  if (!u.temas.every(completo)) return falla(409, 'Para aprobar la unidad, apruebe primero todos sus recursos (' + u.temas.reduce((s, t) => s + t.aprobados, 0) + ' de ' + u.total + ').')
   if (!(await sinUsuario(Q.audUnidadAprobar, [propietarioId, String(proyectoId), unidad, usuario.id])).rowCount) return falla(409, 'Esta unidad ya está aprobada.')
-  await avisar('disenador', usuario, propietarioId, proyectoId, unidad, 'unidad_aprobada')
-  return bien({ estado: 'aprobada' })
+  for (const para of ['disenador', 'auditor']) await avisar(para, para === 'auditor' ? 1 : 2, usuario, propietarioId, proyectoId, unidad, 'unidad_aprobada')
+  return bien()
+}
+const documentosDe = (p) => { const l = ((p.datos && p.datos.syllabus) || {}).documentos; return (Array.isArray(l) ? l : []).filter((d) => d && Number.isInteger(Number(d.unidad))) }
+// Las unidades del curso que aún no están aprobadas (o cambiaron después): las del documento del curso y las que tengan recursos.
+const unidadesPorAprobar = (aud, docs) => [...new Set([...docs.map((d) => Number(d.unidad)), ...aud.unidades.map((u) => u.unidad)])].sort((a, b) => a - b)
+  .filter((n) => { const u = aud.unidades.find((x) => x.unidad === n); return !u || !u.aprobada || !u.temas.every(completo) })
+const leerCurso = async (usuario, propietarioId, proyectoId) => (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
+export async function aprobarCurso(usuario, propietarioId, proyectoId) {
+  const p = await leerCurso(usuario, propietarioId, proyectoId)
+  const { aud } = await cargar(propietarioId, proyectoId)
+  if (!p || !aud) return falla(404, 'No encontrado')
+  if (aud.curso) return falla(409, 'Este curso ya está aprobado.')
+  const faltan = unidadesPorAprobar(aud, documentosDe(p))
+  if (faltan.length) return falla(409, 'Para aprobar el curso, apruebe primero todas sus unidades. ' + (faltan.length === 1 ? 'Falta la Unidad ' : 'Faltan las unidades ') + faltan.join(', ') + '.')
+  if (!(await sinUsuario(Q.audCursoAprobar, [propietarioId, String(proyectoId), usuario.id])).rowCount) return falla(409, 'Este curso ya está aprobado.')
+  for (const para of ['disenador', 'auditor']) await avisar(para, para === 'auditor' ? 1 : 2, usuario, propietarioId, proyectoId, null, 'curso_aprobado')
+  return bien()
 }
 
-// Lo que recibe el auditor de cada recurso: con el enlace al guion (lo compara al lado, solo lectura) y sin los de Drive.
+// Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los de Drive y sin la conversación del otro auditor.
 const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion']
-export async function cursoParaAuditor(usuario, propietarioId, proyectoId) {
-  const p = (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
+export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
+  const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
-  const docs = ((p.datos && p.datos.syllabus) || {}).documentos
-  const nombre = (n) => ((Array.isArray(docs) ? docs : []).find((d) => d && Number(d.unidad) === n) || {}).nombre || ''
-  const enviadas = ((aud && aud.unidades) || []).filter((u) => u.estado)
-  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente,
-    unidades: enviadas.map((u) => ({ ...u, nombre: nombre(u.unidad),
-      recursos: recursos.filter((r) => r.unidad === u.unidad && aud.porRecurso.has(r.id)).map((r) => ({ ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: aud.porRecurso.get(r.id) })) })) } }
+  const docs = documentosDe(p)
+  const nombre = (n) => (docs.find((d) => Number(d.unidad) === n) || {}).nombre || ''
+  const visible = (t) => Boolean(t.estado) && nivelDe(t.estado) >= nivel
+  const unidades = ((aud && aud.unidades) || []).map((u) => ({ ...u, nombre: nombre(u.unidad), chat: u.chat[nivel], temas: u.temas.filter(visible), porLlegar: nivel === 2 ? porLlegar(u) : u.temas.filter((t) => !t.estado).map((t) => t.tema) })).filter((u) => u.temas.length)
+  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
+    unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
+    unidades: unidades.map((u) => ({ ...u,
+      recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })
+        .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel) } } }) })) } }
 }
 
 // ---- coordinación
@@ -325,9 +411,9 @@ export async function asignarAuditores(usuario, { propietarioId, proyectoId, aud
   return bien({ auditores: (await sinUsuario(Q.audActuales, [propietarioId, proyectoId])).rows })
 }
 
-// Correcciones del auditor por atender en los cursos de un diseñador: Map «dueño/curso» → cuántas.
+// Correcciones de los auditores por atender en los cursos de un diseñador: Map «dueño/curso» → cuántas.
 export async function correccionesDeDisenador(usuarioId) {
-  try { return new Map((await sinUsuario(Q.audPorDisenador, [usuarioId])).rows.map((x) => [x.propietario_id + '/' + x.proyecto_id, x.n])) } catch (e) { if (sinTabla(e)) return new Map(); throw e }
+  try { return new Map((await sinUsuario(Q.audPorDisenador, [usuarioId])).rows.map((x) => [x.propietario_id + '/' + x.proyecto_id, x.n])) } catch (e) { if (sinMigrar(e)) return new Map(); throw e }
 }
 
 // ---- rutas
@@ -345,6 +431,7 @@ const Texto = z.string().max(4000).transform((v) => v.trim()).optional()
 const Mensaje = z.object({ mensaje: Texto }).strict()
 const Enlace = z.string().trim().max(2000).refine((v) => { if (!v) return true; try { return ['http:', 'https:'].includes(new URL(v).protocol) } catch { return false } }).optional()
 const Nota = z.object({ texto: Texto, enlace: Enlace }).strict()
+const Envio = z.object({ temas: z.array(z.number().int().min(1).max(99)).min(1).max(40).refine((a) => new Set(a).size === a.length), texto: Texto, enlace: Enlace }).strict()
 
 export const rutasAuditoriaUnidades = Router()
 rutasAuditoriaUnidades.use(exigirSesion)
@@ -354,7 +441,7 @@ const hacer = (accion, trabajo) => async (req, res, next) => {
     const r = await trabajo(req)
     if (r.codigo === 200 && accion) await sinUsuario(Q.auditoriaRegistrar, [req.usuario.id, accion, 'curso_diseno', String((req.paramsOk && req.paramsOk.id) || (req.bodyOk && req.bodyOk.proyectoId) || '').slice(0, 80), String(req.ip || '').slice(0, 64)]).catch(() => {})
     res.status(r.codigo).json(r.cuerpo)
-  } catch (e) { next(e) }
+  } catch (e) { sinMigrar(e) ? res.status(503).json({ error: SIN_ACTIVAR }) : next(e) }
 }
 
 rutasAuditoriaUnidades.get('/asignacion', exigirPermiso('diseno.asignar'), hacer(null, async (req) => {
@@ -366,54 +453,57 @@ rutasAuditoriaUnidades.post('/asignar', exigirPermiso('diseno.asignar'),
   hacer('auditoria.asignar', (req) => asignarAuditores(req.usuario, req.bodyOk)))
 
 rutasAuditoriaUnidades.get('/mias', exigirPermiso(PERMISO_AUDITAR), hacer(null, async (req) => ({ codigo: 200, cuerpo: await leerProyectos(req.usuario, Q.audMias, [req.usuario.id]) })))
+rutasAuditoriaUnidades.get('/general/mias', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: await leerProyectos(req.usuario, Q.audGeneralMias, []) })))
 
-const soloAuditor = async (req, res, next) => {
-  try {
-    const veto = await vetoAuditor(req.usuario, req.paramsOk.propietario, req.paramsOk.id)
-    return veto ? res.status(403).json({ error: veto }) : next()
-  } catch (e) { next(e) }
+// Conversaciones: las mismas rutas para los tres. quien(req) → { dueno, rol, nivel } (nivel null: el diseñador, que escribe en las dos).
+function rutasDeConversacion(base, Curso, permiso, quien, nivelChat) {
+  const en = (ruta, mas) => [base + ruta, validar(Curso.extend(mas), 'params'), permiso]
+  const DeRecurso = { recurso: Recurso }, DeUnidad = { unidad: Unidad }, UnMensaje = { mensaje: Uuid }
+  rutasAuditoriaUnidades.post(...en('/recursos/:recurso/comentar', DeRecurso), validar(Mensaje, 'body'),
+    hacer('auditoria.comentar', (req) => comentar(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, quien(req), req.bodyOk.mensaje)))
+  rutasAuditoriaUnidades.patch(...en('/recursos/:recurso/mensajes/:mensaje', { ...DeRecurso, ...UnMensaje }), validar(Mensaje, 'body'),
+    hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, quien(req).nivel, req.paramsOk.mensaje, req.bodyOk.mensaje)))
+  rutasAuditoriaUnidades.delete(...en('/recursos/:recurso/mensajes/:mensaje', { ...DeRecurso, ...UnMensaje }),
+    hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, quien(req).nivel, req.paramsOk.mensaje)))
+  rutasAuditoriaUnidades.get(...en('/unidades/:unidad/chat', DeUnidad), hacer(null, (req) => leerChat(quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, nivelChat(req))))
+  rutasAuditoriaUnidades.post(...en('/unidades/:unidad/chat', DeUnidad), validar(Nota, 'body'),
+    hacer('auditoria.chat', (req) => escribirChat(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, quien(req).rol, nivelChat(req), req.bodyOk)))
+  rutasAuditoriaUnidades.patch(...en('/unidades/:unidad/chat/:mensaje', { ...DeUnidad, ...UnMensaje }), validar(Nota, 'body'),
+    hacer('auditoria.chat_editar', (req) => editarChat(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, quien(req).nivel, req.paramsOk.mensaje, req.bodyOk)))
+  rutasAuditoriaUnidades.delete(...en('/unidades/:unidad/chat/:mensaje', { ...DeUnidad, ...UnMensaje }),
+    hacer('auditoria.chat_eliminar', (req) => eliminarChat(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, quien(req).nivel, req.paramsOk.mensaje)))
 }
-const Curso = z.object({ propietario: Uuid, id: Id })
-const delRecurso = [validar(Curso.extend({ recurso: Recurso }), 'params'), soloAuditor]
-rutasAuditoriaUnidades.get('/cursos/:propietario/:id', validar(Curso, 'params'), soloAuditor, hacer(null, (req) => cursoParaAuditor(req.usuario, req.paramsOk.propietario, req.paramsOk.id)))
-rutasAuditoriaUnidades.post('/cursos/:propietario/:id/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64) }).strict(), 'body'),
-  hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.bodyOk.huella)))
-rutasAuditoriaUnidades.post('/cursos/:propietario/:id/recursos/:recurso/corregir', ...delRecurso, validar(Mensaje, 'body'),
-  hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.bodyOk.mensaje)))
-rutasAuditoriaUnidades.post('/cursos/:propietario/:id/recursos/:recurso/comentar', ...delRecurso, validar(Mensaje, 'body'),
-  hacer('auditoria.comentar', (req) => comentar(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, 'auditor', req.bodyOk.mensaje)))
-rutasAuditoriaUnidades.post('/cursos/:propietario/:id/unidades/:unidad/aprobar', validar(Curso.extend({ unidad: Unidad }), 'params'), soloAuditor,
-  hacer('auditoria.unidad_aprobar', (req) => aprobarUnidad(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad)))
 
-const DeUnidad = Curso.extend({ unidad: Unidad })
-rutasAuditoriaUnidades.get('/cursos/:propietario/:id/unidades/:unidad/chat', validar(DeUnidad, 'params'), soloAuditor, hacer(null, (req) => leerChat(req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad)))
-rutasAuditoriaUnidades.post('/cursos/:propietario/:id/unidades/:unidad/chat', validar(DeUnidad, 'params'), soloAuditor, validar(Nota, 'body'),
-  hacer('auditoria.chat', (req) => escribirChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, 'auditor', req.bodyOk)))
-rutasAuditoriaUnidades.patch('/cursos/:propietario/:id/recursos/:recurso/mensajes/:mensaje', validar(Curso.extend({ recurso: Recurso, mensaje: Uuid }), 'params'), soloAuditor, validar(Mensaje, 'body'),
-  hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje, req.bodyOk.mensaje)))
-rutasAuditoriaUnidades.delete('/cursos/:propietario/:id/recursos/:recurso/mensajes/:mensaje', validar(Curso.extend({ recurso: Recurso, mensaje: Uuid }), 'params'), soloAuditor,
-  hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje)))
-rutasAuditoriaUnidades.patch('/cursos/:propietario/:id/unidades/:unidad/chat/:mensaje', validar(Curso.extend({ unidad: Unidad, mensaje: Uuid }), 'params'), soloAuditor, validar(Nota, 'body'),
-  hacer('auditoria.chat_editar', (req) => editarChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje, req.bodyOk)))
-rutasAuditoriaUnidades.delete('/cursos/:propietario/:id/unidades/:unidad/chat/:mensaje', validar(Curso.extend({ unidad: Unidad, mensaje: Uuid }), 'params'), soloAuditor,
-  hacer('auditoria.chat_eliminar', (req) => eliminarChat(req.usuario, req.paramsOk.propietario, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje)))
+const Curso = z.object({ propietario: Uuid, id: Id })
+for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
+  const base = raiz + '/:propietario/:id'
+  const soloAuditor = async (req, res, next) => {
+    try {
+      const veto = await vetoAuditor(req.usuario, req.paramsOk.propietario, req.paramsOk.id, nivel)
+      return veto ? res.status(403).json({ error: veto }) : next()
+    } catch (e) { next(e) }
+  }
+  const delRecurso = [validar(Curso.extend({ recurso: Recurso }), 'params'), soloAuditor], deUnidad = [validar(Curso.extend({ unidad: Unidad }), 'params'), soloAuditor]
+  const p = (req) => [req.paramsOk.propietario, req.paramsOk.id]
+  rutasAuditoriaUnidades.get(base, validar(Curso, 'params'), soloAuditor, hacer(null, (req) => cursoParaAuditor(req.usuario, ...p(req), nivel)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64) }).strict(), 'body'),
+    hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Mensaje, 'body'),
+    hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje)))
+  if (nivel === 1) {
+    rutasAuditoriaUnidades.post(base + '/unidades/:unidad/enviar', ...deUnidad, validar(Envio, 'body'),
+      hacer('auditoria.temas_al_general', (req) => enviarAlGeneral(req.usuario, ...p(req), req.paramsOk.unidad, req.bodyOk.temas, req.bodyOk)))
+  } else {
+    rutasAuditoriaUnidades.post(base + '/unidades/:unidad/aprobar', ...deUnidad, hacer('auditoria.unidad_aprobar', (req) => aprobarUnidad(req.usuario, ...p(req), req.paramsOk.unidad)))
+    rutasAuditoriaUnidades.post(base + '/aprobar', validar(Curso, 'params'), soloAuditor, hacer('auditoria.curso_aprobar', (req) => aprobarCurso(req.usuario, ...p(req))))
+  }
+  rutasDeConversacion(base, Curso, soloAuditor, (req) => ({ dueno: req.paramsOk.propietario, rol: 'auditor', nivel }), () => nivel)
+}
 
 // Del diseñador: `propietario` va en la dirección (?propietario=), como en el resto del pipeline.
 const escribe = pipelineCurso('proyectos.crear')
-rutasAuditoriaUnidades.post('/proyectos/:id/unidades/:unidad/enviar', validar(z.object({ id: Id, unidad: Unidad }), 'params'), validar(Nota, 'body'), escribe,
-  hacer('auditoria.unidad_enviar', (req) => enviarUnidad(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.bodyOk)))
-rutasAuditoriaUnidades.get('/proyectos/:id/unidades/:unidad/chat', validar(z.object({ id: Id, unidad: Unidad }), 'params'), escribe, hacer(null, (req) => leerChat(req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad)))
-rutasAuditoriaUnidades.post('/proyectos/:id/unidades/:unidad/chat', validar(z.object({ id: Id, unidad: Unidad }), 'params'), validar(Nota, 'body'), escribe,
-  hacer('auditoria.chat', (req) => escribirChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, 'disenador', req.bodyOk)))
-rutasAuditoriaUnidades.patch('/proyectos/:id/recursos/:recurso/mensajes/:mensaje', validar(z.object({ id: Id }).extend({ recurso: Recurso, mensaje: Uuid }), 'params'), escribe, validar(Mensaje, 'body'),
-  hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje, req.bodyOk.mensaje)))
-rutasAuditoriaUnidades.delete('/proyectos/:id/recursos/:recurso/mensajes/:mensaje', validar(z.object({ id: Id }).extend({ recurso: Recurso, mensaje: Uuid }), 'params'), escribe,
-  hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.paramsOk.mensaje)))
-rutasAuditoriaUnidades.patch('/proyectos/:id/unidades/:unidad/chat/:mensaje', validar(z.object({ id: Id }).extend({ unidad: Unidad, mensaje: Uuid }), 'params'), escribe, validar(Nota, 'body'),
-  hacer('auditoria.chat_editar', (req) => editarChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje, req.bodyOk)))
-rutasAuditoriaUnidades.delete('/proyectos/:id/unidades/:unidad/chat/:mensaje', validar(z.object({ id: Id }).extend({ unidad: Unidad, mensaje: Uuid }), 'params'), escribe,
-  hacer('auditoria.chat_eliminar', (req) => eliminarChat(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.paramsOk.mensaje)))
+rutasAuditoriaUnidades.post('/proyectos/:id/unidades/:unidad/enviar', validar(z.object({ id: Id, unidad: Unidad }), 'params'), validar(Envio, 'body'), escribe,
+  hacer('auditoria.temas_enviar', (req) => enviarTemas(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.unidad, req.bodyOk.temas, req.bodyOk)))
 rutasAuditoriaUnidades.post('/proyectos/:id/recursos/:recurso/corregida', validar(z.object({ id: Id, recurso: Recurso }), 'params'), validar(Mensaje, 'body'), escribe,
   hacer('auditoria.recurso_corregida', (req) => marcarCorregida(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, req.bodyOk.mensaje)))
-rutasAuditoriaUnidades.post('/proyectos/:id/recursos/:recurso/comentar', validar(z.object({ id: Id, recurso: Recurso }), 'params'), validar(Mensaje, 'body'), escribe,
-  hacer('auditoria.comentar', (req) => comentar(req.usuario, req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.recurso, 'disenador', req.bodyOk.mensaje)))
+rutasDeConversacion('/proyectos/:id', z.object({ id: Id }), escribe, (req) => ({ dueno: req.pipe.propietarioId, rol: 'disenador', nivel: null }), (req) => (req.query.nivel === '2' ? 2 : 1))

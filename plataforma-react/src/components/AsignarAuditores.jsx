@@ -14,7 +14,9 @@ const MAX_CHIPS = 4
 // estado → [clase de la fila, clase de la pastilla, texto]
 const ESTADOS = { sin: ['en_diseno', 'warn', 'Sin auditor'], asignados: ['asignado', 'ok', 'Asignado'], revision: ['en_revision_docente', 'info', 'En auditoría'], fin: ['fin', 'fin', 'Terminado'] }
 const FILTROS = [['todos', 'Todos'], ['sin', 'Sin auditor'], ['asignados', 'Asignados'], ['revision', 'En auditoría'], ['fin', 'Terminados']]
-const estadoDe = (f) => (f.auditores.length === 0 ? 'sin' : f.en_auditoria > 0 ? 'revision' : f.unidades > 0 && f.aprobadas >= f.unidades ? 'fin' : 'asignados')
+const enviados = (f) => f.con_auditor + f.con_general + f.aprobados // temas
+// Terminado: el auditor general aprobó el curso completo.
+const estadoDe = (f) => (f.curso_aprobado ? 'fin' : f.auditores.length === 0 ? 'sin' : enviados(f) > 0 ? 'revision' : 'asignados')
 const icono = (e) => (e === 'fin' ? <><path d="M12 3l7 3v5c0 4.500-3 8.200-7 10-4-1.800-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></> : ICO_ESTADO[ESTADOS[e][0]])
 const clave = (f) => f.propietario_id + '/' + f.proyecto_id
 const idsDe = (f) => f.auditores.map((x) => x.id)
@@ -22,21 +24,20 @@ const conAuditor = (f, a) => !a || (a === '-' ? f.auditores.length === 0 : f.aud
 const porNombre = (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')
 const X = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
 
-// Un segmento por unidad: aprobada, con el auditor o sin enviar.
+// Los temas del curso en una barra: aprobados, con el auditor general, con el auditor y sin enviar.
 function AvanceAuditoria({ f }) {
-  const enviadas = f.aprobadas + f.en_auditoria, total = Math.max(f.unidades || 0, enviadas)
-  const detalle = total ? f.aprobadas + ' de ' + total + ' unidades aprobadas · ' + f.en_auditoria + ' con el auditor · ' + (total - enviadas) + ' sin enviar' + (f.correcciones ? ' · ' + f.correcciones + (f.correcciones === 1 ? ' corrección pedida' : ' correcciones pedidas') : '') : 'Sin unidades'
+  const total = Math.max(f.temas || 0, enviados(f)), corr = f.correcciones + f.general_correcciones
+  const detalle = total ? f.aprobados + ' de ' + total + ' temas aprobados · ' + f.con_general + ' con el auditor general · ' + f.con_auditor + ' con el auditor · ' + (total - enviados(f)) + ' sin enviar' + (corr ? ' · ' + corr + (corr === 1 ? ' corrección pedida' : ' correcciones pedidas') : '') : 'Sin recursos todavía'
   return (
     <div className="asd-avance" title={detalle}>
       <span className="asd-lbl">Avance</span>
       <span className="asd-sr">{'Avance: ' + detalle}</span>
-      {total > 0 && <div className="asd-pasos" style={{ gridTemplateColumns: 'repeat(' + total + ',minmax(0,1fr))' }} aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => <span key={i} className={'asd-paso ' + (i < f.aprobadas ? 'hecho' : i < enviadas ? 'actual' : 'pendiente')} style={i >= f.aprobadas && i < enviadas ? { '--p': '50%' } : undefined}><i /></span>)}
-      </div>}
+      {total > 0 && <div className="aud-barra aud-barra-min" aria-hidden="true"><i className="aprobado" style={{ flexGrow: f.aprobados }} /><i className="general" style={{ flexGrow: f.con_general }} /><i className="corregido" style={{ flexGrow: f.con_auditor }} /><i className="sin" style={{ flexGrow: total - enviados(f) }} /></div>}
       <div className="asd-paso-txt" aria-hidden="true">
-        <b>{!enviadas ? 'Sin enviar' : f.en_auditoria ? f.en_auditoria + ' por auditar' : 'Aprobadas'}</b>
-        {enviadas > 0 && !f.en_auditoria && <span>{f.aprobadas}/{total}</span>}
-        {f.correcciones > 0 && <span className="asd-paso-corr">{f.correcciones} corr.</span>}
+        <b>{f.curso_aprobado ? 'Curso aprobado' : !enviados(f) ? 'Sin enviar' : f.aprobados + ' de ' + total + ' temas'}</b>
+        {!f.curso_aprobado && f.con_auditor > 0 && <span>{f.con_auditor} con el auditor</span>}
+        {!f.curso_aprobado && f.con_general > 0 && <span>{f.con_general} con el general</span>}
+        {corr > 0 && <span className="asd-paso-corr">{corr} corr.</span>}
       </div>
     </div>
   )

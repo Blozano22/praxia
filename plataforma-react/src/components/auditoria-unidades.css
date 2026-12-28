@@ -4,7 +4,8 @@
 .aud-chip.espera{color:#4a5672}
 .aud-chip.correccion,.aud-chip.cambio{background:#ffe3c2;color:#7d3f00}
 .aud-chip.corregido{background:#d9e8fb;color:#14498c}
-.aud-chip.aprobado{background:#d8f2e3;color:#1a6039}
+.aud-chip.aprobado,.aud-chip.lista{background:#d8f2e3;color:#1a6039}
+.aud-chip.general{background:#ece4f8;color:#563189}
 .aud-nada,.aud-cargando{color:var(--muted);font-size:.88rem}
 
 /* Listas de cursos */
@@ -37,16 +38,20 @@
 .aud-card-tit small{display:block;margin-top:4px;color:var(--muted);font-size:.86rem}
 .aud-card-cab .btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin:0;flex:none;white-space:nowrap}
 /* Colores de cada estado: verde aprobado, azul corregido, naranja en corrección, gris por revisar */
-.aud-card .aprobado{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
-.aud-card .corregido{--e:#2c6cb8;--ef:#d9e8fb;--et:#14498c}
-.aud-card .correccion{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
-.aud-card .sin{--e:#c3ccda;--ef:#e8edf5;--et:#4a5672}
+.aud-paso.lista{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
+.aud-paso.cambio{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
+:is(.aud-card,.aud-pasos,.aud-barra-min) .aprobado{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
+:is(.aud-card,.aud-pasos,.aud-barra-min) .corregido{--e:#2c6cb8;--ef:#d9e8fb;--et:#14498c}
+:is(.aud-card,.aud-pasos,.aud-barra-min) .correccion{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
+:is(.aud-card,.aud-pasos,.aud-barra-min) .sin{--e:#c3ccda;--ef:#e8edf5;--et:#4a5672}
 .aud-avance{margin:24px 0 6px;padding:20px 22px;border-radius:14px;background:#f5f7fb}
 .aud-avance p{margin:0 0 12px;color:var(--ink);font-size:.95rem}
 .aud-avance p b{color:var(--nav);font-size:1.25rem;font-variant-numeric:tabular-nums}
 .aud-barra{display:flex;height:14px;border-radius:99px;overflow:hidden;background:#dfe5ee}
 .aud-barra i{flex:0 1 0;min-width:0;background:var(--e);transition:flex-grow .45s cubic-bezier(.2,.8,.3,1)}
 .aud-barra i.sin{background:none}
+.aud-barra i.general{background:#8a63c4}
+.aud-barra.aud-barra-min{height:9px;margin:9px 0 7px}
 .aud-cifras{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .aud-cifras button{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:0;padding:0 14px;border:1px solid #d5dce8;border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer;transition:border-color .15s,background-color .15s}
 .aud-cifras button i{width:10px;height:10px;border-radius:50%;background:var(--e)}
@@ -55,7 +60,25 @@
 .aud-cifras button[aria-pressed=true]{border-color:var(--e);background:var(--ef);color:var(--et);font-weight:700}
 .aud-cifras button:disabled{background:none;color:var(--muted);cursor:default}
 .aud-cifras .todos{border-color:transparent;background:none;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.aud-tema h3{margin:26px 0 6px;font-size:.95rem;font-weight:700;color:var(--nav)}
+/* Aprobación del curso completo */
+.aud-curso{display:flex;align-items:center;gap:16px;margin-top:22px;padding:20px 24px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.aud-curso.lista,.aud-curso.aprobado{border-color:#b5dfc7;background:#eefaf3}
+.aud-curso-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e8edf5;color:#33415f}
+.aud-curso.lista .aud-curso-ic{background:#d8f2e3;color:#1a6039}
+.aud-curso.aprobado .aud-curso-ic{background:#1f7a4d;color:#fff}
+.aud-curso>div{flex:1;min-width:0}
+.aud-curso b{display:block;color:var(--nav)}
+.aud-curso div span{display:block;margin-top:4px;color:var(--ink);font-size:.9rem;line-height:1.5}
+.aud-curso .btn{flex:none;min-height:44px;margin:0}
+/* Cada tema, que se envía por separado */
+.aud-tema{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.aud-tema-cab{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-height:44px}
+.aud-tema-cab h3{margin:0;font-size:1.02rem;font-weight:700;color:var(--nav)}
+.aud-tema-cab .btn,.aud-tema-cab .mx4-q{min-height:42px;margin:0 0 0 auto}
+.aud-tema-cab .btn{display:inline-flex;align-items:center;gap:9px}
+.aud-tema h4{margin:14px 14px 4px;font-size:.84rem;font-weight:700;color:#4a5672}
+.aud-tema h4 small{margin-left:6px;font-weight:500;color:var(--muted);font-size:.82rem}
+.aud-tema ul+h4{margin-top:20px}
 .aud-tema ul{list-style:none;margin:0;padding:0}
 .aud-tema li+li{border-top:1px solid #e8ecf3}
 .aud-rec{display:grid;grid-template-columns:30px minmax(0,1fr) auto 18px;align-items:center;gap:16px;width:100%;min-height:64px;margin:0;padding:12px 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
@@ -65,8 +88,8 @@
 .aud-rec:disabled{cursor:default}
 .aud-rec:focus-visible,.aud-cifras button:focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:1px}
 .aud-ic{display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:var(--e);color:#fff}
-.sin .aud-ic{border:2px solid var(--e);background:#fff}
-.correccion .aud-ic{background:var(--ef);color:var(--et)}
+:is(.aud-rec,.aud-paso).sin .aud-ic{border:2px solid var(--e);background:#fff}
+:is(.aud-rec,.aud-paso):is(.correccion,.cambio) .aud-ic{background:var(--ef);color:var(--et)}
 .aud-rt{min-width:0;overflow-wrap:anywhere}
 .aud-rt b{display:block;font-size:.95rem;font-weight:600;line-height:1.4}
 .aud-rt small{display:block;margin-top:3px;color:var(--muted);font-size:.82rem}
@@ -75,17 +98,24 @@
 .aud-rec:hover:not(:disabled) .aud-ir{transform:translateX(3px);color:var(--nav)}
 .aud-rec:disabled .aud-ir{visibility:hidden}
 
-/* Franja en la tarjeta de la unidad (diseñador) */
-.aud-unidad{--a:#33415f;--f:#f5f7fb;--b:#d9e0eb;display:flex;align-items:center;gap:14px;margin:18px 20px 20px;padding:14px 16px;border:1px solid var(--b);border-radius:14px;background:var(--f)}
-.aud-unidad.lista,.aud-unidad.aprobado{--a:#1a6039;--f:#eefaf3;--b:#b5dfc7}
-.aud-unidad.correccion,.aud-unidad.cambio{--a:#7d3f00;--f:#fff6ea;--b:#f0cd9f}
-.aud-unidad.corregido{--a:#1d4f8a;--f:#f0f6fd;--b:#c0d7f0}
-.aud-unidad-ic{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--b);color:var(--a)}
+/* Auditoría en la tarjeta de la unidad (diseñador): una fila por tema */
+.aud-unidad{margin:18px 20px 20px;padding:20px 22px 10px;border:1px solid #d9e0eb;border-radius:16px;background:#f7f9fc}
+.aud-unidad header{display:flex;align-items:center;gap:14px;padding-bottom:16px}
+.aud-unidad-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#e3e9f4;color:var(--nav)}
 .aud-unidad-tx{flex:1;min-width:0}
-.aud-unidad-tx>b{display:block;color:var(--a);font-size:.95rem}
-.aud-unidad-tx>span{display:block;margin-top:3px;color:var(--ink);font-size:.86rem;line-height:1.45}
-.aud-unidad ul{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:.84rem}
-.aud-unidad .btn,.aud-unidad .mx4-q{flex:none;min-height:42px;margin:0}
+.aud-unidad-tx>b{display:block;color:var(--nav);font-size:.98rem}
+.aud-unidad-tx>span{display:block;margin-top:3px;color:var(--ink);font-size:.86rem;line-height:1.5}
+.aud-unidad.aprobada{border-color:#b5dfc7;background:#f1fbf5}
+.aud-unidad.aprobada .aud-unidad-ic{background:#d8f2e3;color:#1a6039}
+.aud-unidad ul{margin:0;padding:0;list-style:none}
+.aud-paso{display:grid;grid-template-columns:28px minmax(0,1fr) auto 172px;align-items:center;gap:16px;min-height:44px;padding:14px 0;border-top:1px solid #e1e7f0}
+.aud-pasos:not(:has(.btn,.mx4-q)) .aud-paso{grid-template-columns:28px minmax(0,1fr) auto}
+.aud-paso-tx>b{display:block;color:var(--nav);font-size:.93rem}
+.aud-paso-tx>b small{font-weight:500;color:var(--muted);font-size:.84rem}
+.aud-paso-tx>span{display:block;margin-top:3px;color:var(--ink);font-size:.86rem;line-height:1.45}
+.aud-paso-tx ul{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;font-size:.84rem;color:var(--ink)}
+.aud-paso>.aud-chip{grid-column:3}
+.aud-paso>:is(.btn,.mx4-q){grid-column:4;justify-self:end;min-height:42px;margin:0}
 
 /* Franja del editor */
 .er-corr.aud-franja{border-bottom-color:#d9e0eb;background:#f5f7fb;padding:8px 18px}
@@ -109,12 +139,20 @@
 }
 @media(max-width:720px){
   .aud-card{padding:18px 16px}
-  .aud-card-cab,.aud-unidad{flex-wrap:wrap}
+  .aud-card-cab,.aud-unidad header{flex-wrap:wrap}
   .aud-unidad .btn,.aud-unidad .mx4-q,.aud-unidad .cnv-boton{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-unidad .aud-paso{grid-template-columns:28px minmax(0,1fr);gap:10px 12px;padding:16px 0}
+  .aud-unidad .aud-paso>.aud-chip{grid-column:2;grid-row:auto;justify-self:start;white-space:normal}
+  .aud-unidad .aud-paso>:is(.btn,.mx4-q){grid-column:1/-1;grid-row:auto;width:100%}
   .aud-card-cab{align-items:flex-start}
+  .aud-curso{flex-wrap:wrap;padding:18px 16px}
+  .aud-curso>div{flex:1 1 200px}
+  .aud-curso .btn,.aud-tema-cab .btn,.aud-tema-cab .mx4-q{flex:1 1 100%;min-height:44px;justify-content:center;margin:0}
+  .aud-tema-cab .aud-chip{white-space:normal}
+  .aud-tema h4{margin-left:8px}
   .aud-card-acc{flex:1 1 100%;flex-direction:column;align-items:stretch}
   .aud-card-acc>*{justify-content:center}
-  .aud-unidad{margin:16px 14px 18px}
+  .aud-unidad{margin:16px 14px 18px;padding:18px 16px 8px}
   .aud-unidad-tx{flex:1 1 200px}
   .aud-avance{padding:18px 16px}
   .aud-cifras button{min-height:44px}

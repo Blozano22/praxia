@@ -1,4 +1,4 @@
-// Notificaciones de la auditoría de unidades (migración 063): API bajo /api/notificaciones. Cada persona solo ve y marca las suyas.
+// Notificaciones de la auditoría de unidades (migraciones 063 y 065): API bajo /api/notificaciones. Cada persona solo ve y marca las suyas.
 //   GET / (las últimas 40 y cuántas hay sin leer) · POST /leidas { ids } o { todas: true } · GET /vivo (aviso al instante, server-sent events)
 // Por /vivo solo viaja «hay algo nuevo» (nueva) o «cambió un mensaje» (cambio); el contenido se pide por GET /, que vuelve a comprobar la sesión. Las conexiones viven en la memoria de este proceso.
 import { Router } from 'express'
@@ -18,14 +18,15 @@ const avisarA = (usuarioId, evento = 'nueva') => { for (const res of abiertas.ge
 
 // Guarda la notificación para cada persona (menos quien la provoca) y les avisa. Nunca falla: la acción que la origina ya quedó hecha.
 // Los mensajes seguidos de una misma persona se juntan en una sola notificación mientras no se lea.
-export async function notificar({ usuarios, autorId, para, tipo, propietarioId, proyectoId, unidad = null, recursoId = null, codigo = null, texto = '' }) {
+// nivel: de cuál revisión es (1 = auditor de unidades, 2 = auditor general). temas: los que se enviaron o se aprobaron.
+export async function notificar({ usuarios, autorId, para, nivel = 1, tipo, propietarioId, proyectoId, unidad = null, temas = null, recursoId = null, codigo = null, texto = '' }) {
   try {
     const quienes = [...new Set(usuarios)].filter((id) => id && id !== autorId)
     if (!quienes.length) return
-    const datos = [para, tipo, propietarioId, String(proyectoId), unidad, recursoId, autorId, String(texto || '').slice(0, 280)]
+    const datos = [para, tipo, propietarioId, String(proyectoId), unidad, recursoId, autorId, String(texto || '').slice(0, 280), nivel]
     const juntas = ['chat', 'comentario'].includes(tipo) ? (await sinUsuario(Q.notifJuntar, [quienes, ...datos])).rows.map((x) => x.usuario_id) : []
     const faltan = quienes.filter((id) => !juntas.includes(id))
-    if (faltan.length) await sinUsuario(Q.notifCrear, [faltan, ...datos, codigo])
+    if (faltan.length) await sinUsuario(Q.notifCrear, [faltan, ...datos, codigo, temas])
     quienes.forEach((id) => avisarA(id))
   } catch (e) { if (!sinTabla(e)) console.error('[notificaciones]', e && e.message) }
 }

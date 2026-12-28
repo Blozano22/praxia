@@ -93,7 +93,7 @@ function inicioDe(yo) {
   const puede = (c) => yo.permisos.includes(c)
   if (puede('proyectos.ver_propios')) return 'dashboard'
   if (puede('usuarios.gestionar')) return 'usuarios'
-  if (yo.roles.includes('disenador') || puede('unidades.auditar')) return 'mis-cursos-diseno'
+  if (yo.roles.includes('disenador') || puede('unidades.auditar') || puede('unidades.auditar_general')) return 'mis-cursos-diseno'
   if (puede('plantillas.ver')) return 'plantillas'
   if (puede('plantillas.imagenes')) return 'plantillas-imagenes'
   if (puede('rubricas.generar')) return 'rubricas'
@@ -218,7 +218,7 @@ export default function App() {
     else if (p[0] === 'evaluaciones' && perm('proyectos.ver_propios')) setVista('evaluaciones')
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
-    else if (p[0] === 'mis-cursos-diseno' && (yo.roles.includes('disenador') || perm('unidades.auditar'))) setVista('mis-cursos-diseno')
+    else if (p[0] === 'mis-cursos-diseno' && (yo.roles.includes('disenador') || perm('unidades.auditar') || perm('unidades.auditar_general'))) setVista('mis-cursos-diseno')
     else if (p[0] === 'galeria-videos') setVista('galeria-videos')
     else if (p[0] === 'seguimiento' && perm('proyectos.ver_todos')) setVista('seguimiento')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
@@ -620,7 +620,7 @@ export default function App() {
   }, [sondea])
 
   // Campana y avisos de la auditoría de unidades: para quien diseña, audita o administra.
-  const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('unidades.auditar'))
+  const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('unidades.auditar') || yo.permisos.includes('unidades.auditar_general'))
   useEffect(() => {
     if (!recibeNotas) return undefined
     arrancarNotificaciones(yo.id)
@@ -629,7 +629,7 @@ export default function App() {
   const [vezNota, setVezNota] = useState(0) // cada notificación abierta vuelve a montar la pantalla, para que lea la dirección
   const abrirNota = (n) => {
     leerNotificaciones([n.id])
-    const q = new URLSearchParams({ ...(n.tipo === 'chat' ? { chat: n.unidad } : n.codigo ? { r: n.codigo, hilo: 1 } : {}) })
+    const q = new URLSearchParams({ ...(n.tipo === 'chat' ? { chat: n.unidad + (n.nivel === 2 ? '.2' : '') } : n.codigo ? { r: n.codigo, hilo: n.nivel || 1 } : {}) })
     // Administración puede enviar unidades sin ser diseñador del curso: lo abre desde «Seguimiento».
     const porSeguimiento = n.para === 'disenador' && !yo.roles.includes('disenador')
     navegar(() => {
@@ -637,7 +637,7 @@ export default function App() {
         history.pushState(null, '', '#/seguimiento/' + n.propietario_id + '/' + n.proyecto_id + '/matrices?' + q)
         setSupSel({ propietario: n.propietario_id, id: n.proyecto_id }); setTab('matrices'); setUnidadSel(null)
       } else {
-        if (n.para === 'auditor') q.set('v', 'auditar')
+        if (n.para === 'auditor') q.set('v', n.nivel === 2 ? 'general' : 'auditar')
         q.set('p', n.propietario_id); q.set('c', n.proyecto_id)
         history.pushState(null, '', '#/mis-cursos-diseno?' + q)
       }
@@ -765,7 +765,8 @@ export default function App() {
   const verPlantillas = yo.permisos.includes('plantillas.ver')
   const verRubricas = yo.permisos.includes('rubricas.generar') // rol «Generador de rúbricas»
   const verAuditor = yo.permisos.includes('guiones.auditar') // rol «Auditor de guiones» y administración
-  const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor de unidades»: revisa las unidades que le envían los diseñadores
+  const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor de unidades»: revisa los temas que le envían los diseñadores
+  const verGeneral = yo.permisos.includes('unidades.auditar_general') // rol «Auditor general»: la segunda revisión, en todos los cursos
   const verSustento = yo.permisos.includes('sustento.generar') // Administración, Coordinación y Diseñador (migración 049)
   const verGuia = yo.permisos.includes('guia.generar') // Administración, Coordinación y Diseñador (migración 051)
   const verPresentaciones = yo.permisos.includes('presentaciones.crear') // rol «Presentación de tema», Diseñador y administración
@@ -834,7 +835,7 @@ export default function App() {
         {puedeVer && <ItemMenu on={['dashboard', 'nuevo', 'workspace', 'editor'].includes(vista)} icono="M3 11l9-8 9 8M5 10v10h14V10" texto="Dashboard" onClick={() => ir('dashboard')} />}
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
-        {(esDisenador || verAuditoria) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto="Cursos asignados" onClick={() => ir('mis-cursos-diseno')} />}
+        {(esDisenador || verAuditoria || verGeneral) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto={esDisenador || verAuditoria ? 'Cursos asignados' : 'Revisión general'} onClick={() => ir('mis-cursos-diseno')} />}
         {veTodos && <ItemMenu on={vista === 'seguimiento' || vista === 'seguimiento-curso'} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
         {/* La galería de videos la ve todo el mundo */}
@@ -868,7 +869,7 @@ export default function App() {
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
-      {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} />}
+      {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria || verGeneral) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} general={verGeneral} />}
       {vista === 'seguimiento' && veTodos && <Seguimiento onAbrir={abrirSeguimiento} />}
       {vista === 'seguimiento-curso' && veTodos && supSel && (
         <SeguimientoCurso key={vezNota} propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />

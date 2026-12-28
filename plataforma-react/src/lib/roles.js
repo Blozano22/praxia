@@ -1,13 +1,13 @@
 // Roles de la plataforma, de mayor a menor rango. Cuando una persona tiene varios, en pantalla se muestra el de mayor rango.
-export const ORDEN_ROLES = ['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'auditor_unidades', 'presentador_tema']
+export const ORDEN_ROLES = ['admin', 'coordinador', 'docente', 'disenador', 'editor_html', 'editor_imagenes', 'generador_rubricas', 'auditor_guiones', 'auditor_general', 'auditor_unidades', 'presentador_tema']
 // Los mismos roles por grupos, para elegirlos en «Usuarios». Un rol nuevo debe ir también aquí.
 export const GRUPOS_ROLES = [
   { id: 'gestion', nombre: 'Gestión', detalle: 'Cuentas y seguimiento', roles: ['admin', 'coordinador'] },
-  { id: 'revision', nombre: 'Revisión', detalle: 'Comprueban la calidad', roles: ['auditor_guiones', 'auditor_unidades'] },
+  { id: 'revision', nombre: 'Revisión', detalle: 'Comprueban la calidad', roles: ['auditor_guiones', 'auditor_unidades', 'auditor_general'] },
   { id: 'contenido', nombre: 'Contenido', detalle: 'Preparan el curso', roles: ['docente', 'generador_rubricas', 'presentador_tema'] },
   { id: 'diseno', nombre: 'Diseño', detalle: 'Recursos y plantillas', roles: ['disenador', 'editor_html', 'editor_imagenes'] }
 ]
-export const NOMBRE_ROL = { admin: 'Administrador', coordinador: 'Coordinador', docente: 'Docente', disenador: 'Diseñador', editor_html: 'Editor HTML', editor_imagenes: 'Editor de imágenes', generador_rubricas: 'Generador de rúbricas', presentador_tema: 'Presentación de tema', auditor_guiones: 'Auditor de guiones', auditor_unidades: 'Auditor de unidades' }
+export const NOMBRE_ROL = { admin: 'Administrador', coordinador: 'Coordinador', docente: 'Docente', disenador: 'Diseñador', editor_html: 'Editor HTML', editor_imagenes: 'Editor de imágenes', generador_rubricas: 'Generador de rúbricas', presentador_tema: 'Presentación de tema', auditor_guiones: 'Auditor de guiones', auditor_unidades: 'Auditor de unidades', auditor_general: 'Auditor general' }
 
 // Roles de la persona ordenados por rango (los desconocidos van al final).
 export const ordenarRoles = (roles = []) => [...roles].sort((a, b) => {

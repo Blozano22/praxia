@@ -351,7 +351,7 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                     // Regenerando solo la actividad entregable: el recurso conserva su estado anterior y el entregable dice «Regenerando…».
                     const soloAct = r.estado === 'EN_PROCESO' && !sin && !!r.entregable && Array.isArray(r.regenerandoPartes) && r.regenerandoPartes.length > 0 && r.regenerandoPartes.every((p) => p === 'actividad')
                     const est = soloAct ? (r.estadoPrevio || 'POR_REVISAR') : r.estado
-                    const k = auditor && r.auditoria ? { aprobado: 'ok', correccion: 'prev', cambio: 'prev', corregido: 'azul' }[estadoAud(r.auditoria, true).clase] || 'pe' : cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
+                    const k = auditor && r.auditoria ? { aprobado: 'ok', correccion: 'prev', cambio: 'prev', corregido: 'azul' }[estadoAud(r.auditoria, auditor).clase] || 'pe' : cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
                     // Entregable ya publicado pero su actividad cambió después (regenerada o editada): «Por revisar» hasta volver a publicar.
                     const actCambio = r.entregableEstado === 'GENERADO' && !!r.actividadSinPublicar
@@ -363,8 +363,8 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
                           {(() => { const av = !!r.actividadVideo, vz = !av && !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (av ? ' av' : '') + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : av ? <IconoVideo /> : vz ? <IconoVoz /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span> })()}
-                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{!r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta">El auditor pide un cambio</small>}</span>
-                          <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, true).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
+                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{!r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta">{estadoAud(r.auditoria).texto}</small>}</span>
+                          <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
                         </button>
                         {aprobable(r) && (
                           <button type="button" className="er-rec-ok" disabled={!!ocupados[r.id] || unidadBusy !== null} onClick={() => aprobarUno(r)} aria-label={'Aprobar y publicar ' + (r.codigo || r.id)} title="Aprobar y publicar">
@@ -690,7 +690,7 @@ function MenuAcciones({ items }) {
   )
 }
 
-// `auditor`: lo abre un auditor de unidades. La misma vista, con el guion al lado, pero solo para leer: sin menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
+// `auditor`: lo abre un auditor (1 = de unidades, 2 = general). La misma vista, con el guion al lado, pero solo para leer: sin menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
 export default function EditorRecurso({ auditor = false, respondeAuditor = false, proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
@@ -1834,8 +1834,8 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </div>
 
         {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
-          siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id) : null} onSiguiente={elegirRecurso} />
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
+          siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
         {!auditor && actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id, aviso = avisoActividad(actual.alertaActividad, !!actual.tieneActividad || !!actual.actividadVideo)
           return (

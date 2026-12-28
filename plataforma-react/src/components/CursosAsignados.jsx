@@ -6,23 +6,26 @@ import AuditoriaUnidades from './AuditoriaUnidades.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
-const PESTANAS = [['disenar', 'Para diseñar', '/diseno/mios'], ['auditar', 'Para auditar', '/auditoria-unidades/mias']]
+const PESTANAS = [['disenar', 'Para diseñar', '/diseno/mios'], ['auditar', 'Para auditar', '/auditoria-unidades/mias'], ['general', 'Revisión general', '/auditoria-unidades/general/mias']]
 
-// «Cursos asignados»: lo que la coordinación le asignó a la persona. Quien diseña y además audita tiene una pestaña por papel; quien hace una sola cosa ve directo su lista.
-export default function CursosAsignados({ disena, audita }) {
-  const ambas = disena && audita
-  const [elegida, setElegida] = useState(() => (leerHash('v') === 'auditar' ? 'auditar' : 'disenar'))
+// «Cursos asignados»: lo que la coordinación le asignó a la persona y, para el auditor general, los cursos que ya pasaron la primera revisión.
+// Hay una pestaña por papel; quien hace una sola cosa ve directo su lista.
+export default function CursosAsignados({ disena, audita, general }) {
+  const suyas = PESTANAS.filter(([k]) => ({ disenar: disena, auditar: audita, general })[k])
+  const varias = suyas.length > 1
+  const [elegida, setElegida] = useState(() => leerHash('v') || 'disenar')
   const [cuantos, setCuantos] = useState({})
-  const vista = ambas ? elegida : audita ? 'auditar' : 'disenar'
-  useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash({ v: ambas && vista === 'auditar' ? 'auditar' : '' }) }, [ambas, vista])
+  const vista = (suyas.find(([k]) => k === elegida) || suyas[0])[0]
+  useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash({ v: varias && vista !== 'disenar' ? vista : '' }) }, [varias, vista])
+  const claves = suyas.map(([k]) => k).join()
   useEffect(() => {
-    if (!ambas) return
-    for (const [k, , ruta] of PESTANAS) api('GET', ruta).then((l) => setCuantos((c) => ({ ...c, [k]: l.length }))).catch(() => { /* la lista de abajo muestra el error */ })
-  }, [ambas, vista])
-  const pestanas = ambas && (
+    if (!varias) return
+    for (const [k, , ruta] of PESTANAS.filter(([x]) => claves.split(',').includes(x))) api('GET', ruta).then((l) => setCuantos((c) => ({ ...c, [k]: l.length }))).catch(() => { /* la lista de abajo muestra el error */ })
+  }, [varias, vista, claves])
+  const pestanas = varias && (
     <div className="asd-tabs aud-vistas" role="group" aria-label="Cursos asignados">
-      {PESTANAS.map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => setElegida(k)}>{t}{cuantos[k] != null && <> <span>{cuantos[k]}</span></>}</button>)}
+      {suyas.map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => setElegida(k)}>{t}{cuantos[k] != null && <> <span>{cuantos[k]}</span></>}</button>)}
     </div>
   )
-  return vista === 'auditar' ? <AuditoriaUnidades pestanas={pestanas} /> : <MisCursosDiseno pestanas={pestanas} />
+  return vista === 'disenar' ? <MisCursosDiseno pestanas={pestanas} /> : <AuditoriaUnidades key={vista} nivel={vista === 'general' ? 2 : 1} pestanas={pestanas} />
 }

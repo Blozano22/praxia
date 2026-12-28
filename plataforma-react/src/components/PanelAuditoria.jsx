@@ -7,77 +7,94 @@ import { CajonLateral } from './PanelCorreccion.jsx'
 import { BotonChat, Burbujas } from './Conversacion.jsx'
 import './auditoria-unidades.css'
 
-// Auditoría de unidades (servidor/src/auditoria-unidades.js): lo que comparten la pantalla del auditor, «Matrices y H5P» y el editor.
+// Auditoría de unidades (servidor/src/auditoria-unidades.js): lo que comparten las pantallas de los auditores, «Matrices y H5P» y el editor.
+// Hay dos revisiones: nivel 1, el auditor de unidades; nivel 2, el auditor general. `a.nivel` dice quién tiene el tema ahora; `vista`, qué auditor está mirando (0 = diseñador o consulta).
 const ico = (d, t = 15) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 const CHECK = <path d="M5 12.5l4.5 4.5L19 7" />
+const ALERTA = <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>
 const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
+const REVISOR = { 1: 'auditor', 2: 'auditor general' }
 
-// Estado de un recurso → { clase, texto }. Quien no audita ve de quién es la corrección.
-export function estadoAud(a, esAuditor = false) {
+// Estado de un recurso → { clase, texto }. A quien no lo está revisando se le dice de quién depende.
+export function estadoAud(a, vista = 0) {
   if (!a) return null
-  if (esAuditor && !a.listo) return { clase: a.estado === 'correccion' ? 'correccion' : 'espera', texto: 'El diseñador lo está cambiando' }
-  if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: esAuditor ? 'Cambió después de aprobarlo' : 'Cambió después de la auditoría' } : { clase: 'aprobado', texto: esAuditor ? 'Aprobado' : 'Aprobado por el auditor' }
-  if (a.estado === 'correccion') return { clase: 'correccion', texto: esAuditor ? 'Corrección pedida' : 'El auditor pide un cambio' }
-  if (a.estado === 'corregido') return { clase: 'corregido', texto: esAuditor ? 'Corregido: revíselo' : 'Corregido, lo revisa el auditor' }
-  return { clase: 'sin', texto: esAuditor ? 'Por revisar' : 'Con el auditor' }
+  if (vista === a.nivel) {
+    if (!a.listo) return { clase: a.estado === 'correccion' ? 'correccion' : 'espera', texto: 'El diseñador lo está cambiando' }
+    if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: 'Cambió después de aprobarlo' } : { clase: 'aprobado', texto: 'Aprobado' }
+    return a.estado === 'correccion' ? { clase: 'correccion', texto: 'Corrección pedida' } : a.estado === 'corregido' ? { clase: 'corregido', texto: 'Corregido: revíselo' } : { clase: 'sin', texto: 'Por revisar' }
+  }
+  const el = vista ? 'general' : REVISOR[a.nivel] // el primer auditor solo sigue lo que ya envió: textos más cortos
+  if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: 'Cambió después de la auditoría' } : { clase: 'aprobado', texto: 'Aprobado por el ' + el }
+  if (a.estado === 'correccion') return { clase: 'correccion', texto: 'El ' + el + ' pide un cambio' }
+  if (a.estado === 'corregido') return { clase: 'corregido', texto: vista ? 'Corregido' : 'Corregido, lo revisa el ' + el }
+  return { clase: 'sin', texto: 'Con el ' + REVISOR[a.nivel] }
 }
-// Para contar y ordenar: lo aprobado que cambió después vuelve a estar por revisar.
+// Para contar y ordenar: lo aprobado que cambió después vuelve a estar por revisar, y lo que el primer auditor ya pasó al general para él está aprobado.
 export const ESTADOS_AUD = [{ id: 'aprobado', uno: 'Aprobado', varios: 'Aprobados' }, { id: 'corregido', uno: 'Corregido', varios: 'Corregidos' }, { id: 'correccion', uno: 'En corrección', varios: 'En corrección' }, { id: 'sin', uno: 'Por revisar', varios: 'Por revisar' }]
-export const grupoAud = (a) => (a.estado === 'aprobado' ? (a.cambio ? 'sin' : 'aprobado') : a.estado === 'correccion' || a.estado === 'corregido' ? a.estado : 'sin')
-// El que le toca al auditor: el siguiente de la lista (da la vuelta) que espera su revisión. Sin `actualId`, primero lo que ya le corrigieron.
-export function siguientePorRevisar(recursos, actualId) {
+export const grupoAud = (a, vista = 0) => (vista && a.nivel > vista ? 'aprobado' : a.estado === 'aprobado' ? (a.cambio ? 'sin' : 'aprobado') : a.estado === 'correccion' || a.estado === 'corregido' ? a.estado : 'sin')
+// ¿Aprobó ya todo el tema quien lo tiene? (la misma regla del servidor)
+export const temaCompleto = (t) => t.faltan.length === 0 && t.aprobados === t.total
+// El que le toca a ese auditor: el siguiente de la lista (da la vuelta) que espera su revisión. Sin `actualId`, primero lo que ya le corrigieron.
+export function siguientePorRevisar(recursos, actualId, vista = 1) {
   const cod = (r) => String(r.codigo || r.id)
   const l = [...recursos].sort((a, b) => (a.unidad || 0) - (b.unidad || 0) || (a.tema || 0) - (b.tema || 0) || cod(a).localeCompare(cod(b), undefined, { numeric: true }))
-  const espera = (r) => r.auditoria && r.auditoria.listo && ['sin', 'corregido'].includes(grupoAud(r.auditoria)) && r.id !== actualId
+  const espera = (r) => r.auditoria && r.auditoria.nivel === vista && r.auditoria.listo && ['sin', 'corregido'].includes(grupoAud(r.auditoria)) && r.id !== actualId
   const i = l.findIndex((r) => r.id === actualId)
   return (i < 0 && l.find((r) => espera(r) && r.auditoria.estado === 'corregido')) || [...l.slice(i + 1), ...l.slice(0, i + 1)].find(espera) || null
 }
-export const ChipAud = ({ a, esAuditor = false }) => { const e = estadoAud(a, esAuditor); return e && <span className={'aud-chip ' + e.clase}>{e.texto}</span> }
+export const ChipAud = ({ a, vista = 0 }) => { const e = estadoAud(a, vista); return e && <span className={'aud-chip ' + e.clase}>{e.texto}</span> }
 
 const HECHO = {
-  aprobar: { tono: 'verde', titulo: ' aprobado', texto: 'Puede seguir con el siguiente recurso.' },
-  corregir: { tono: 'naranja', icono: 'lapiz', titulo: ': corrección enviada', texto: 'El diseñador ya recibió el aviso.' },
-  corregida: { tono: 'azul', titulo: ' devuelto al auditor', texto: 'El auditor ya recibió el aviso para revisarlo.' }
+  aprobar: () => ({ tono: 'verde', titulo: ' aprobado', texto: 'Puede seguir con el siguiente recurso.' }),
+  corregir: () => ({ tono: 'naranja', icono: 'lapiz', titulo: ': corrección enviada', texto: 'El diseñador ya recibió el aviso.' }),
+  corregida: (n) => ({ tono: 'azul', titulo: ' devuelto al ' + REVISOR[n], texto: 'Ya recibió el aviso para revisarlo.' })
 }
-// Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' | 'disenador' | '' (solo mira).
-export default function PanelAuditoria({ proyecto, propietario, recurso, rol, listo = true, onCambio, siguiente, onSiguiente }) {
+// Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' (con su nivel) | 'disenador' | '' (solo mira).
+// Cada revisión tiene su conversación: el auditor ve la suya; el diseñador, las dos, y escribe en la de quien tiene el tema.
+export default function PanelAuditoria({ proyecto, propietario, recurso, rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente }) {
   const a = recurso.auditoria
   const [texto, setTexto, limpiar] = useBorrador('auditoria:' + (propietario || '') + ':' + proyecto + ':' + recurso.id, '')
-  // «hilo=1» en la dirección (se llega desde una notificación): se abre la conversación.
-  const [abierto, setAbierto] = useState(() => leerHash('hilo') === '1')
+  // «hilo=1» o «hilo=2» en la dirección (se llega desde una notificación): se abre esa conversación.
+  const [abierto, setAbierto] = useState(() => !!leerHash('hilo'))
+  const [hilo, setHilo] = useState(() => Number(leerHash('hilo')) || 0) // 0 = la de quien tiene el tema
   const [elegido, setElegido] = useState('') // qué hace el mensaje; vacío = lo propio del momento
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
   const previo = useRef(recurso.id)
   useEffect(() => { ponerHash({ hilo: '' }) }, [])
-  useEffect(() => { if (previo.current === recurso.id) return; previo.current = recurso.id; setError(''); setAbierto(false); setElegido('') }, [recurso.id])
+  useEffect(() => { if (previo.current === recurso.id) return; previo.current = recurso.id; setError(''); setAbierto(false); setElegido(''); setHilo(0) }, [recurso.id])
+  const esAuditor = rol === 'auditor'
+  const todos = (a && a.mensajes) || []
+  const hilos = !a ? [] : esAuditor ? [nivel] : [2, 1].filter((n) => n === a.nivel || todos.some((m) => m.nivel === n))
+  const enHilo = hilos.includes(hilo) ? hilo : esAuditor || !a ? nivel : a.nivel
   // Con la conversación a la vista, lo que llega de este recurso queda leído y no salta el aviso.
   const { lista } = useNotificaciones()
-  const esDeAqui = (n) => n.recurso_id === recurso.id && n.para === rol && n.proyecto_id === proyecto && (!propietario || n.propietario_id === propietario)
+  const esDeAqui = (n) => n.recurso_id === recurso.id && n.para === rol && (n.nivel || 1) === enHilo && n.proyecto_id === proyecto && (!propietario || n.propietario_id === propietario)
   useAlNotificar((n, e) => { if (abierto && esDeAqui(n)) e.preventDefault() })
   const porLeer = abierto ? lista.filter((n) => !n.leida && esDeAqui(n)).map((n) => n.id).join() : ''
   useEffect(() => { if (porLeer) leer(porLeer.split(',')) }, [porLeer])
   if (!a) return null
-  const esAuditor = rol === 'auditor'
   const id = encodeURIComponent(proyecto), rec = encodeURIComponent(recurso.id)
-  const ruta = (accion) => (esAuditor ? '/auditoria-unidades/cursos/' + encodeURIComponent(propietario) + '/' + id + '/recursos/' + rec + '/' + accion : conPropietario('/auditoria-unidades/proyectos/' + id + '/recursos/' + rec + '/' + accion, propietario))
+  const ruta = (accion) => (esAuditor ? '/auditoria-unidades/' + (nivel === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + id + '/recursos/' + rec + '/' + accion : conPropietario('/auditoria-unidades/proyectos/' + id + '/recursos/' + rec + '/' + accion, propietario))
   const hacer = async (accion, cuerpo) => {
     setOcupado(accion); setError('')
     try {
       await api('POST', ruta(accion), cuerpo)
       if ('mensaje' in cuerpo) limpiar()
       setElegido('')
-      if (HECHO[accion]) avisar({ ...HECHO[accion], titulo: (recurso.codigo || recurso.id) + HECHO[accion].titulo })
+      if (HECHO[accion]) { const h = HECHO[accion](a.nivel); avisar({ ...h, titulo: (recurso.codigo || recurso.id) + h.titulo }) }
       if (onCambio) await onCambio()
     } catch (e) { setError(e.message || 'No se pudo completar la acción.'); if (e.datos && e.datos.cambio && onCambio) onCambio() }
     finally { setOcupado('') }
   }
-  const t = texto.trim()
-  const msgs = a.mensajes || []
-  const ultimo = msgs[msgs.length - 1]
-  const quien = (m) => (m.rol === 'auditor' ? 'Auditor' : 'Diseñador')
-  const puedeAprobar = esAuditor && a.listo && (a.estado !== 'aprobado' || a.cambio)
-  const puedeCorregir = esAuditor && a.listo && a.estado !== 'correccion'
+  const t = texto.trim(), el = REVISOR[a.nivel]
+  const msgs = todos.filter((m) => m.nivel === enHilo)
+  const vigentes = todos.filter((m) => m.nivel === (esAuditor ? nivel : a.nivel)), ultimo = vigentes[vigentes.length - 1]
+  const quien = (m) => (m.rol === 'disenador' ? 'Diseñador' : m.nivel === 2 ? 'Auditor general' : 'Auditor')
+  const mira = esAuditor && a.nivel !== nivel // el primer auditor ya lo pasó al general: solo consulta
+  const cerrada = enHilo !== a.nivel // la conversación de la primera revisión, con el tema ya en la segunda
+  const puedeAprobar = esAuditor && !mira && a.listo && (a.estado !== 'aprobado' || a.cambio)
+  const puedeCorregir = esAuditor && !mira && a.listo && a.estado !== 'correccion'
   const puedeDevolver = rol === 'disenador' && a.estado === 'correccion'
   // Lo que puede hacer el mensaje además de comentar: el auditor pide la corrección y el diseñador la devuelve ya hecha.
   const accion = puedeCorregir ? 'corregir' : puedeDevolver ? 'corregida' : ''
@@ -88,25 +105,27 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, rol, li
   const tocar = async (metodo, m, cuerpo) => { await api(metodo, ruta('mensajes/' + m.id), cuerpo); if (onCambio) await onCambio() }
   const propios = rol ? {
     guardar: (m, x) => tocar('PATCH', m, { mensaje: x.texto }), eliminar: (m) => tocar('DELETE', m),
-    eliminable: (m) => m.tipo === 'comentario' || (m === paso && a.estado === m.tipo),
+    eliminable: (m) => m.tipo === 'comentario' || (!cerrada && m === paso && a.estado === m.tipo),
     aviso: (m) => (m.tipo === 'correccion' ? 'También se retira la corrección: el diseñador ya no tendrá que atenderla.' : m.tipo === 'corregido' ? 'El recurso vuelve a quedar con la corrección pendiente.' : '')
   } : undefined
   const aviso = error && <p className="er-msg bad" role="alert"><span>{error}</span></p>
   return (
     <>
-      <div className={'er-corr aud-franja ' + (estadoAud(a, esAuditor) || {}).clase}>
-        <ChipAud a={a} esAuditor={esAuditor} />
-        <span className="er-corr-res" title={ultimo ? ultimo.texto : undefined}>{ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? 'Revise el recurso completo y apruébelo, o pida el cambio que necesita.' : 'El auditor todavía no ha dejado comentarios.'}</span>
-        <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => setAbierto(true)} aria-haspopup="dialog">{puedeDevolver ? 'Responder al auditor' : puedeCorregir ? 'Pedir corrección o comentar' : 'Comentarios'}{msgs.length > 0 && ' (' + msgs.length + ')'}</button>
+      <div className={'er-corr aud-franja ' + (estadoAud(a, nivel) || {}).clase}>
+        <ChipAud a={a} vista={nivel} />
+        <span className="er-corr-res" title={ultimo && !mira ? ultimo.texto : undefined}>{mira ? 'Usted ya lo aprobó. Ahora lo revisa el auditor general y aquí puede consultarlo.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? 'Revise el recurso completo y apruébelo, o pida el cambio que necesita.' : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
+        <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? 'Pedir corrección o comentar' : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
         {puedeAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={() => hacer('aprobar', { huella: a.huella })}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar recurso'}</button>}
         {esAuditor && !puedeAprobar && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}
       </div>
       {!abierto && error && aviso}
       {abierto && (
-        <CajonLateral titulo={(recurso.codigo || recurso.id) + (esAuditor ? ' · Con el diseñador' : ' · Con el auditor')} chip={<ChipAud a={a} esAuditor={esAuditor} />} onCerrar={() => setAbierto(false)}>
+        <CajonLateral titulo={(recurso.codigo || recurso.id) + (esAuditor ? ' · Con el diseñador' : ' · Con el ' + REVISOR[enHilo])} chip={<ChipAud a={a} vista={nivel} />} onCerrar={() => setAbierto(false)}>
           <div className="cnv">
-            <Burbujas mensajes={msgs} propios={propios} vacio={<><b>Todavía no hay mensajes</b><p>{esAuditor ? 'Pida el cambio que necesita este recurso o deje un comentario.' : 'Aquí verá lo que el auditor escriba sobre este recurso.'}</p></>} />
-            {rol && (
+            {hilos.length > 1 && <div className="cnv-hilos" role="group" aria-label="Conversación">{hilos.map((n) => <button key={n} type="button" aria-pressed={n === enHilo} onClick={() => { setHilo(n); setElegido('') }}>{n === 2 ? 'Auditor general' : 'Auditor de unidades'}</button>)}</div>}
+            <Burbujas key={enHilo} mensajes={msgs} propios={propios} vacio={<><b>Todavía no hay mensajes</b><p>{cerrada ? 'En la primera revisión no se dejaron comentarios de este recurso.' : esAuditor ? 'Pida el cambio que necesita este recurso o deje un comentario.' : 'Aquí verá lo que el ' + el + ' escriba sobre este recurso.'}</p></>} />
+            {rol && cerrada && <p className="cnv-cerrada">{mira ? 'El tema ya está con el auditor general, que conversa aparte con el diseñador.' : 'Conversación de la primera revisión. Ahora el tema lo tiene el auditor general.'}</p>}
+            {rol && !cerrada && (
               <form className="cnv-red" onSubmit={(e) => { e.preventDefault(); if (t || modo === 'corregida') enviar() }}>
                 {accion && (
                   <div className="cnv-modo" role="group" aria-label="Qué hace este mensaje">
@@ -114,10 +133,10 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, rol, li
                     <button type="button" aria-pressed={modo === 'comentar'} onClick={() => setElegido('comentar')}>Solo comentar</button>
                   </div>
                 )}
-                {accion && <p className="cnv-nota">{modo === 'corregir' ? 'El recurso vuelve al diseñador para que lo cambie y se lo devuelva.' : modo === 'corregida' ? 'El recurso vuelve al auditor para que lo revise otra vez.' : accion === 'corregida' && !a.listo ? 'Para devolverlo al auditor falta que quede aprobado y publicado: ' + a.motivo + '.' : 'Le llega el mensaje, sin cambiar el estado del recurso.'}</p>}
+                {accion && <p className="cnv-nota">{modo === 'corregir' ? 'El recurso vuelve al diseñador para que lo cambie y se lo devuelva.' : modo === 'corregida' ? 'El recurso vuelve al ' + el + ' para que lo revise otra vez.' : accion === 'corregida' && !a.listo ? 'Para devolverlo falta que quede aprobado y publicado: ' + a.motivo + '.' : 'Le llega el mensaje, sin cambiar el estado del recurso.'}</p>}
                 <textarea rows={3} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensaje" placeholder={modo === 'corregir' ? 'Diga qué está mal, en qué pantalla y cómo debería quedar' : modo === 'corregida' ? 'Cuente qué cambió (opcional)' : 'Escriba un comentario'} />
                 {aviso}
-                <button type="submit" className="btn" disabled={!!ocupado || (!t && modo !== 'corregida')}>{ocupado ? 'Enviando…' : modo === 'corregir' ? 'Enviar la corrección' : modo === 'corregida' ? 'Devolver al auditor' : 'Enviar comentario'}</button>
+                <button type="submit" className="btn" disabled={!!ocupado || (!t && modo !== 'corregida')}>{ocupado ? 'Enviando…' : modo === 'corregir' ? 'Enviar la corrección' : modo === 'corregida' ? 'Devolver al ' + el : 'Enviar comentario'}</button>
               </form>
             )}
           </div>
@@ -127,28 +146,54 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, rol, li
   )
 }
 
-// Franja en la tarjeta de cada unidad de «Matrices y H5P»: el diseñador la envía y ve en qué va. u: resumen de la unidad (o undefined si no tiene recursos H5P).
-// chat: { cual, abrir } para abrir el chat de la unidad, o undefined si quien mira no participa.
-export function FranjaUnidad({ u, auditores = [], puede, enviar, chat }) {
+// En qué va un tema para el diseñador → { clase, estado, detalle, envio: '' | 'nuevo' (al auditor) | 'cambio' (de vuelta al general), faltan }.
+export function pasoTema(t) {
+  const cambio = t.estado === 'aprobado' && t.aprobados < t.total, faltan = t.faltan.length
+  if (!t.estado || cambio) {
+    const envio = faltan ? '' : cambio ? 'cambio' : 'nuevo'
+    if (cambio) return { clase: 'cambio', estado: 'Cambió después de aprobado', detalle: faltan ? 'Para enviarlo otra vez falta terminar ' + plural(faltan, 'recurso', 'recursos') + '.' : 'Envíelo de nuevo: va directo al auditor general.', envio, faltan }
+    return faltan ? { clase: 'sin', estado: 'En diseño', detalle: (faltan === 1 ? 'Falta 1' : 'Faltan ' + faltan) + ' de ' + plural(t.total, 'recurso', 'recursos') + ' por aprobar y publicar.', envio, faltan } : { clase: 'lista', estado: 'Listo para enviar', detalle: plural(t.total, 'recurso aprobado y publicado', 'recursos aprobados y publicados') + '.', envio, faltan }
+  }
+  if (t.estado === 'aprobado') return { clase: 'aprobado', estado: 'Aprobado', detalle: 'Lo aprobó el auditor general el ' + new Date(t.aprobada_en).toLocaleDateString() + '.', envio: '', faltan: 0 }
+  const de = t.aprobados + ' de ' + plural(t.total, 'recurso aprobado', 'recursos aprobados'), el = 'Con el ' + REVISOR[t.estado === 'con_auditor' ? 1 : 2]
+  return t.correcciones > 0 ? { clase: 'correccion', estado: el, detalle: 'Pide ' + plural(t.correcciones, 'corrección', 'correcciones') + ' · ' + de + '.', envio: '', faltan: 0 } : { clase: 'corregido', estado: el, detalle: de + '.', envio: '', faltan: 0 }
+}
+const ICONO_TEMA = { aprobado: CHECK, correccion: ALERTA, cambio: ALERTA, corregido: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.500v5l3 2" /></>, lista: <path d="M5 12h14M13 6l6 6-6 6" />, sin: null }
+
+function FilaTema({ t, puede, onEnviar }) {
   const [ver, setVer] = useState(false)
-  if (!u) return null
-  const faltan = u.faltan.length
-  const repetir = u.estado === 'aprobada' && u.cambios > 0
-  const [clase, titulo, detalle] = u.estado === 'aprobada'
-    ? repetir ? ['cambio', 'La unidad cambió después de la auditoría', plural(u.cambios, 'recurso cambió', 'recursos cambiaron') + '. Envíela otra vez para que el auditor los revise.'] : ['aprobado', 'Unidad aprobada por el auditor', 'Aprobada el ' + new Date(u.aprobada_en).toLocaleDateString() + '.']
-    : u.estado
-      ? u.correcciones > 0 ? ['correccion', 'El auditor pide ' + plural(u.correcciones, 'corrección', 'correcciones'), u.aprobados + ' de ' + u.total + ' aprobados. Abra cada recurso marcado para ver qué cambiar.'] : ['corregido', 'La unidad está con el auditor', u.aprobados + ' de ' + u.total + ' aprobados' + (auditores.length ? ' · ' + auditores.join(', ') : ' · el curso aún no tiene auditor asignado') + '.']
-      : faltan > 0 ? ['sin', 'Auditoría de la unidad', 'Se podrá enviar cuando todos sus recursos estén aprobados y publicados. Falta' + (faltan === 1 ? '' : 'n') + ' ' + faltan + ' de ' + u.total + '.'] : ['lista', 'Unidad lista para el auditor', auditores.length ? 'La revisará ' + auditores.join(', ') + '.' : 'El curso aún no tiene auditor: puede enviarla y quedará en espera.']
-  const puedeEnviar = puede && enviar && faltan === 0 && (!u.estado || repetir)
+  const p = pasoTema(t)
   return (
-    <div className={'aud-unidad ' + clase}>
-      <span className="aud-unidad-ic" aria-hidden="true">{ico(clase === 'aprobado' ? CHECK : clase === 'correccion' || clase === 'cambio' ? <path d="M12 7v6M12 17h.01" /> : <><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.800-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></>, 18)}</span>
-      <div className="aud-unidad-tx"><b>{titulo}</b><span>{detalle}</span>
-        {(!u.estado || repetir) && faltan > 0 && ver && <ul>{u.faltan.map((x) => <li key={x.codigo}><b>{x.codigo}</b> {x.motivo}</li>)}</ul>}
+    <li className={'aud-paso ' + p.clase}>
+      <span className="aud-ic" aria-hidden="true">{ico(ICONO_TEMA[p.clase], 14)}</span>
+      <div className="aud-paso-tx">
+        <b>Tema {t.tema}{t.presentacion && <small> · con la presentación de la unidad</small>}</b>
+        <span>{p.detalle}</span>
+        {p.faltan > 0 && ver && <ul>{t.faltan.map((x) => <li key={x.codigo}><b>{x.codigo}</b> {x.motivo}</li>)}</ul>}
       </div>
-      {(!u.estado || repetir) && faltan > 0 && <button type="button" className="mx4-q" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver qué falta'}</button>}
-      {u.estado && chat && <BotonChat cual={chat.cual} total={u.chat} onClick={chat.abrir} />}
-      {puedeEnviar && <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => enviar(u)}>{repetir ? 'Enviar de nuevo' : 'Enviar al auditor'}</button>}
-    </div>
+      <span className={'aud-chip ' + p.clase}>{p.estado}</span>
+      {p.faltan > 0 ? <button type="button" className="mx4-q" aria-expanded={ver} aria-label={(ver ? 'Ocultar' : 'Ver') + ' qué falta en el Tema ' + t.tema} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver qué falta'}</button>
+        : puede && p.envio && <button type="button" className="btn sm" aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema} onClick={() => onEnviar(t, p.envio)}>{p.envio === 'cambio' ? 'Enviar de nuevo' : 'Enviar al auditor'}</button>}
+    </li>
+  )
+}
+// Tarjeta de cada unidad en «Matrices y H5P»: el diseñador envía tema por tema y ve en qué va cada uno. u: resumen de la unidad (o undefined si no tiene recursos H5P).
+// enviar({ unidad, tema, nivel, opciones }): abre el envío. chat: { cual, abrir } para el chat de la unidad, o undefined si quien mira no participa.
+export function FranjaUnidad({ u, auditoria, puede, enviar, chat }) {
+  if (!u) return null
+  const { auditores = [], curso } = auditoria
+  const abrir = (t, envio) => enviar({ unidad: u.unidad, tema: t.tema, nivel: envio === 'cambio' ? 2 : 1, opciones: u.temas.filter((x) => pasoTema(x).envio === envio) })
+  return (
+    <section className={'aud-unidad' + (u.aprobada ? ' aprobada' : '')} aria-label={'Auditoría de la Unidad ' + u.unidad}>
+      <header>
+        <span className="aud-unidad-ic" aria-hidden="true">{ico(<><path d="M12 3l7 3v5c0 4.500-3 8.200-7 10-4-1.800-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></>, 19)}</span>
+        <div className="aud-unidad-tx">
+          <b>{u.aprobada ? 'Unidad aprobada por el auditor general' : 'Auditoría de la unidad'}</b>
+          <span>{u.aprobada ? (curso ? 'El curso completo quedó aprobado el ' + new Date(curso.aprobado_en).toLocaleDateString() + '.' : 'Terminó las dos revisiones.') : 'Se envía por temas. Primero revisa ' + (auditores.length ? auditores.join(', ') : 'el auditor (el curso aún no tiene uno asignado)') + ' y después el auditor general.'}</span>
+        </div>
+        {chat && u.temas.some((t) => t.estado) && <BotonChat cual={chat.cual} total={u.chat[1] + u.chat[2]} onClick={chat.abrir} />}
+      </header>
+      <ul className="aud-pasos">{u.temas.map((t) => <FilaTema key={t.tema} t={t} puede={puede && !!enviar} onEnviar={abrir} />)}</ul>
+    </section>
   )
 }

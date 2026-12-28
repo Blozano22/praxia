@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
 import { ChipAud, FranjaUnidad } from './PanelAuditoria.jsx'
-import { ChatUnidad, EnviarUnidad } from './Conversacion.jsx'
+import { chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -423,7 +423,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
           )}
         </div>
       )}
-      {fase === 2 && auditoria && <FranjaUnidad u={auditoria.unidades.find((x) => x.unidad === unidad)} auditores={auditoria.auditores} puede={auditoria.puede && !soloLectura} enviar={enviarAuditoria} chat={auditoria.puede && !soloLectura ? chatAuditoria(unidad) : undefined} />}
+      {fase === 2 && auditoria && <FranjaUnidad u={auditoria.unidades.find((x) => x.unidad === unidad)} auditoria={auditoria} puede={auditoria.puede && !soloLectura} enviar={enviarAuditoria} chat={auditoria.puede && !soloLectura ? chatAuditoria(unidad) : undefined} />}
     </article>
   )
 }
@@ -613,12 +613,12 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   }, [s.id])
   useEffect(() => { cargar() }, [cargar])
 
-  // Auditoría de unidades: el diseñador da la unidad por terminada y se la pasa al auditor del curso.
-  const [enviandoU, setEnviandoU] = useState(null) // unidad por enviar
-  const [chatU, setChatU] = useState(() => Number(leerHash('chat')) || null) // unidad con el chat abierto (se puede llegar desde una notificación)
+  // Auditoría de unidades: el diseñador envía cada tema terminado al auditor del curso.
+  const [enviandoU, setEnviandoU] = useState(null) // { unidad, tema, nivel, opciones }: lo que se está por enviar
+  const [chatU, setChatU] = useState(() => chatDeHash(leerHash('chat'))) // { unidad, nivel } del chat abierto (se puede llegar desde una notificación)
   useEffect(() => { ponerHash({ chat: '' }) }, [])
   const rutaAud = (n) => '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + n
-  const chatDe = (n) => ({ rol: 'disenador', propietario, proyecto: s.id, unidad: n })
+  const chatDe = (n, nivel) => ({ rol: 'disenador', nivel, propietario, proyecto: s.id, unidad: n })
   const enviarAuditoria = async (nota) => { setError(''); setAviso(''); try { await api('POST', rutaAud(enviandoU.unidad) + '/enviar', nota) } finally { cargar() } }
   useAlCambiarMensajes(() => cargar())
   useAlNotificar((n) => { if (n.para === 'disenador' && n.proyecto_id === s.id && (!propietario || n.propietario_id === propietario)) cargar() })
@@ -956,7 +956,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={setEnviandoU} chatAuditoria={(n) => ({ cual: chatDe(n), abrir: () => setChatU(n) })} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={setEnviandoU} chatAuditoria={(n) => ({ cual: chatDe(n), abrir: (nivel) => setChatU({ unidad: n, nivel: nivel || 0 }) })} />
             ))}
           </div>
         </>
@@ -985,8 +985,13 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           {aviso && <div className="msg ok" role="status"><span>{aviso}</span><button type="button" aria-label="Cerrar el aviso" onClick={() => setAviso('')}>×</button></div>}
         </div>
       )}
-      {enviandoU && <EnviarUnidad u={enviandoU} auditores={(d && d.auditoria && d.auditoria.auditores) || []} enviar={enviarAuditoria} onCerrar={() => setEnviandoU(null)} />}
-      {chatU != null && !editando && d && d.auditoria && d.auditoria.puede && !soloLectura && d.auditoria.unidades.some((u) => u.unidad === chatU && u.estado) && <ChatUnidad key={chatU} cual={chatDe(chatU)} pedir={(m, cuerpo, id) => api(m, rutaAud(chatU) + '/chat' + (id ? '/' + id : ''), cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />}
+      {enviandoU && <EnviarTemas envio={enviandoU} revisores={(d && d.auditoria && d.auditoria[enviandoU.nivel === 2 ? 'generales' : 'auditores']) || []} enviar={enviarAuditoria} onCerrar={() => setEnviandoU(null)} />}
+      {chatU && !editando && d && d.auditoria && d.auditoria.puede && !soloLectura && (() => {
+        const temas = (d.auditoria.unidades.find((u) => u.unidad === chatU.unidad) || { temas: [] }).temas.filter((t) => t.estado)
+        if (!temas.length) return null
+        const niveles = temas.some((t) => t.estado !== 'con_auditor') ? [2, 1] : [1], nivel = niveles.includes(chatU.nivel) ? chatU.nivel : niveles[0]
+        return <ChatUnidad key={chatU.unidad + '.' + nivel} cual={chatDe(chatU.unidad, nivel)} niveles={niveles} onNivel={(n) => setChatU({ ...chatU, nivel: n })} pedir={(m, cuerpo, id) => api(m, rutaAud(chatU.unidad) + '/chat' + (id ? '/' + id : '') + (nivel === 2 ? '?nivel=2' : ''), cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />
+      })()}
       {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
     </div>
   )
