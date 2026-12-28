@@ -14,6 +14,7 @@ import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { ChipVideo, EtiquetaVideo, IconoVideo, LineaVideo, SinActividadVideo } from './ActividadVideo.jsx'
 import { formatoDe } from '../lib/actividad-video.js'
 import { esFotoBanco } from '../lib/fotosBanco.js'
+import { AVISO_POLICIAS, pidePolicias } from '../lib/sin-policias.js'
 import { rutaDeImagen, rutaLegible, rutaConCorchetes, mismaUrl } from '../lib/ruta-imagen.js'
 import { llevaFoto, modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
@@ -1698,6 +1699,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     const desc = dlgDesc.trim()
     const p = ref.current.partes[ref.current.parte]
     if (!desc) { setMsg({ tipo: 'warn', texto: 'Escriba la descripción con la que se generará la imagen.' }); return }
+    if (pidePolicias(desc)) { setMsg({ tipo: 'warn', texto: AVISO_POLICIAS }); return }
     if (!p || !ubicDlg || lecturaRef.current) return
     const rutaImg = dlgImgRuta, id = actual.id
     const principal = parteDlg === 'recurso' && (rutaImg === '' || (rutaImg === 'imagen_url' && esUrlImagen(imagenVista('recurso', p, imgUrlRef.current))))
@@ -1999,9 +2001,10 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
                       <small>Descripción para generar la imagen</small>
                       <textarea className="er-dlg-desc" rows={4} maxLength={1500} value={dlgDesc} onChange={(e) => setDlgDesc(e.target.value)} placeholder="Describa la escena que debe tener la imagen…" disabled={bloqueadoImg} />
                     </label>
+                    {pidePolicias(dlgDesc) && <small className="mal" role="status">{AVISO_POLICIAS}</small>}
                     {esFotoBanco(dlgImg) && <small className="er-cons">Al generar, se reemplaza la foto del banco por una imagen creada con IA.</small>}
                     <div className="er-dlg-acc">
-                      <button type="button" className="er-b pri" onClick={generarImagenNueva} disabled={bloqueadoImg || !dlgDesc.trim() || !imgDlgValida}>Generar imagen nueva</button>
+                      <button type="button" className="er-b pri" onClick={generarImagenNueva} disabled={bloqueadoImg || !dlgDesc.trim() || pidePolicias(dlgDesc) || !imgDlgValida}>Generar imagen nueva</button>
                     </div>
                   </>
                 ) : <small className="er-cons">No se puede ubicar con seguridad la descripción de esta imagen en el contenido; no se puede generar una nueva desde aquí.</small>}
