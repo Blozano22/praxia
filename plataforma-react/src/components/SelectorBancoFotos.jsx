@@ -1,20 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
 import { cargarCatalogoBanco, normalizarBusqueda, textoBusquedaFoto } from '../lib/fotosBanco.js'
+import { paginasVisibles } from '../lib/paginas-visibles.js'
 import { sinSegundoClic } from './Confirmar.jsx'
 import './confirmar.css'
 import './selector-banco-fotos.css'
 
 const POR_PAGINA = 24
 
-// Números de página compactos: 1 … 4 5 6 … 22 (los huecos van como texto «…N» para tener clave única).
-function paginasVisibles(actual, total) {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-  const nums = [...new Set([1, total, actual - 1, actual, actual + 1])].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b)
-  const out = []
-  nums.forEach((n, k) => { if (k && n - nums[k - 1] > 1) out.push('…' + n); out.push(n) })
-  return out
+// Cuántas casillas de número (36 px + 4 de separación) caben entre «Anterior» y «Siguiente»; se vuelve a medir si cambia el ancho.
+function useCupo(hay) {
+  const nav = useRef(null)
+  const [cupo, setCupo] = useState(7)
+  useLayoutEffect(() => {
+    const el = nav.current
+    if (!el) return undefined
+    const medir = () => {
+      const botones = [...el.querySelectorAll('.sbf-pag-b')].reduce((a, b) => a + b.offsetWidth + 4, 0)
+      setCupo(Math.floor((el.clientWidth - botones + 4) / 40))
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hay])
+  return [nav, cupo]
 }
 
 // Selector modal de fotos del banco. onElegir(url) recibe la dirección de la foto; onCancelar cierra sin elegir.
@@ -49,6 +60,7 @@ export default function SelectorBancoFotos({ onElegir, onCancelar }) {
   const total = Math.max(1, Math.ceil(visibles.length / POR_PAGINA))
   const actual = Math.min(pagina, total)
   const desde = (actual - 1) * POR_PAGINA
+  const [nav, cupo] = useCupo(total > 1)
   const pagVisibles = visibles.slice(desde, desde + POR_PAGINA)
   useEffect(() => { if (grilla.current) grilla.current.scrollTop = 0 }, [actual, q])
   const ir = (n) => setPagina(Math.min(Math.max(1, n), total))
@@ -95,9 +107,9 @@ export default function SelectorBancoFotos({ onElegir, onCancelar }) {
               <>
                 <span className="sbf-rango" aria-live="polite">{desde + 1}–{desde + pagVisibles.length} de {visibles.length}</span>
                 {total > 1 && (
-                  <nav className="sbf-pag" aria-label="Paginación">
+                  <nav ref={nav} className="sbf-pag" aria-label="Paginación">
                     <button type="button" className="sbf-pag-b" onClick={() => ir(actual - 1)} disabled={actual <= 1}>‹ Anterior</button>
-                    {paginasVisibles(actual, total).map((n) => typeof n === 'string'
+                    {paginasVisibles(actual, total, cupo).map((n) => typeof n === 'string'
                       ? <span key={n} className="sbf-pag-el" aria-hidden="true">…</span>
                       : <button key={n} type="button" className={'sbf-pag-n' + (n === actual ? ' sbf-activa' : '')} onClick={() => ir(n)} aria-label={'Página ' + n} aria-current={n === actual ? 'page' : undefined}>{n}</button>)}
                     <button type="button" className="sbf-pag-b" onClick={() => ir(actual + 1)} disabled={actual >= total}>Siguiente ›</button>

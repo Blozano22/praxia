@@ -30,15 +30,15 @@
 .sbf-esq-c { width: 75%; }
 @keyframes sbf-brillo { to { background-position: -200% 0; } }
 .sbf-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 24px; border-top: 1px solid var(--line, #e2e8f0); background: #fff; }
-.sbf-pag-zona { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; min-width: 0; }
-.sbf-rango { font-size: 12px; color: #64748b; white-space: nowrap; }
-.sbf-pag { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sbf-pag-zona { flex: 1 1 0; display: flex; align-items: center; gap: 8px 16px; min-width: 0; }
+.sbf-rango { flex: none; min-width: 104px; font-size: 12px; font-variant-numeric: tabular-nums; color: #64748b; white-space: nowrap; }
+.sbf-pag { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .sbf-pag-b, .sbf-pag-n { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font: inherit; font-size: 14px; font-weight: 600; line-height: 1; min-width: 36px; height: 36px; padding: 0 12px; border: 1px solid var(--line, #d5dae6); border-radius: 10px; background: #fff; color: var(--ink, #13235b); cursor: pointer; transition: background .15s, border-color .15s; }
 .sbf-pag-n { padding: 0 6px; }
 .sbf-pag-b:hover:not(:disabled), .sbf-pag-n:hover:not(.sbf-activa) { background: var(--tint, #f3f5f9); border-color: #b8c1d4; }
 .sbf-pag-b:disabled { opacity: .4; cursor: default; background: #fff; }
 .sbf-activa { background: #0f766e; border-color: #0f766e; color: #fff; cursor: default; }
-.sbf-pag-el { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; color: #64748b; }
+.sbf-pag-el { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: #64748b; }
 .sbf-pie .cf-btn { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 @media (max-width: 640px) {
   .sbf-caja { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
@@ -50,5 +50,7 @@
   .sbf-grilla { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   .sbf-pie { padding: 10px 16px; }
   .sbf-pie .cf-btn { width: auto; }
+  .sbf-pag-zona { flex: 1 1 100%; flex-wrap: wrap; }
+  .sbf-pag { flex: 1 1 100%; }
   .sbf-pag-b { padding: 0 8px; }
 }
