@@ -8,6 +8,8 @@ import EditorRecurso from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ChipAud } from './PanelAuditoria.jsx'
+import { BotonChat, ChatUnidad } from './Conversacion.jsx'
+import { avisar, useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
@@ -24,6 +26,7 @@ export default function AuditoriaUnidades({ pestanas }) {
   useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
   const cargar = useCallback(async () => { try { setFilas(await api('GET', '/auditoria-unidades/mias')); setError('') } catch (e) { setError(e.message || 'No se pudo cargar.') } }, [])
   useEffect(() => { if (!abierto) cargar() }, [abierto, cargar])
+  useAlNotificar((n) => { if (!abierto && n.para === 'auditor') cargar() })
   if (abierto) return <CursoAuditor propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
   const visibles = (filas || []).filter((f) => coincideCurso(f, q))
   return (
@@ -77,6 +80,10 @@ function CursoAuditor({ propietario, proyecto, onVolver }) {
   const cargar = useCallback(async () => { try { setC(await api('GET', base)); setError('') } catch (e) { setError(e.message || 'No se pudo cargar el curso.'); if (e.estado === 403) { setC(null); setViendo(null) } } }, [base])
   // Se mantiene al día solo: el diseñador puede enviar unidades o devolver correcciones mientras el auditor tiene la pantalla abierta.
   useSondeo(cargar, { activo: base, cada: 20000 })
+  useAlNotificar((n) => { if (n.para === 'auditor' && n.propietario_id === propietario && n.proyecto_id === proyecto) cargar() })
+  const [chat, setChat] = useState(() => Number(leerHash('chat')) || null) // unidad con el chat abierto
+  useEffect(() => { ponerHash({ chat: '' }) }, [])
+  const cual = (unidad) => ({ rol: 'auditor', propietario, proyecto, unidad })
   const recursos = c ? c.unidades.flatMap((u) => u.recursos) : []
   // Recargar la página vuelve a abrir el recurso que se estaba viendo.
   const leido = useRef(false)
@@ -91,7 +98,7 @@ function CursoAuditor({ propietario, proyecto, onVolver }) {
   const aprobarUnidad = async (u) => {
     if (!(await confirmar({ titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y la unidad vuelve a auditoría.', textoConfirmar: 'Aprobar la unidad' }))) return
     setOcupada(u.unidad); setFalla('')
-    try { await api('POST', base + '/unidades/' + u.unidad + '/aprobar', {}); await cargar() } catch (e) { setFalla(e.message || 'No se pudo aprobar la unidad.') }
+    try { await api('POST', base + '/unidades/' + u.unidad + '/aprobar', {}); avisar({ tono: 'verde', titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador ya recibió el aviso.' }); await cargar() } catch (e) { setFalla(e.message || 'No se pudo aprobar la unidad.') }
     setOcupada(null)
   }
   const nombre = (c && (c.curso || c.id)) || 'Curso'
@@ -114,6 +121,7 @@ function CursoAuditor({ propietario, proyecto, onVolver }) {
               <header className="aud-card-cab">
                 <span className="mx4-n aud-n">{u.unidad}</span>
                 <div className="aud-card-tit"><h2>Unidad {u.unidad}</h2><small>{u.nombre && u.nombre !== 'Unidad ' + u.unidad ? u.nombre + ' · ' : ''}Enviada{u.enviada_por ? ' por ' + u.enviada_por : ''} el {new Date(u.enviada_en).toLocaleDateString()}</small></div>
+                <BotonChat cual={cual(u.unidad)} total={u.chat} onClick={() => setChat(u.unidad)} />
                 {u.estado === 'aprobada'
                   ? <span className={'aud-chip ' + (u.cambios > 0 ? 'cambio' : 'aprobado')}>{u.cambios > 0 ? 'Aprobada, pero cambió después' : 'Unidad aprobada'}</span>
                   : <button type="button" className="btn sm" disabled={!lista || ocupada !== null} title={lista ? undefined : 'Se activa cuando todos sus recursos estén aprobados'} onClick={() => aprobarUnidad(u)}>{ocupada === u.unidad ? 'Aprobando…' : 'Aprobar la unidad'}</button>}
@@ -141,6 +149,7 @@ function CursoAuditor({ propietario, proyecto, onVolver }) {
           )
         })}
       </div>
+      {chat != null && c && !viendo && c.unidades.some((u) => u.unidad === chat) && <ChatUnidad key={chat} cual={cual(chat)} pedir={(m, cuerpo) => api(m, base + '/unidades/' + chat + '/chat', cuerpo)} onCerrar={() => { setChat(null); cargar() }} />}
       {viendo && <EditorRecurso auditor proyecto={proyecto} propietario={propietario} soloLectura recurso={viendo} recursos={recursos.filter((r) => r.auditoria.listo || r.id === viendo.id)} parteInicial={parte} onParte={setParte} onElegir={(r, p) => { setParte(p || 'recurso'); setViendo(r) }} onActualizar={cargar} onCerrar={() => { setViendo(null); cargar() }} />}
     </div>
   )

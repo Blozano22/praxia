@@ -20,6 +20,7 @@ import { rutasImagenes } from './plantillas/imagenes.js'
 import { rutasRubricas } from './rubricas/rutas.js'
 import { rutasAuditor } from './auditor/rutas.js'
 import { rutasAuditoriaUnidades } from './auditoria-unidades.js'
+import { rutasNotificaciones } from './notificaciones.js'
 import { rutasBancoFotos } from './banco-fotos.js'
 import { rutasMatrizAula } from './matriz-aula/rutas.js'
 import { rutasPresentacionesMoodle } from './presentaciones-moodle/rutas.js'
@@ -72,6 +73,7 @@ const app = express()
   app.use('/api/piloto', exigirCabecera, rutasPiloto)
   app.use('/api/auditor', exigirCabecera, rutasAuditor) // pantalla «Auditor de guiones» (permiso guiones.auditar)
   app.use('/api/auditoria-unidades', exigirCabecera, rutasAuditoriaUnidades) // el diseñador envía unidades y el auditor las aprueba o manda a corregir (migración 062)
+  app.use('/api/notificaciones', exigirCabecera, rutasNotificaciones) // campana y avisos en vivo de quien diseña y quien audita (migración 063)
   app.use('/api/evaluaciones-explorar', rutasConfirmarExploracion) // n8n confirma una exploración de carpeta (token de un solo uso), sin sesión ni x-ova
   app.use('/api/evaluaciones-aviso', rutasAvisoEvaluaciones) // aviso de n8n al terminar los bancos: sin sesión ni x-ova, con token de un solo uso
   app.use('/api/evaluaciones', exigirCabecera, rutasEvaluaciones) // etapa «Evaluaciones» del curso

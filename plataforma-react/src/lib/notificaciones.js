@@ -1,0 +1,115 @@
+// Notificaciones de la auditoría de unidades (servidor/src/notificaciones.js) y avisos breves de la esquina inferior derecha.
+// El servidor avisa al instante por EventSource; si esa conexión falla, se consulta cada minuto. Con la pestaña oculta no se mantiene la conexión.
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { api, RUTA_API } from './api.js'
+
+const RESPALDO_MS = 60000
+const MAX_AVISOS = 3
+
+const crearAlmacen = (inicial) => {
+  let valor = inicial
+  const oyentes = new Set()
+  const suscribir = (f) => { oyentes.add(f); return () => oyentes.delete(f) }
+  const ver = () => valor
+  return { ver, poner: (v) => { valor = v; oyentes.forEach((f) => f()) }, usar: () => useSyncExternalStore(suscribir, ver) }
+}
+const VACIO = { lista: [], sinLeer: 0 }
+const notas = crearAlmacen(VACIO)
+const avisos = crearAlmacen([])
+export const useNotificaciones = notas.usar
+export const useAvisos = avisos.usar
+
+// Aviso breve con barra de tiempo: { tono: 'azul'|'verde'|'naranja'|'morado', titulo, texto } o { nota } (una notificación).
+let serie = 0
+// El de una notificación que juntó otro mensaje reemplaza al anterior.
+export const avisar = (a) => avisos.poner([...avisos.ver().filter((x) => !a.nota || x.nota?.id !== a.nota.id), { id: ++serie, ...a }].slice(-MAX_AVISOS))
+export const quitarAviso = (id) => avisos.poner(avisos.ver().filter((x) => x.id !== id))
+
+let vistas = null // ya anunciadas; null hasta la primera carga: lo que había de antes solo cuenta en la campana
+let trayendo = null, otra = false, vuelta = 0
+const clave = (n) => n.id + '|' + n.creada_en // una que junta mensajes conserva el id y cambia la fecha
+async function traer() {
+  if (trayendo) { otra = true; return trayendo }
+  const mia = vuelta
+  trayendo = (async () => {
+    try {
+      const r = await api('GET', '/notificaciones')
+      if (mia !== vuelta) return
+      notas.poner(r)
+      const nuevas = vistas ? r.lista.filter((n) => !n.leida && !vistas.has(clave(n))).reverse() : []
+      vistas = new Set([...(vistas || []), ...r.lista.map(clave)])
+      // La pantalla que ya lo está mostrando (el chat abierto) lo recibe y evita el aviso con preventDefault.
+      for (const nota of nuevas) if (window.dispatchEvent(new CustomEvent('praxia:notificacion', { detail: nota, cancelable: true }))) avisar({ nota })
+    } catch { /* sin red o sesión vencida: se intenta en la siguiente */ }
+  })()
+  await trayendo
+  trayendo = null
+  if (otra) { otra = false; if (mia === vuelta) await traer() }
+}
+
+export async function leer(ids) {
+  const { lista, sinLeer } = notas.ver()
+  const mias = lista.filter((n) => !n.leida && (!ids || ids.includes(n.id)))
+  if (ids && !mias.length) return
+  notas.poner({ lista: lista.map((n) => (mias.includes(n) ? { ...n, leida: true } : n)), sinLeer: ids ? Math.max(0, sinLeer - mias.length) : 0 })
+  try { await api('POST', '/notificaciones/leidas', ids ? { ids: mias.map((n) => n.id) } : { todas: true }) } catch { traer() }
+}
+
+let canal = null, reloj = null
+const cerrar = () => { if (canal) canal.close(); canal = null }
+const conectar = () => {
+  if (document.visibilityState !== 'visible') return cerrar()
+  if (canal && canal.readyState !== EventSource.CLOSED) return
+  canal = new EventSource(RUTA_API + '/notificaciones/vivo')
+  canal.addEventListener('lista', traer)
+  canal.addEventListener('nueva', traer)
+}
+const respaldo = () => { if (document.visibilityState !== 'visible') return; conectar(); traer() }
+export function arrancarNotificaciones() {
+  if (reloj) return
+  reloj = setInterval(respaldo, RESPALDO_MS)
+  document.addEventListener('visibilitychange', conectar)
+  traer(); conectar()
+}
+export function detenerNotificaciones() {
+  clearInterval(reloj); reloj = null; vuelta++; vistas = null
+  document.removeEventListener('visibilitychange', conectar)
+  cerrar(); notas.poner(VACIO); avisos.poner([])
+}
+
+// Llama a `f(nota, evento)` cuando llega una notificación.
+export function useAlNotificar(f) {
+  const ultima = useRef(f)
+  ultima.current = f
+  useEffect(() => {
+    const oir = (e) => ultima.current(e.detail, e)
+    window.addEventListener('praxia:notificacion', oir)
+    return () => window.removeEventListener('praxia:notificacion', oir)
+  }, [])
+}
+
+// Qué dice cada notificación → { tono, icono, titulo }.
+const cuantos = (n, uno, varios) => (n.veces > 1 ? n.veces + ' ' + varios : uno)
+export function textoNota(n) {
+  const quien = n.autor || 'Alguien', unidad = 'la Unidad ' + n.unidad
+  switch (n.tipo) {
+    case 'unidad_enviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió ' + unidad }
+    case 'unidad_reenviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + unidad }
+    case 'unidad_aprobada': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó ' + unidad }
+    case 'correccion': return { tono: 'naranja', icono: 'lapiz', titulo: quien + ' pide un cambio en ' + n.codigo }
+    case 'corregido': return { tono: 'morado', icono: 'check', titulo: quien + ' corrigió ' + n.codigo }
+    case 'comentario': return { tono: 'azul', icono: 'chat', titulo: quien + ' dejó ' + cuantos(n, 'un comentario', 'comentarios') + ' en ' + n.codigo }
+    case 'chat': return { tono: 'azul', icono: 'chat', titulo: quien + ' escribió ' + cuantos(n, '', 'mensajes ') + 'en el chat de ' + unidad }
+    case 'asignado': return { tono: 'verde', icono: 'curso', titulo: quien + ' le asignó un curso para auditar' }
+    default: return { tono: 'azul', icono: 'chat', titulo: 'Hay una novedad en ' + unidad }
+  }
+}
+
+export function hace(fecha, ahora = Date.now()) {
+  const d = new Date(fecha), min = Math.floor((ahora - d) / 60000)
+  if (min < 1) return 'ahora'
+  if (min < 60) return 'hace ' + min + ' min'
+  if (min < 24 * 60) return 'hace ' + Math.floor(min / 60) + ' h'
+  const dias = Math.floor(min / 1440)
+  return dias === 1 ? 'ayer' : dias < 7 ? 'hace ' + dias + ' días' : d.toLocaleDateString()
+}

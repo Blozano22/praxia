@@ -66,7 +66,7 @@
 .er-corr.aud-franja.aprobado{border-bottom-color:#a9d9bd;background:#eaf7ef}
 .er-corr.aud-franja .er-b.er-b-s{min-height:36px}
 .er-b.aud-pedir{border-color:#d9a35c;color:#7d3f00}
-.er-corr-hilo.aud-hilo li.auditor{background:#fff8ec}
+
 
 @media(max-width:1180px){
   .asd-fila.aud-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 190px}
@@ -81,7 +81,7 @@
 @media(max-width:720px){
   .aud-card{padding:18px 16px}
   .aud-card-cab,.aud-unidad{flex-wrap:wrap}
-  .aud-card-cab .btn,.aud-unidad .btn,.aud-unidad .mx4-q{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-card-cab .btn,.aud-card-cab .cnv-boton,.aud-unidad .btn,.aud-unidad .mx4-q,.aud-unidad .cnv-boton{flex:1 1 100%;min-height:44px;justify-content:center}
   .aud-unidad{margin:16px 14px 18px}
   .aud-unidad-tx{flex:1 1 200px}
   .aud-avance{flex-direction:column;align-items:stretch;gap:10px}

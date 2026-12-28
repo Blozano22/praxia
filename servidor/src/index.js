@@ -5,6 +5,7 @@ import { recuperarUnidades } from './unidades/rutas.js'
 import { limpiarPipeline } from './pipeline/eventos.js'
 import { revisarColasRegenerar } from './pipeline/lanzar.js'
 import { seguirPedidos } from './videos/rutas.js'
+import { limpiarNotificaciones } from './notificaciones.js'
 
 // Un error no capturado no debe tumbar el servidor sin dejar rastro. Una promesa rechazada se registra y se sigue; una excepción
 // no controlada deja el proceso en estado dudoso: se registra y se sale (un servicio de systemd lo vuelve a levantar).
@@ -15,8 +16,9 @@ process.on('uncaughtException', (e) => { console.error('[excepción sin capturar
 recuperarTrabajos().catch((e) => console.error('[guiones]', e && e.message))
 recuperarUnidades().catch((e) => console.error('[unidades]', e && e.message))
 // Los avisos viejos y la correspondencia de trabajos antiguos se borran solos (al arrancar y una vez al día).
-limpiarPipeline().catch((e) => console.error('[pipeline]', e && e.message))
-setInterval(() => limpiarPipeline().catch((e) => console.error('[pipeline]', e && e.message)), 24 * 3600 * 1000).unref()
+const limpiar = () => { limpiarPipeline().catch((e) => console.error('[pipeline]', e && e.message)); limpiarNotificaciones().catch((e) => console.error('[notificaciones]', e && e.message)) }
+limpiar()
+setInterval(limpiar, 24 * 3600 * 1000).unref()
 // Cola de «regenerar»: si una corrida H5P se cortó y nunca llegó su aviso de fin, lo que esperaba en la cola se lanza solo (cada 5 minutos).
 setInterval(() => revisarColasRegenerar().catch((e) => console.error('[cola-regenerar]', e && e.message)), 5 * 60 * 1000).unref()
 // Videos en marcha: se pregunta por ellos al servicio de videos cada minuto, aunque nadie tenga abierta la página del curso.

@@ -5,6 +5,7 @@ import DisenoCurso from './DisenoCurso.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import { Avance, colorAv, iniciales, pasosDe } from './AsignacionDiseno.jsx'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
+import { useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
 import './mis-cursos-diseno.css'
 
@@ -34,7 +35,9 @@ export default function MisCursosDiseno({ pestanas }) {
   const [abierto, setAbierto] = useState(() => (leerHash('p') && leerHash('c') ? { propietario_id: leerHash('p'), proyecto_id: leerHash('c') } : null))
   // Solo con esta pantalla en la dirección: al recargar «Generación de videos» se monta un instante y borraba su ?p=.
   useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
-  useEffect(() => { api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.')) }, [])
+  const cargar = () => api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.'))
+  useEffect(() => { cargar() }, [])
+  useAlNotificar((n) => { if (n.para === 'disenador') cargar() })
   if (abierto) return <DisenoCurso propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
   const visibles = (filas || []).filter((f) => coincideCurso(f, q))
   return (

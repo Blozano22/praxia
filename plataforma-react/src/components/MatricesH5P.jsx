@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
 import { ChipAud, FranjaUnidad } from './PanelAuditoria.jsx'
+import { ChatUnidad, EnviarUnidad } from './Conversacion.jsx'
+import { useAlNotificar } from '../lib/notificaciones.js'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import EditorRecurso from './EditorRecurso.jsx'
@@ -269,7 +271,7 @@ const listasAbiertas = {}
 // Id del Google Doc de un enlace (…/document/d/<id>/…), para comparar guiones sin importar el resto de la URL.
 const docDe = (u) => (/document\/d\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || ''
 
-function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false, auditoria, enviarAuditoria }) {
+function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false, auditoria, enviarAuditoria, chatAuditoria }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -421,7 +423,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
           )}
         </div>
       )}
-      {fase === 2 && auditoria && <FranjaUnidad u={auditoria.unidades.find((x) => x.unidad === unidad)} auditores={auditoria.auditores} puede={auditoria.puede && !soloLectura} enviar={enviarAuditoria} />}
+      {fase === 2 && auditoria && <FranjaUnidad u={auditoria.unidades.find((x) => x.unidad === unidad)} auditores={auditoria.auditores} puede={auditoria.puede && !soloLectura} enviar={enviarAuditoria} chat={auditoria.puede && !soloLectura ? chatAuditoria(unidad) : undefined} />}
     </article>
   )
 }
@@ -612,16 +614,13 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   useEffect(() => { cargar() }, [cargar])
 
   // Auditoría de unidades: el diseñador da la unidad por terminada y se la pasa al auditor del curso.
-  const enviarAuditoria = async (u) => {
-    const quien = (d.auditoria && d.auditoria.auditores) || []
-    if (!(await confirmar({ titulo: '¿Enviar la Unidad ' + u.unidad + ' al auditor?', texto: 'Revisará sus ' + u.total + (u.total === 1 ? ' recurso' : ' recursos') + ' y le pedirá cambios si hace falta.' + (quien.length ? '' : '\nEl curso todavía no tiene auditor: la unidad quedará en espera hasta que la coordinación asigne uno.'), textoConfirmar: 'Enviar al auditor' }))) return
-    setError(''); setAviso('')
-    try {
-      await api('POST', '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + u.unidad + '/enviar', {})
-      setAviso('La Unidad ' + u.unidad + ' se envió al auditor.')
-    } catch (e) { setError(e.message || 'No se pudo enviar la unidad.') }
-    await cargar()
-  }
+  const [enviandoU, setEnviandoU] = useState(null) // unidad por enviar
+  const [chatU, setChatU] = useState(() => Number(leerHash('chat')) || null) // unidad con el chat abierto (se puede llegar desde una notificación)
+  useEffect(() => { ponerHash({ chat: '' }) }, [])
+  const rutaAud = (n) => '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/unidades/' + n
+  const chatDe = (n) => ({ rol: 'disenador', propietario, proyecto: s.id, unidad: n })
+  const enviarAuditoria = async (nota) => { setError(''); setAviso(''); try { await api('POST', rutaAud(enviandoU.unidad) + '/enviar', nota) } finally { cargar() } }
+  useAlNotificar((n) => { if (n.para === 'disenador' && n.proyecto_id === s.id && (!propietario || n.propietario_id === propietario)) cargar() })
 
   // Las unidades pedidas ya tienen su resultado (matriz lista o con error, avisado DESPUÉS de pedirla): no hay nada más que esperar,
   // aunque no hayan pasado los 2 minutos de margen que se dan para que n8n avise del inicio.
@@ -956,7 +955,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={enviarAuditoria} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={setEnviandoU} chatAuditoria={(n) => ({ cual: chatDe(n), abrir: () => setChatU(n) })} />
             ))}
           </div>
         </>
@@ -985,6 +984,8 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           {aviso && <div className="msg ok" role="status"><span>{aviso}</span><button type="button" aria-label="Cerrar el aviso" onClick={() => setAviso('')}>×</button></div>}
         </div>
       )}
+      {enviandoU && <EnviarUnidad u={enviandoU} auditores={(d && d.auditoria && d.auditoria.auditores) || []} enviar={enviarAuditoria} onCerrar={() => setEnviandoU(null)} />}
+      {chatU != null && !editando && d && d.auditoria && d.auditoria.puede && !soloLectura && d.auditoria.unidades.some((u) => u.unidad === chatU && u.estado) && <ChatUnidad key={chatU} cual={chatDe(chatU)} pedir={(m, cuerpo) => api(m, rutaAud(chatU) + '/chat', cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />}
       {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setEditando(null); cargar() }} />}
     </div>
   )

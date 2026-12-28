@@ -1,0 +1,67 @@
+/* Campana de la cabecera, panel de notificaciones y avisos de la esquina inferior derecha */
+.ntf-fila,.ntf-aviso{--t:#1d4f8a;--tf:#e3eefb}
+.ntf-fila.verde,.ntf-aviso.verde{--t:#1a6039;--tf:#d8f2e3}
+.ntf-fila.naranja,.ntf-aviso.naranja{--t:#8a4a00;--tf:#ffe3c2}
+.ntf-fila.morado,.ntf-aviso.morado{--t:#563189;--tf:#ece4f8}
+.ntf-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--tf);color:var(--t)}
+.ntf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left}
+.ntf-tx b{font-size:.9rem;line-height:1.35;font-weight:700;color:var(--nav);overflow-wrap:anywhere}
+.ntf-cita{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:.85rem;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.ntf-tx small{font-size:.76rem;color:var(--muted)}
+
+.ntf-camp{position:relative;flex:none;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:12px;background:transparent;color:#fff;cursor:pointer;transition:background-color .18s,border-color .18s}
+.ntf-camp:hover,.ntf-camp.on{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.55)}
+.ntf-n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border-radius:99px;background:var(--lime,#d7ff1e);color:#13235b;font-size:.72rem;font-weight:800;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--nav);animation:ntf-salta .35s cubic-bezier(.23,1,.32,1)}
+.top:has(.ntf-camp){overflow:visible}
+.top:has(.ntf-camp) .top-curva{right:430px}
+
+.ntf-panel{position:fixed;top:78px;right:24px;z-index:1300;display:flex;flex-direction:column;width:min(420px,calc(100vw - 24px));max-height:min(620px,calc(100vh - 100px));background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(19,35,91,.24);overflow:hidden;outline:none;animation:ntf-baja .2s cubic-bezier(.23,1,.32,1)}
+.ntf-panel header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:12px 14px 12px 20px;border-bottom:1px solid var(--line)}
+.ntf-panel h2{margin:0;font-size:1.05rem;color:var(--nav)}
+.ntf-panel header button{min-height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--brand);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.ntf-panel header button:hover{background:var(--tint)}
+.ntf-cuerpo{overflow:auto;padding:4px 8px 12px}
+.ntf-panel h3{margin:14px 12px 8px;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ntf-panel ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ntf-fila{display:flex;align-items:flex-start;gap:14px;width:100%;padding:14px 12px;border:0;border-radius:14px;background:transparent;font:inherit;cursor:pointer;transition:background-color .15s}
+.ntf-fila:hover{background:#f3f6fb}
+.ntf-fila.nueva{background:#f0f6fd}
+.ntf-fila.nueva:hover{background:#e6f0fb}
+.ntf-fila:not(.nueva) .ntf-tx b{font-weight:600}
+.ntf-punto{flex:none;width:9px;height:9px;margin-top:6px;border-radius:50%;background:#2c6cb8}
+.ntf-vacio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:44px 32px 48px;text-align:center;color:var(--muted)}
+.ntf-vacio>span{display:grid;place-items:center;width:68px;height:68px;margin-bottom:6px;border-radius:50%;background:var(--tint);color:var(--brand)}
+.ntf-vacio b{color:var(--nav)}
+.ntf-vacio p{margin:0;font-size:.88rem;line-height:1.5}
+
+/* Por encima del editor (2000) y de la confirmación (3000) */
+.ntf-avisos{position:fixed;right:24px;bottom:24px;z-index:3500;display:flex;flex-direction:column;gap:12px;width:min(390px,calc(100vw - 24px));pointer-events:none}
+.ntf-aviso{position:relative;display:flex;align-items:flex-start;pointer-events:auto;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(19,35,91,.24);overflow:hidden;animation:ntf-entra .32s cubic-bezier(.23,1,.32,1)}
+.ntf-abrir{flex:1;min-width:0;display:flex;align-items:flex-start;gap:14px;padding:16px 6px 20px 16px;border:0;background:transparent;font:inherit;color:inherit}
+button.ntf-abrir{cursor:pointer}
+button.ntf-abrir:hover{background:#f7f9fc}
+.ntf-ver{flex:none;align-self:center;padding:6px 12px;border-radius:9px;background:var(--tf);color:var(--t);font-size:.8rem;font-weight:700}
+.ntf-x{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:8px 8px 0 2px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.ntf-x:hover{background:#eef1f7;color:var(--nav)}
+.ntf-barra{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--tf)}
+.ntf-barra i{display:block;height:100%;background:var(--t);transform-origin:left;animation:ntf-tiempo linear forwards}
+.ntf-aviso:hover .ntf-barra i,.ntf-aviso:focus-within .ntf-barra i{animation-play-state:paused}
+.ntf-panel button:focus-visible,.ntf-aviso button:focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:-3px}
+/* No tapa la barra inferior del editor ni el cajón lateral abierto */
+body:has(.er-toasts) .ntf-avisos{bottom:72px}
+body:has(.er-toast) .ntf-avisos{bottom:170px}
+@media(min-width:900px){body:has(.er-drw) .ntf-avisos{right:512px;bottom:24px}}
+
+@keyframes ntf-tiempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes ntf-entra{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes ntf-baja{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes ntf-salta{from{transform:scale(.4)}60%{transform:scale(1.18)}to{transform:none}}
+@media(max-width:899px){
+  .ntf-panel{top:68px;right:12px;left:12px;width:auto;max-height:calc(100vh - 84px)}
+  .ntf-avisos{right:12px;left:12px;bottom:14px;width:auto}
+  body:has(.er-drw) .ntf-avisos{top:70px;bottom:auto}
+  .ntf-x{width:44px;height:44px;margin:4px 4px 0 0}
+  .ntf-panel header button{min-height:44px}
+}
+@media(max-width:560px){.ntf-camp{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.ntf-aviso,.ntf-panel,.ntf-n{animation:none}}

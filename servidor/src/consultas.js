@@ -295,6 +295,27 @@ export const Q = Object.freeze({
     ON CONFLICT (propietario_id, proyecto_id, recurso_id) DO UPDATE SET estado = EXCLUDED.estado, huella = EXCLUDED.huella, actualizado_en = now()`,
   audRecursoCorregido: `UPDATE auditoria_recursos SET estado = 'corregido', actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = 'correccion' RETURNING recurso_id`,
   audMensajeCrear: `INSERT INTO auditoria_mensajes (propietario_id, proyecto_id, recurso_id, autor_id, rol, tipo, texto) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+  // Del lado del diseñador: los asignados al curso y quien envió la unidad (puede ser administración).
+  audDisenadores: `SELECT disenador_id AS id FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 UNION SELECT enviada_por FROM auditoria_unidades WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND enviada_por IS NOT NULL`,
+  audUnidadEnviada: `SELECT 1 FROM auditoria_unidades WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3`,
+  audChatLeer: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 AND m.unidad = $3 ORDER BY m.creado_en, m.id`,
+  audChatCrear: `INSERT INTO auditoria_chat (propietario_id, proyecto_id, unidad, autor_id, rol, texto, enlace) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, rol, texto, enlace, creado_en`,
+  audChatCuentas: `SELECT unidad, count(*)::int AS n FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 GROUP BY 1`,
+  // ---- notificaciones (sql/063)
+  notifCrear: `
+    INSERT INTO notificaciones (usuario_id, para, tipo, propietario_id, proyecto_id, unidad, recurso_id, autor_id, texto, codigo)
+    SELECT unnest($1::uuid[]), $2, $3, $4::uuid, $5, $6::int, $7, $8::uuid, $9, $10`,
+  notifJuntar: `
+    UPDATE notificaciones SET texto = $9, veces = veces + 1, creada_en = now()
+     WHERE usuario_id = ANY($1::uuid[]) AND para = $2 AND tipo = $3 AND propietario_id = $4 AND proyecto_id = $5 AND unidad IS NOT DISTINCT FROM $6::int AND recurso_id IS NOT DISTINCT FROM $7 AND autor_id = $8 AND leida_en IS NULL
+    RETURNING usuario_id`,
+  notifListar: `
+    SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, u.nombre AS autor, p.curso
+      FROM notificaciones n LEFT JOIN usuarios u ON u.id = n.autor_id LEFT JOIN proyectos p ON p.propietario_id = n.propietario_id AND p.id = n.proyecto_id
+     WHERE n.usuario_id = $1 ORDER BY n.creada_en DESC, n.id LIMIT 40`,
+  notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND leida_en IS NULL`,
+  notifLeer: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND leida_en IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`,
+  notifLimpiar: `DELETE FROM notificaciones WHERE creada_en < now() - interval '90 days'`,
   audPorDisenador: `
     SELECT r.propietario_id, r.proyecto_id, count(*)::int AS n FROM auditoria_recursos r JOIN curso_disenadores x ON x.propietario_id = r.propietario_id AND x.proyecto_id = r.proyecto_id
      WHERE x.disenador_id = $1 AND r.estado = 'correccion' GROUP BY 1, 2`,

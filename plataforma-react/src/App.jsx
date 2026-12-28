@@ -18,6 +18,8 @@ import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
 import AsignacionDiseno from './components/AsignacionDiseno.jsx'
 import CursosAsignados from './components/CursosAsignados.jsx'
+import { Avisos, Campana } from './components/Notificaciones.jsx'
+import { arrancarNotificaciones, detenerNotificaciones, leer as leerNotificaciones } from './lib/notificaciones.js'
 import Seguimiento, { SeguimientoCurso } from './components/Seguimiento.jsx'
 import PlanEstudio from './components/PlanEstudio.jsx'
 import Usuarios from './components/Usuarios.jsx'
@@ -617,6 +619,33 @@ export default function App() {
     return () => { detenerSondeo(); detenerSondeoUnidades() }
   }, [sondea])
 
+  // Campana y avisos de la auditoría de unidades: para quien diseña, audita o administra.
+  const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('unidades.auditar'))
+  useEffect(() => {
+    if (!recibeNotas) return undefined
+    arrancarNotificaciones()
+    return detenerNotificaciones
+  }, [recibeNotas, yo && yo.id])
+  const [vezNota, setVezNota] = useState(0) // cada notificación abierta vuelve a montar la pantalla, para que lea la dirección
+  const abrirNota = (n) => {
+    leerNotificaciones([n.id])
+    const q = new URLSearchParams({ ...(n.tipo === 'chat' ? { chat: n.unidad } : n.codigo ? { r: n.codigo, hilo: 1 } : {}) })
+    // Administración puede enviar unidades sin ser diseñador del curso: lo abre desde «Seguimiento».
+    const porSeguimiento = n.para === 'disenador' && !yo.roles.includes('disenador')
+    navegar(() => {
+      if (porSeguimiento) {
+        history.pushState(null, '', '#/seguimiento/' + n.propietario_id + '/' + n.proyecto_id + '/matrices?' + q)
+        setSupSel({ propietario: n.propietario_id, id: n.proyecto_id }); setTab('matrices'); setUnidadSel(null)
+      } else {
+        if (n.para === 'auditor') q.set('v', 'auditar')
+        q.set('p', n.propietario_id); q.set('c', n.proyecto_id)
+        history.pushState(null, '', '#/mis-cursos-diseno?' + q)
+      }
+      setVezNota((v) => v + 1)
+      irYa(porSeguimiento ? 'seguimiento-curso' : 'mis-cursos-diseno')
+    })
+  }
+
   const actual = lista.find((s) => s.id === actualId)
 
   const irYa = (v) => {
@@ -752,6 +781,7 @@ export default function App() {
     <>
       <div role="status">{toast && <div className={'toast-app' + (toast.error ? ' error' : '')}>{toast.texto}</div>}</div>
       {dialogo}
+      {recibeNotas && <Avisos onAbrir={abrirNota} />}
       {vencida && <Login encima correoInicial={yo.correo} onEntro={reentrar} />}
     </>
   )
@@ -785,6 +815,7 @@ export default function App() {
         <div className="sp" />
         {actual && vista !== 'dashboard' && <button className="btn sec sm top-curso" title={actual.curso} onClick={() => navegar(() => { setTab('syllabus'); irYa('workspace') })}><span>{actual.curso}</span></button>}
         <span id="slot-revision" className="slot-revision" />{/* aquí se coloca el botón «Revisión» de Plantillas HTML: siempre visible, sin importar el scroll */}
+        {recibeNotas && <Campana onAbrir={abrirNota} />}
         <span className="quien" title={yo.correo}>
           <span className="quien-av" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1" /></svg></span>
           <span className="quien-tx">{yo.nombre}<small title={resumenRoles(yo.roles).todos}>{NOMBRE_ROL[resumenRoles(yo.roles).principal]}{resumenRoles(yo.roles).otros > 0 && <i className="quien-mas">+{resumenRoles(yo.roles).otros}</i>}</small></span>
@@ -837,10 +868,10 @@ export default function App() {
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
-      {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria) && <CursosAsignados disena={esDisenador} audita={verAuditoria} />}
+      {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} />}
       {vista === 'seguimiento' && veTodos && <Seguimiento onAbrir={abrirSeguimiento} />}
       {vista === 'seguimiento-curso' && veTodos && supSel && (
-        <SeguimientoCurso propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />
+        <SeguimientoCurso key={vezNota} propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir('seguimiento')} />
       )}
       {vista === 'plan-estudio' && veTodos && <PlanEstudio />}
       {vista === 'curso-piloto' && yo.permisos.includes('proyectos.crear') && <CursoPiloto onInicio={() => ir('dashboard')} onMontar={crearManual} onAbrir={abrir} />}

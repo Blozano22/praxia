@@ -26,7 +26,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  await dueno.query(fs.readFileSync(path.join(sql, '062_auditoria_unidades.sql'), 'utf8')) // idempotente
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -217,10 +217,64 @@ test('la docente dueña puede auditar su propio curso, y quien lo diseña y audi
   await espera(pide.eva('POST', suyo + '/unidades/1/aprobar', {}), 200)
 })
 
+test('chat de la unidad: los dos escriben, el enlace es opcional y nadie más entra', async () => {
+  const deAura = cur() + '/unidades/1/chat', deDina = dis('/unidades/1/chat')
+  await espera(pide.dina('POST', deDina, { texto: ' Revisé todo ' }), 200)
+  await espera(pide.aura('POST', deAura, { texto: 'Aquí van', enlace: 'https://docs.google.com/document/d/x' }), 200)
+  await espera(pide.aura('POST', deAura, { enlace: 'https://docs.google.com/document/d/y' }), 200)
+  await espera(pide.aura('POST', deAura, { texto: '  ' }), 400)
+  for (const enlace of ['javascript:alert(1)', 'sin enlace']) await espera(pide.aura('POST', deAura, { texto: 'x', enlace }), 400)
+  assert.deepEqual((await espera(pide.dina('GET', deDina), 200)).mensajes.map((m) => [m.rol, m.autor, m.texto, m.enlace]), [
+    ['disenador', 'dina', 'Revisé todo', null], ['auditor', 'aura', 'Aquí van', 'https://docs.google.com/document/d/x'], ['auditor', 'aura', '', 'https://docs.google.com/document/d/y']])
+  assert.equal((await verCurso()).unidades[0].chat, 3)
+  await espera(pide.aura('GET', cur() + '/unidades/2/chat'), 404) // sin enviar
+  for (const n of ['otro', 'dina']) await espera(pide[n]('GET', deAura), 403)
+  await espera(pide.aura('GET', deDina), 403)
+  await espera(pide.dina('POST', dis('/unidades/2/enviar'), { texto: 'Lista', enlace: 'https://a.co/b' }), 200) // la nota del envío queda en el chat
+  assert.deepEqual((await espera(pide.aura('GET', cur() + '/unidades/2/chat'), 200)).mensajes.map((m) => [m.texto, m.enlace]), [['Lista', 'https://a.co/b']])
+})
+
+test('notificaciones: cada acción avisa a la otra parte, solo a ella, y se marcan leídas', async () => {
+  const de = async (n) => espera(pide[n]('GET', '/notificaciones'), 200)
+  const dina = await de('dina'), aura = await de('aura')
+  assert.equal(dina.lista[0].tipo, 'chat'); assert.equal(dina.lista[0].veces, 2) // dos mensajes seguidos, una sola notificación
+  assert.deepEqual([dina.lista[0].curso, dina.lista[0].autor, dina.lista[0].unidad, dina.lista[0].para], ['Curso c1', 'aura', 1, 'disenador'])
+  for (const t of ['correccion', 'unidad_aprobada']) assert.ok(dina.lista.some((x) => x.tipo === t), t)
+  for (const t of ['asignado', 'unidad_enviada', 'unidad_reenviada', 'corregido', 'comentario', 'chat']) assert.ok(aura.lista.some((x) => x.tipo === t), t)
+  assert.ok(!aura.lista.some((x) => x.autor === 'aura'))
+  assert.equal(aura.lista[0].texto, 'Lista'); assert.equal(aura.sinLeer, aura.lista.length)
+  assert.deepEqual((await de('otro')).lista, [])
+  await espera(pide.dina('POST', '/notificaciones/leidas', { ids: [aura.lista[0].id] }), 200) // ajena: no la toca
+  assert.equal((await de('aura')).sinLeer, aura.sinLeer)
+  await espera(pide.aura('POST', '/notificaciones/leidas', { ids: [aura.lista[0].id] }), 200)
+  assert.equal((await de('aura')).sinLeer, aura.sinLeer - 1)
+  await espera(pide.aura('POST', '/notificaciones/leidas', { todas: true }), 200)
+  assert.equal((await de('aura')).sinLeer, 0)
+  await espera(pide.aura('POST', '/notificaciones/leidas', {}), 400)
+})
+
+test('el aviso llega al instante a quien está conectado', async () => {
+  assert.equal((await fetch(base + '/api/notificaciones/vivo')).status, 401)
+  const corte = new AbortController()
+  const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'aura@u.co', clave: CLAVE }) })
+  const r = await fetch(base + '/api/notificaciones/vivo', { headers: { cookie: login.headers.get('set-cookie').split(';')[0] }, signal: corte.signal })
+  assert.match(r.headers.get('content-type'), /event-stream/)
+  const lector = r.body.getReader(), leer = async () => new TextDecoder().decode((await lector.read()).value)
+  assert.match(await leer(), /event: lista/)
+  await espera(pide.dina('POST', dis('/unidades/1/chat'), { texto: 'hola' }), 200)
+  assert.match(await leer(), /event: nueva/)
+  corte.abort()
+})
+
 test('quitar al auditor le quita el acceso; sin la migración el resto de Praxia sigue funcionando', async () => {
   await espera(pide.admin('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [] }), 200)
   await espera(pide.aura('GET', cur()), 403)
   await espera(pide.aura('GET', contenido('U1-T1-R1')), 403)
+  // solo con la 063 pendiente la auditoría sigue; el chat avisa que falta
+  await dueno.query('DROP TABLE auditoria_chat, notificaciones')
+  assert.ok((await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)).auditoria)
+  await espera(pide.dina('GET', dis('/unidades/1/chat')), 503)
+  assert.deepEqual(await espera(pide.dina('GET', '/notificaciones'), 200), { lista: [], sinLeer: 0 })
   await dueno.query('DROP TABLE curso_auditores, auditoria_unidades, auditoria_recursos, auditoria_mensajes')
   assert.equal((await espera(pide.dina('GET', '/proyectos/c1/pipeline?propietario=' + ids.ana), 200)).auditoria, null)
   assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200)).length, 1)

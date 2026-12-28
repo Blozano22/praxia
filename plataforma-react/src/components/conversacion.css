@@ -1,0 +1,112 @@
+/* Conversación auditor ↔ diseñador (hilo de un recurso y chat de la unidad) y envío de la unidad. Van dentro de .er-drw (cajón lateral). */
+.er-drw:has(.cnv),.er-drw:has(.env,.env-listo){width:min(480px,100%)}
+.er-drw-cuerpo:has(>.cnv){padding:0;overflow:hidden}
+.cnv{flex:1;min-height:0;display:flex;flex-direction:column}
+.cnv-sub{color:var(--muted);font-size:.8rem;font-weight:500;line-height:1.4}
+.cnv-carga{flex:1;margin:0;padding:32px;text-align:center;color:var(--muted)}
+.cnv-lista{flex:1;min-height:0;overflow:auto;padding:18px 18px 22px;background:#f4f6fb;outline-offset:-3px}
+.cnv-dia{display:flex;justify-content:center;margin:8px 0 18px}
+.cnv-dia span{padding:4px 12px;border-radius:99px;background:#e4e9f3;color:#4a5672;font-size:.74rem;font-weight:700}
+.cnv-paso+.cnv-paso .cnv-dia{margin-top:22px}
+.cnv-msj{display:flex;align-items:flex-end;gap:10px;margin-top:18px;animation:cnv-entra .24s cubic-bezier(.23,1,.32,1)}
+.cnv-dia+.cnv-msj{margin-top:0}
+.cnv-msj.sigue{margin-top:6px}
+.cnv-msj.sigue .cnv-av{visibility:hidden}
+.cnv-msj.mio{flex-direction:row-reverse}
+.cnv-msj.mio .cnv-av{display:none}
+.cnv-av{flex:none}
+.cnv-globo{max-width:82%;min-width:0;padding:12px 14px 9px;border:1px solid #dfe5ef;border-radius:16px 16px 16px 5px;background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(19,35,91,.05)}
+.mio .cnv-globo{border-color:#c2e3d8;border-radius:16px 16px 5px 16px;background:#e6f5ef}
+.cnv-quien{display:block;margin-bottom:5px;color:var(--muted);font-size:.76rem}
+.cnv-quien b{color:var(--nav)}
+.cnv-globo p{margin:0;font-size:.92rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.cnv-globo p a{color:#1d4f8a;font-weight:600}
+.cnv-marca{display:inline-block;margin:1px 0 8px;padding:3px 10px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-size:.74rem;font-weight:700}
+.hecho .cnv-marca{background:#ece4f8;color:#563189}
+.pide .cnv-globo{border-color:#f0cd9f;background:#fffaf2}
+.cnv-hora{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:6px;color:var(--muted);font-size:.72rem}
+.cnv-ok{display:inline-flex;color:#1f7a4d}
+.cnv-msj.enviando .cnv-globo{opacity:.62}
+.cnv-msj.error .cnv-globo{border-color:#e9b4ae;background:#fdf1ef}
+.cnv-msj.error .cnv-hora{color:#a12a20;font-weight:600}
+.cnv-hora button{padding:4px 6px;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.cnv-vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:100%;padding:20px 28px;box-sizing:border-box;text-align:center;color:var(--muted)}
+.cnv-vacio>span{display:grid;place-items:center;width:64px;height:64px;margin-bottom:6px;border-radius:50%;background:#e4e9f3;color:#33457e}
+.cnv-vacio b{color:var(--nav)}
+.cnv-vacio p{margin:0;font-size:.88rem;line-height:1.5}
+.cnv-enlace{display:flex;align-items:center;gap:12px;margin-top:9px;padding:10px 12px;border:1px solid #d5dded;border-radius:12px;background:#fff;color:#1d4f8a;text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.cnv-globo>.cnv-enlace:first-child{margin-top:2px}
+.cnv-enlace:hover{border-color:#8fb2de;box-shadow:0 4px 14px rgba(29,79,138,.12)}
+.cnv-enlace>span:first-child{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#e3eefb}
+.cnv-enlace>svg{flex:none;opacity:.7}
+.cnv-enlace-tx{flex:1;min-width:0}
+.cnv-enlace-tx b{display:block;font-size:.87rem;color:var(--nav)}
+.cnv-enlace-tx small{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:var(--muted)}
+
+/* Redactar */
+.cnv-red{flex:none;display:flex;flex-direction:column;gap:12px;margin:0;padding:14px 18px 18px;border-top:1px solid var(--line);background:#fff}
+.cnv-red .er-msg{margin:0}
+.cnv-escribe{display:flex;align-items:flex-end;gap:10px}
+.er-drw-cuerpo .cnv textarea,.er-drw-cuerpo .env textarea{flex:1;min-width:0;min-height:48px;padding:12px 14px;border-radius:14px;line-height:1.45;resize:none;field-sizing:content;max-height:190px}
+.er-drw-cuerpo .env textarea{min-height:104px}
+.cnv-enviar{flex:none;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:14px;background:var(--nav);color:#fff;cursor:pointer;transition:background-color .18s,transform .16s,opacity .18s}
+.cnv-enviar:hover:not(:disabled){background:var(--brand)}
+.cnv-enviar:active:not(:disabled){transform:scale(.94)}
+.cnv-enviar:disabled{opacity:.35;cursor:default}
+.cnv-poner{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border:1px dashed #b9c4d9;border-radius:99px;background:#fff;color:#33457e;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+.cnv-poner small{font-weight:500;color:var(--muted)}
+.cnv-poner:hover{border-color:var(--brand);color:var(--brand)}
+.cnv-campo-in{display:flex;align-items:center;gap:10px;padding:0 6px 0 14px;border:1px solid #c5cfdf;border-radius:14px;color:#33457e;background:#fff}
+.cnv-campo-in:focus-within{border-color:var(--brand);outline:3px solid rgba(10,107,92,.25)}
+.cnv-campo-in.malo{border-color:#c43b32}
+.cnv-campo-in>svg{flex:none}
+.cnv-campo-in input{flex:1;min-width:0;height:46px;padding:0;border:0;background:transparent;color:var(--nav);font:inherit;font-size:.9rem;outline:none;box-shadow:none}
+.cnv-campo-in button{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+.cnv-campo-in button:hover{background:#eef1f7;color:var(--nav)}
+.cnv-campo>small{display:block;margin-top:6px;color:#a12a20;font-size:.8rem}
+/* Qué hace el mensaje: pedir corrección / solo comentar */
+.cnv-modo{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#e9edf5}
+.cnv-modo button{min-height:42px;padding:0 10px;border:0;border-radius:11px;background:transparent;color:#4a5672;font:inherit;font-size:.87rem;font-weight:700;cursor:pointer;transition:background-color .18s,color .18s,box-shadow .18s}
+.cnv-modo button[aria-pressed=true]{background:#fff;color:var(--nav);box-shadow:0 2px 8px rgba(19,35,91,.14)}
+.cnv-modo button.pide[aria-pressed=true]{background:#ffe3c2;color:#7d3f00}
+.cnv-modo button.hecho[aria-pressed=true]{background:#d8f2e3;color:#1a6039}
+.cnv-nota{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
+.cnv-red>.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:0}
+
+/* Botón «Chat de la unidad» */
+.cnv-boton{display:inline-flex;align-items:center;gap:9px;flex:none;min-height:44px;padding:0 16px;border:1px solid #c5cfdf;border-radius:12px;background:#fff;color:var(--nav);font:inherit;font-size:.88rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:border-color .15s,background-color .15s}
+.cnv-boton:hover{border-color:var(--nav);background:#f5f7fc}
+.cnv-total,.cnv-nuevos{padding:2px 9px;border-radius:99px;background:#e8edf5;color:#33415f;font-size:.76rem}
+.cnv-nuevos{background:#2c6cb8;color:#fff}
+.cnv-boton.nuevos{border-color:#2c6cb8}
+.cnv button:focus-visible,.cnv a:focus-visible,.cnv-boton:focus-visible,.env button:focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:2px}
+
+/* Enviar la unidad */
+.env{display:flex;flex-direction:column;gap:22px;padding:6px 2px 10px}
+.env h3{margin:0 0 10px;font-size:.92rem;color:var(--nav)}
+.env h3 small{font-weight:500;color:var(--muted)}
+.env textarea{margin-bottom:12px}
+.env-resumen{display:flex;align-items:center;gap:16px;padding:18px;border-radius:16px;background:linear-gradient(120deg,#eaf6f1,#eef4fc);border:1px solid #d3e4e6}
+.env-resumen b{display:block;color:var(--nav)}
+.env-resumen div span{display:block;margin-top:4px;color:var(--ink);font-size:.86rem;line-height:1.45}
+.env-n{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--nav);color:#fff;font-size:1.35rem;font-weight:800}
+.env-quien{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.env-quien li{display:inline-flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--nav);font-size:.88rem;font-weight:600}
+.env-aviso{margin:0;padding:14px 16px;border:1px solid #f0cd9f;border-radius:14px;background:#fff6ea;color:#7d3f00;font-size:.88rem;line-height:1.5}
+.env-bt{display:flex;gap:12px}
+.env-bt .btn{min-height:48px;margin:0}
+.env-enviar{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.env-enviar.yendo svg{animation:env-vuela .9s ease-in-out infinite}
+.env-listo{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 28px 80px;text-align:center}
+.env-listo h3{margin:10px 0 0;font-size:1.2rem;color:var(--nav)}
+.env-listo p{margin:0 0 12px;color:var(--ink);font-size:.93rem;line-height:1.55}
+.env-listo .btn{min-height:46px;padding:0 28px}
+.env-sello{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:#d8f2e3;color:#1f7a4d;box-shadow:0 0 0 12px #eefaf3;animation:env-sello .45s cubic-bezier(.23,1.4,.32,1)}
+.env-sello path{stroke-dasharray:24;stroke-dashoffset:24;animation:env-traza .4s .28s ease-out forwards}
+
+@keyframes cnv-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes env-vuela{0%,100%{transform:none}50%{transform:translate(4px,-4px)}}
+@keyframes env-sello{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+@keyframes env-traza{to{stroke-dashoffset:0}}
+@media(max-width:560px){.cnv-poner{min-height:44px}.env-bt{flex-direction:column-reverse}.cnv-campo-in button{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.cnv-msj,.env-enviar.yendo svg,.env-sello{animation:none}.env-sello path{animation:none;stroke-dashoffset:0}}
