@@ -26,7 +26,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -168,7 +168,7 @@ test('pedir corrección: exige comentario, el diseñador la ve, corrige y la dev
   await espera(pide.dina('POST', r1 + '/corregir', { mensaje: 'x' }), 403)
   await espera(pide.aura('POST', cur() + '/recursos/U1-T2-R1/corregir', { mensaje: 'x' }), 404)
   await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'La imagen está cortada' }), 200)
-  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'otra vez' }), 409)
+  await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'La imagen está cortada' }), 409) // la misma no se repite
   assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200))[0].correcciones_auditor, 1)
   assert.deepEqual((await espera(pide.aura('GET', A + '/mias'), 200)).map((x) => [x.correcciones, x.general_correcciones]), [[1, 0]])
   const p = await verPipe()
@@ -354,6 +354,53 @@ test('el aviso llega al instante a quien está conectado', async () => {
   await espera(pide.dina('POST', dis('/unidades/1/chat') + '&nivel=2', { texto: 'hola' }), 200)
   assert.match(await leer(), /event: nueva/)
   corte.abort()
+})
+
+test('la corrección dice qué parte es, se pueden pedir varias y cada una se retira aparte, con los dos auditores', async () => {
+  await recurso('U3-T1-R1', 3, 1, 'GENERADO')
+  await pool.query("UPDATE pipeline_recursos SET actividad = '{\"p\":1}'::jsonb, aprobado_en = now() + interval '1 second', actualizado_en = now() + interval '2 seconds' WHERE id = 'U3-T1-R1'")
+  await espera(pide.dina('POST', dis('/unidades/3/enviar'), { temas: [1] }), 200)
+  const partes = (a) => a.mensajes.filter((m) => a.ronda.includes(m.id)).map((m) => m.parte)
+  const pipe = async () => (await verPipe()).recursos.find((r) => r.id === 'U3-T1-R1').auditoria
+  for (const [n, raiz, nivel] of [['aura', cur(), 1], ['gala', gen(), 2]]) {
+    const r1 = raiz + '/recursos/U3-T1-R1', pedir = (mensaje, parte) => pide[n]('POST', r1 + '/corregir', { mensaje, parte }), aud = () => rec('U3-T1-R1', n)
+    assert.deepEqual([(await aud()).ronda, (await aud()).mensajes], [[], []]) // el general no recibe lo de la primera revisión
+    assert.match((await espera(pedir('x', 'bibliografia'), 400)).error, /no tiene bibliografía/)
+    await espera(pedir('x', 'otra'), 400)
+    await espera(pedir('Faltan preguntas', 'actividad'), 200)
+    const nota = (await espera(pide.dina('GET', '/notificaciones'), 200)).lista[0]
+    assert.deepEqual([nota.texto, nota.nivel], ['Actividad: Faltan preguntas', nivel])
+    await espera(pedir('Faltan preguntas', 'actividad'), 409)
+    await espera(pedir('No sigue el guion', 'recurso'), 200)
+    let a = await aud()
+    assert.deepEqual([a.estado, partes(a), partes(await pipe())], ['correccion', ['actividad', 'recurso'], ['actividad', 'recurso']])
+    // editar la cita en la notificación y retirar una deja la otra pedida
+    const [p1, p2] = a.ronda
+    await espera(pide[n]('PATCH', r1 + '/mensajes/' + p1, { mensaje: 'Faltan dos' }), 200)
+    assert.ok((await espera(pide.dina('GET', '/notificaciones'), 200)).lista.some((x) => x.texto === 'Actividad: Faltan dos'))
+    await espera(pide[n]('DELETE', r1 + '/mensajes/' + p1), 200)
+    a = await aud()
+    assert.deepEqual([a.estado, partes(a)], ['correccion', ['recurso']])
+    assert.ok(!(await espera(pide.dina('GET', '/notificaciones'), 200)).lista.some((x) => x.texto === 'Actividad: Faltan dos'))
+    // el diseñador las devuelve juntas; al aprobar con algo pedido, la siguiente vuelta empieza de cero
+    await espera(pide.dina('POST', dis('/recursos/U3-T1-R1/corregida'), {}), 200)
+    a = await aud()
+    assert.deepEqual([a.estado, partes(a)], ['corregido', ['recurso']])
+    await espera(pide[n]('DELETE', r1 + '/mensajes/' + p2), 409)
+    await espera(pedir('Botón no funciona', 'recurso'), 200)
+    await aprobar('U3-T1-R1', n)
+    assert.deepEqual((await aud()).ronda, [])
+    await espera(pedir('Faltan preguntas', 'actividad'), 200)
+    assert.deepEqual(partes(await aud()), ['actividad'])
+    if (nivel === 1) { await aprobar('U3-T1-R1'); await espera(pide.aura('POST', cur() + '/unidades/3/enviar', { temas: [1] }), 200) }
+  }
+  const de1 = await rec('U3-T1-R1') // el primer auditor ve que va en corrección, sin nada de la otra conversación
+  assert.deepEqual([de1.estado, de1.nivel, de1.ronda, de1.mensajes.every((m) => m.nivel === 1)], ['correccion', 2, [], true])
+  // sin la 066: se lee, y pedir avisa que falta
+  await dueno.query('BEGIN; ALTER TABLE auditoria_mensajes DROP COLUMN parte; ALTER TABLE auditoria_recursos DROP COLUMN pedida_en; COMMIT')
+  assert.equal((await rec('U3-T1-R1', 'gala')).estado, 'correccion')
+  await espera(pide.gala('POST', gen() + '/recursos/U3-T1-R1/corregir', { mensaje: 'y', parte: 'recurso' }), 503)
+  await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '066_partes_de_la_correccion.sql'), 'utf8'))
 })
 
 test('cada uno edita y elimina solo lo suyo; retirar una corrección devuelve el recurso a como estaba', async () => {

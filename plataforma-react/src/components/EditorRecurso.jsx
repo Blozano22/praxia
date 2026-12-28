@@ -7,6 +7,7 @@ import codigoEditor from '../lib/editor-campos.js?raw'
 import { avisoActividad } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
+import { nombres, partesPedidas } from '../lib/partes-auditoria.js'
 import PanelAuditoria, { estadoAud, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
@@ -355,16 +356,19 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
                     // Entregable ya publicado pero su actividad cambió después (regenerada o editada): «Por revisar» hasta volver a publicar.
                     const actCambio = r.entregableEstado === 'GENERADO' && !!r.actividadSinPublicar
-                    const kE = soloAct ? 'en' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'prev' : 'ok') : k
-                    const etE = auditor ? '' : soloAct ? 'Regenerando…' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'Por revisar' : 'Aprobado') : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
+                    const pedidas = partesPedidas(r.auditoria), audPend = pedidas.length > 0 && r.auditoria.estado === 'correccion'
+                    // Para el auditor, el entregable lleva el estado del recurso, salvo que la corrección sea de otra parte.
+                    const kA = auditor && pedidas.length && !pedidas.includes('actividad') ? 'pe' : k
+                    const kE = auditor ? kA : soloAct ? 'en' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'prev' : 'ok') : k
+                    const etE = auditor ? (!r.auditoria ? '' : kA !== k ? 'Por revisar' : estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto) : soloAct ? 'Regenerando…' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'Por revisar' : 'Aprobado') : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
                     return (
                       <Fragment key={r.id}>
                       <li className={'er-rec ' + k + (r.actividadVideo ? ' vid' : '') + (r.id === actualId && !enActEnt ? ' on' : '')}>
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
                           {(() => { const av = !!r.actividadVideo, vz = !av && !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (av ? ' av' : '') + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : av ? <IconoVideo /> : vz ? <IconoVoz /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span> })()}
-                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{!r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta">{estadoAud(r.auditoria).texto}</small>}</span>
-                          <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
+                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{!r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{auditor && audPend && <small className="er-rec-alerta">Corregir: {nombres(pedidas)}</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta">{estadoAud(r.auditoria).texto}</small>}</span>
+                          <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
                         </button>
                         {aprobable(r) && (
                           <button type="button" className="er-rec-ok" disabled={!!ocupados[r.id] || unidadBusy !== null} onClick={() => aprobarUno(r)} aria-label={'Aprobar y publicar ' + (r.codigo || r.id)} title="Aprobar y publicar">
@@ -378,7 +382,7 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                           <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
                             {(() => { const vz = r.voz && r.voz.aplica && kE !== 'en', rv = revisandoVoz === r.id; return <span className={'er-rec-ic ' + kE + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv || kE === 'en' ? <i className="er-gira" /> : vz ? <IconoVoz /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span> })()}
                             <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1'}</b><small title={'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}>{'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}</small></span>
-                            <span className={'er-rec-et ' + kE}>{etE}</span>
+                            {etE && <span className={'er-rec-et ' + kE}>{etE}</span>}
                           </button>
                         </li>
                       )}
@@ -1834,7 +1838,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </div>
 
         {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
           siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
         {!auditor && actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id, aviso = avisoActividad(actual.alertaActividad, !!actual.tieneActividad || !!actual.actividadVideo)
@@ -1855,7 +1859,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         <div className="er-herr">
         {estado === 'listo' && partesDisp.length > 1 && (
           <div className="er-partes" role="tablist" aria-label="Partes del recurso">
-            {partesDisp.map((k) => <button key={k} type="button" role="tab" aria-selected={parte === k} className={parte === k ? 'on' : ''} disabled={partesCargando.includes(k)} title={partesCargando.includes(k) ? 'Cargando…' : undefined} onClick={() => cambiarParte(k)}>{NOMBRE_PARTE[k]}</button>)}
+            {partesDisp.map((k) => <button key={k} type="button" role="tab" aria-selected={parte === k} className={parte === k ? 'on' : ''} disabled={partesCargando.includes(k)} title={partesCargando.includes(k) ? 'Cargando…' : undefined} onClick={() => cambiarParte(k)}>{NOMBRE_PARTE[k]}{partesPedidas(actual.auditoria).includes(k) && (actual.auditoria.estado === 'correccion' ? <i className="er-parte-aud">{auditor ? 'Corrección pedida' : 'Por corregir'}</i> : <i className="er-parte-aud azul">Corregida</i>)}</button>)}
           </div>
         )}
 

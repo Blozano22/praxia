@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBorrador } from '../lib/borrador.js'
 import { esMio, leer, listaTemas, useAlCambiarMensajes, useAlNotificar, useNotificaciones } from '../lib/notificaciones.js'
+import { PARTES } from '../lib/partes-auditoria.js'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { CajonLateral } from './PanelCorreccion.jsx'
 import './asignacion-diseno.css'
@@ -9,7 +10,7 @@ import './conversacion.css'
 // Conversación entre un auditor y el diseñador: la usan el hilo de cada recurso (PanelAuditoria), el chat general de la unidad y el envío de temas.
 // nivel: con cuál auditor es (1 = de unidades, 2 = general). Son conversaciones separadas.
 const ico = (d, t = 16) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
-const ENVIAR = <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
+export const ENVIAR = <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
 const ENLACE = <><path d="M10 14a4 4 0 006 .5l3-3a4 4 0 00-6-6l-1 1" /><path d="M14 10a4 4 0 00-6-.5l-3 3a4 4 0 006 6l1-1" /></>
 const CHAT = <path d="M4 5h16v11H9l-5 4z" />
 const CHECK = <path d="M5 12.5l4.5 4.5L19 7" />
@@ -97,7 +98,7 @@ export function Burbujas({ mensajes, propios, vacio, onReintentar }) {
               <div className="cnv-globo">
                 {!sigue && <small className="cnv-quien"><b>{quien}</b> · {cargo(m)}</small>}
                 {m.temas && m.temas.length > 0 && <span className="cnv-marca envio">Al enviar {listaTemas(m.temas)}</span>}
-                {m.tipo === 'correccion' && <span className="cnv-marca">Pidió una corrección</span>}
+                {m.tipo === 'correccion' && <span className="cnv-marca">{m.parte ? 'Pidió corregir ' + PARTES[m.parte].con : 'Pidió una corrección'}</span>}
                 {m.tipo === 'corregido' && <span className="cnv-marca">Lo marcó como corregido</span>}
                 {!(abierto && tocando.modo === 'editar') && <>{m.texto && <p>{conEnlaces(m.texto)}</p>}{m.enlace && <Tarjeta url={m.enlace} />}</>}
                 {abierto && <EdicionMensaje key={tocando.modo} m={m} modo={tocando.modo} conEnlace={propios.conEnlace} avisoAlEliminar={propios.aviso && propios.aviso(m)} guardar={propios.guardar} eliminar={propios.eliminar} onFin={() => setTocando(null)} />}

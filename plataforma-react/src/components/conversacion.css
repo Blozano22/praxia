@@ -143,3 +143,19 @@ p.cnv-ed-preg{margin-top:8px;padding-top:12px;border-top:1px solid rgba(19,35,91
 @keyframes env-traza{to{stroke-dashoffset:0}}
 @media(max-width:560px){.cnv-poner{min-height:44px}.env-bt{flex-direction:column-reverse}.cnv-campo-in button{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){.cnv-msj,.env-enviar.yendo svg,.env-sello{animation:none}.env-sello path{animation:none;stroke-dashoffset:0}}
+/* Auditor: qué parte se corrige (o solo comentar) en una fila, y mensajes rápidos: un clic la pide */
+.cnv-parte{display:flex;align-items:center;gap:10px}
+.cnv-parte>span{color:var(--nav);font-size:.86rem;font-weight:700}
+.cnv-parte>div{display:flex;gap:2px;padding:3px;border-radius:13px;background:#e9edf5}
+.cnv-parte button{min-height:38px;padding:0 11px;border:0;border-radius:10px;background:transparent;color:#4a5672;font:inherit;font-size:.85rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:background-color .18s,color .18s}
+.cnv-parte button:hover{color:var(--nav)}
+.cnv-parte .pide[aria-pressed=true]{background:#ffe3c2;color:#7d3f00;box-shadow:0 2px 8px rgba(19,35,91,.14)}
+.cnv-parte>button{margin-left:auto}
+.cnv-parte>button[aria-pressed=true]{background:var(--nav);color:#fff}
+.cnv-rapidos{display:flex;flex-wrap:wrap;gap:8px}
+.cnv-rapidos button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 11px;border:1px solid #e3b980;border-radius:12px;background:#fffaf2;color:#6b3600;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s}
+.cnv-rapidos button:hover:not(:disabled){border-color:#b86a12;background:#ffe9cf}
+.cnv-rapidos button:disabled{opacity:.55;cursor:default}
+.cnv-rapidos button.ya{opacity:1;border-color:#d5dce8;background:#eef1f7;color:#4a5672}
+@media(pointer:coarse){.cnv-parte button,.cnv-rapidos button{min-height:44px}}
+@media(max-width:460px){.cnv-parte{gap:6px}.cnv-parte>span{display:none}.cnv-parte button{padding:0 9px}}

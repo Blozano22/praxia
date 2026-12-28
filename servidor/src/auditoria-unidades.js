@@ -50,6 +50,17 @@ async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m,
   const [a, d] = await Promise.all(['auditor', 'disenador'].map((x) => personas(x, m.nivel, propietarioId, proyectoId, unidad)))
   await corregirNotificaciones({ usuarios: [...a, ...d], autorId: usuario.id, tipo, propietarioId, proyectoId, unidad, recursoId, desde: m.creado_en, antes: m.texto || m.enlace, nuevo })
 }
+// Partes de un recurso que se pueden mandar a corregir (sql/066); de un video solo se audita la actividad.
+const PARTES = { recurso: 'Recurso', actividad: 'Actividad', bibliografia: 'Bibliografía' }
+const tieneParte = (r, p) => (p === 'recurso' ? !r.actividadVideo : p === 'actividad' ? Boolean(r.actividadVideo || r.tieneActividad) : Boolean(r.tieneBibliografia))
+const conParte = (parte, texto) => (parte && texto ? PARTES[parte] + ': ' + texto : texto) // como lo cita la notificación
+// Las correcciones de la última vuelta (ids): las pedidas desde pedida_en o, si no se guardó, las últimas seguidas. mensajes: del más viejo al más nuevo.
+export function rondaDe(mensajes, pedidaEn) {
+  const pasos = mensajes.filter((m) => m.tipo !== 'comentario'), desde = pedidaEn ? new Date(pedidaEn).getTime() : 0
+  let l = desde ? pasos.filter((m) => m.tipo === 'correccion' && new Date(m.creado_en).getTime() >= desde) : []
+  if (!l.length) { const fin = pasos.findLastIndex((m) => m.tipo === 'correccion'); l = pasos.slice(pasos.slice(0, fin + 1).findLastIndex((m) => m.tipo !== 'correccion') + 1, fin + 1) }
+  return l.map((m) => m.id)
+}
 const delRec = (r) => ({ recursoId: r.id, codigo: r.codigo || r.id })
 
 // ---- estado de la auditoría de un curso
@@ -72,7 +83,7 @@ const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todo
 // recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
 //   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
-//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, listo, motivo, huella, mensajes } — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, listo, motivo, huella, mensajes, ronda } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
@@ -88,7 +99,9 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
     for (const x of recursos.filter((y) => y.unidad != null && seAudita(y))) {
       const tema = temaDe(x), env = enviados.get(x.unidad + '/' + tema)
       const f = filas.get(x.id), motivo = motivoNoListo(x), huella = huellas.get(x.id) || null
-      const e = env && { nivel: nivelDe(env.estado), tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), listo: !motivo, motivo, huella, mensajes: mensajes.get(x.id) || [] }
+      const nivel = env && nivelDe(env.estado), todos = mensajes.get(x.id) || []
+      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), listo: !motivo, motivo, huella, mensajes: todos,
+        ronda: f && f.estado !== 'aprobado' ? rondaDe(todos.filter((m) => m.nivel === nivel), f.pedida_en) : [] }
       if (e) porRecurso.set(x.id, e)
       const u = unidades.get(x.unidad) || { unidad: x.unidad, total: 0, chat: { 1: 0, 2: 0, ...charlas.get(x.unidad) }, temas: new Map() }
       const g2 = u.temas.get(tema) || { tema, presentacion: false, estado: null, ...env, total: 0, aprobados: 0, correcciones: 0, corregidos: 0, cambios: 0, faltan: [] }
@@ -274,10 +287,10 @@ export async function editarMensaje(usuario, propietarioId, proyectoId, recursoI
   const m = (await sinUsuario(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
   if (!mio(m, nivel) || !(await sinUsuario(Q.audMensajeEditar, [m.id, usuario.id, texto])).rowCount) return falla(404, NO_ES_SUYO)
   const t = (await sinUsuario(Q.audTemaDeRecurso, p)).rows[0]
-  await avisarCambio(usuario, propietarioId, proyectoId, t ? t.unidad : null, m.tipo, m, texto, recursoId)
+  await avisarCambio(usuario, propietarioId, proyectoId, t ? t.unidad : null, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, conParte(m.parte, texto), recursoId)
   return bien()
 }
-// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es el último paso: si la otra parte ya actuó o el tema pasó al auditor general, el historial no se deshace.
+// Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es de la última vuelta: si la otra parte ya actuó o el tema pasó al auditor general, el historial no se deshace.
 export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, nivel, mensajeId) {
   const p = [propietarioId, String(proyectoId), recursoId]
   let m, unidad = null
@@ -288,16 +301,17 @@ export async function eliminarMensaje(usuario, propietarioId, proyectoId, recurs
     m = (await c.query(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
     if (!mio(m, nivel)) return falla(404, NO_ES_SUYO)
     if (m.tipo !== 'comentario') {
-      const [ultimo, anterior] = (await c.query(Q.audPasos, [...p, m.nivel])).rows
-      if (!t || nivelDe(t.estado) !== m.nivel || !fila || fila.estado !== m.tipo || ultimo.id !== m.id) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
+      const pasos = (await c.query(Q.audPasos, [...p, m.nivel])).rows, ronda = rondaDe(pasos, fila && fila.pedida_en)
+      if (!t || nivelDe(t.estado) !== m.nivel || !fila || fila.estado !== m.tipo || (m.tipo === 'correccion' ? !ronda.includes(m.id) : pasos[pasos.length - 1].id !== m.id)) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
       if (m.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'correccion', null])
-      else if (anterior && anterior.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
+      else if (ronda.length > 1) { /* quedan otras correcciones pedidas: sigue pendiente */ }
+      else if (pasos.length > 1 && pasos[pasos.length - 2].tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
       else await c.query(Q.audRecursoQuitar, p)
     }
     await c.query(Q.audMensajeBorrar, [m.id, usuario.id])
     return bien()
   })
-  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, m, null, recursoId)
+  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, null, recursoId)
   return r
 }
 export async function editarChat(usuario, propietarioId, proyectoId, unidad, nivel, mensajeId, { texto = '', enlace = '' }) {
@@ -315,21 +329,23 @@ export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, n
 }
 
 // ---- auditores
-export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, nivel, mensaje) {
+// parte: qué se manda a corregir (recurso, actividad o bibliografía). Se pueden pedir varias mientras el diseñador no haya empezado.
+export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, nivel, mensaje, parte = null) {
   if (!mensaje) return falla(400, 'Escriba qué debe corregir el diseñador.')
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
   if (no) return no
-  if (a.estado === 'correccion') return falla(409, 'Ya pidió una corrección de este recurso: agregue un comentario.')
+  if (a.estado === 'correccion' && a.mensajes.some((m) => a.ronda.includes(m.id) && m.parte === parte && m.texto === mensaje)) return falla(409, 'Ya se pidió esa misma corrección.')
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
   const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
+  if (parte && !tieneParte(rec, parte)) return falla(400, 'Este recurso no tiene ' + (parte === 'recurso' ? 'esa parte' : PARTES[parte].toLowerCase()) + '.')
   const r = await conTema(p, rec.unidad, a.tema, nivel, async (c, estado) => {
-    await c.query(Q.audRecursoGuardar, [...p, recursoId, 'correccion', null])
-    await c.query(Q.audMensajeCrear, [...p, recursoId, usuario.id, 'auditor', 'correccion', mensaje, nivel])
+    await c.query(Q.audRecursoPedir, [...p, recursoId])
+    await c.query(Q.audCorreccionCrear, [...p, recursoId, usuario.id, mensaje, parte, nivel])
     if (estado === 'aprobado') { await c.query(Q.audTemaReabrir, [...p, rec.unidad, a.tema]); await c.query(Q.audCursoReabrir, p) } // la unidad y el curso dejan de estar aprobados
     return bien({ estado: 'correccion' })
   })
-  if (r.codigo === 200) await avisar('disenador', nivel, usuario, propietarioId, proyectoId, rec.unidad, 'correccion', { ...delRec(rec), texto: mensaje })
+  if (r.codigo === 200) await avisar('disenador', nivel, usuario, propietarioId, proyectoId, rec.unidad, 'correccion', { ...delRec(rec), texto: conParte(parte, mensaje) })
   return r
 }
 
@@ -392,7 +408,7 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel
     unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
     unidades: unidades.map((u) => ({ ...u,
       recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })
-        .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel) } } }) })) } }
+        .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel), ronda: a.nivel === nivel ? a.ronda : [] } } }) })) } }
 }
 
 // ---- coordinación
@@ -429,6 +445,7 @@ const Recurso = z.string().min(1).max(100)
 const Unidad = z.coerce.number().int().min(0).max(99)
 const Texto = z.string().max(4000).transform((v) => v.trim()).optional()
 const Mensaje = z.object({ mensaje: Texto }).strict()
+const Correccion = z.object({ mensaje: Texto, parte: z.enum(Object.keys(PARTES)).optional() }).strict()
 const Enlace = z.string().trim().max(2000).refine((v) => { if (!v) return true; try { return ['http:', 'https:'].includes(new URL(v).protocol) } catch { return false } }).optional()
 const Nota = z.object({ texto: Texto, enlace: Enlace }).strict()
 const Envio = z.object({ temas: z.array(z.number().int().min(1).max(99)).min(1).max(40).refine((a) => new Set(a).size === a.length), texto: Texto, enlace: Enlace }).strict()
@@ -488,8 +505,8 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
   rutasAuditoriaUnidades.get(base, validar(Curso, 'params'), soloAuditor, hacer(null, (req) => cursoParaAuditor(req.usuario, ...p(req), nivel)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64) }).strict(), 'body'),
     hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella)))
-  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Mensaje, 'body'),
-    hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Correccion, 'body'),
+    hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
   if (nivel === 1) {
     rutasAuditoriaUnidades.post(base + '/unidades/:unidad/enviar', ...deUnidad, validar(Envio, 'body'),
       hacer('auditoria.temas_al_general', (req) => enviarAlGeneral(req.usuario, ...p(req), req.paramsOk.unidad, req.bodyOk.temas, req.bodyOk)))

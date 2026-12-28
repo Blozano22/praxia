@@ -305,8 +305,8 @@ export const Q = Object.freeze({
     SELECT a.unidad, a.tema, a.estado, a.enviada_en, u1.nombre AS enviada_por, a.general_en, u2.nombre AS general_por, a.aprobada_en, u3.nombre AS aprobada_por
       FROM auditoria_temas a LEFT JOIN usuarios u1 ON u1.id = a.enviada_por LEFT JOIN usuarios u2 ON u2.id = a.general_por LEFT JOIN usuarios u3 ON u3.id = a.aprobada_por
      WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
-  audRecursos: `SELECT recurso_id, estado, huella FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2`,
-  audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, m.autor_id, m.nivel, m.editado_en, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
+  audRecursos: `SELECT recurso_id, estado, huella, to_jsonb(auditoria_recursos) ->> 'pedida_en' AS pedida_en FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2`,
+  audMensajes: `SELECT m.recurso_id, m.id, m.rol, m.tipo, m.texto, m.creado_en, m.autor_id, m.nivel, m.editado_en, to_jsonb(m) ->> 'parte' AS parte, u.nombre AS autor FROM auditoria_mensajes m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
   // Huella de lo que ve el auditor, solo de los temas enviados: si cambia después de aprobarlo, hay que revisarlo de nuevo.
   audHuellas: `
     SELECT r.id, md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url)) AS huella
@@ -337,14 +337,20 @@ export const Q = Object.freeze({
   audRecursoGuardar: `
     INSERT INTO auditoria_recursos (propietario_id, proyecto_id, recurso_id, estado, huella) VALUES ($1, $2, $3, $4, $5)
     ON CONFLICT (propietario_id, proyecto_id, recurso_id) DO UPDATE SET estado = EXCLUDED.estado, huella = EXCLUDED.huella, actualizado_en = now()`,
+  // Pedir una corrección (sql/066): la primera abre la vuelta (pedida_en); las siguientes se suman a ella.
+  audRecursoPedir: `
+    INSERT INTO auditoria_recursos (propietario_id, proyecto_id, recurso_id, estado, pedida_en) VALUES ($1, $2, $3, 'correccion', now())
+    ON CONFLICT (propietario_id, proyecto_id, recurso_id) DO UPDATE SET estado = 'correccion', huella = NULL, actualizado_en = now(),
+      pedida_en = CASE WHEN auditoria_recursos.estado = 'correccion' THEN auditoria_recursos.pedida_en ELSE now() END`,
+  audCorreccionCrear: `INSERT INTO auditoria_mensajes (propietario_id, proyecto_id, recurso_id, autor_id, rol, tipo, texto, parte, nivel) VALUES ($1, $2, $3, $4, 'auditor', 'correccion', $5, $6, $7)`,
   audRecursoCorregido: `UPDATE auditoria_recursos SET estado = 'corregido', actualizado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = 'correccion' RETURNING recurso_id`,
   audMensajeCrear: `INSERT INTO auditoria_mensajes (propietario_id, proyecto_id, recurso_id, autor_id, rol, tipo, texto, nivel) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
   // Editar y eliminar (sql/064): siempre con el autor en la condición, así nadie toca lo ajeno.
-  audMensajeMio: `SELECT id, tipo, texto, creado_en, nivel FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND id = $4 AND autor_id = $5`,
+  audMensajeMio: `SELECT id, tipo, texto, creado_en, nivel, to_jsonb(auditoria_mensajes) ->> 'parte' AS parte FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND id = $4 AND autor_id = $5`,
   audMensajeEditar: `UPDATE auditoria_mensajes SET texto = $3, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
   audMensajeBorrar: `DELETE FROM auditoria_mensajes WHERE id = $1 AND autor_id = $2 RETURNING id`,
-  audRecursoBloquear: `SELECT estado FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 FOR UPDATE`,
-  audPasos: `SELECT id, tipo FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND tipo <> 'comentario' ORDER BY creado_en DESC, id DESC LIMIT 2`,
+  audRecursoBloquear: `SELECT estado, to_jsonb(auditoria_recursos) ->> 'pedida_en' AS pedida_en FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 FOR UPDATE`,
+  audPasos: `SELECT id, tipo, creado_en FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND tipo <> 'comentario' ORDER BY creado_en, id`,
   audRecursoQuitar: `DELETE FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3`,
   audChatMio: `SELECT id, texto, enlace, creado_en, nivel FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND id = $4 AND autor_id = $5`,
   audChatEditar: `UPDATE auditoria_chat SET texto = $3, enlace = $4, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,

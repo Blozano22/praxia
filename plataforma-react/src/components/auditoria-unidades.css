@@ -93,7 +93,7 @@
 .aud-rt{min-width:0;overflow-wrap:anywhere}
 .aud-rt b{display:block;font-size:.95rem;font-weight:600;line-height:1.4}
 .aud-rt small{display:block;margin-top:3px;color:var(--muted);font-size:.82rem}
-.aud-est{color:var(--et);font-size:.84rem;font-weight:700;white-space:nowrap}
+.aud-est{max-width:300px;color:var(--et);font-size:.84rem;font-weight:700;line-height:1.4;text-align:right}
 .aud-ir{grid-column:4;color:#8593ad;transition:transform .15s}
 .aud-rec:hover:not(:disabled) .aud-ir{transform:translateX(3px);color:var(--nav)}
 .aud-rec:disabled .aud-ir{visibility:hidden}
@@ -157,7 +157,11 @@
   .aud-avance{padding:18px 16px}
   .aud-cifras button{min-height:44px}
   .aud-rec{grid-template-columns:28px minmax(0,1fr) 18px;gap:4px 12px;padding:14px 8px}
-  .aud-est{grid-column:2;grid-row:2;white-space:normal}
+  .aud-est{grid-column:2;grid-row:2;max-width:none;text-align:left}
   .aud-ir{grid-column:3;grid-row:1}
 }
 @media(prefers-reduced-motion:reduce){.aud-barra i,.aud-ir{transition:none}}
+/* En las pestañas del editor: la parte que se mandó a corregir */
+.er-partes button:has(.er-parte-aud){display:inline-flex;align-items:center;gap:8px;padding-right:6px}
+.er-parte-aud{padding:2px 9px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-style:normal;font-size:.75rem;font-weight:700;white-space:nowrap}
+.er-parte-aud.azul{background:#d9e8fb;color:#14498c}
