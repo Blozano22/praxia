@@ -841,6 +841,22 @@ test('regenerar ignorado por n8n: la fila vuelve a su estado previo con observac
   assert.deepEqual(await Promise.all(['ra', 'rb', 'rc', 're'].map(async (i) => (await est(i)).estado_previo)), ['POR_REVISAR', 'GENERADO', 'ERROR', null])
 })
 
+test('regenerar un recurso que n8n no encontró en la matriz: el aviso llega con el id vacío, se acepta y la fila vuelve enseguida a lo que era', async () => {
+  const { Q } = await import('../src/consultas.js')
+  const f = (seg) => ({ fecha_evento: new Date(Date.now() + 120000 + seg * 1000).toISOString(), secuencia: 8000 + seg })
+  await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'ne0', unidad: 8, id: 'U8-T4-R6', codigo: 'U8-T4-R6', estado: 'POR_REVISAR', plantilla: 'g-11-doc-v01', contenido: { titulo: 'Intacto' }, ...f(0) }, 0))
+  await pool.query(Q.pipeRegenerarMarcar, [ids.ana, 'curso-a', ['U8-T4-R6']])
+  const est = async () => (await una('ana', 'pipeline_recursos', 'id = $2', ['U8-T4-R6']))[0]
+  assert.equal((await est()).estado, 'EN_PROCESO')
+  const r = await enviar(aviso('h5p_inicio', 'h5p', { ejecucion_id: 'ne1', plan: { a_generar: [], omitidas: [{ id: '', codigo: 'U8-T4-R6', motivo: 'no_encontrado' }] }, ...f(5) }, 0))
+  assert.equal(r.estado, 200); assert.equal(r.datos.aplicados, 1)
+  const x = await est()
+  assert.equal(x.estado, 'POR_REVISAR'); assert.equal(x.estado_previo, null); assert.deepEqual(x.contenido, { titulo: 'Intacto' })
+  assert.match(x.observaciones, /^No se regeneró: no se pudo encontrar.*vuelva a intentarlo/)
+  // sin id ni código sigue siendo un aviso no válido
+  assert.equal((await enviar(aviso('h5p_inicio', 'h5p', { ejecucion_id: 'ne2', plan: { a_generar: [], omitidas: [{ id: '', motivo: 'no_encontrado' }] }, ...f(6) }, 0))).estado, 400)
+})
+
 test('alerta_actividad: el aviso con el campo manda (vacío limpia), sin el campo se conserva, una actividad nueva por revisar la limpia, y un valor no válido se ignora', async () => {
   const { Q } = await import('../src/consultas.js')
   const h = (estado, seg, extra = {}) => aviso('h5p_recurso', 'h5p', { ejecucion_id: 'al', unidad: 1, id: 'al1', estado, ...extra }, seg)

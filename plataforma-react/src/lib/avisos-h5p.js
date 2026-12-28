@@ -38,6 +38,13 @@ export function avisoActividad(alerta, conActividad = false) {
   }
 }
 
+// Se pidió regenerar y no se hizo (el servidor lo deja anotado y el recurso vuelve a su estado anterior): se avisa aunque esté por revisar o aprobado.
+export function noRegenerado(r) {
+  if (!r || r.estado === 'EN_PROCESO' || r.enColaRegenerar) return ''
+  const t = String(r.observaciones || '')
+  return t.startsWith('No se regeneró') ? t : ''
+}
+
 // Una línea por recurso: qué falta y qué revisar.
 export function detalleFaltantes(completar, recursos) {
   const porCodigo = new Map((recursos || []).map((r) => [r.codigo, r]))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pendientesPorTope, omitidasDe, soloDesactualizados, motivoAlerta, avisoActividad, detalleFaltantes } from './avisos-h5p.js'
+import { pendientesPorTope, omitidasDe, soloDesactualizados, motivoAlerta, avisoActividad, detalleFaltantes, noRegenerado } from './avisos-h5p.js'
 
 const plan = { omitidas: Array.from({ length: 18 }, () => ({ motivo: 'supera_maximo' })) }
 
@@ -39,6 +39,16 @@ test('detalleFaltantes: qué falta y el motivo solo si falta la actividad', () =
     { codigo: 'A', falta: 'Falta la actividad y la bibliografía', motivo: 'Actividad: sin tipo' }, { codigo: 'B', falta: 'Falta la bibliografía', motivo: '' }])
   assert.deepEqual(detalleFaltantes([{ codigo: 'V', falta: ['actividad'], video: true }], []), [{ codigo: 'V', falta: 'Falta la actividad de este video', motivo: '' }])
 })
+test('noRegenerado: avisa en cualquier estado, salvo si ya se está regenerando otra vez', () => {
+  const o = 'No se regeneró: vuelva a intentarlo'
+  assert.equal(noRegenerado({ estado: 'POR_REVISAR', observaciones: o }), o)
+  assert.equal(noRegenerado({ estado: 'GENERADO', observaciones: o }), o)
+  assert.equal(noRegenerado({ estado: 'EN_PROCESO', observaciones: o }), '')
+  assert.equal(noRegenerado({ estado: 'POR_REVISAR', enColaRegenerar: true, observaciones: o }), '')
+  assert.equal(noRegenerado({ estado: 'POR_REVISAR', observaciones: 'Contenido listo para revisar' }), '')
+  assert.equal(noRegenerado(null), '')
+})
+
 test('omitidasDe: lo del tope no cuenta como omitido si ya no queda nada pendiente', () => {
   const p = { omitidas: [...plan.omitidas, { motivo: 'sin_guion' }] }
   assert.equal(omitidasDe({ estado: 'terminada', plan: p, resumen: { pendientes_restantes: 0 } }).length, 1)

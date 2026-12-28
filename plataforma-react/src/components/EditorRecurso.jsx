@@ -4,7 +4,7 @@ import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
-import { avisoActividad } from '../lib/avisos-h5p.js'
+import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import { nombres, partesPedidas } from '../lib/partes-auditoria.js'
@@ -1840,6 +1840,14 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         {propietario && !soloLectura && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
         <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion} onCambio={onActualizar}
           siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
+        {!auditor && !actVideo && noRegenerado(actual) && (
+          <div className="er-alerta-act ver" role="status">
+            <div className="er-alerta-fila">
+              <svg className="er-alerta-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.01" /></svg>
+              <span className="er-alerta-res">{noRegenerado(actual)}</span>
+            </div>
+          </div>
+        )}
         {!auditor && actual.alertaActividad && (() => {
           const ver = alertaVer === actual.id, aviso = avisoActividad(actual.alertaActividad, !!actual.tieneActividad || !!actual.actividadVideo)
           return (

@@ -114,6 +114,10 @@ const Fila = z.object({
   plantilla: opc(PlantillaAviso) // nombre de la plantilla de Praxia («g-11-doc-v01»); una cadena vacía cuenta como «sin dato»
 })
 const Motivo = z.string().regex(/^[a-z0-9_]{1,60}$/)
+// Recurso del plan de una corrida. Si n8n no encontró la fila en la matriz, manda solo el código y el id vacío: vale el código (la clave de la fila es el código).
+// Antes ese id vacío rechazaba todo el aviso y el recurso se quedaba en «Generando» media hora (U2-T4-R6, 28-12-2026).
+const conId = (forma) => z.preprocess((v) => (v && typeof v === 'object' && !Array.isArray(v) && sinVacio(v.id) == null && v.codigo ? { ...v, id: v.codigo } : v), z.object({ id: idTexto, codigo: texto(100).nullish(), ...forma }))
+const NO_REGENERADO = { no_encontrado: 'No se regeneró: no se pudo encontrar este recurso en la matriz de su unidad. A veces es una falla momentánea de Google: vuelva a intentarlo en unos minutos.' }
 
 const Evento = z.discriminatedUnion('evento', [
   Comun.extend({
@@ -138,8 +142,8 @@ const Evento = z.discriminatedUnion('evento', [
   Comun.extend({
     evento: z.literal('h5p_inicio'), ejecucion_id: ejecucion, maximo: z.number().int().min(0).max(100000).nullish(),
     plan: z.object({
-      a_generar: z.array(z.object({ id: idTexto, codigo: texto(100).nullish() })).max(5000).default([]),
-      omitidas: z.array(z.object({ id: idTexto, codigo: texto(100).nullish(), motivo: Motivo })).max(5000).default([])
+      a_generar: z.array(conId({})).max(5000).default([]),
+      omitidas: z.array(conId({ motivo: Motivo })).max(5000).default([])
     })
   }),
   Comun.extend({
@@ -249,7 +253,7 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           if (!(videos.has(clave) && om.motivo === 'generador_no_h5p')) n += (await c.query(Q.pipeRecursoOmitir, [P, Y, clave, om.motivo, fecha, sec])).rowCount
           // «regenerar» que n8n omitió: la fila no se va a procesar, vuelve a lo que era
           if (!aGenerar.has(clave)) {
-            const nota = videos.has(clave) ? notaOmitida(om.motivo) : 'No se regeneró: el generador lo omitió (' + String(om.motivo || '').replace(/_/g, ' ') + ')'
+            const nota = videos.has(clave) ? notaOmitida(om.motivo) : NO_REGENERADO[om.motivo] || 'No se regeneró: el generador lo omitió (' + String(om.motivo || '').replace(/_/g, ' ') + ')'
             n += (await c.query(Q.pipeRegenerarRestaurar, [P, Y, [clave], nota, fecha])).rowCount
           }
         }
