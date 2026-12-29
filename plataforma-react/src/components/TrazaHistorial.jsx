@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { FASES, ORDEN_FASES, PARADO, diasParado, faseEvento, fechaCorta, fechaLarga, hora, mayuscula, nombreDia, porDias, textoEvento } from '../lib/trazabilidad.js'
+import { FASES, ORDEN_FASES, PARADO, conCorrecciones, diasParado, faseEvento, fechaCorta, fechaLarga, hora, mayuscula, nombreDia, porDias, textoEvento, textoLinea } from '../lib/trazabilidad.js'
 import { ArteVacio } from './AsignacionDiseno.jsx'
 import { Ico, Selector, conCodigos } from './traza-comun.jsx'
 
-// «Historial»: paso a paso, del más nuevo al más viejo. «Lo importante» deja fuera las ediciones, las generaciones y los mensajes sueltos.
-const importante = (e) => !['trabajo', 'mensaje'].includes(textoEvento(e).tono) || /_list[ao]s$/.test(e.tipo)
+// «Historial»: paso a paso, del más nuevo al más viejo. «Lo importante» deja fuera las ediciones, las generaciones y los mensajes sueltos, menos lo que se hizo para atender una corrección.
+const importante = (e) => e.corrige || !['trabajo', 'mensaje'].includes(textoEvento(e).tono) || /_list[ao]s$/.test(e.tipo)
 const PAUSA = 3 // días seguidos sin nada desde los que se marca la pausa
 const TANDA = 40, CODIGOS = 8
 
@@ -16,7 +16,7 @@ const Dia = ({ v }) => { const [a, b] = nombreDia(v).split(', '); return <h3>{b 
 
 function Linea({ l, hilos, onHilo }) {
   const [todos, setTodos] = useState(false)
-  const n = l.juntos.length, t = textoEvento(l, n), codigos = n > 1 ? [...new Set(l.juntos.map((x) => x.codigo))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })) : []
+  const t = textoLinea(l), { codigos } = t
   const clave = l.texto && claveHilo(l)
   return (
     <li className={'tz-h-linea ' + t.tono}>
@@ -24,6 +24,7 @@ function Linea({ l, hilos, onHilo }) {
       <div className="tz-h-tx">
         <p>{l.actor && <b>{l.actor} </b>}{conCodigos(t.texto)}{t.aparte && <span className="tz-h-aparte"> · {t.aparte}</span>}</p>
         {codigos.length > 0 && <span className="tz-h-codigos">{(todos ? codigos : codigos.slice(0, CODIGOS)).map((c, i) => <span key={c + i}>{c}</span>)}{!todos && codigos.length > CODIGOS && <button type="button" onClick={() => setTodos(true)}>y {codigos.length - CODIGOS} más</button>}</span>}
+        {l.falta && <span className="tz-h-falta">{codigos.length ? 'Falta devolverlos al auditor' : 'Falta devolverlo al auditor'}</span>}
         {l.texto && <blockquote>{l.texto}{hilos.has(clave) && <button type="button" onClick={() => onHilo(clave)}>Ver la conversación</button>}</blockquote>}
       </div>
       <span className="tz-h-fase">{FASES[t.fase].corto}</span>
@@ -33,7 +34,8 @@ function Linea({ l, hilos, onHilo }) {
 }
 
 // persona: abre con todos los movimientos de esa persona.
-export default function TrazaHistorial({ d, persona = '', onHilo }) {
+export default function TrazaHistorial({ d: curso, persona = '', onHilo }) {
+  const d = useMemo(() => ({ ...curso, historial: conCorrecciones(curso.historial) }), [curso])
   const [todo, setTodo] = useState(Boolean(persona))
   const [fase, setFase] = useState('')
   const [quien, setQuien] = useState(persona)

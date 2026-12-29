@@ -170,6 +170,10 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   await new Promise((ok) => setTimeout(ok, 150))
   d = await ver('c1')
   assert.deepEqual(d.historial.filter((e) => e.tipo === 'recurso_editado').map((e) => [e.codigo, e.unidad, e.temas, e.datos.veces, e.datos.partes]), [['U2-T1-R1', 2, [1], 2, ['recurso']]])
+  // cambiar la imagen también queda, con quien lo hizo
+  await espera(pide.dina('PUT', '/proyectos/c1/pipeline/recursos/imagen' + q, { recursoId: 'U2-T1-R1', imagenUrl: 'https://ejemplo.co/a.jpg' }), 200)
+  for (let i = 0; i < 40 && !paso(d, 'recurso_editado').datos.partes.includes('imagen'); i++) { await new Promise((ok) => setTimeout(ok, 50)); d = await ver('c1') }
+  assert.deepEqual([paso(d, 'recurso_editado').actor, paso(d, 'recurso_editado').datos.partes, paso(d, 'recurso_editado').datos.veces], ['dina', ['imagen', 'recurso'], 3])
   await pool.query("UPDATE pipeline_recursos SET aprobado_en = now(), actualizado_en = now() WHERE id = 'U2-T1-R1'")
   // correcciones con la docente: el mensaje va dentro del paso, no aparte
   const { id: corr } = await espera(pide.dina('POST', '/diseno/correcciones', { propietario: ids.ana, proyecto: 'c1', recursoId: 'U2-T1-R1', mensaje: 'Falta la tabla' }), 201)

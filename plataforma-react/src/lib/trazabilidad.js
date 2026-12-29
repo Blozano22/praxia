@@ -134,8 +134,9 @@ const T = {
     return m === 'reintentar' ? 'mandó a generar otra vez los recursos con error' : m === 'completar' ? 'mandó a completar ' + (c.length ? cuantos(c.length, 'recurso', 'recursos') : 'los recursos incompletos') : 'mandó a generar los recursos' + us
   }],
   recursos_listos: ['trabajo', 'recurso', 'diseno', (e) => (e.datos.generados === 1 ? 'se generó 1 recurso' : e.datos.generados ? 'se generaron ' + e.datos.generados + ' recursos' : 'no se generó ningún recurso') + (e.datos.errores ? ' y ' + e.datos.errores + (e.datos.errores === 1 ? ' quedó con error' : ' quedaron con error') : '')],
-  recurso_editado: ['trabajo', 'lapiz', null, (e, n) => (e.nivel ? 'corrigió textos de ' : 'editó ') + (n > 1 ? n + ' recursos' : !e.codigo ? 'los recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
-  recurso_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó y publicó ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  recurso_editado: ['trabajo', 'lapiz', null, (e, n) => n === 1 && String(e.datos.partes) === 'imagen' ? 'cambió la imagen de ' + (e.codigo || 'un recurso') : (e.nivel ? 'corrigió textos de ' : 'editó ') + (n > 1 ? n + ' recursos' : !e.codigo ? 'los recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
+  // «Aprobar y publicar» del diseñador. No dice «aprobó»: se confundía con la aprobación de un auditor.
+  recurso_aprobado: ['publicado', 'enviar', 'diseno', (e, n) => 'publicó ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
   curso_republicado: ['trabajo', 'enviar', 'diseno', (e) => 'volvió a publicar ' + (e.datos.cuantos ? cuantos(e.datos.cuantos, 'recurso aprobado', 'recursos aprobados') : 'los recursos aprobados')],
   variante_cambiada: ['trabajo', 'recurso', 'diseno', (e, n) => 'cambió la plantilla de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
   variantes_guiones: ['trabajo', 'recurso', 'diseno', (e) => 'aplicó las plantillas que piden los guiones' + deUnidad(e.unidad)],
@@ -166,7 +167,8 @@ export const faseEvento = (e) => (T[e.tipo] && T[e.tipo][2]) || (e.nivel === 2 ?
 const aparte = (e, n) => {
   const l = []
   if (e.tipo === 'guiones_generados' && e.datos.cuantos) l.push(cuantos(e.datos.cuantos, 'guion', 'guiones'))
-  if (e.tipo === 'recurso_editado' && n === 1 && e.datos.veces > 1) l.push(cuantos(e.datos.veces, 'vez', 'veces'))
+  if (e.codigo && n === 1 && e.datos.veces > 1) l.push(cuantos(e.datos.veces, 'vez', 'veces'))
+  if (e.corrige && !e.falta) l.push('por la corrección pedida')
   if (e.tipo === 'variantes_guiones' && e.datos.cuantas) l.push(cuantos(e.datos.cuantas, 'recurso', 'recursos'))
   return l.join(' · ')
 }
@@ -188,11 +190,34 @@ export function porDias(historial) {
     const k = medianoche(e.creado_en)
     if (!dias.length || dias[dias.length - 1].dia !== k) dias.push({ dia: k, pausa: 0, lineas: [] })
     const { lineas } = dias[dias.length - 1], u = lineas[lineas.length - 1]
-    if (u && e.codigo && u.codigo && SE_JUNTAN.has(e.tipo) && u.tipo === e.tipo && u.actor_id === e.actor_id && u.nivel === e.nivel && !(u.datos || {}).publicado === !(e.datos || {}).publicado && ms(u.juntos[u.juntos.length - 1].creado_en) - ms(e.creado_en) < 3 * HORA) u.juntos.push(e)
+    if (u && e.codigo && u.codigo && SE_JUNTAN.has(e.tipo) && u.tipo === e.tipo && u.actor_id === e.actor_id && u.nivel === e.nivel && !u.corrige === !e.corrige && !u.falta === !e.falta && !(u.datos || {}).publicado === !(e.datos || {}).publicado && ms(u.juntos[u.juntos.length - 1].creado_en) - ms(e.creado_en) < 3 * HORA) u.juntos.push(e)
     else lineas.push({ ...e, juntos: [e] })
   }
   dias.forEach((d, i) => { if (dias[i + 1]) d.pausa = Math.max(0, diasEntre(dias[i + 1].dia, d.dia) - 1) })
   return dias
+}
+// Una línea ya junta: cuántos recursos DISTINTOS reúne y, si es uno solo, cuántas veces se hizo y en qué partes → { ...textoEvento, codigos }.
+export function textoLinea(l) {
+  const codigos = [...new Set(l.juntos.map((x) => x.codigo))].sort((a, b) => String(a).localeCompare(String(b), 'es', { numeric: true })), n = codigos.length
+  if (n > 1 || l.juntos.length === 1) return { ...textoEvento(l, n), codigos: n > 1 ? codigos : [] }
+  const d = l.juntos.map((x) => x.datos || {}), partes = [...new Set(d.flatMap((x) => x.partes || []))]
+  return { ...textoEvento({ ...l, datos: { ...l.datos, veces: d.reduce((s, x) => s + (x.veces || 1), 0), ...(partes.length ? { partes } : {}) } }), codigos: [] }
+}
+// Qué hizo el diseñador mientras un auditor tenía pedida una corrección en ese recurso (corrige) y qué publicó sin devolvérselo todavía (falta).
+const RESPONDE = new Set(['recurso_editado', 'recurso_aprobado', 'variante_cambiada', 'recursos_pedidos', 'actividad_separada', 'actividad_unida'])
+export function conCorrecciones(historial) {
+  const abiertas = new Map(), publicados = []
+  const salida = [...historial].reverse().map((e) => {
+    if (e.tipo === 'aud_correccion') { if (!abiertas.has(e.codigo)) abiertas.set(e.codigo, { cerrada: false }) }
+    else if ((e.tipo === 'aud_corregido' || e.tipo === 'auditoria_aprobado') && abiertas.has(e.codigo)) { abiertas.get(e.codigo).cerrada = true; abiertas.delete(e.codigo) }
+    const cods = e.codigo ? [e.codigo] : (e.datos && e.datos.codigos) || []
+    if (e.nivel || !RESPONDE.has(e.tipo) || !cods.length || !cods.every((c) => abiertas.has(c))) return e
+    const x = { ...e, corrige: true }
+    if (e.tipo === 'recurso_aprobado') publicados.push([x, abiertas.get(e.codigo)])
+    return x
+  })
+  for (const [x, c] of publicados) if (!c.cerrada) x.falta = true
+  return salida.reverse()
 }
 export const nombreDia = (v, ahora = new Date()) => {
   const n = diasEntre(v, ahora), d = new Date(v)

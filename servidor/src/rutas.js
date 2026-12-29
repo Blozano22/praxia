@@ -235,6 +235,7 @@ rutas.put('/proyectos/:id/pipeline/recursos/imagen', exigirSesion, pipelineCurso
         }
       })
       if (!r.rows.length) return res.status(404).json({ error: actividad ? 'Ese recurso no tiene actividad en el curso.' : 'No se encontró ese recurso en el curso.' })
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'recurso_editado', req.usuario.id, { recursoId, datos: { partes: ['imagen'] }, unir: 2 })
       res.json(r.rows[0])
     } catch (err) { next(err) }
   })

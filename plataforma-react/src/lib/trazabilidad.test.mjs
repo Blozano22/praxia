@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TIPOS, avanceFase, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, ordenar, porDias, queHace, textoEvento, titular, tramos } from './trazabilidad.js'
+import { TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
 
 const AHORA = new Date(2026, 11, 28, 15, 0)
 const hace = (d, h = 0) => new Date(AHORA.getTime() - d * 86400000 - h * 3600000).toISOString()
@@ -87,5 +87,23 @@ test('historial: se agrupa por día, lo repetido va junto y se ven las pausas', 
     e(6, 'recurso_aprobado', { codigo: 'R0', actor: 'Darío', actor_id: 'x' }), e(6, 'recurso_aprobado', { codigo: 'R9', creado_en: hace(6, 1) }), e(7, 'recurso_editado')
   ])
   assert.deepEqual(dias.map((d) => [d.pausa, d.lineas.map((l) => l.juntos.map((x) => x.codigo))]), [[5, [['R3', 'R2'], ['R1']]], [0, [['R0'], ['R9']]], [0, [[undefined]]]])
-  assert.equal(textoEvento(dias[0].lineas[0], 2).texto, 'aprobó y publicó 2 recursos')
+  assert.equal(textoLinea(dias[0].lineas[0]).texto, 'publicó 2 recursos')
+  // el mismo recurso dos veces es uno solo
+  const [u] = porDias([e(0, 'recurso_aprobado', { codigo: 'R1' }), e(0, 'recurso_aprobado', { codigo: 'R1', creado_en: hace(0, 1) })])[0].lineas
+  assert.deepEqual([textoLinea(u).texto, textoLinea(u).aparte, textoLinea(u).codigos], ['publicó R1', '2 veces', []])
+  const [v] = porDias([e(0, 'recurso_editado', { codigo: 'R1', datos: { partes: ['imagen'], veces: 2 } }), e(0, 'recurso_editado', { codigo: 'R1', creado_en: hace(0, 1), datos: { partes: ['recurso'] } })])[0].lineas
+  assert.deepEqual([textoLinea(v).texto, textoLinea(v).aparte], ['editó R1', '3 veces'])
+  assert.equal(textoEvento(e(0, 'recurso_editado', { codigo: 'R1', datos: { partes: ['imagen'] } })).texto, 'cambió la imagen de R1')
+})
+
+test('historial: se ve qué se hizo por una corrección y si falta devolverla al auditor', () => {
+  let i = 0
+  const e = (tipo, codigo, mas = {}) => ({ id: ++i, tipo, codigo, actor: 'Dina', actor_id: 'd', nivel: null, datos: {}, creado_en: hace(0, 10 - i / 10), ...mas })
+  const h = [e('recurso_editado', 'R1'), e('aud_correccion', 'R1', { nivel: 1 }), e('aud_correccion', 'R2', { nivel: 1 }), e('recurso_editado', 'R1'), e('recurso_aprobado', 'R1'), e('recurso_aprobado', 'R2'), e('aud_corregido', 'R2', { nivel: 1 }), e('recurso_editado', 'R2'),
+    e('recursos_pedidos', undefined, { datos: { modo: 'regenerar', codigos: ['R1', 'R2'] } }), e('recurso_aprobado', 'R3')]
+  assert.deepEqual(conCorrecciones([...h].reverse()).reverse().map((x) => (x.falta ? 'falta' : x.corrige ? 'corrige' : '')), ['', '', '', 'corrige', 'falta', 'corrige', '', '', '', ''])
+  assert.equal(textoEvento({ ...h[3], corrige: true }).aparte, 'por la corrección pedida')
+  // pedida otra vez: lo de la vuelta anterior ya se devolvió
+  const otra = [...h.slice(0, 7), e('aud_correccion', 'R2', { nivel: 1 })]
+  assert.equal(conCorrecciones([...otra].reverse()).reverse()[5].falta, undefined)
 })
