@@ -16,7 +16,7 @@ const PUERTO_PG = 56467
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ova-pg-audt-'))
 const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'duenio', port: PUERTO_PG, persistent: false })
 const CLAVE = 'ClaveSegura123'
-let servidor, base, pool, dueno, n8n, codigoN8n = 200, soloCambianTextos
+let servidor, base, pool, dueno, n8n, codigoN8n = 200, soloCambianTextos, paraDevolver
 const ids = {}, pide = {}, ordenes = []
 
 before(async () => {
@@ -39,7 +39,7 @@ before(async () => {
   const { crearApp } = await import('../src/app.js')
   const { hashClave } = await import('../src/seguridad.js')
   const { Q } = await import('../src/consultas.js')
-  ;({ soloCambianTextos } = await import('../src/auditoria-unidades.js'))
+  ;({ soloCambianTextos, paraDevolver } = await import('../src/auditoria-unidades.js'))
   pool = (await import('../src/db.js')).pool
   const clave = await hashClave(CLAVE)
   for (const [n, roles] of [['ana', ['docente']], ['dina', ['disenador']], ['dario', ['disenador', 'auditor_unidades']], ['aura', ['auditor_unidades']], ['otro', ['auditor_unidades']], ['gala', ['auditor_general']], ['coco', ['coordinador']]]) ids[n] = (await pool.query(Q.usuarioCrear, [n, n + '@u.co', clave, roles])).rows[0].id
@@ -202,6 +202,49 @@ test('mientras el diseñador regenera un recurso, los auditores lo siguen viendo
   await pool.query('UPDATE pipeline_recursos SET auditor_editado_en = contenido_editado_en WHERE id = $1', [id])
   assert.deepEqual(await cuentas(), [0, 0])
   await pool.query('UPDATE pipeline_recursos SET contenido_editado_en = $2, auditor_editado_en = $3, actualizado_en = $4 WHERE id = $1', [id, antes.contenido_editado_en, antes.auditor_editado_en, antes.actualizado_en])
+})
+
+test('al devolverlo corregido se publica solo lo que falte; si no se puede, no se devuelve', async () => {
+  const id = 'U1-T1-R1', dis = (x) => A + '/proyectos/c1/recursos/' + id + '/' + x + '?propietario=' + ids.ana, veces = async () => (await pool.query("SELECT count(*)::int AS n FROM curso_eventos WHERE recurso_id = $1 AND tipo = 'recurso_aprobado' AND actor_id = $2", [id, ids.dina])).rows[0].n
+  const n = (await rec(id)).nivel, pedir = (mensaje) => espera(pide[n === 2 ? 'gala' : 'aura']('POST', raiz(n) + '/recursos/' + id + '/corregir', { mensaje }), 200)
+  await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', aprobado_en = clock_timestamp(), actualizado_en = clock_timestamp() + interval '5 milliseconds', alerta_actividad = NULL, entregable_estado = NULL WHERE id = $1", [id])
+  await pedir('Cambie el título')
+  await espera(pide.dina('PUT', contenido(id), { contenido: { ...C, titulo: 'Título de Dina' } }), 200)
+  assert.deepEqual((await rec(id, n)).devolver, { impide: null, publica: true })
+  codigoN8n = 500; ordenes.length = 0
+  await pide.dina('POST', dis('corregida'), {}).then((r) => { assert.ok(r.estado >= 400); assert.match(r.datos.error, /No se devolvió al auditor/) })
+  assert.equal((await rec(id, n)).estado, 'correccion')
+  codigoN8n = 200; ordenes.length = 0
+  const antes = await veces()
+  assert.deepEqual(await espera(pide.dina('POST', dis('corregida'), {}), 200), { ok: true, estado: 'corregido', publicado: true })
+  assert.equal(ordenes.find((x) => x.parte !== 'entregable').contenido.titulo, 'Título de Dina')
+  let a = await rec(id, n)
+  assert.deepEqual([a.estado, a.listo, a.motivo, a.devolver], ['corregido', false, 'se está publicando', undefined])
+  assert.equal(await veces(), antes + 1) // queda en el historial con quien lo publicó
+  await publicado(id)
+  assert.equal((await rec(id, n)).listo, true)
+  // otra vuelta: ya publicado (o publicándose) solo se devuelve; con una alerta de actividad hay que aprobarlo a mano
+  await pedir('Otra cosa')
+  await espera(pide.dina('PUT', contenido(id), { contenido: { ...C, titulo: 'Otro' } }), 200)
+  await pool.query("UPDATE pipeline_recursos SET alerta_actividad = 'La actividad no salió' WHERE id = $1", [id])
+  assert.match((await espera(pide.dina('POST', dis('corregida'), {}), 409)).error, /alerta de actividad/)
+  assert.deepEqual([{ publicando: true }, { publicando: true, cambiosSinAprobar: true }, { estado: 'POR_REVISAR' }, { publicando: true, publicandoSinRespuesta: true }, { estado: 'ERROR' }, { entregable: true, entregableEstado: 'ERROR' }, { correccion: true }, { estado: 'POR_REVISAR', publicando: true }, { estado: 'ERROR', publicando: true }].map((x) => { const y = paraDevolver({ estado: 'GENERADO', ...x }); return [Boolean(y.impide), y.publica] }), [[false, false], [true, false], [false, true], [false, true], [true, false], [false, true], [true, false], [false, false], [false, false]])
+  await espera(pide.dina('POST', '/proyectos/c1/pipeline/recursos/' + id + '/aprobar?propietario=' + ids.ana, {}), 202)
+  ordenes.length = 0
+  assert.equal((await espera(pide.dina('POST', dis('corregida'), {}), 200)).publicado, false)
+  assert.equal(ordenes.length, 0)
+  a = await rec(id, n)
+  assert.equal(a.estado, 'corregido')
+  await publicado(id)
+  // estaba por revisar (p. ej. se regeneró): se aprueba y se devuelve enseguida, aunque conserve ese estado mientras se publica
+  await pedir('La última')
+  await pool.query("UPDATE pipeline_recursos SET estado = 'POR_REVISAR', alerta_actividad = NULL WHERE id = $1", [id])
+  await espera(pide.dina('POST', '/proyectos/c1/pipeline/recursos/' + id + '/aprobar?propietario=' + ids.ana, {}), 202)
+  assert.equal((await espera(pide.dina('POST', dis('corregida'), {}), 200)).publicado, false)
+  a = await rec(id, n)
+  assert.deepEqual([a.estado, a.listo, a.motivo], ['corregido', false, 'se está publicando'])
+  await publicado(id)
+  await espera(aprobar(id, n, (await rec(id, n)).huella), 200)
 })
 
 test('sin la migración 067, la auditoría sigue y solo falla el guardado del auditor', async () => {

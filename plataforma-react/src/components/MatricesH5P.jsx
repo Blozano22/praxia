@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
-import { ChipAud, FranjaUnidad } from './PanelAuditoria.jsx'
+import { ChipAud, FranjaUnidad, avisarDevuelto, porDevolver, preguntaDevolver } from './PanelAuditoria.jsx'
 import { chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import { resumenConsumo, tokensDe, costoDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
@@ -474,16 +474,26 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const [lanzandoU, setLanzandoU] = useState([])
   const [pedidasU, setPedidasU] = useState({})
   // Aprobar = pedir a n8n que arme el .h5p y lo suba a Drive; si ya estaba publicado, reemplaza el contenido del mismo archivo. Lanza el error para que quien llama lo muestre.
-  const aprobarRecurso = async (r) => {
-    if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: (r.actividadVideo ? 'La actividad de este video' : 'Este recurso') + ' ya se publicó en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
+  // Con una corrección del auditor pendiente se pregunta si ya se le devuelve. devolver: true o false si ya se preguntó (varios a la vez).
+  const aprobarRecurso = async (r, { devolver } = {}) => {
+    let vuelve = devolver === true && porDevolver(r)
+    if (devolver === undefined && porDevolver(r) && d && d.auditoria && d.auditoria.puede && !soloLectura) {
+      const dec = await confirmar(preguntaDevolver(r))
+      if (!dec) return false
+      vuelve = dec === true
+    } else if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: (r.actividadVideo ? 'La actividad de este video' : 'Este recurso') + ' ya se publicó en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
     // Voz de la indicación: si el texto cambió desde que se generó su voz, se pregunta si se genera de nuevo (gasta ElevenLabs) o se publica con la anterior.
     // Se consulta el estado vigente (el de la lista puede ser anterior a una edición recién guardada).
     const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
     const regenerarVoz = !!((vozVigente && vozVigente.resumen ? vozVigente.resumen.cambio : r.voz && r.voz.cambio)) && (await confirmar({ titulo: '¿Generar de nuevo la voz?', texto: 'La indicación de la actividad cambió desde que se generó su voz con ElevenLabs. Puede generarla de nuevo con el texto actual o publicar con la voz anterior (que leerá el texto viejo).', tono: 'aviso', textoConfirmar: 'Generar la voz de nuevo', textoCancelar: 'Usar la voz anterior' })) === true
     await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/aprobar', { regenerar_voz: regenerarVoz })
+    if (vuelve) {
+      try { await api('POST', '/auditoria-unidades/proyectos/' + encodeURIComponent(s.id) + '/recursos/' + encodeURIComponent(r.id) + '/corregida', {}); avisarDevuelto(r, { publicado: true }) }
+      catch (e) { cargar(); throw new Error('Se está publicando, pero no se pudo devolver al auditor: ' + (e.message || 'error') + ' Devuélvalo desde «Responder al auditor».') }
+    }
     setAviso('Se aprobó ' + (r.actividadVideo ? 'la actividad de ' : '') + (r.codigo || r.id) + '. Se está armando el ' + formatoDe(r) + ' y subiéndolo a Drive; aparecerá como Aprobado en unos instantes.')
     cargar()
-    return true
+    return vuelve ? 'devuelto' : true
   }
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
   const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: r.actividadVideo ? r.conContenido : true, sinRespuesta: false }) : r)) }))

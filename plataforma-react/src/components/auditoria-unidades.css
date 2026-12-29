@@ -151,7 +151,7 @@
   .aud-curso{flex-wrap:wrap;padding:18px 16px}
   .aud-curso>div{flex:1 1 200px}
   .aud-curso .btn,.aud-tema-cab .btn,.aud-tema-cab .mx4-q{flex:1 1 100%;min-height:44px;justify-content:center;margin:0}
-  .aud-tema-cab .aud-chip{white-space:normal}
+  .aud-tema-cab .aud-chip{flex:0 1 auto;max-width:100%;border-radius:14px;white-space:normal}
   .aud-tema h4{margin-left:8px}
   .aud-card-acc{flex:1 1 100%;flex-direction:column;align-items:stretch}
   .aud-card-acc>*{justify-content:center}

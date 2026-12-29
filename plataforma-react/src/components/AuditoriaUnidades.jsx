@@ -63,6 +63,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   {suyos > 0 && <span className="aud-chip sin">{suyos} {suyos === 1 ? 'tema' : 'temas'} con usted</span>}
                   {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
                   {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} en calidad</span>}
+                  {nivel === 1 && f.general_correcciones > 0 && <span className="aud-chip correccion">{f.general_correcciones} por corregir en calidad</span>}
                   {!f.curso_aprobado && f.aprobados > 0 && <span className="aud-chip aprobado">{f.aprobados} de {f.temas} aprobados</span>}
                   {cambiando > 0 && <span className="aud-chip espera">El diseñador está modificando {cambiando} {cambiando === 1 ? 'recurso' : 'recursos'}</span>}
                   {f.cambiados > 0 && <span className="aud-chip correccion">{f.cambiados === 1 ? '1 cambió después de aprobado' : f.cambiados + ' cambiaron después de aprobados'}</span>}
@@ -180,7 +181,7 @@ function TemaAuditor({ t, nivel, recursos, filtrado, ocupada, onAbrir, onEnviar 
     <section className={'aud-tema' + (enviado ? ' enviado' : '')}>
       <div className="aud-tema-cab">
         <h3>Tema {t.tema}</h3>
-        {enviado ? <span className={'aud-chip ' + (t.estado === 'aprobado' ? (t.cambios > 0 ? 'cambio' : 'aprobado') : 'general')}>{t.estado === 'aprobado' ? (t.cambios > 0 ? 'Cambió después de aprobado' : 'Aprobado por el auditor de calidad') : 'Con el auditor de calidad · ' + t.aprobados + ' de ' + t.total + ' aprobados'}</span>
+        {enviado ? <span className={'aud-chip ' + (t.estado === 'aprobado' ? (t.cambios > 0 ? 'cambio' : 'aprobado') : 'general')}>{t.estado === 'aprobado' ? (t.cambios > 0 ? 'Cambió después de aprobado' : 'Aprobado por el auditor de calidad') : 'Con el auditor de calidad · ' + t.aprobados + ' de ' + t.total + ' aprobados' + (t.correcciones ? ' · ' + t.correcciones + ' en corrección' : '')}</span>
           : temaCompleto(t) && <span className="aud-chip aprobado">Tema aprobado</span>}
         {enviado && !filtrado && <button type="button" className="mx4-q" aria-expanded={ver} aria-label={(ver ? 'Ocultar' : 'Ver') + ' los recursos del Tema ' + t.tema} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver recursos'}</button>}
         {lista && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor de calidad'} onClick={() => onEnviar(t)}>Enviar al auditor de calidad{FLECHA}</button>}

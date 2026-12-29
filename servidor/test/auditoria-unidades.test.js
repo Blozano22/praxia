@@ -176,9 +176,10 @@ test('pedir corrección: exige comentario, el diseñador la ve, corrige y la dev
   const a = p.recursos.find((x) => x.id === 'U1-T1-R1').auditoria
   assert.deepEqual([a.estado, a.nivel, a.mensajes.map((m) => [m.rol, m.nivel, m.tipo, m.autor, m.texto])], ['correccion', 1, [['auditor', 1, 'correccion', 'aura', 'La imagen está cortada']]])
   assert.equal(p.recursos.find((x) => x.id === 'U1-T2-R1').auditoria, undefined)
-  // mientras lo arregla (editado sin aprobar) no se puede devolver, ni el auditor lo ve a medias
+  // mientras lo arregla (editado sin aprobar) el auditor no lo ve a medias; devolverlo lo publica, y si no se puede publicar no se devuelve (auditoria-textos.test.js)
   await pool.query("UPDATE pipeline_recursos SET contenido = '{\"a\":\"nuevo\"}'::jsonb, contenido_editado_en = now() WHERE id = 'U1-T1-R1'")
-  assert.match((await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), {}), 409)).error, /cambios sin aprobar/)
+  assert.match((await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), {}), 503)).error, /No se devolvió al auditor/)
+  assert.equal((await rec('U1-T1-R1')).estado, 'correccion')
   await espera(pide.aura('GET', contenido('U1-T1-R1')), 409)
   await pool.query("UPDATE pipeline_recursos SET aprobado_en = now() + interval '1 second', actualizado_en = now() + interval '2 seconds' WHERE id = 'U1-T1-R1'")
   await espera(pide.aura('POST', A + '/proyectos/c1/recursos/U1-T1-R1/corregida?propietario=' + ids.ana, {}), 403)

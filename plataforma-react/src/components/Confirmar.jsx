@@ -17,8 +17,9 @@ const FOCO = 'button:not([disabled]),[href],input:not([disabled]),select:not([di
 export const sinSegundoClic = (e) => { if (e.detail > 1 && !e.target.closest('input,label')) { e.preventDefault(); e.stopPropagation() } }
 
 // Diálogo de confirmación. tono: 'normal' | 'aviso' (ámbar) | 'peligro' (rojo).
+// textoSecundario: una tercera salida (devuelve 'otro'), en rojo; con secundarioSuave, neutra.
 // accion (opcional): función async que se ejecuta al confirmar; el diálogo queda abierto con «Enviando…» y muestra el error si falla.
-export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, accion, enfocarCancelar = false, onConfirmar, onCancelar }) {
+export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, secundarioSuave = false, accion, enfocarCancelar = false, onConfirmar, onCancelar }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const caja = useRef(null)
@@ -66,7 +67,7 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
         {error && <div className="cf-error" role="alert">{error}</div>}
         <div className="cf-pie">
           <button type="button" className="cf-btn cf-sec" onClick={onCancelar} disabled={ocupado}>{textoCancelar}</button>
-          {textoSecundario && <button type="button" className="cf-btn cf-peli" onClick={() => onConfirmar('otro')} disabled={ocupado}>{textoSecundario}</button>}
+          {textoSecundario && <button type="button" className={'cf-btn ' + (secundarioSuave ? 'cf-otro' : 'cf-peli')} onClick={() => onConfirmar('otro')} disabled={ocupado}>{textoSecundario}</button>}
           <button type="button" className="cf-btn cf-pri" ref={principal} onClick={aceptar} disabled={ocupado}>{ocupado ? textoOcupado : textoConfirmar}</button>
         </div>
       </div>

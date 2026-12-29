@@ -8,7 +8,7 @@ import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import { nombres, partesPedidas } from '../lib/partes-auditoria.js'
-import PanelAuditoria, { estadoAud, loModifica, MODIFICA, siguientePorRevisar } from './PanelAuditoria.jsx'
+import PanelAuditoria, { DEVOLVER, estadoAud, loModifica, MODIFICA, porDevolver, preguntaDevolver, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
@@ -187,7 +187,7 @@ const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCES
 // Ícono de voz (barras) que reemplaza al del estado en la lista cuando el recurso tiene botón de voz detectado: toma el color del estado (amarillo, blanco sobre verde o rojo).
 const IconoVoz = () => <svg className="er-rec-voz" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M3 10.5v3M6.5 7v10M10 3.5v17M13.5 8v8M17 6v12M20.5 10v4" /></svg>
 const textoVozLista = (v) => (v.error ? 'Voz con error' : v.cambio ? 'Voz desactualizada' : v.pendiente ? 'Voz pendiente (se genera al publicar)' : 'Voz lista')
-function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar, revisandoVoz = null, filtro, onFiltro, busqueda, onBusqueda }) {
+function ListaRecursos({ auditor = false, devuelve = false, recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar, revisandoVoz = null, filtro, onFiltro, busqueda, onBusqueda }) {
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
   const [ocupados, setOcupados] = useState({}) // id → true mientras se aprueba
@@ -269,7 +269,8 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
 
   const aprobarUno = async (r) => {
     if (sucio && r.id === actualId) { setAviso({ tipo: 'warn', texto: 'Guarde o descarte los cambios del recurso abierto antes de aprobarlo.' }); return }
-    if (!(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + (r.alertaActividad ? '\n' + r.alertaActividad : ''), tono: r.alertaActividad ? 'aviso' : 'normal', textoConfirmar: 'Aprobar y publicar' }))) return
+    // Con una corrección del auditor, la pregunta la hace onAprobar (y es esa sola).
+    if (!(devuelve && porDevolver(r) && !r.alertaActividad) && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + (r.alertaActividad ? '\n' + r.alertaActividad : ''), tono: r.alertaActividad ? 'aviso' : 'normal', textoConfirmar: 'Aprobar y publicar' }))) return
     setOcupados((o) => ({ ...o, [r.id]: true })); setAviso(null)
     try { await onAprobar(r) } catch (e) { setAviso({ tipo: 'bad', texto: (r.codigo || r.id) + ': ' + textoError(e, 'No se pudo aprobar.') }) }
     setOcupados((o) => { const n = { ...o }; delete n[r.id]; return n })
@@ -285,11 +286,18 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
       if (!dec) return
       if (dec === true && sinAlerta) por.splice(0, por.length, ...por.filter((r) => !r.alertaActividad))
     } else if (!(await confirmar({ titulo: '¿Aprobar y publicar la unidad?', texto: 'Se aprobarán y publicarán ' + por.length + (por.length === 1 ? ' recurso' : ' recursos') + ' de la Unidad ' + u + '.', textoConfirmar: 'Aprobar y publicar' }))) return
+    const corregidos = devuelve ? por.filter(porDevolver) : []
+    let devolver = false
+    if (corregidos.length) {
+      const dec = await confirmar(corregidos.length === 1 ? preguntaDevolver(corregidos[0]) : { titulo: '¿Ya quedaron corregidos estos ' + corregidos.length + '?', texto: 'El auditor pidió cambios en ' + corregidos.map((r) => r.codigo || r.id).join(', ') + '. Si ya están, se publican y se le devuelven para que los revise.', icono: DEVOLVER, textoConfirmar: 'Publicar y devolver', textoSecundario: 'Solo publicar', secundarioSuave: true })
+      if (!dec) return
+      devolver = dec === true
+    }
     setUnidadBusy(u); setAviso(null)
     let hechos = 0
     const fallos = []
     for (const r of por) {
-      try { const ok = await onAprobar(r); if (ok !== false) hechos++ } catch (e) { fallos.push((r.codigo || r.id) + ' (' + textoError(e, 'error') + ')') }
+      try { const ok = await onAprobar(r, { devolver }); if (ok !== false) hechos++ } catch (e) { fallos.push((r.codigo || r.id) + ' (' + textoError(e, 'error') + ')') }
     }
     setUnidadBusy(null)
     setAviso(fallos.length ? { tipo: 'warn', texto: 'Se aprobaron ' + hechos + ' de ' + por.length + '. Con problema: ' + fallos.join('; ') } : { tipo: 'ok', texto: 'Se aprobaron los ' + hechos + ' de la Unidad ' + u + '. Se están publicando en Drive.' })
@@ -1285,7 +1293,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     try { return await p } finally { if (guardando.current === p) guardando.current = null }
   }
 
-  // El auditor aprueba con lo que tenga escrito: primero se guarda. false = no se pudo guardar; si guardó algo, la huella del contenido que quedó.
+  // El auditor aprueba (y el diseñador devuelve corregido) con lo que tenga escrito: primero se guarda. false = no se pudo guardar; si guardó algo, la huella del contenido que quedó.
   const guardarParaAprobar = async () => {
     if (guardando.current) await guardando.current
     confirmarBorradores()
@@ -1362,7 +1370,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     }
     if (hayPendiente() && !(await guardar())) return
     setOcupado('aprobar'); setMsg(null)
-    try { const hecho = await onAprobar(actual); if (hecho) setMsg({ tipo: 'ok', texto: 'Enviado a publicar. Puede seguir revisando otros recursos mientras se publica.' }) }
+    try { const hecho = await onAprobar(actual); if (hecho) setMsg({ tipo: 'ok', texto: (hecho === 'devuelto' ? 'Enviado a publicar y devuelto al auditor. Puede' : 'Enviado a publicar. Puede') + ' seguir revisando otros recursos mientras se publica.' }) }
     catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, 'No se pudo aprobar el recurso.') }) }
     finally { setOcupado(''); setVozTick((n) => n + 1) }
   }
@@ -1830,7 +1838,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos auditor={auditor} recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio || borrador} filtro={filtro} onFiltro={setFiltro} busqueda={busqueda} onBusqueda={setBusqueda} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} revisandoVoz={ocupado === 'voz' ? actual.id : null} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos auditor={auditor} devuelve={respondeAuditor && !soloLectura} recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio || borrador} filtro={filtro} onFiltro={setFiltro} busqueda={busqueda} onBusqueda={setBusqueda} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} revisandoVoz={ocupado === 'voz' ? actual.id : null} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (
@@ -1856,7 +1864,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </div>
 
         {propietario && !soloLectura && !auditor && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion && !ocupado} onCambio={onActualizar} pendiente={!!auditor && (sucio || borrador)} guardarAntes={guardarParaAprobar}
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion && !ocupado} onCambio={onActualizar} pendiente={sucio || borrador} guardarAntes={guardarParaAprobar}
           siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
         {!auditor && !actVideo && noRegenerado(actual) && (
           <div className="er-alerta-act ver" role="status">

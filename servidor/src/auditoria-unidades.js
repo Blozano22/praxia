@@ -70,23 +70,34 @@ const delRec = (r) => ({ recursoId: r.id, codigo: r.codigo || r.id })
 // Lo que se audita: los recursos H5P y las actividades de los videos ya generadas (el video en sí no pasa por aquí).
 const seAudita = (r) => (r.actividadVideo ? Boolean(r.conContenido) : String(r.generador || '').toUpperCase() === 'H5P')
 // Por qué el recurso no está listo para el auditor (null = listo): solo se le pasa lo aprobado y publicado por el diseñador, sin nada a medias.
+const PUBLICANDO = 'se está publicando', CON_ALERTA = 'tiene una alerta de actividad: apruébelo con «Aprobar y publicar» y ahí mismo podrá devolverlo'
+// Al aprobarlo por primera vez (o tras un error) el recurso conserva su estado hasta que llega el aviso de n8n: mientras tanto se está publicando.
+const enPublicacion = (r) => Boolean(r.publicando && !r.publicandoSinRespuesta)
 export function motivoNoListo(r) {
   if (r.estado === 'EN_PROCESO' || r.enColaRegenerar) return 'se está generando'
   if (r.correccion) return 'tiene una corrección pendiente con el docente'
+  if (['POR_REVISAR', 'ERROR'].includes(r.estado) && enPublicacion(r)) return PUBLICANDO
   if (r.estado === 'ERROR') return 'quedó con error'
   if (r.estado === 'POR_REVISAR') return 'falta aprobarlo'
   if (r.estado !== 'GENERADO') return 'falta generarlo'
-  if (r.publicando || (r.entregable && r.entregableEstado === 'EN_PROCESO')) return 'se está publicando'
+  if (r.publicando || (r.entregable && r.entregableEstado === 'EN_PROCESO')) return PUBLICANDO
   if (r.cambiosSinAprobar) return 'tiene cambios sin aprobar'
   if (r.entregable && r.entregableEstado === 'ERROR') return 'su entregable no se publicó'
   return null
+}
+// Al devolverlo corregido se publica solo lo que falte → { impide: por qué no se puede devolver todavía (null = sí), publica: hay algo guardado sin publicar }.
+export function paraDevolver(r) {
+  const enCurso = enPublicacion(r) || Boolean(r.entregable && r.entregableEstado === 'EN_PROCESO'), cambios = (r.estado === 'POR_REVISAR' && !enPublicacion(r)) || Boolean(r.cambiosSinAprobar)
+  const publica = !enCurso && (cambios || Boolean(r.publicandoSinRespuesta) || Boolean(r.entregable && r.entregableEstado === 'ERROR'))
+  const motivo = motivoNoListo({ ...r, estado: r.estado === 'POR_REVISAR' ? 'GENERADO' : r.estado, cambiosSinAprobar: false, entregableEstado: r.entregableEstado === 'ERROR' ? 'GENERADO' : r.entregableEstado })
+  return { impide: motivo && motivo !== PUBLICANDO ? motivo : enCurso && cambios ? 'se está publicando la versión anterior; espere a que termine' : publica && r.alertaActividad ? CON_ALERTA : null, publica }
 }
 const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todos sus recursos aprobados por quien lo tiene
 
 // recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
 //   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
-//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, mensajes, ronda } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, mensajes, ronda, devolver (con una corrección pedida: paraDevolver) } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
@@ -105,7 +116,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
       const editado = Boolean(x.cambiosSinAprobar && deAuditor.has(x.id))
       const f = filas.get(x.id), motivo = motivoNoListo(editado ? { ...x, cambiosSinAprobar: false } : x), huella = huellas.get(x.id) || null
       const nivel = env && nivelDe(env.estado), todos = mensajes.get(x.id) || []
-      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos,
+      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos, ...(f && f.estado === 'correccion' ? { devolver: paraDevolver(x) } : {}),
         ronda: f && f.estado !== 'aprobado' ? rondaDe(todos.filter((m) => m.nivel === nivel), f.pedida_en) : [] }
       if (e) porRecurso.set(x.id, e)
       const u = unidades.get(x.unidad) || { unidad: x.unidad, total: 0, chat: { 1: 0, 2: 0, ...charlas.get(x.unidad) }, temas: new Map() }
@@ -271,18 +282,25 @@ export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad
   return bien({ enviados: van })
 }
 
-// ---- diseñador: devuelve el recurso corregido a quien lo pidió, que es quien tiene el tema
+// ---- diseñador: devuelve el recurso corregido a quien lo pidió, que es quien tiene el tema.
+// Si tiene algo sin publicar, se aprueba y se publica en el mismo paso: así el auditor revisa siempre lo último. No puede abrirlo hasta que termine de publicarse.
 export async function marcarCorregida(usuario, propietarioId, proyectoId, recursoId, mensaje) {
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId)
   if (!a || a.estado !== 'correccion') return falla(409, 'Este recurso no tiene una corrección pedida por el auditor.')
-  if (!a.listo) return falla(409, 'Antes de devolverlo al auditor debe quedar aprobado y publicado: ' + a.motivo + '.')
+  const { impide, publica } = a.devolver
+  if (impide) return falla(409, 'Todavía no se puede devolver al auditor: ' + impide + '.')
   const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
+  if (publica) {
+    const x = await lanzarPublicar({ usuario: comoDueno(propietarioId), proyectoId: p[1], recursoId, regenerarVoz: true })
+    if (x.codigo !== 202) return falla(x.codigo, 'No se devolvió al auditor porque no se pudo publicar. ' + x.cuerpo.error)
+    await trazar(propietarioId, proyectoId, 'recurso_aprobado', usuario.id, { recursoId })
+  }
   const r = await conTema(p, rec.unidad, a.tema, a.nivel, async (c) => {
     if (!(await c.query(Q.audRecursoCorregido, [...p, recursoId])).rowCount) return falla(409, 'Este recurso no tiene una corrección pedida por el auditor.')
     // Sin mensaje también queda en la conversación, para que se vea cuándo se devolvió.
     await c.query(Q.audMensajeCrear, [...p, recursoId, usuario.id, 'disenador', 'corregido', mensaje || 'Listo para revisar de nuevo.', a.nivel])
-    return bien({ estado: 'corregido' })
+    return bien({ estado: 'corregido', publicado: publica })
   })
   if (r.codigo === 200) await avisar('auditor', a.nivel, usuario, propietarioId, proyectoId, rec.unidad, 'corregido', { ...delRec(rec), texto: mensaje })
   return r
