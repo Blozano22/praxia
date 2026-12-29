@@ -74,7 +74,8 @@
     if (Object.keys(t).length) est.contenido[RAIZ] = t; else delete est.contenido[RAIZ];
     global.__praxiaTextos.cambiar(k, v);
   }
-  function enFuente(t) {                          // ¿la plantilla trae ese texto, como palabras completas?
+  function enFuente(t) {                          // ¿la plantilla trae ese texto, como palabras completas? Sin mirar mayúsculas: a veces las pone al pintar
+    t = t.toLowerCase();
     for (var i = est.fuente.indexOf(t); i >= 0; i = est.fuente.indexOf(t, i + 1)) {
       if (!/\p{L}/u.test(est.fuente.charAt(i - 1)) && !/\p{L}/u.test(est.fuente.charAt(i + t.length))) return true;
     }
@@ -92,7 +93,7 @@
       var q = plano(a.textContent); if (q.length > plano(o).length + 8 && q.length < 3000 && est.hojas.some(function (h) { return h.plano.indexOf(q) >= 0; })) return null;
     }
     if (est.fijos[k] === undefined) {
-      var trozos = k.split(/[#:;·•|–—.,()%\/…]+/).map(norm).filter(function (x) { return /\p{L}/u.test(x); });
+      var trozos = k.replace(/ [IVX]{1,4}$/, ' ').split(/[#:;·•|–—.,()%\/…]+/).map(norm)   /* «Tema IV»: el número lo pone la plantilla aparte */.filter(function (x) { return /\p{L}/u.test(x); });
       est.fijos[k] = trozos.some(function (x) { return x.length > 1; }) && trozos.every(enFuente);
     }
     return est.fijos[k] && !k.split(/[#:;·•|–—.,()%\/…]+/).some(function (x) { var q = plano(x); return q.length > 3 && est.hojas.some(function (h) { return h.plano === q; }); }) ? k : null;
@@ -234,12 +235,14 @@
     en.ok = p.length < 2 || plano(actual).indexOf(p) >= 0;
     return en.ok;
   }
+  // Un nombre para lectores de pantalla (aria-label…) en un contenedor no es el texto que se ve dentro: solo vale en un control o si el elemento no tiene texto o lo muestra.
+  function seVe(en) { if (!en.attr || en.el.matches('button,a,summary,[role=button],[role=tab]')) return true; var t = plano(en.el.textContent), h = hojaDe(en.ruta); return !t || (!!h && !!h.plano && t.length <= h.plano.length + 40 && t.indexOf(h.plano) >= 0); }
   function resolverMapa(target, ev) {
     if (!est.mapa.length) return null;
     est.mapa.forEach(enlazar);
     for (var a = target; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
       if (a.closest && a.closest(PROPIO)) return null;
-      var aqui = est.mapa.filter(function (en) { return en.ok && en.el === a; });
+      var aqui = est.mapa.filter(function (en) { return en.ok && en.el === a && seVe(en); });
       if (!aqui.length) continue;
       aqui.sort(function (x, y) { return (x.attr ? 1 : 0) - (y.attr ? 1 : 0); });
       var en = aqui[0];
@@ -279,7 +282,7 @@
       return de ? de.parentElement : null;
     }
     est.mapa.forEach(enlazar);
-    var cand = est.mapa.filter(function (x) { return x.ok && x.ruta === ruta; }).map(function (x) { return x.el; });
+    var cand = est.mapa.filter(function (x) { return x.ok && x.ruta === ruta && seVe(x); }).map(function (x) { return x.el; });
     if (!cand.length) {
       var h = hojaDe(ruta), todos = document.body.querySelectorAll('*');
       for (var i = 0; h && i < todos.length; i++) {
@@ -333,7 +336,18 @@
     }
     return null;
   }
+  // Un botón cuyos letreros no reciben el clic: el texto que está bajo el cursor.
+  function bajoElCursor(el, ev) {
+    if (!ev || !el || !el.matches || !el.matches('button,a,summary,[role=button],[role=tab]')) return el;
+    var l = textosDentro(el); if (l.length < 2 || l.length > 60) return el;
+    for (var i = 0; i < l.length; i++) {
+      var g = document.createRange(); g.selectNodeContents(l[i]);
+      if (visible(l[i].parentElement) && Array.prototype.some.call(g.getClientRects(), function (r) { return ev.clientX >= r.left - 2 && ev.clientX <= r.right + 2 && ev.clientY >= r.top - 2 && ev.clientY <= r.bottom + 2; })) return l[i].parentElement;
+    }
+    return el;
+  }
   function resolver(el, ev) {
+    el = bajoElCursor(el, ev);
     var deLaPlantilla = resolverFijo(el, ev); if (deLaPlantilla) return deLaPlantilla;
     var viaMapa = resolverMapa(el, ev); if (viaMapa) return viaMapa;
     for (var i = 0, a = el; a && a !== document.body && i < 6; i++, a = a.parentElement) {
@@ -347,7 +361,13 @@
       }
       if (r) return { elemento: a, hoja: r.hoja, tipo: r.tipo, ambiguo: r.ambiguo };
     }
-    return resolverPartes(el);
+    return resolverPartes(el) || resolverComienzo(el);
+  }
+  // La plantilla muestra solo el comienzo del campo (una referencia sin su enlace, un título recortado): vale si un único campo empieza así.
+  function resolverComienzo(el) {
+    var p = plano(textoPropio(el)).replace(/[\s.…]+$/, ''); if (p.length < 25) return null;
+    var l = est.hojas.filter(function (h) { return h.plano.indexOf(p) === 0; });
+    return l.length === 1 ? { elemento: el, hoja: l[0], tipo: 'comienzo', ambiguo: false } : null;
   }
 
   // ---------- resalte y cuadro de edición ----------
@@ -789,7 +809,7 @@
     if (!c) { try { var t = document.getElementById('contenido').textContent; c = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { c = {}; } }
     est.token = typeof op.token === 'string' ? op.token : '';
     est.contenido = JSON.parse(JSON.stringify(c)); indexar();
-    est.fuente = typeof op.fuente === 'string' ? op.fuente : ''; est.sueltos = Array.isArray(op.sueltos) ? op.sueltos : []; est.fijos = {};
+    est.fuente = typeof op.fuente === 'string' ? op.fuente.toLowerCase() : ''; est.sueltos = Array.isArray(op.sueltos) ? op.sueltos : []; est.fijos = {};
     est.imagenes = (op.imagenes || []).filter(function (u) { return typeof u === 'string' && u; });
     est.imagenNueva = typeof op.imagenNueva === 'string' && /^https:\/\//i.test(op.imagenNueva) ? op.imagenNueva : '';
     est.imagenOriginal = typeof op.imagenOriginal === 'string' ? op.imagenOriginal : '';
