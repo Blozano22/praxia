@@ -3,6 +3,7 @@
 // (src/pipeline/eventos.js), así que aquí solo se valida, se anota el origen del trabajo y se entrega la orden.
 //   POST /api/proyectos/:id/pipeline/matrices   { unidades: [1,2], forzar: false }                      →   202 { trabajo_id }
 //   POST /api/proyectos/:id/pipeline/h5p        { unidades?: [1], reintentarErrores?: bool }   (maximo es opcional: lo define n8n)  →   202 { trabajo_id, ejecucion_id? }
+import { separarTextos } from './textos-plantilla.js'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { config } from '../config.js'
@@ -71,7 +72,7 @@ function rutaImagenExiste(f, ruta) {
   }
   return typeof v === 'string'
 }
-const parteDe = (p) => (p && typeof p === 'object' ? { plantilla: p.plantilla, contenido: p.contenido } : null)
+const parteDe = (p) => (p && typeof p === 'object' ? { plantilla: p.plantilla, contenido: separarTextos(p.contenido).resto } : null)
 
 export const EsquemaLanzarH5p = z.object({
   maximo: z.number().int().min(1).max(200).optional(), // opcional: cuántos recursos tiene la corrida como tope. Praxia ya no lo pide; lo define n8n
@@ -323,7 +324,7 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
       if (x.plantilla) return { codigo: x.codigo, plantilla: x.plantilla, ...conAct }
       if (!x.partes) return act ? { codigo: x.codigo, ...conAct } : x.codigo
       return { codigo: x.codigo, partes: x.partes, ...conAct, ...(x.imagenes ? { imagenes: x.imagenes } : {}),
-        actual: { contenido: f.contenido ?? null, actividad: parteDe(f.actividad), bibliografia: parteDe(f.bibliografia), imagen_url: f.imagenUrl || null, imagen_url_actividad: (f.actividad && f.actividad.imagen_url) || null } }
+        actual: { contenido: separarTextos(f.contenido).resto ?? null, actividad: parteDe(f.actividad), bibliografia: parteDe(f.bibliografia), imagen_url: f.imagenUrl || null, imagen_url_actividad: (f.actividad && f.actividad.imagen_url) || null } }
     })
     const idsVideo = [...deVideo.values()].map((f) => f.id)
     if (idsVideo.length) await sinUsuario(Q.actVideoMarcar, [usuario.id, proyectoId, idsVideo])

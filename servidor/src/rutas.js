@@ -25,6 +25,7 @@ import { cambiarVariante, EsquemaCambiarVariante, EsquemaVariantesGuiones, opcio
 import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
 import { trazar, trazarCurso } from './trazabilidad/registro.js'
+import { separarTextos, textosValidos } from './pipeline/textos-plantilla.js'
 import { correccionesDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAuditor, soloCambianTextos } from './auditoria-unidades.js'
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, matricesDelCurso, pipelineCurso, revisarEnvio } from './diseno.js'
@@ -280,8 +281,11 @@ rutas.put('/proyectos/:id/pipeline/recursos/:recurso/contenido', exigirSesion, e
       const actual = parte === 'recurso' ? f?.contenido : f?.[parte]?.contenido
       if (!f || !actual) return res.status(404).json({ error: parte === 'recurso' ? 'Este recurso no tiene contenido guardado para editar.' : 'Este recurso no tiene esa parte guardada para editar.' })
       const { auditor } = req.pipe
-      if (auditor && !soloCambianTextos(actual, nuevo)) return res.status(400).json({ error: 'Aquí solo puede cambiar textos. Para otro cambio, pídale la corrección al diseñador.' })
-      const cmp = compararEsquemas(esquemaDe(actual), esquemaDe(nuevo))
+      // Los textos de la plantilla cambiados en este recurso van aparte: no son campos suyos.
+      const { resto: camposNuevos, textos } = separarTextos(nuevo), camposActuales = separarTextos(actual).resto
+      if (!textosValidos(textos)) return res.status(400).json({ error: 'Uno de los textos de la plantilla es demasiado largo o no es válido.' })
+      if (auditor && !soloCambianTextos(camposActuales, camposNuevos)) return res.status(400).json({ error: 'Aquí solo puede cambiar textos. Para otro cambio, pídale la corrección al diseñador.' })
+      const cmp = compararEsquemas(esquemaDe(camposActuales), esquemaDe(camposNuevos))
       // Única excepción: «imagen» (texto) de primer nivel es la descripción de la imagen principal (el servicio la lee para generarla). Hay plantillas
       // cuyo contenido no la trae; el editor la agrega al pedir «Generar imagen nueva». Se acepta solo si no existía.
       if (actual.imagen == null || actual.imagen === '') { cmp.sobran = cmp.sobran.filter((x) => x !== 'imagen:texto'); cmp.coincide = !cmp.faltan.length && !cmp.sobran.length }

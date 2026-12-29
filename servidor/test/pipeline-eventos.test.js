@@ -236,6 +236,16 @@ test('H5P: el plan con lo omitido y su motivo, el avance por recurso y el resume
     const fila = (await una('ana', 'pipeline_recursos', "id = 'f1'"))[0]
     assert.equal(fila.observaciones, 'tras ' + k); assert.deepEqual(fila.contenido, CONT2, k)
   }
+  // Los textos de la plantilla cambiados en el recurso siguen si se regenera con la misma plantilla y se van si llega otra; en cada parte por su cuenta.
+  const TX = { 'Ver cierre': 'Cerrar' }, conTx = (c) => ({ ...c, textos_plantilla: TX })
+  const fila = async () => (await una('ana', 'pipeline_recursos', "id = 'f1'"))[0]
+  await pool.query("UPDATE pipeline_recursos SET contenido = $1::jsonb, actividad = $2::jsonb WHERE id = 'f1' AND propietario_id = $3 AND proyecto_id = $4", [JSON.stringify(conTx(CONT2)), JSON.stringify({ plantilla: 'act-e-01-tec-c-v1', contenido: conTx({ p: 1 }) }), (await fila()).propietario_id, (await fila()).proyecto_id])
+  const pl = (await fila()).plantilla
+  await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'h2', unidad: 1, id: 'f1', estado: 'GENERADO', plantilla: pl, contenido: CONT, actividad: { plantilla: 'act-e-02-tec-c-v1', contenido: { p: 2 } } }, 57))
+  assert.deepEqual((await fila()).contenido, conTx(CONT)); assert.deepEqual((await fila()).actividad.contenido, { p: 2 })
+  await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'h2', unidad: 1, id: 'f1', estado: 'GENERADO', plantilla: 'g-12-doc-v01', contenido: CONT }, 57))
+  assert.deepEqual((await fila()).contenido, CONT)
+  await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'h2', unidad: 1, id: 'f1', estado: 'GENERADO', plantilla: pl, contenido: CONT2 }, 57))
   // revision_pendiente: entero ≥ 0 (también como texto numérico); 0 se guarda; lo no válido es «sin dato» y no pisa lo guardado
   await enviar(aviso('h5p_recurso', 'h5p', { ejecucion_id: 'h2', unidad: 1, id: 'f1', estado: 'GENERADO', revision_pendiente: 3 }, 58))
   assert.equal((await una('ana', 'pipeline_recursos', "id = 'f1'"))[0].revision_pendiente, 3)

@@ -47,3 +47,12 @@ En ≤ 860 px la lista pasa debajo del iframe. El iframe nunca debe quedar con a
 - Lista de recursos: código y estado en la primera línea; título en **una sola línea** (completo en `title`; pedido por Roger). El entregable lleva su código arriba y «Entregable · nombre» debajo. El elegido se marca con fondo suave y una marca a la izquierda, sin borde alrededor; en el entregable el fondo cubre solo su tarjeta y la línea que lo une queda por fuera.
 - Actividad de un video (pedido por Roger): va en su tema como un recurso más, pero se reconoce por su cuadro de reproducir y su tercera línea en violeta. **Sin elegir, su fila es igual a las demás**, sin fondo ni borde propios (también en la lista de la unidad); **al elegirla** toma el fondo violeta, la cinta de película entra por la izquierda, de arriba abajo, y al terminar de entrar empieza a correr (sin movimiento si el equipo pide menos animaciones). **Mide lo mismo que los demás recursos**: en la lista son tres líneas y la tercera dice qué es y en qué va el **video** en una sola línea («Actividad · Video generado», «Entregable · Video al 45 %»…; completo en `title`); el estado de la primera línea es el de la **actividad**. La etiqueta «Actividad de video» (o «· Entregable») va arriba, junto al título, al abrirla. No enlaza al video ni lo abre. **Se publica y se descarga como `.h5p`; solo si es entregable, como `.html`** (y solo entonces queda también en el S3). Sale siempre en «Disponibles», también sin generar: al abrirla se ve cómo va y el botón «Generar la actividad».
 - El aviso de versión nueva de Praxia se ve sobre el editor (arriba a la derecha) y bajo sus diálogos.
+
+## Textos de la plantilla
+
+Los letreros que pone la plantilla («Siguiente», «0 de 5 consultadas») se cambian con el mismo clic y valen solo para ese recurso. Las plantillas no se tocan.
+
+- Se guardan en `contenido.textos_plantilla` = `{ texto original: texto nuevo }`; cada número del original es `#` y lo sigue poniendo la plantilla.
+- Un texto del contenido siempre manda sobre uno de la plantilla. Los títulos animados palabra por palabra (`.w`) se editan como una frase.
+- El código que los aplica es `plataforma-react/src/lib/textos-plantilla-pagina.js` y está copiado igual en el servicio (`src/textos_plantilla.mjs`): si cambia uno, cambia el otro.
+- Al regenerar con la misma plantilla se conservan; con otra plantilla se quitan. Lo ya publicado se actualiza al publicarlo de nuevo.

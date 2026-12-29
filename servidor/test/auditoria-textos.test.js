@@ -155,7 +155,11 @@ test('si después lo edita el diseñador, vuelve a ser cosa suya', async () => {
 
 test('quien diseña y audita el curso edita como auditor desde su pantalla de auditoría', async () => {
   const id = 'U1-T1-R2'
-  await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, titulo: 'De Dario' } }), 200)
+  // Los letreros de la plantilla también se cambian, pero no se cuela nada raro por ahí.
+  for (const x of [[], {}, 'x', { a: 1 }, { a: 'b\nc' }, { a: 'x'.repeat(601) }]) assert.match((await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, textos_plantilla: x } }), 400)).error, /textos de la plantilla/)
+  assert.match((await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, otra_cosa: 'x', textos_plantilla: { Siguiente: 'Sigue' } } }), 400)).error, /solo puede cambiar textos/)
+  await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, textos_plantilla: { Siguiente: 'Sigue' } } }), 200)
+  await espera(pide.dario('PUT', contenido(id, 1), { contenido: { ...C, titulo: 'De Dario' } }), 200) // y se pueden quitar
   assert.deepEqual([(await rec(id)).editado, (await rec(id)).listo], [true, true])
   await espera(aprobar(id, 1, (await rec(id)).huella), 200)
   await publicado(id)

@@ -62,7 +62,70 @@
     if (SEGUN_CONTENIDO.test(clave)) return t.split(' ').length >= 2 && /\p{L}{2}/u.test(t);   // valor cerrado («tipo»: «reto») no; texto del guion (≥2 palabras) sí
     return true;
   }
-  var est = { mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '',
+  // ---------- textos propios de la plantilla (textos-plantilla.js) ----------
+  // Lo que se ve y no viene del contenido lo escribió la plantilla: se cambia solo en este recurso. Para el editor es un campo más, con la ruta PRE + original.
+  var PRE = 'textos_plantilla:', RAIZ = 'textos_plantilla';
+  function esFija(ruta) { return String(ruta).indexOf(PRE) === 0; }
+  function cambiados() { return est.contenido[RAIZ] || {}; }
+  function leerFijo(ruta) { var k = ruta.slice(PRE.length), t = cambiados(); return Object.prototype.hasOwnProperty.call(t, k) ? t[k] : k; }
+  function ponerFijo(ruta, v) {
+    var k = ruta.slice(PRE.length), t = Object.assign({}, cambiados());
+    if (v === k) delete t[k]; else t[k] = v;
+    if (Object.keys(t).length) est.contenido[RAIZ] = t; else delete est.contenido[RAIZ];
+    global.__praxiaTextos.cambiar(k, v);
+  }
+  function enFuente(t) {                          // ¿la plantilla trae ese texto, como palabras completas?
+    for (var i = est.fuente.indexOf(t); i >= 0; i = est.fuente.indexOf(t, i + 1)) {
+      if (!/\p{L}/u.test(est.fuente.charAt(i - 1)) && !/\p{L}/u.test(est.fuente.charAt(i + t.length))) return true;
+    }
+    return false;
+  }
+  // La clave de un nodo de texto de la plantilla, o null. suyos: nodos que el mapa ya asoció con un campo del contenido.
+  function fijo(n, suyos) {
+    var p = n.parentElement, tx = global.__praxiaTextos;
+    if (!est.fuente || !tx || !p || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|TEXTAREA)$/.test(p.tagName) || p.closest(PROPIO) || suyos.indexOf(n) >= 0) return null;
+    var o = norm(tx.original(n)); if (o.length < 2 || o.length > 300 || o.indexOf('#') >= 0) return null;
+    var k = tx.clave(o);
+    if (Object.prototype.hasOwnProperty.call(cambiados(), k)) return k;
+    if (est.hojas.some(function (h) { return h.plano === plano(o); })) return null;   // un texto del contenido manda
+    for (var a = p, i = 0; a && i < 3 && a !== document.body; a = a.parentElement, i++) {   // una palabra resaltada dentro de un párrafo del contenido también es del contenido
+      var q = plano(a.textContent); if (q.length > plano(o).length + 8 && q.length < 3000 && est.hojas.some(function (h) { return h.plano.indexOf(q) >= 0; })) return null;
+    }
+    if (est.fijos[k] === undefined) {
+      var trozos = k.split(/[#:;·•|–—.,()%\/…]+/).map(norm).filter(function (x) { return /\p{L}/u.test(x); });
+      est.fijos[k] = trozos.some(function (x) { return x.length > 1; }) && trozos.every(enFuente);
+    }
+    return est.fijos[k] && !k.split(/[#:;·•|–—.,()%\/…]+/).some(function (x) { var q = plano(x); return q.length > 3 && est.hojas.some(function (h) { return h.plano === q; }); }) ? k : null;
+  }
+  function nodosMapeados() { est.mapa.forEach(enlazar); return est.mapa.filter(function (x) { return x.ok && x.nd; }).map(function (x) { return x.nd; }); }
+  function textosDentro(a) { var w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null), l = []; for (var n = w.nextNode(); n; n = w.nextNode()) if (norm(n.nodeValue)) l.push(n); return l; }
+  function campoFijo(k) { var r = PRE + k; return { ruta: r, valor: leerFijo(r), plano: plano(leerFijo(r)) }; }
+  function resolverFijo(el, ev) {
+    if (!est.fuente || !el || el.nodeType !== 1 || el.closest(PROPIO)) return null;
+    var l = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3 && norm(n.nodeValue); }), suyos = nodosMapeados(), n = l[0];
+    if (!l.length && el.querySelector(':scope > .w')) l = textosDentro(el).slice(0, 1);   // título palabra por palabra
+    else if (!l.length && el.childElementCount && el.childElementCount < 6) { l = textosDentro(el); if (l.length !== 1) return null; n = l[0]; }   // botón con ícono y letrero
+    if (!n) return null;
+    if (l.length > 1 && ev && document.caretRangeFromPoint) { var rg = document.caretRangeFromPoint(ev.clientX, ev.clientY); if (rg && l.indexOf(rg.startContainer) >= 0) n = rg.startContainer; }
+    var k = fijo(n, suyos); if (k === null) return null;
+    var w = n.parentElement.closest('.w');
+    return { elemento: w ? w.parentElement : n.parentElement, hoja: campoFijo(k), tipo: 'plantilla', ambiguo: false };
+  }
+  function listaFijos() {
+    if (!est.fuente || !global.__praxiaTextos) return [];
+    var vistos = {}, suyos = nodosMapeados(), orden = [];
+    textosDentro(document.body).forEach(function (n) {
+      var k = fijo(n, suyos); if (k === null) return;
+      if (!(k in vistos)) { vistos[k] = false; orden.push(k); }
+      if (!vistos[k] && visible(n.parentElement)) vistos[k] = true;
+    });
+    // Los que todavía no salen (mensajes, avisos) y los cambiados que no están ahora en la página.
+    Object.keys(cambiados()).concat(est.sueltos).forEach(function (k) { if (!(k in vistos) && !est.hojas.some(function (h) { return h.plano === plano(k); })) { vistos[k] = null; orden.push(k); } });
+    return orden.map(function (k) {
+      return { ruta: PRE + k, etiqueta: k, seccion: vistos[k] === null ? 'De la plantilla: salen al usar el recurso' : 'De la plantilla', valor: leerFijo(PRE + k), largo: false, enPantalla: vistos[k] === true, mapeado: true, original: k };
+    });
+  }
+  var est = { fuente: '', sueltos: [], fijos: {}, mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '',
     inicial: '', lapiz: null, lapizRes: null, imgCursor: null, puntos: [], clics: [], muchos: false, restaurando: false, ultimoLabel: null };
   var PROPIO = '#praxia-editor-caja,#praxia-editor-lapiz';
   var CONTROLES = 'button,summary,select,input,textarea,option,label,[role="tab"],[role="button"],[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-expanded],[aria-controls],[onclick]';
@@ -78,11 +141,11 @@
     if (typeof v === 'string') {
       if (esEditable(ruta, v)) salida.push({ ruta: ruta, valor: v, plano: plano(v) });
     } else if (Array.isArray(v)) { v.forEach(function (x, i) { recoger(x, ruta + '[' + i + ']', salida); }); }
-    else if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { recoger(v[k], ruta ? ruta + '.' + k : k, salida); }); }
+    else if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { if (ruta || k !== RAIZ) recoger(v[k], ruta ? ruta + '.' + k : k, salida); }); }
     return salida;
   }
   function indexar() { est.hojas = recoger(est.contenido, '', []); }
-  function leer(ruta) { return ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean).reduce(function (a, k) { return a == null ? a : a[k]; }, est.contenido); }
+  function leer(ruta) { if (esFija(ruta)) return leerFijo(ruta); return ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean).reduce(function (a, k) { return a == null ? a : a[k]; }, est.contenido); }
   function poner(ruta, valor) {
     var ks = ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean), a = est.contenido;
     for (var i = 0; i < ks.length - 1; i++) { a = a[ks[i]]; if (a == null) return false; }
@@ -115,7 +178,7 @@
     function ir(v, ruta) {
       if (typeof v === 'string') { if (v.trim() !== '' && esEditable(ruta, v)) { rutas.push(ruta); return centinela(rutas.length - 1) + v; } return v; }
       if (Array.isArray(v)) return v.map(function (x, i) { return ir(x, ruta + '[' + i + ']'); });
-      if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = ir(v[k], ruta ? ruta + '.' + k : k); }); return o; }
+      if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { if (ruta || k !== RAIZ) o[k] = ir(v[k], ruta ? ruta + '.' + k : k); }); return o; }
       return v;
     }
     return { contenido: ir(contenido, ''), rutas: rutas };
@@ -211,6 +274,10 @@
     try { return !!(el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); } catch (e) { return false; }
   }
   function elementoDe(ruta) {                      // elemento visible del campo: por mapa y, si no, por comparación de textos
+    if (esFija(ruta)) {
+      var suyos = nodosMapeados(), de = textosDentro(document.body).filter(function (n) { return visible(n.parentElement) && PRE + fijo(n, suyos) === ruta; })[0];
+      return de ? de.parentElement : null;
+    }
     est.mapa.forEach(enlazar);
     var cand = est.mapa.filter(function (x) { return x.ok && x.ruta === ruta; }).map(function (x) { return x.el; });
     if (!cand.length) {
@@ -267,6 +334,7 @@
     return null;
   }
   function resolver(el, ev) {
+    var deLaPlantilla = resolverFijo(el, ev); if (deLaPlantilla) return deLaPlantilla;
     var viaMapa = resolverMapa(el, ev); if (viaMapa) return viaMapa;
     for (var i = 0, a = el; a && a !== document.body && i < 6; i++, a = a.parentElement) {
       if (a.closest && a.closest(PROPIO)) return null;
@@ -288,12 +356,13 @@
     var s = document.createElement('style'); s.id = 'praxia-editor-estilo';
     s.textContent = '#praxia-editor-resalte{position:fixed;inset:auto;margin:0;padding:0;overflow:visible;box-sizing:border-box;z-index:2147483646;pointer-events:none;border:2px dashed #00A6A0;border-radius:4px;background:rgba(0,166,160,.08);display:none}' +
       '#praxia-editor-caja{position:fixed;inset:auto;margin:0;height:auto;max-width:none;max-height:none;overflow:visible;text-align:left;z-index:2147483647;background:#fff;color:#142749;border:1px solid #C8C8C8;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;font:14px/1.4 system-ui,sans-serif;display:none}' +
-      '#praxia-editor-caja small{display:block;color:#5b6b85;margin-bottom:6px;word-break:break-all}' +
+      '#praxia-editor-caja small{display:block;color:#5b6b85;margin-bottom:6px;overflow-wrap:anywhere}' +
       '#praxia-editor-caja textarea{width:100%;box-sizing:border-box;min-height:90px;font:inherit;border:1px solid #9fb0c8;border-radius:6px;padding:8px;resize:vertical;outline:none;box-shadow:none}' +
       '#praxia-editor-caja textarea:focus{outline:none;box-shadow:none;border-color:#00665F}' +
       '#praxia-editor-caja .acciones{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}' +
       '#praxia-editor-caja button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid #00665F;background:#fff;color:#00665F;cursor:pointer}' +
       '#praxia-editor-caja button.guardar{background:#00665F;color:#fff}' +
+      '#praxia-editor-caja .acciones{flex-wrap:wrap}#praxia-editor-caja .original{margin-right:auto;padding-left:0!important;padding-right:0!important;border-color:transparent!important;background:none!important;white-space:nowrap;text-decoration:underline}#praxia-editor-caja .original[hidden]{display:none}' +
       '#praxia-editor-caja .ayuda{font-size:12px;color:#5b6b85;margin-top:4px}' +
       '#praxia-editor-lapiz{position:fixed;inset:auto;z-index:2147483647;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #fff;border-radius:6px;background:#00665F;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}' +
       '#praxia-editor-lapiz svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
@@ -304,10 +373,11 @@
     css();
     est.resalte = document.createElement('div'); est.resalte.id = 'praxia-editor-resalte'; document.body.appendChild(est.resalte);
     var c = document.createElement('div'); c.id = 'praxia-editor-caja'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Editar texto');
-    c.innerHTML = '<small></small><textarea aria-label="Texto"></textarea><div class="ayuda">Ctrl + Enter aplica · Esc cancela</div><div class="acciones"><button type="button" class="cancelar">Cancelar</button><button type="button" class="guardar" title="Cambia el texto en la vista. Para conservarlo use «Guardar cambios»">Aplicar</button></div>';
+    c.innerHTML = '<small></small><textarea aria-label="Texto"></textarea><div class="ayuda">Ctrl + Enter aplica · Esc cancela</div><div class="acciones"><button type="button" class="original">Volver al original</button><button type="button" class="cancelar">Cancelar</button><button type="button" class="guardar" title="Cambia el texto en la vista. Para conservarlo use «Guardar cambios»">Aplicar</button></div>';
     document.body.appendChild(c); est.caja = c;
     c.querySelector('.cancelar').addEventListener('click', cerrar);
     c.querySelector('.guardar').addEventListener('click', guardar);
+    c.querySelector('.original').addEventListener('click', function () { c.querySelector('textarea').value = est.hoja.hoja.ruta.slice(PRE.length); guardar(); });
     c.querySelector('textarea').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardar(); }
     });
@@ -368,8 +438,10 @@
     ocultarLapiz(); quitarCursorImagen();
     est.elemento = res.elemento; est.hoja = res; resaltar(res.elemento);
     var c = est.caja;
-    c.querySelector('small').textContent = etiqueta(res.hoja.ruta) + (res.ambiguo ? ' (el mismo texto aparece en más de un campo)' : '');
-    var ta = c.querySelector('textarea'); ta.value = leer(res.hoja.ruta);
+    var fija = esFija(res.hoja.ruta);
+    c.querySelector('small').textContent = fija ? 'Texto de la plantilla: cambia solo en este recurso.' + (res.hoja.ruta.indexOf('#') >= 0 ? ' El # es un número que pone la plantilla.' : '') : etiqueta(res.hoja.ruta) + (res.ambiguo ? ' (el mismo texto aparece en más de un campo)' : '');
+    c.querySelector('.original').hidden = !fija || leerFijo(res.hoja.ruta) === res.hoja.ruta.slice(PRE.length);
+    var ta = c.querySelector('textarea'); if (fija) ta.maxLength = 600; else ta.removeAttribute('maxlength'); ta.value = leer(res.hoja.ruta);
     est.inicial = ta.value;                      // ya normalizado por el navegador (\r\n → \n): así no cuenta como cambio
     c.style.display = 'block'; alFrente(c); colocarCaja(); ta.focus(); ta.select();
     avisarEdicion();
@@ -400,6 +472,11 @@
   }
   function aplicar(ruta, valor, elemento, ambiguo) {
     var anterior = leer(ruta);
+    if (esFija(ruta)) {
+      ponerFijo(ruta, norm(valor));
+      emitir({ tipo: 'campo', ruta: ruta, valor: norm(valor), anterior: anterior, parchado: true, ambiguo: false, origen: elemento ? 'caja' : 'panel' });
+      return true;
+    }
     if (typeof anterior !== 'string' || !poner(ruta, valor)) return false;
     var ents = est.mapa.filter(function (x) { return x.ruta === ruta; }), parchado = false;
     // Con saltos de línea (antes o ahora) no se cambia en pantalla: la plantilla arma párrafos con ellos y solo se ven bien al volver a pintar.
@@ -431,7 +508,7 @@
     return est.hojas.map(function (h) {
       var mapeado = est.mapa.some(function (x) { return x.ruta === h.ruta && x.ok; });
       return { ruta: h.ruta, etiqueta: etiqueta(h.ruta), seccion: esEncabezado(h.ruta) ? 'Encabezado' : h.ruta.split(/[.\[]/)[0], valor: leer(h.ruta), largo: palabras(h.valor) > 25, enPantalla: mapeado ? !!elementoDe(h.ruta) : !!visibles[h.ruta], mapeado: mapeado };
-    });
+    }).concat(listaFijos());
   }
   function coberturaDom() {                      // qué campos tienen un texto equivalente en algún lugar de la página (visible u oculto)
     var vistos = {}, w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, null);
@@ -498,7 +575,7 @@
       for (var j = 0; j < i; j++) {
         if (pila[j] === document.body || pila[j] === document.documentElement || cont.contains(pila[j]) || pila[j].contains(el)) continue;
         var t = textoPropio(pila[j]);
-        if (t && buscarCampo(t)) return null;
+        if (t && (buscarCampo(t) || resolverFijo(pila[j]))) return null;
       }
       return { el: el, url: u };
     }
@@ -712,6 +789,7 @@
     if (!c) { try { var t = document.getElementById('contenido').textContent; c = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { c = {}; } }
     est.token = typeof op.token === 'string' ? op.token : '';
     est.contenido = JSON.parse(JSON.stringify(c)); indexar();
+    est.fuente = typeof op.fuente === 'string' ? op.fuente : ''; est.sueltos = Array.isArray(op.sueltos) ? op.sueltos : []; est.fijos = {};
     est.imagenes = (op.imagenes || []).filter(function (u) { return typeof u === 'string' && u; });
     est.imagenNueva = typeof op.imagenNueva === 'string' && /^https:\/\//i.test(op.imagenNueva) ? op.imagenNueva : '';
     est.imagenOriginal = typeof op.imagenOriginal === 'string' ? op.imagenOriginal : '';

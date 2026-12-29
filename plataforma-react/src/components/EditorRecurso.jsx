@@ -4,6 +4,8 @@ import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
+import codigoTextos from '../lib/textos-plantilla-pagina.js?raw'
+import { CLAVE as TEXTOS_PLANTILLA, esDePlantilla, leerTexto, ponerTexto, sinTextos, textosDePlantilla } from '../lib/textos-plantilla.js'
 import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
@@ -42,11 +44,13 @@ const json = (o) => JSON.stringify(o).replace(/<\//g, '<\\/').replace(/<!--/g, '
 let secToken = 0 // identificador de cada pintado (vista y mapa): los mensajes del iframe que no lo traigan vigente se ignoran
 
 function leerRuta(obj, r) {
+  if (esDePlantilla(r)) return leerTexto(obj, r)
   let a = obj
   for (const k of r.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) { a = a == null ? a : a[k] }
   return a
 }
 function ponerRuta(obj, ruta, valor) {
+  if (esDePlantilla(ruta)) return ponerTexto(obj, ruta, valor)
   const ks = ruta.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
   let a = obj
   for (let i = 0; i < ks.length - 1; i++) { a = a == null ? a : a[ks[i]]; if (a == null) return false }
@@ -153,7 +157,7 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   const usar = esUrlImagen(imagenUrl) && (!modo.propias || modo.mixta) ? imagenUrl : ''
   let h = usar && original !== undefined ? base.replace(RE_IMAGEN_EJEMPLO, (_m, pre) => pre + JSON.stringify(usar)) : base
   // Contenido como en la librería: el bloque /*CONTENIDO*/…/*FIN-CONTENIDO*/ si lo hay; si no, la marca sola.
-  const datos = json(contenido)
+  const datos = json(sinTextos(contenido))
   h = h.replace('{{TITULO}}', () => esc(titulo || 'Recurso')).replace(/\/\*CONTENIDO\*\/[\s\S]*?\/\*FIN-CONTENIDO\*\//, () => datos).replace('/*CONTENIDO*/', () => datos)
   const imagenes = [usar, original].filter((u) => u)
   { const leyendas = '<style>figure figcaption{display:none!important}</style>'; h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + leyendas) : leyendas + h } // las leyendas no se ven (igual que en la librería H5P)
@@ -171,7 +175,11 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
     return antesDelCierre(h, mapeo)
   }
   // El encuadre (#enfoque=X,Y) se aplica en la vista previa con el mismo script que usa el servicio H5P al publicar (docs/ENFOQUE-IMAGEN.md).
-  const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ', restaurar: ' + json(restaurar || null) + ' })</script>'
+  // Los textos de la plantilla que se cambiaron en este recurso, con el mismo código que lleva lo publicado.
+  const cambios = '<script>' + codigoTextos + '\nwindow.__praxiaTextos=praxiaTextos(' + json((contenido && contenido[TEXTOS_PLANTILLA]) || {}) + ')</script>'
+  h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + cambios) : cambios + h
+  const suyos = textosDePlantilla(esqueleto)
+  const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', fuente: ' + json(suyos.fuente) + ', sueltos: ' + json(suyos.sueltos) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ', restaurar: ' + json(restaurar || null) + ' })</script>'
   return antesDelCierre(h, editor)
 }
 
@@ -454,6 +462,7 @@ function CampoTexto({ c, soloLectura, onGuardar, onVer, onBorrador, onEnfocar })
           else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setV(c.valor); onBorrador(c.ruta, null); const t = e.currentTarget; setTimeout(() => t.blur(), 0) }
         }} />
       <small className="er-tx-cnt">{v.length} caracteres · {pal} {pal === 1 ? 'palabra' : 'palabras'}</small>
+      {!soloLectura && c.original !== undefined && c.valor !== c.original && <button type="button" className="er-tx-orig" onMouseDown={(e) => e.preventDefault()} onClick={() => { setV(c.original); onBorrador(c.ruta, null); onGuardar(c.ruta, c.original) }} title={'Vuelve a decir «' + c.original + '»'}>Volver al original</button>}
     </div>
   )
 }
@@ -633,6 +642,7 @@ function CuerpoTextos({ campos, activo = true, soloLectura, onGuardar, onVer, on
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cerrada ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
                 <b>{sec}</b><span>{lista.length}</span>
               </button>
+              {!cerrada && lista[0].original !== undefined && <p className="er-tx-nota">Son los letreros de la plantilla. El cambio vale solo para este recurso.{lista.some((c) => c.original.includes('#')) && ' El # es un número que pone la plantilla.'}</p>}
               {!cerrada && lista.map((c) => <CampoTexto key={c.ruta} c={c} soloLectura={soloLectura} onGuardar={onGuardar} onVer={onVer} onBorrador={onBorrador} onEnfocar={onEnfocar} />)}
             </section>
           )
@@ -1111,7 +1121,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
             setDlgImgOpciones(vacios); setDlgImgRuta(vacios[0].ruta); abrirDlgImg('')
           } else { setDlgImgOpciones([]); setDlgImgRuta(''); abrirDlgImg(p === 'actividad' ? (ref.current.partes.actividad.imagenUrl || '') : imgUrlRef.current || '') }
         }
-      } else if (d.tipo === 'sin_campo') setMsg({ tipo: 'warn', texto: 'Ese texto no viene de un campo que se pueda editar por clic.' })
+      } else if (d.tipo === 'sin_campo') setMsg({ tipo: 'warn', texto: 'Ese texto no se puede cambiar por separado: la plantilla lo arma con otros datos del recurso.' })
     }
     window.addEventListener('message', alMensaje)
     return () => window.removeEventListener('message', alMensaje)

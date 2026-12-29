@@ -824,6 +824,7 @@ export const Q = Object.freeze({
     ON CONFLICT (plantilla) DO UPDATE SET con_voz = EXCLUDED.con_voz, conectable = EXCLUDED.conectable, tipo = EXCLUDED.tipo, ruta = EXCLUDED.ruta,
       boton = EXCLUDED.boton, motivo = EXCLUDED.motivo, html_huella = EXCLUDED.html_huella, error = EXCLUDED.error, revisado_en = now()`,
   // Imágenes de la última publicación (sql/041): contenido vigente + lista guardada. Se lee en el aviso GENERADO; sin la columna da error 42703 (se ignora).
+  pipePartesLeer: `SELECT plantilla, contenido, actividad, bibliografia FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   pipeImagenesLeer: `SELECT imagen_url, to_jsonb(r) -> 'contenido' AS contenido, actividad, bibliografia, imagenes_publicadas FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   // De la lista de URLs ($1 text[]), las que OTRA fila (otro recurso o curso; se excluye la actual: $2 propietario, $3 curso, $4 id) sigue usando.
   pipeImagenesEnUso: `

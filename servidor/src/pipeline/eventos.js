@@ -4,6 +4,7 @@
 //   cabeceras: X-Praxia-Fecha (segundos)  ·  X-Praxia-Firma = HMAC-SHA256 en hexadecimal de  fecha + "." + cuerpo exacto
 // Respuestas: 200 procesado · 202 aviso sin curso conocido (no reintentar) · 400 cuerpo inválido · 401 firma o fecha inválida ·
 // 413 demasiado grande · 429 demasiados (reintentar con espera) · 5xx error o caída (REINTENTAR). Se responde 200 solo después de guardar.
+import { conservarTextos } from './textos-plantilla.js'
 import crypto from 'node:crypto'
 import express, { Router } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
@@ -296,6 +297,12 @@ async function aplicar(c, ev, o, fecha, sec, salida = {}) {
           await c.query('ROLLBACK TO SAVEPOINT imagenes_antes')
           if (!e || e.code !== '42703') throw e
         }
+      }
+      // Los textos de la plantilla que alguien cambió en este recurso siguen al regenerarlo con la misma plantilla.
+      if (ev.contenido || ev.actividad || ev.bibliografia) {
+        const a = (await c.query(Q.pipePartesLeer, [P, Y, claveR])).rows[0] || {}
+        const parte = (nueva, antes) => (nueva ? { ...nueva, contenido: conservarTextos(nueva.contenido, nueva.plantilla, antes && antes.contenido, antes && antes.plantilla) } : nueva)
+        ev = { ...ev, contenido: ev.contenido && conservarTextos(ev.contenido, ev.plantilla, a.contenido, a.plantilla), actividad: parte(ev.actividad, a.actividad), bibliografia: parte(ev.bibliografia, a.bibliografia) }
       }
       const r = await c.query(Q.pipeRecursoGuardar, [P, Y, claveR, ev.unidad ?? null, null, null, null, null, ev.codigo || null, null, null, null, null, ev.estado,
         (ev.partes_regeneradas && ev.partes_regeneradas.length ? ((ev.observaciones ? ev.observaciones + ' ' : '') + 'Regenerado: ' + ev.partes_regeneradas.map((x) => ETIQUETA_PARTE[x]).join(', ') + '.').slice(0, 2000) : ev.observaciones || null), null, ev.enlace_recurso || null, null, fecha, sec, ev.plantilla || null, ev.contenido ? JSON.stringify(ev.contenido) : null, ev.revision_pendiente ?? null, ev.imagen_url || null, ev.consumo ? JSON.stringify(ev.consumo) : null,
