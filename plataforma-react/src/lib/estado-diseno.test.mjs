@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cuentasDe, devueltos, etiquetaAuditoria, ordenar, parteDevuelta, pedidos, situacion } from './estado-diseno.js'
+import { cuentasDe, devueltos, etiquetaAuditoria, ordenar, parteDevuelta, situacion } from './estado-diseno.js'
 
 const con = (auditoria, mas = {}) => ({ estado: 'asignado', auditoria, ...mas })
 const tema = (estado, mas = {}) => ({ estado, total: 3, aprobados: 0, correcciones: 0, corregidos: 0, ...mas })
@@ -55,5 +55,4 @@ test('devueltos, la parte por la que se abren y lo que pidieron', () => {
   assert.deepEqual(devueltos([r, { id: 'b' }, { id: 'c', auditoria: { estado: 'corregido' } }]).map((x) => x.id), ['a'])
   assert.equal(parteDevuelta(r), 'actividad')
   assert.equal(parteDevuelta({ auditoria: { estado: 'correccion', ronda: [], mensajes: [] } }), 'recurso')
-  assert.deepEqual(pedidos(r), [{ parte: 'bibliografia', texto: 'Falta una fuente' }, { parte: 'actividad', texto: 'Ortografía' }])
 })

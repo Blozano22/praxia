@@ -57,8 +57,6 @@ export const ordenar = (filas) => filas.map((f, i) => [f, i]).sort((a, b) => pes
 export const devueltos = (recursos) => recursos.filter((r) => r.auditoria && r.auditoria.estado === 'correccion')
 // Por dónde se abre un recurso devuelto: la parte que pidieron corregir.
 export const parteDevuelta = (r) => partesPedidas(r.auditoria)[0] || 'recurso'
-// Lo último que le pidieron en esta vuelta: [{ parte, texto }]
-export const pedidos = (r) => { const { ronda = [], mensajes = [] } = r.auditoria || {}; return mensajes.filter((m) => ronda.includes(m.id)).map((m) => ({ parte: m.parte || null, texto: m.texto })) }
 
 // La etiqueta de un recurso ya publicado que tiene el auditor → { k, texto }. null: no se ha enviado, o se está generando, publicando o revisando (manda ese estado).
 export function etiquetaAuditoria(r, ocupado = false) {
