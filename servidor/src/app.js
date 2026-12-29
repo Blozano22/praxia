@@ -49,8 +49,8 @@ const app = express()
         scriptSrc: ["'self'", "'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-        // Vista previa de los documentos y carpetas de Google (solo esos dos sitios).
-        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', origenServicioVideos, ...origenesSpaces],
+        // Vista previa de los documentos y carpetas de Google. accounts.google.com: por ahí pasa Google cuando renueva la sesión de la persona; sin él, el panel queda en gris.
+        frameSrc: ["'self'", 'blob:', 'data:', 'https://docs.google.com', 'https://drive.google.com', 'https://accounts.google.com', origenServicioVideos, ...origenesSpaces],
         // Videos de la galería de «Generación de videos»: el espacio S3 de la DIEPO (allí quedan los .mp4) y el servicio de videos.
         mediaSrc: ["'self'", 'blob:', ...origenesSpaces, origenServicioVideos],
         connectSrc: ["'self'", 'https://n8n.americana.edu.co'],
