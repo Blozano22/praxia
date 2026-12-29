@@ -11,16 +11,25 @@ const clave = (f) => f.propietario_id + '/' + f.proyecto_id
 const NADA = { agregar: [], quitar: [] }
 
 // gente: null mientras carga o si aún no está activo (falta la migración 071): entonces la pantalla queda como antes.
-export function useCalidad(activo, filas, recargar) {
+// Al entrar abre en «Asignados a mí» si la persona tiene alguno; si no, en «Sin asignar» (y si tampoco hay, en «Todos»). No salta de pestaña mientras trabaja en la lista, salvo que se acaben los que estaban sin asignar;
+// al volver de un curso (dentro) se vuelve a decidir, salvo que haya elegido una pestaña.
+export function useCalidad(activo, filas, recargar, dentro) {
   const [d, setD] = useState(null)
-  const [filtro, setFiltro] = useState('todos')
+  const [fallo, setFallo] = useState(false)
+  const [elegido, setFiltro] = useState(null)
+  const [inicial, setInicial] = useState(null)
   const [cambios, setCambios] = useState({}) // curso → { agregar, quitar } sin guardar
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
-  const cargarGente = useCallback(async () => { try { setD(await api('GET', '/auditoria-unidades/general/auditores')) } catch { /* sin activar: no se muestra el reparto */ } }, [])
+  const cargarGente = useCallback(async () => { try { setD(await api('GET', '/auditoria-unidades/general/auditores')) } catch { setFallo(true) /* sin activar: no se muestra el reparto */ } }, [])
   useEffect(() => { if (activo) cargarGente() }, [activo, cargarGente])
   useSinGuardar((filas || []).some((f) => cambios[clave(f)]), 'Hay auditores elegidos que no se han guardado.')
   const yo = d && d.yo
+  useEffect(() => {
+    if (dentro) setInicial(null)
+    else if (d && filas && (!inicial || (inicial === 'sin' && !filas.some((f) => !(f.auditores || []).length)))) setInicial(filas.some((f) => (f.auditores || []).some((x) => x.id === d.yo)) ? 'mios' : filas.some((f) => !(f.auditores || []).length) ? 'sin' : 'todos')
+  }, [d, filas, dentro, inicial])
+  const filtro = elegido || inicial || 'todos'
   const pasa = (f, cual = filtro) => {
     if (!d) return true
     const l = f.auditores || [], mio = l.some((x) => x.id === yo)
@@ -36,7 +45,7 @@ export function useCalidad(activo, filas, recargar) {
     } catch (e) { setError((f.curso || f.proyecto_id) + ': ' + (e.message || 'No se pudo asignar.')) }
     setOcupado('')
   }
-  return { gente: d && d.auditores, yo, filtro, setFiltro, pasa, cambios, cambiar, guardar, ocupado, error }
+  return { listo: !activo || (d ? Boolean(elegido || inicial) : fallo), gente: d && d.auditores, yo, filtro, setFiltro, pasa, cambios, cambiar, guardar, ocupado, error }
 }
 
 export default function AsignarCalidad({ f, nombre, reparto }) {

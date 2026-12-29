@@ -32,9 +32,9 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
   const cargar = useCallback(async () => { try { setFilas(await api('GET', nivel === 2 ? '/auditoria-unidades/general/mias' : '/auditoria-unidades/mias')); setError('') } catch (e) { setError(e.message || 'No se pudo cargar.') } }, [nivel])
   useEffect(() => { if (!abierto) cargar() }, [abierto, cargar])
   useAlNotificar((n) => { if (!abierto && n.para === 'auditor' && (n.nivel || 1) === nivel) cargar() })
-  const tx = TEXTOS[nivel], reparto = useCalidad(nivel === 2, filas, cargar)
+  const tx = TEXTOS[nivel], reparto = useCalidad(nivel === 2, filas, cargar, Boolean(abierto))
   if (abierto) return <CursoAuditor nivel={nivel} propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} volver={nivel === 2 ? tx.titulo : 'Cursos asignados'} onVolver={() => setAbierto(null)} />
-  const buscados = (filas || []).filter((f) => coincideCurso(f, q)), visibles = buscados.filter((f) => reparto.pasa(f))
+  const buscados = (filas || []).filter((f) => coincideCurso(f, q)), visibles = reparto.listo ? buscados.filter((f) => reparto.pasa(f)) : []
   return (
     <div className="wrapx fade">
       <Titulo icono="inicio">
@@ -43,7 +43,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
       </Titulo>
       {pestanas}
       {error && <div className="msg err" role="alert">{error}</div>}
-      {filas === null && !error && <p className="aud-cargando" role="status">Cargando…</p>}
+      {(filas === null || (filas.length > 0 && !reparto.listo)) && !error && <p className="aud-cargando" role="status">Cargando…</p>}
       {filas && filas.length === 0 && <Vacio titulo={tx.vacio}>{tx.vacioTx}</Vacio>}
       {reparto.error && <div className="msg err" role="alert">{reparto.error}</div>}
       {filas && filas.length > 0 && <div className="asd-buscar aud-buscar"><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} /></div>}
@@ -52,7 +52,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
           {FILTROS_CALIDAD.map(([k, t, cls]) => <button key={k} type="button" className={cls + (reparto.filtro === k ? ' on' : '')} aria-pressed={reparto.filtro === k} onClick={() => reparto.setFiltro(k)}>{t} <span>{buscados.filter((f) => reparto.pasa(f, k)).length}</span></button>)}
         </div>
       )}
-      {filas && filas.length > 0 && visibles.length === 0 && (buscados.length ? <Vacio titulo="No hay cursos en esta lista">Mire las otras pestañas.</Vacio> : <Vacio titulo={'Ningún curso coincide con «' + q.trim() + '»'}>Pruebe con otra palabra del nombre.</Vacio>)}
+      {filas && filas.length > 0 && reparto.listo && visibles.length === 0 && (buscados.length ? <Vacio titulo="No hay cursos en esta lista">{q.trim() ? (buscados.length === 1 ? 'Hay 1 curso con ese nombre' : 'Hay ' + buscados.length + ' cursos con ese nombre') + ' en otra pestaña. ' : 'Mire las otras pestañas. '}<button type="button" className="btn sm sec" onClick={() => reparto.setFiltro('todos')}>Ver en «Todos»</button></Vacio> : <Vacio titulo={'Ningún curso coincide con «' + q.trim() + '»'}>Pruebe con otra palabra del nombre.</Vacio>)}
       {visibles.length > 0 && (
         <div className="asd-lista" role="list">
           <div className="asd-fila aud-fila asd-cab" aria-hidden="true"><span>Curso</span><span>Docente</span><span>Diseñador</span><span>Temas</span><span /></div>
