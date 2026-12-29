@@ -46,6 +46,22 @@ const SECCIONES = [
   ['Cómo aprenderá', [['estrategia', 'Estrategia', 3], ...TRES.map((i) => ['p' + i, 'Paso ' + (i + 1), 2, 'Empieza por «' + PASOS[i] + '».']), ['aplicacion', 'Aplicación (opcional)', 3, '', true]]]
 ]
 
+// Qué pasó con la copia en Drive que hace el servidor.
+const AVISO_DRIVE = {
+  sin_configurar: 'No se guardó en Drive: falta la dirección «Guardar en Drive» en «Conexión n8n». Descargue el ZIP.',
+  sin_carpeta: 'No se guardó en Drive: este curso no tiene una carpeta de Drive en Praxia.',
+  sin_permiso: 'No se guardó en Drive: allí solo guardan el dueño del curso, la administración o el diseñador asignado.',
+  error: 'No se pudo guardar en Drive. Descargue el ZIP o vuelva a intentarlo'
+}
+
+function ResultadoDrive({ r }) {
+  if (!r) return null
+  const abrir = r.url && <a href={r.url} target="_blank" rel="noopener noreferrer">Abrir en Drive</a>
+  if (r.estado === 'guardado') return <div className="pm-msg ok" role="status">Se guardaron {r.guardados} de {r.total} temas en Drive. {abrir}</div>
+  if (r.estado === 'parcial') return <div className="pm-msg warn" role="status">Se guardaron {r.guardados} de {r.total} temas en Drive. No se guardaron: {r.fallidos.join(', ')}. Vuelva a intentarlo. {abrir}</div>
+  return <div className="pm-msg warn" role="status">{AVISO_DRIVE[r.estado] || AVISO_DRIVE.error}{r.estado === 'error' ? (r.detalle ? ' (' + r.detalle + ').' : '.') : ''}</div>
+}
+
 export default function PresentacionTemaCurso({ s, propietario }) {
   const clave = 'pt:' + (propietario || '') + ':' + s.id
   const [datos, setDatos] = useState(() => porDocumento(guardado.leer(clave))) // { url, nivel (solo si se eligió a mano), porDoc }
@@ -59,6 +75,7 @@ export default function PresentacionTemaCurso({ s, propietario }) {
   const [error, setError] = useState('')
   const [errorVista, setErrorVista] = useState('')
   const [hecho, setHecho] = useState('')
+  const [drive, setDrive] = useState(null) // resultado de «Guardar en Drive»
   const datosRef = useRef(datos)
   const lectura = useRef(0)
   const revisiones = useRef(new Map()) // revisión en espera o en curso de cada tema
@@ -76,7 +93,7 @@ export default function PresentacionTemaCurso({ s, propietario }) {
 
   const leer = async (url) => {
     const turno = ++lectura.current
-    setOcupado('leer'); setError(''); setHecho(''); setErrorVista('')
+    setOcupado('leer'); setError(''); setHecho(''); setDrive(null); setErrorVista('')
     try {
       const d = await api('POST', ruta('analizar'), { url })
       if (turno !== lectura.current) return
@@ -127,15 +144,23 @@ export default function PresentacionTemaCurso({ s, propietario }) {
     const plano = { ...(todos[sel] || {}) }
     if (restaurar || (v === original(actual, k) && !elegible(k))) delete plano[k]; else plano[k] = v
     if (Object.keys(plano).length) todos[sel] = plano; else delete todos[sel]
-    guardar({ porDoc: { ...datosRef.current.porDoc, [idDoc(doc.url)]: todos } }); setHecho('')
+    guardar({ porDoc: { ...datosRef.current.porDoc, [idDoc(doc.url)]: todos } }); setHecho(''); setDrive(null)
+  }
+
+  const pedido = () => ({ url: doc.url, nivel, cambios: Object.fromEntries(doc.temas.filter((t) => cambios[t.clave]).map((t) => [t.clave, aCambio(t, cambios[t.clave])])) })
+  const aDrive = async () => {
+    setOcupado('drive'); setError(''); setHecho(''); setDrive(null)
+    try {
+      setDrive(await api('POST', ruta('drive'), pedido(), { espera: 10 * 60000 }))
+    } catch (e) { setError(e.message || 'No se pudo guardar en Drive.') }
+    setOcupado('')
   }
 
   const zip = async () => {
-    setOcupado('zip'); setError(''); setHecho('')
+    setOcupado('zip'); setError(''); setHecho(''); setDrive(null)
     try {
-      const todos = Object.fromEntries(doc.temas.filter((t) => cambios[t.clave]).map((t) => [t.clave, aCambio(t, cambios[t.clave])]))
       const nombre = 'Presentaciones - ' + (doc.curso || 'curso').slice(0, 80) + '.zip'
-      bajar(await apiArchivo(ruta('zip'), { url: doc.url, nivel, cambios: todos }), nombre, 'application/zip')
+      bajar(await apiArchivo(ruta('zip'), pedido()), nombre, 'application/zip')
       setHecho('Descargado ' + nombre)
     } catch (e) { setError(e.message || 'No se pudo descargar.') }
     setOcupado('')
@@ -158,7 +183,7 @@ export default function PresentacionTemaCurso({ s, propietario }) {
         </div>
         <div className="pm-campo pm-campo-nivel">
           <label htmlFor="pt-nivel">Nivel de formación</label>
-          <select id="pt-nivel" value={nivel} onChange={(e) => guardar({ nivel: e.target.value })} disabled={!doc}>
+          <select id="pt-nivel" value={nivel} onChange={(e) => { guardar({ nivel: e.target.value }); setDrive(null) }} disabled={!doc}>
             <option value="" disabled>{doc ? 'Elija el nivel' : 'Lea primero el documento'}</option>
             {NIVELES.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
           </select>
@@ -178,8 +203,10 @@ export default function PresentacionTemaCurso({ s, propietario }) {
               <span><span className="pm-num">{temas.length}</span> temas · <span className="pm-num">{listos}</span> listos</span>
             </div>
             <button type="button" className="pm-b pri" onClick={zip} disabled={!listos || !nivel || !!ocupado}>{ocupado === 'zip' ? 'Preparando…' : 'Descargar ZIP'}</button>
+            <button type="button" className="pm-b pri" onClick={aDrive} disabled={!listos || !nivel || !!ocupado}>{ocupado === 'drive' ? 'Guardando…' : 'Guardar en Drive'}</button>
           </div>
-          <p className="pt-nota">{hecho ? hecho + '. ' : ''}Por ahora, el ZIP se sube a mano a la carpeta del curso.</p>
+          <p className="pt-nota">{hecho ? hecho + '. ' : ''}«Guardar en Drive» deja un HTML por tema listo en la subcarpeta «Presentación de tema» de la carpeta del curso.</p>
+          <ResultadoDrive r={drive} />
 
           <div className="pt-cols">
             <nav className="pm-nav" aria-label="Temas del documento">

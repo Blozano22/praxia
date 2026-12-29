@@ -4,7 +4,7 @@
 //   POST /vista-previa { url, nivel, clave, cambios? }        → { html, estado, faltan, avisos } (los faltantes se ven como [FALTA: …])
 //   POST /descargar    { url, nivel, clave, formato, cambios? } → U1_T1.html | U1_T1_Moodle.txt (solo temas completos)
 //   POST /zip          { url, nivel, cambios? }               → .zip con HTML + TXT de cada tema completo; cambios = { 'U1-T2': {…} }
-// Estructura nueva (generador-tema.js), dentro del curso: POST /curso/:id/{analizar,vista-previa,zip}?propietario= (ver más abajo).
+// Estructura nueva (generador-tema.js), dentro del curso: POST /curso/:id/{analizar,vista-previa,zip,drive}?propietario= (ver más abajo).
 // «cambios» = textos corregidos en Praxia (p. ej. un párrafo cortado); no se guardan ni tocan el documento (ver aplicarCambios).
 // Sesión + permiso presentaciones.crear (rol «Presentación de tema», Diseñador y administración; migración 047).
 import { Router } from 'express'
@@ -17,6 +17,7 @@ import { NIVELES_TEMA, armarTema, avisosTema, armarHtmlTema, armarZipTemas } fro
 import { pipelineCurso } from '../diseno.js'
 import { formacionDeCurso, formacionDeSyllabus } from '../pipeline/preparacion.js'
 import { conUsuario } from '../db.js'
+import { guardarVariosEnDrive, limpiarNombre } from '../guia/drive.js'
 import { Q } from '../consultas.js'
 
 const Url = z.string().trim().min(1).max(600)
@@ -37,7 +38,7 @@ const ERRORES = {
 }
 
 export const rutasPresentacionesMoodle = Router()
-// ---------- estructura nueva, dentro del curso (pestaña «Presentación de tema»). Solo lectura: no guarda nada. ----------
+// ---------- estructura nueva, dentro del curso (pestaña «Presentación de tema»). No guarda nada en Praxia. ----------
 // Van ANTES del permiso «presentaciones.crear»: aquí manda el acceso al curso (dueño, diseñador asignado o administración).
 const IdCurso = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 const CambioTema = z.object({
@@ -84,13 +85,29 @@ rutasPresentacionesMoodle.post('/curso/:id/vista-previa', accesoCurso, async (re
   } catch (e) { next(e) }
 })
 
+// Cuerpo común de «Descargar ZIP» y «Guardar en Drive»: los temas del documento con sus textos; null si ya respondió.
+async function temasCurso(req, res) {
+  const datos = await datosCurso(req, res); if (!datos) return null
+  const l = await leer(req, res, { url: Url, nivel: NivelTema, cambios: z.record(Clave, CambioTema).optional() }); if (!l) return null
+  const temas = l.doc.temas.map((t) => armarTema(t, l.datos.cambios?.[t.clave]))
+  if (!temas.some((t) => t.estado === 'listo')) { res.status(409).json({ error: 'No hay temas completos para generar.' }); return null }
+  return { temas, nivel: l.datos.nivel, curso: l.doc.curso || datos.curso || 'curso' }
+}
+
 rutasPresentacionesMoodle.post('/curso/:id/zip', accesoCurso, async (req, res, next) => {
   try {
-    const datos = await datosCurso(req, res); if (!datos) return
-    const l = await leer(req, res, { url: Url, nivel: NivelTema, cambios: z.record(Clave, CambioTema).optional() }); if (!l) return
-    const temas = l.doc.temas.map((t) => armarTema(t, l.datos.cambios?.[t.clave]))
-    if (!temas.some((t) => t.estado === 'listo')) return res.status(409).json({ error: 'No hay temas completos para generar.' })
-    adjunto(res, `Presentaciones de tema - ${(l.doc.curso || datos.curso || 'curso').slice(0, 80)}.zip`, 'application/zip', await armarZipTemas(temas, l.datos.nivel))
+    const o = await temasCurso(req, res); if (!o) return
+    adjunto(res, `Presentaciones de tema - ${o.curso.slice(0, 80)}.zip`, 'application/zip', await armarZipTemas(o.temas, o.nivel))
+  } catch (e) { next(e) }
+})
+
+rutasPresentacionesMoodle.post('/curso/:id/drive', accesoCurso, async (req, res, next) => {
+  try {
+    const o = await temasCurso(req, res); if (!o) return
+    const archivos = o.temas.filter((t) => t.estado === 'listo').map((t) => ({ nombre: `${t.clave} - ${limpiarNombre(t.titulo) || 'Tema'}.html`, html: armarHtmlTema(t, o.nivel) }))
+    // nunca lanza: un fallo de Drive se informa en la respuesta
+    const r = await guardarVariosEnDrive({ usuario: req.usuario, lector: req.pipe.usuario, dueno: req.pipe.propietarioId, id: req.params.id, subcarpeta: 'Presentación de tema', accion: 'presentacion_tema_drive', archivos, ip: req.ip })
+    res.set('Cache-Control', 'no-store').json(r)
   } catch (e) { next(e) }
 })
 

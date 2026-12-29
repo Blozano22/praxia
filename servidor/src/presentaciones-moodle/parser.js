@@ -58,10 +58,12 @@ function leerNuevo(bloque) {
 }
 
 // Parte el párrafo de la ruta donde una oración empieza por «Luego» y «Finalmente», sin reescribir nada.
-// Si no trae esas dos marcas, todo queda en el paso 1 para que la persona lo reparta.
+// Sin esas marcas, si son exactamente tres oraciones va una por paso; si no, todo queda en el paso 1 para que la persona lo reparta.
 function partirRuta(texto) {
   const m = /^(.*?[.;])\s+(Luego\b.*?[.;])\s+(Finalmente\b.*)$/.exec(texto)
-  return m ? [m[1], m[2], m[3]] : [texto, '', '']
+  if (m) return [m[1], m[2], m[3]]
+  const oraciones = texto.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ¿])/)
+  return oraciones.length === 3 ? oraciones : [texto, '', '']
 }
 
 export function parsearTemas(texto) {
