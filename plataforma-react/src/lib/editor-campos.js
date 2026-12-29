@@ -365,7 +365,7 @@
   }
   // La plantilla muestra solo el comienzo del campo (una referencia sin su enlace, un título recortado): vale si un único campo empieza así.
   function resolverComienzo(el) {
-    var p = plano(textoPropio(el)).replace(/[\s.…]+$/, ''); if (p.length < 25) return null;
+    var p = plano(textoPropio(el)).replace(/[\s.…]+$/, ''); if (p.length < 20) return null;
     var l = est.hojas.filter(function (h) { return h.plano.indexOf(p) === 0; });
     return l.length === 1 ? { elemento: el, hoja: l[0], tipo: 'comienzo', ambiguo: false } : null;
   }
