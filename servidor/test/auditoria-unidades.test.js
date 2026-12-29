@@ -27,7 +27,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql', '071_auditores_calidad.sql', '072_aprobar_por_partes.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql', '071_auditores_calidad.sql', '072_aprobar_por_partes.sql', '073_silenciar_curso.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -577,6 +577,51 @@ test('cada uno edita y elimina solo lo suyo; retirar una corrección devuelve el
   await espera(pide.aura('DELETE', deAura + '/' + x.id), 404)
   assert.ok(!(await espera(pide.dina('GET', deDina), 200)).mensajes.some((z) => z.id === x.id))
   assert.ok(!(await de('dina')).some((z) => z.tipo === 'chat' && z.unidad === 2))
+})
+
+test('con el tema en calidad, al pedagógico no le llegan sus correcciones; silenciar un curso corta todo lo suyo y nada de los demás', async () => {
+  const de = async (n) => espera(pide[n]('GET', '/notificaciones'), 200), cuantas = async (n) => (await dueno.query('SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1', [ids[n]])).rows[0].n
+  const S = '/notificaciones/silencios', callar = (n, papel, silenciar, estado = 200, proyectoId = 'c1') => espera(pide[n]('PUT', S, { propietarioId: ids.ana, proyectoId, papel, silenciar }), estado)
+  const corregir = (n) => espera(pide.gala('POST', gen() + '/recursos/U1-T1-R1/corregir', { mensaje: 'Cambio ' + n }), 200), devolver = (n) => espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), { mensaje: 'Hecho ' + n }), 200)
+  // el Tema 1 está con calidad: la ida y vuelta es solo entre calidad y el diseñador
+  let aura = await cuantas('aura'), dina = await cuantas('dina'), gala = await cuantas('gala')
+  await corregir(1); await devolver(1)
+  assert.deepEqual([await cuantas('aura'), await cuantas('dina'), await cuantas('gala')], [aura, dina + 1, gala + 1])
+  // solo lo propio y con el papel que tiene
+  await callar('otro', 'pedagogico', true, 404); await callar('aura', 'disenador', true, 404); await callar('aura', 'calidad', true, 404); await callar('dina', 'disenador', true, 404, 'nada')
+  await espera(pide.dina('PUT', S, { propietarioId: ids.ana, proyectoId: 'c1', papel: 'otro', silenciar: true }), 400)
+  // el diseñador lo silencia: lo que tenía sin leer deja de contar y no le llega nada más; a calidad sí
+  assert.ok((await de('dina')).sinLeer > 0)
+  await callar('dina', 'disenador', true); await callar('dina', 'disenador', true) // dos veces no falla
+  assert.equal((await de('dina')).lista.filter((x) => x.proyecto_id === 'c1' && !x.leida).length, 0)
+  assert.deepEqual(await espera(pide.dina('GET', S), 200), { activo: true, lista: [{ propietario_id: ids.ana, proyecto_id: 'c1', papel: 'disenador' }] })
+  assert.deepEqual((await espera(pide.gala('GET', S), 200)).lista, [])
+  dina = await cuantas('dina'); gala = await cuantas('gala')
+  await corregir(2); await espera(pide.gala('POST', gen() + '/unidades/1/chat', { texto: 'Hola' }), 200); await devolver(2)
+  assert.deepEqual([await cuantas('dina'), await cuantas('gala')], [dina, gala + 1])
+  assert.equal((await rec('U1-T1-R1', 'gala')).mensajes.at(-2).texto, 'Cambio 2') // en el curso está todo
+  // los auditores también: cada uno lo suyo
+  await callar('gala', 'calidad', true); await callar('aura', 'pedagogico', true)
+  aura = await cuantas('aura'); gala = await cuantas('gala')
+  await corregir(3); await devolver(3); await espera(pide.dina('POST', dis('/unidades/1/chat'), { texto: 'Pregunta' }), 200)
+  assert.deepEqual([await cuantas('aura'), await cuantas('gala')], [aura, gala])
+  // que le asignen de nuevo el curso sí se avisa
+  await espera(pide.admin('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [] }), 200)
+  await espera(pide.admin('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [ids.aura] }), 200)
+  assert.equal(await cuantas('aura'), aura + 1)
+  // al reactivar vuelven las nuevas, no las que se perdió
+  for (const [n, papel] of [['dina', 'disenador'], ['gala', 'calidad'], ['aura', 'pedagogico']]) await callar(n, papel, false)
+  dina = await cuantas('dina'); await corregir(4)
+  assert.equal(await cuantas('dina'), dina + 1)
+  await devolver(4)
+  // sin la migración todo avisa como antes
+  await dueno.query('ALTER TABLE notificaciones_silencio RENAME TO guardada_silencio')
+  assert.deepEqual(await espera(pide.dina('GET', S), 200), { activo: false, lista: [] })
+  await callar('dina', 'disenador', true, 503)
+  dina = await cuantas('dina'); await corregir(5)
+  assert.equal(await cuantas('dina'), dina + 1)
+  await devolver(5)
+  await dueno.query('ALTER TABLE guardada_silencio RENAME TO notificaciones_silencio')
 })
 
 test('la migración conserva lo que ya se había enviado por unidad, repartido por temas, y no repite al volver a correrla', async () => {

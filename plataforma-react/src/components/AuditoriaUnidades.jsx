@@ -11,6 +11,7 @@ import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, PartesAud, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
+import Silenciar, { useSilencios } from './Silenciar.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
@@ -32,6 +33,8 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
   const cargar = useCallback(async () => { try { setFilas(await api('GET', nivel === 2 ? '/auditoria-unidades/general/mias' : '/auditoria-unidades/mias')); setError('') } catch (e) { setError(e.message || 'No se pudo cargar.') } }, [nivel])
   useEffect(() => { if (!abierto) cargar() }, [abierto, cargar])
   useAlNotificar((n) => { if (!abierto && n.para === 'auditor' && (n.nivel || 1) === nivel) cargar() })
+  useAlCambiarMensajes(() => { if (!abierto) cargar() }) // también lo que pasa en un curso silenciado
+  const silencios = useSilencios(nivel === 2 ? 'calidad' : 'pedagogico')
   const tx = TEXTOS[nivel], reparto = useCalidad(nivel === 2, filas, cargar, Boolean(abierto))
   if (abierto) return <CursoAuditor nivel={nivel} propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} volver={nivel === 2 ? tx.titulo : 'Cursos asignados'} onVolver={() => setAbierto(null)} />
   const buscados = (filas || []).filter((f) => coincideCurso(f, q)), visibles = reparto.listo ? buscados.filter((f) => reparto.pasa(f)) : []
@@ -61,7 +64,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
             const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos, cambiando = (nivel === 2 ? f.general_modificando : f.modificando) || 0
             return (
               <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : f.aprobados > 0 ? ' hecha' : '')} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
-                <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}</div>
+                <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}<Silenciar f={f} silencios={silencios} /></div>
                 <Persona rol="Docente" nombre={f.docente} />
                 {f.disenador ? <Persona rol="Diseñador" nombre={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
                 <div className="aud-cuentas">

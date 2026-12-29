@@ -7,7 +7,8 @@ import { Avance, colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { BarraTemas, ICO_SITUACION } from './EstadoAuditoria.jsx'
 import { GRUPOS, ordenar, situacion } from '../lib/estado-diseno.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
-import { useAlNotificar } from '../lib/notificaciones.js'
+import { useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
+import Silenciar, { useSilencios } from './Silenciar.jsx'
 import './asignacion-diseno.css'
 import './mis-cursos-diseno.css'
 
@@ -30,6 +31,8 @@ export default function MisCursosDiseno({ pestanas }) {
   const cargar = () => api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.'))
   useEffect(() => { if (!abierto) cargar() }, [abierto]) // también al volver de un curso: pudo devolver lo que le pidieron
   useAlNotificar((n) => { if (n.para === 'disenador') cargar() })
+  useAlCambiarMensajes(() => { if (!abierto) cargar() }) // también lo que pasa en un curso silenciado
+  const silencios = useSilencios('disenador')
   if (abierto) return <DisenoCurso propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
   const lista = ordenar(filas || []).map((f) => ({ ...f, s: situacion(f) }))
   const cuantos = (g) => lista.filter((f) => f.s.grupo === g).length
@@ -99,7 +102,7 @@ export default function MisCursosDiseno({ pestanas }) {
             const nombreCurso = f.curso || f.proyecto_id
             return (
               <div className={'asd-fila mcd-fila mcd-s-' + s.grupo} role="listitem" style={{ '--i': Math.min(idx, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
-                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
+                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}<Silenciar f={f} silencios={silencios} /></div>
                 <div className="asd-doc"><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
                 <div className="asd-est mcd-est">
                   <span className="asd-lbl">Estado</span>

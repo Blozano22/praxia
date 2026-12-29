@@ -1,5 +1,6 @@
 // Notificaciones de la auditoría de unidades (migraciones 063 y 065): API bajo /api/notificaciones. Cada persona solo ve y marca las suyas.
 //   GET / (las últimas 40 y cuántas hay sin leer) · POST /leidas { ids } o { todas: true } · GET /vivo (aviso al instante, server-sent events)
+//   GET y PUT /silencios: los cursos que la persona silenció (migración 073)
 // Por /vivo solo viaja «hay algo nuevo» (nueva) o «cambió un mensaje» (cambio); el contenido se pide por GET /, que vuelve a comprobar la sesión. Las conexiones viven en la memoria de este proceso.
 import { Router } from 'express'
 import { z } from 'zod'
@@ -16,12 +17,23 @@ const abiertas = new Map() // id de la persona → conexiones
 
 const avisarA = (usuarioId, evento = 'nueva') => { for (const res of abiertas.get(usuarioId) || []) res.write('event: ' + evento + '\ndata: 1\n\n') }
 
+// Con qué papel la recibe: el mismo con el que se silencia el curso.
+const papelDe = (para, nivel) => (para === 'disenador' ? 'disenador' : nivel === 2 ? 'calidad' : 'pedagogico')
+const callados = async (ids, propietarioId, proyectoId, papel) => {
+  try { return (await sinUsuario(Q.notifCallados, [ids, propietarioId, String(proyectoId), papel])).rows.map((x) => x.usuario_id) } catch (e) { if (sinTabla(e)) return []; throw e }
+}
+
 // Guarda la notificación para cada persona (menos quien la provoca) y les avisa. Nunca falla: la acción que la origina ya quedó hecha.
 // Los mensajes seguidos de una misma persona se juntan en una sola notificación mientras no se lea.
 // nivel: de cuál revisión es (1 = auditor pedagógico, 2 = auditor de calidad). temas: los que se enviaron o se aprobaron.
 export async function notificar({ usuarios, autorId, para, nivel = 1, tipo, propietarioId, proyectoId, unidad = null, temas = null, recursoId = null, codigo = null, texto = '' }) {
   try {
-    const quienes = [...new Set(usuarios)].filter((id) => id && id !== autorId)
+    const todos = [...new Set(usuarios)].filter((id) => id && id !== autorId)
+    if (!todos.length) return
+    // Quien silenció el curso no recibe nada; «cambio» solo refresca las pantallas que tenga abiertas. Que le asignaron un curso sí se avisa siempre.
+    const sin = tipo === 'asignado' ? [] : await callados(todos, propietarioId, proyectoId, papelDe(para, nivel))
+    sin.forEach((id) => avisarA(id, 'cambio'))
+    const quienes = todos.filter((id) => !sin.includes(id))
     if (!quienes.length) return
     const datos = [para, tipo, propietarioId, String(proyectoId), unidad, recursoId, autorId, String(texto || '').slice(0, 280), nivel]
     const juntas = ['chat', 'comentario'].includes(tipo) ? (await sinUsuario(Q.notifJuntar, [quienes, ...datos])).rows.map((x) => x.usuario_id) : []
@@ -52,6 +64,25 @@ rutasNotificaciones.get('/', async (req, res, next) => {
     const [lista, n] = await Promise.all([leerProyectos(req.usuario, Q.notifListar, [req.usuario.id]), sinUsuario(Q.notifSinLeer, [req.usuario.id])])
     res.json({ lista, sinLeer: n.rows[0].n })
   } catch (e) { sinTabla(e) ? res.json({ lista: [], sinLeer: 0 }) : next(e) }
+})
+
+rutasNotificaciones.get('/silencios', async (req, res, next) => {
+  try { res.json({ activo: true, lista: (await sinUsuario(Q.notifSilencios, [req.usuario.id])).rows }) } catch (e) { sinTabla(e) ? res.json({ activo: false, lista: [] }) : next(e) }
+})
+const Silencio = z.object({ propietarioId: z.string().uuid(), proyectoId: z.string().min(1).max(200), papel: z.enum(['disenador', 'pedagogico', 'calidad']), silenciar: z.boolean() }).strict()
+rutasNotificaciones.put('/silencios', async (req, res, next) => {
+  try {
+    const r = Silencio.safeParse(req.body)
+    if (!r.success) return res.status(400).json({ error: 'Datos no válidos' })
+    const { propietarioId, proyectoId, papel, silenciar } = r.data, p = [req.usuario.id, propietarioId, proyectoId]
+    if (silenciar) {
+      if (!(await sinUsuario(Q.notifSilenciar, [...p, papel])).rowCount) return res.status(404).json({ error: 'Ese curso no está entre los suyos.' })
+      // Las que tenía sin leer de ese curso dejan de contar en la campana; siguen en la lista.
+      await sinUsuario(Q.notifLeerCurso, [...p, papel === 'disenador' ? 'disenador' : 'auditor', papel === 'disenador' ? null : papel === 'calidad' ? 2 : 1])
+      avisarA(req.usuario.id)
+    } else await sinUsuario(Q.notifReactivar, [...p, papel])
+    res.json({ ok: true })
+  } catch (e) { sinTabla(e) ? res.status(503).json({ error: 'Esto todavía no está activo: falta actualizar la base de datos.' }) : next(e) }
 })
 
 const Leidas = z.union([z.object({ todas: z.literal(true) }).strict(), z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }).strict()])

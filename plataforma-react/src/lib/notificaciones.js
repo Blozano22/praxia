@@ -47,6 +47,7 @@ async function traer() {
   if (otra) { otra = false; if (mia === vuelta) await traer() }
 }
 
+export const refrescar = () => traer()
 export async function leer(ids) {
   const { lista, sinLeer } = notas.ver()
   const mias = lista.filter((n) => !n.leida && (!ids || ids.includes(n.id)))

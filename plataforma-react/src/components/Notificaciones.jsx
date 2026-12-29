@@ -8,6 +8,8 @@ const DIBUJOS = {
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   lapiz: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
+  campana: <><path d="M6 9a6 6 0 0112 0c0 6 2.500 7 2.500 7h-17S6 15 6 9z" /><path d="M10 20a2.200 2.200 0 004 0" /></>,
+  silencio: <><path d="M8.700 4a6 6 0 019.300 5c0 2.300.400 3.900.900 5" /><path d="M6.300 7A6 6 0 006 9c0 6-2.500 7-2.500 7H16" /><path d="M10 20a2.200 2.200 0 004 0" /><path d="M3 3l18 18" /></>,
   curso: <><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z" /><path d="M5 17a3 3 0 013-3h11" /></>
 }
 const ico = (d, t = 18) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>

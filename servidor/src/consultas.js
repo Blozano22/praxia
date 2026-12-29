@@ -439,6 +439,18 @@ export const Q = Object.freeze({
      WHERE n.usuario_id = $1 ORDER BY n.creada_en DESC, n.id LIMIT 40`,
   notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND leida_en IS NULL`,
   notifLeer: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND leida_en IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`,
+  // Cursos silenciados (sql/073). papel: 'disenador' | 'pedagogico' | 'calidad'. Solo se silencia un curso que a esa persona le avisa.
+  notifSilencios: `SELECT propietario_id, proyecto_id, papel FROM notificaciones_silencio WHERE usuario_id = $1`,
+  notifCallados: `SELECT usuario_id FROM notificaciones_silencio WHERE usuario_id = ANY($1::uuid[]) AND propietario_id = $2 AND proyecto_id = $3 AND papel = $4`,
+  notifSilenciar: `
+    INSERT INTO notificaciones_silencio (usuario_id, propietario_id, proyecto_id, papel)
+    SELECT $1::uuid, d.propietario_id, d.proyecto_id, $4::text FROM curso_diseno d WHERE d.propietario_id = $2 AND d.proyecto_id = $3 AND CASE $4::text
+      WHEN 'disenador' THEN EXISTS (SELECT 1 FROM curso_disenadores x WHERE x.propietario_id = $2 AND x.proyecto_id = $3 AND x.disenador_id = $1)
+      WHEN 'pedagogico' THEN EXISTS (SELECT 1 FROM curso_auditores x WHERE x.propietario_id = $2 AND x.proyecto_id = $3 AND x.auditor_id = $1)
+      ELSE EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = $1 AND r.nombre = 'auditor_general') END
+    ON CONFLICT (usuario_id, propietario_id, proyecto_id, papel) DO UPDATE SET desde = notificaciones_silencio.desde RETURNING usuario_id`,
+  notifReactivar: `DELETE FROM notificaciones_silencio WHERE usuario_id = $1 AND propietario_id = $2 AND proyecto_id = $3 AND papel = $4`,
+  notifLeerCurso: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND propietario_id = $2 AND proyecto_id = $3 AND leida_en IS NULL AND para = $4 AND ($5::int IS NULL OR nivel = $5::int)`,
   notifLimpiar: `DELETE FROM notificaciones WHERE creada_en < now() - interval '90 days'`,
   // Cómo va la auditoría de cada curso de un diseñador (las mismas cuentas que ven los auditores).
   audPorDisenador: `
