@@ -219,7 +219,7 @@ export default function Usuarios({ yo, aviso, onYo }) {
     try { await api('PATCH', ruta, cuerpo); aviso(ok); await cargar(); return true } catch (err) { aviso(err.message); return false }
   }
   const eliminar = (u) => una('eliminar' + u.id, async () => {
-    if (!(await confirmar({ titulo: '¿Eliminar a ' + u.nombre + '?', texto: '(' + u.correo + ')\nSe borrará la cuenta y también todos sus syllabus, enlaces y lecturas de bibliografía. Esta acción NO se puede deshacer.\nSi solo quiere quitarle el acceso, use «Desactivar».', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
+    if (!(await confirmar({ titulo: '¿Eliminar a ' + u.nombre + '?', texto: '(' + u.correo + ')\nPerderá el acceso para siempre y saldrá de los cursos que tenga asignados. Esta acción NO se puede deshacer.\nLo que hizo no se pierde: sus cursos, sus mensajes y sus movimientos se conservan con su nombre.\nSi solo quiere quitarle el acceso un tiempo, use «Desactivar».', tono: 'peligro', textoConfirmar: 'Eliminar' }))) return
     try { await api('DELETE', '/usuarios/' + u.id); aviso('Usuario eliminado'); await cargar() } catch (err) { aviso(err.message) }
   })
   const activar = (u) => una('activo' + u.id, async () => {

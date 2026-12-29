@@ -827,12 +827,16 @@ rutas.post('/usuarios', ...admin,
     } catch (e) { next(e) }
   })
 
+// Una cuenta eliminada no se puede volver a activar ni cambiar.
+const cuentaViva = async (req, res, next) => {
+  try { if ((await sinUsuario(Q.usuarioVivo, [req.paramsOk.id])).rowCount) next(); else res.status(404).json({ error: 'No encontrado' }) } catch (e) { next(e) }
+}
 const sobreOtro = (req, res) => {
   if (req.paramsOk.id === req.usuario.id) { res.status(400).json({ error: 'No puede cambiar su propio usuario aquí' }); return false }
   return true
 }
 
-rutas.patch('/usuarios/:id/roles', ...admin, validar(z.object({ id: IdUsuario }), 'params'), validar(z.object({ roles: Roles }).strict(), 'body'),
+rutas.patch('/usuarios/:id/roles', ...admin, validar(z.object({ id: IdUsuario }), 'params'), cuentaViva, validar(z.object({ roles: Roles }).strict(), 'body'),
   async (req, res, next) => {
     try {
       // Cada persona puede editar sus propios roles. Nadie puede quitar el rol de administrador si es el único administrador activo.
@@ -860,7 +864,7 @@ rutas.patch('/usuarios/:id/roles', ...admin, validar(z.object({ id: IdUsuario })
   })
 
 // Nombre y correo (también en la propia cuenta: la sesión va por id, no por correo).
-rutas.patch('/usuarios/:id/datos', ...admin, validar(z.object({ id: IdUsuario }), 'params'),
+rutas.patch('/usuarios/:id/datos', ...admin, validar(z.object({ id: IdUsuario }), 'params'), cuentaViva,
   validar(z.object({ nombre: z.string().trim().min(2).max(120), correo: z.string().trim().email().max(200) }).strict(), 'body'),
   async (req, res, next) => {
     try {
@@ -876,7 +880,7 @@ rutas.patch('/usuarios/:id/datos', ...admin, validar(z.object({ id: IdUsuario })
     } catch (e) { next(e) }
   })
 
-rutas.patch('/usuarios/:id/activo', ...admin, validar(z.object({ id: IdUsuario }), 'params'), validar(z.object({ activo: z.boolean() }).strict(), 'body'),
+rutas.patch('/usuarios/:id/activo', ...admin, validar(z.object({ id: IdUsuario }), 'params'), cuentaViva, validar(z.object({ activo: z.boolean() }).strict(), 'body'),
   async (req, res, next) => {
     try {
       if (!sobreOtro(req, res)) return
@@ -887,19 +891,29 @@ rutas.patch('/usuarios/:id/activo', ...admin, validar(z.object({ id: IdUsuario }
     } catch (e) { next(e) }
   })
 
-// Elimina la cuenta y, en cascada, todo lo suyo (syllabus, enlaces y bibliografía). No se puede deshacer; para solo quitar el acceso existe «desactivar».
-rutas.delete('/usuarios/:id', ...admin, validar(z.object({ id: IdUsuario }), 'params'),
+// Elimina la cuenta: pierde el acceso y los roles, suelta el correo y sale de los cursos que tenía asignados. Lo que hizo NUNCA se pierde: la fila se conserva (con su nombre), y con ella
+// sus cursos, sus mensajes y sus pasos en la trazabilidad. No se puede deshacer; para solo quitar el acceso un tiempo existe «desactivar».
+rutas.delete('/usuarios/:id', ...admin, validar(z.object({ id: IdUsuario }), 'params'), cuentaViva,
   async (req, res, next) => {
     try {
       if (!sobreOtro(req, res)) return
-      const f = (await sinUsuario(Q.usuarioBorrar, [req.paramsOk.id])).rows[0]
-      if (!f) return res.status(404).json({ error: 'No encontrado' })
-      await auditar(req.usuario.id, 'usuario_eliminar', 'usuario', req.paramsOk.id, req)
+      const id = req.paramsOk.id
+      const r = await conTransaccion(async (c) => {
+        const f = (await c.query(Q.usuarioEliminar, [id])).rows[0]
+        if (!f) return null
+        await c.query(Q.rolesDelUsuarioBorrar, [id])
+        return { nombre: f.nombre, disenos: (await c.query(Q.usuarioDejarDisenos, [id])).rows, auditorias: (await c.query(Q.usuarioDejarAuditorias, [id])).rows }
+      })
+      if (!r) return res.status(404).json({ error: 'No encontrado' })
+      await auditar(req.usuario.id, 'usuario_eliminar', 'usuario', id, req)
+      const datos = { persona_id: id, persona: r.nombre, eliminado: true }
+      for (const x of r.disenos) await trazar(x.propietario_id, x.proyecto_id, 'disenador_quitado', req.usuario.id, { datos })
+      for (const x of r.auditorias) await trazar(x.propietario_id, x.proyecto_id, 'auditor_quitado', req.usuario.id, { nivel: 1, datos })
       res.json({ ok: true })
     } catch (e) { next(e) }
   })
 
-rutas.patch('/usuarios/:id/clave', ...admin, validar(z.object({ id: IdUsuario }), 'params'), validar(z.object({ clave: z.string() }).strict(), 'body'),
+rutas.patch('/usuarios/:id/clave', ...admin, validar(z.object({ id: IdUsuario }), 'params'), cuentaViva, validar(z.object({ clave: z.string() }).strict(), 'body'),
   async (req, res, next) => {
     try {
       if (!claveValida(req.bodyOk.clave)) return res.status(400).json({ error: MENSAJE_CLAVE })

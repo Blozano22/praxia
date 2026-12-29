@@ -251,6 +251,37 @@ test('si falta la migración, guardar un curso funciona igual', async () => {
   } finally { await dueno.query('ALTER TABLE curso_eventos_x RENAME TO curso_eventos') }
 })
 
+test('quitar a una persona de un curso o eliminar su cuenta no borra nada de lo que hizo', async () => {
+  const total = async () => (await dueno.query("SELECT (SELECT count(*) FROM curso_eventos)::int AS pasos, (SELECT count(*) FROM auditoria_mensajes)::int + (SELECT count(*) FROM auditoria_chat)::int + (SELECT count(*) FROM correccion_mensajes)::int AS mensajes, (SELECT count(*) FROM proyectos)::int AS cursos")).rows[0]
+  const lineas = (d, tipos = /_quitado$/) => d.historial.filter((e) => !tipos.test(e.tipo)).map((e) => [e.tipo, e.actor, e.actor_id, e.codigo || null, e.texto || null].join('|')).sort()
+  const antes = await ver('c1'), n0 = await total()
+  // quitar a la diseñadora: sigue en el historial y pasa a «también participaron»
+  await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dario] }), 200)
+  let d = await verCon('c1', 'disenador_quitado')
+  assert.deepEqual([d.personas.disenadores.map((x) => x.nombre), d.personas.otros.diseno.map((x) => [x.nombre, x.asignado, x.quitado_por, Boolean(x.desde && x.hasta), x.eliminado || false])], [['dario'], [['dina', true, 'coco', true, false]]])
+  assert.deepEqual((await ver('viejo')).personas.otros.diseno.map((x) => [x.nombre, x.quitado_por]), [['dario', 'coco']]) // también lo anterior a la 068
+  // eliminar al auditor y a la docente dueña del curso
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.aura), 200)
+  await verCon('c1', 'auditor_quitado')
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.ana), 200)
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.admin), 400) // nadie se elimina a sí mismo
+  d = await ver('c1')
+  const n1 = await total()
+  assert.deepEqual([n1.cursos, n1.mensajes, n1.pasos >= n0.pasos], [n0.cursos, n0.mensajes, true])
+  assert.deepEqual(lineas(d).filter((x) => !x.startsWith('disenador_asignado|coco|' + ids.coco)), lineas(antes).filter((x) => !x.startsWith('disenador_asignado|coco|' + ids.coco))) // los mismos pasos, con su nombre
+  assert.deepEqual(d.conversaciones.map((c) => c.mensajes.map((m) => m.autor)), antes.conversaciones.map((c) => c.mensajes.map((m) => m.autor)))
+  assert.deepEqual([d.personas.docente, d.personas.auditores, d.personas.otros.pedagogica.map((x) => [x.nombre, x.quitado_por, x.eliminado])], [{ id: ids.ana, nombre: 'ana', correo: null, eliminado: true }, [], [['aura', 'admin', true]]])
+  assert.deepEqual([d.unidades[0].documento.por, d.unidades[0].temas[0].pedagogica.por, paso(d, 'auditor_quitado').datos.eliminado], ['ana', 'aura', true])
+  // la cuenta queda cerrada de verdad y su correo, libre
+  assert.equal((await pide.ana('GET', '/proyectos')).estado, 401)
+  assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: 'ana@u.co', clave: CLAVE }) })).status, 401)
+  const lista = await espera(pide.admin('GET', '/usuarios'), 200)
+  assert.ok(!lista.some((u) => [ids.ana, ids.aura].includes(u.id)) && !JSON.stringify(lista).includes('eliminado.invalid'))
+  for (const [ruta, cuerpo] of [['activo', { activo: true }], ['roles', { roles: ['admin'] }], ['clave', { clave: CLAVE }], ['datos', { nombre: 'Otra', correo: 'otra@u.co' }]]) await espera(pide.admin('PATCH', '/usuarios/' + ids.ana + '/' + ruta, cuerpo), 404)
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.ana), 404)
+  await espera(pide.admin('POST', '/usuarios', { nombre: 'Ana nueva', correo: 'ana@u.co', clave: CLAVE, roles: ['docente'] }), 201)
+})
+
 test('pasosDelCurso: solo lo que de verdad cambió', () => {
   const { pasosDelCurso } = registro
   const c = (docs, gu = {}) => curso('x', { syllabus: { documentos: docs }, guionesUnidad: gu })
@@ -272,6 +303,9 @@ test('fasesDe: una fase nunca termina antes de empezar ni pasa del momento actua
   for (const x of fases.fasesDe({ ...base0, enviado_en: '2026-12-20T00:00:00Z', temas: 1, con_auditor: 1, primera_enviada: '2026-12-30T00:00:00Z', ultima_enviada: '2026-12-05T00:00:00Z' }, {}, ahora)) {
     if (x.desde) assert.ok(new Date(x.desde) <= ahora, x.clave); if (x.hasta) assert.ok(new Date(x.hasta) >= new Date(x.desde), x.clave)
   }
+  // sumar o cambiar diseñadores renueva asignado_en: la espera se cuenta hasta la primera asignación, aunque esa persona ya no esté
+  const espera = (mas, h) => fases.fasesDe({ ...base0, enviado_en: '2026-12-02T00:00:00Z', asignado_en: '2026-12-09T00:00:00Z', disenadores: [{ id: 1, nombre: 'D', desde: '2026-12-05T00:00:00Z' }], ...mas }, h, ahora)[2].espera_hasta.slice(0, 10)
+  assert.deepEqual([espera({}, {}), espera({}, { disenador_asignado: { min: '2026-12-03T00:00:00Z', max: '2026-12-09T00:00:00Z' } })], ['2026-12-05', '2026-12-03'])
   // un tema aprobado que cambió lo tiene otra vez el diseñador
   const t = fases.fasesDe({ ...base0, enviado_en: '2026-12-02T00:00:00Z', temas: 2, aprobados: 1, cambiados: 1, disenadores: [{ id: 1, nombre: 'D' }] }, {}, ahora)
   assert.deepEqual(fases.quienLoTiene({ cambiados: 1, con_general: 0 }, t, { docente: {}, disenadores: [{ id: 1, nombre: 'D' }], auditores: [], calidad: [] }).map((x) => [x.rol, x.motivo]), [['disenador', 'correcciones']])

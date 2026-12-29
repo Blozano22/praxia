@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
-import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
-import { enumerar } from '../lib/partes-auditoria.js'
+import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
 import Titulo from './Titulo.jsx'
+import TrazaPersonas from './TrazaPersonas.jsx'
 import TrazaUnidades from './TrazaUnidades.jsx'
 import TrazaConversaciones from './TrazaConversaciones.jsx'
 import TrazaHistorial from './TrazaHistorial.jsx'
-import { Avatar, Caras, Ico, conCodigos } from './traza-comun.jsx'
+import { Caras, Ico, conCodigos } from './traza-comun.jsx'
 
 // «Ahora»: en qué va, quién lo tiene y las tres cifras que más se preguntan.
 function Ahora({ d }) {
@@ -26,7 +26,7 @@ function Ahora({ d }) {
               {d.tiene.map((t) => (
                 <li key={t.rol + t.motivo}>
                   {t.personas.length ? <Caras personas={t.personas} t={36} /> : <span className="tz-av-falta" aria-hidden="true"><Ico n="persona" t={17} /></span>}
-                  <span className="tz-dos"><b>{t.personas.length ? enumerar(t.personas.map((p) => p.nombre)) : ROLES[t.rol]}</b><small>{queHace(t)}</small></span>
+                  <span className="tz-dos"><b>{t.personas.length ? nombresLargos(t.personas) : ROLES[t.rol]}</b><small>{queHace(t)}</small></span>
                 </li>
               ))}
             </ul>
@@ -41,23 +41,6 @@ function Ahora({ d }) {
         </div>
         <div className={corregir ? 'aviso' : ''}><dt>Correcciones</dt><dd>{corregir}<small>por atender</small></dd><p>{corregir ? [['docente', 'docente'], ['pedagogica', 'pedagógica'], ['calidad', 'de calidad']].filter(([k]) => d.cifras.correcciones[k]).map(([k, t]) => <span key={k}>{d.cifras.correcciones[k]} {t}</span>) : 'Todo al día'}</p></div>
       </dl>
-    </section>
-  )
-}
-
-const Persona = ({ p, sub }) => <li><Avatar nombre={p.nombre} t={38} /><span className="tz-dos"><b title={p.correo || undefined}>{p.nombre}</b>{[].concat(sub).filter(Boolean).map((x) => <small key={x}>{x}</small>)}</span></li>
-function Personas({ d }) {
-  const { docente, disenadores, auditores, calidad } = d.personas
-  const asigno = (p) => [p.asignado_en || p.desde ? 'Desde el ' + fechaCorta(p.asignado_en || p.desde) : '', p.asignado_por ? 'Asignó ' + p.asignado_por : '']
-  const enviado = d.fases.find((f) => f.clave === 'diseno').desde
-  const vacio = (t) => <li className="falta"><span className="tz-av-falta" aria-hidden="true"><Ico n="persona" t={17} /></span><span className="tz-dos"><b>Sin asignar</b><small>{t}</small></span></li>
-  const reviso = calidad.some((p) => p.reviso)
-  return (
-    <section className="tz-gente" aria-label="Quién participa">
-      <div><h3><Ico n="unidades" t={16} />Generó el curso</h3><ul><Persona p={docente} sub={['Lo creó el ' + fechaCorta(d.creado_en), enviado ? 'Lo envió a diseño el ' + fechaCorta(enviado) : 'Aún no lo envía a diseño']} /></ul></div>
-      <div><h3><Ico n="diseno" t={16} />Diseño</h3><ul>{disenadores.length ? disenadores.map((p) => <Persona key={p.id} p={p} sub={asigno(p)} />) : vacio(enviado ? 'Lo asigna la coordinación' : 'Aún no se envía a diseño')}</ul></div>
-      <div><h3><Ico n="pedagogica" t={16} />Auditoría pedagógica</h3><ul>{auditores.length ? auditores.map((p) => <Persona key={p.id} p={p} sub={asigno(p)} />) : vacio('Lo asigna la coordinación')}</ul></div>
-      <div><h3><Ico n="calidad" t={16} />Auditoría de calidad</h3><ul>{calidad.length ? calidad.slice(0, 3).map((p) => <Persona key={p.id} p={p} sub={reviso ? 'Revisa este curso' : 'Revisa todos los cursos'} />) : vacio('Nadie tiene este rol todavía')}{calidad.length > 3 && <li className="tz-gente-mas">y {calidad.length - 3} más</li>}</ul></div>
     </section>
   )
 }
@@ -137,6 +120,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
   const [noEsta, setNoEsta] = useState(false) // el curso se eliminó: no hay nada que reintentar
   const [pest, setPest] = useState(() => (PESTANAS.includes(leerHash('v')) ? leerHash('v') : 'unidades'))
   const [hilo, setHilo] = useState(() => leerHash('h') || '')
+  const [persona, setPersona] = useState('') // «Historial» abierto con los movimientos de una persona
   const pestanas = useRef(null), cuando = useRef(0)
   const cargar = useCallback((callado) => {
     if (!callado) setError('')
@@ -152,7 +136,9 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
   }, [cargar])
   useEffect(() => { if (location.hash.startsWith('#/seguimiento/')) ponerHash({ v: pest === 'unidades' ? '' : pest, h: pest === 'conversaciones' ? hilo : '' }) }, [pest, hilo])
   useEffect(() => { if (d) document.title = d.curso + ' · Seguimiento · Praxia' }, [d])
-  const irAHilo = (clave) => { setHilo(clave); setPest('conversaciones'); requestAnimationFrame(() => pestanas.current && pestanas.current.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
+  const bajar = () => setTimeout(() => pestanas.current && pestanas.current.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) // después de que la ventana de personas devuelva el foco
+  const irAHilo = (clave) => { setHilo(clave); setPest('conversaciones'); bajar() }
+  const verMovimientos = (nombre) => { setPersona(nombre); setPest('historial'); bajar() }
 
   return (
     <div className="wrapx fade tz">
@@ -166,18 +152,18 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
             {onContenido && <button type="button" className="btn sec tz-abrir" onClick={onContenido}><Ico n="ojo" t={17} />Ver el contenido del curso</button>}
           </header>
           <Ahora d={d} />
-          <Personas d={d} />
+          <TrazaPersonas d={d} onMovimientos={verMovimientos} />
           <Recorrido d={d} />
           <div className="tz-pestanas" ref={pestanas}>
             <div className="asd-tabs" role="group" aria-label="Detalle del curso">
               {[['unidades', 'Quién aprobó qué', null], ['conversaciones', 'Conversaciones', d.conversaciones.length], ['historial', 'Historial', d.historial.length]].map(([k, t, n]) => (
-                <button key={k} type="button" className={pest === k ? 'on' : ''} aria-pressed={pest === k} onClick={() => setPest(k)}>{t}{n != null && <> <span>{n}</span></>}</button>
+                <button key={k} type="button" className={pest === k ? 'on' : ''} aria-pressed={pest === k} onClick={() => { setPest(k); setPersona('') }}>{t}{n != null && <> <span>{n}</span></>}</button>
               ))}
             </div>
           </div>
           {pest === 'unidades' && <TrazaUnidades d={d} onHilo={irAHilo} />}
           {pest === 'conversaciones' && <TrazaConversaciones hilos={d.conversaciones} elegido={hilo} onElegir={setHilo} />}
-          {pest === 'historial' && <TrazaHistorial d={d} onHilo={irAHilo} />}
+          {pest === 'historial' && <TrazaHistorial key={persona} d={d} persona={persona} onHilo={irAHilo} />}
           {d.desde && new Date(d.creado_en) < new Date(d.desde) && <p className="tz-nota pie">Praxia guarda cada paso con su persona desde el {fechaLarga(d.desde).split(',')[0]}. Lo anterior se reconstruyó con lo que estaba guardado: donde no se sabe quién o cuándo, se dice.</p>}
         </>
       )}

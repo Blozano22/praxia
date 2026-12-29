@@ -115,6 +115,20 @@ export function armarUnidades(datos, recursos, aud, eventos) {
   })
 }
 
+// Quienes trabajaron en una fase y ya no están asignados: nadie desaparece del curso porque se le quite o se elimine su cuenta.
+// eventos: del más nuevo al más viejo; hizo: [id, nombre] de quienes hicieron algo en la fase. Sin asignación registrada, desde y hasta van en null.
+export function participaron(eventos, clase, actuales, hizo = []) {
+  const fuera = new Map(), estan = new Set(actuales)
+  for (const e of eventos.filter((x) => x.tipo === clase + '_quitado' || x.tipo === clase + '_asignado').reverse()) {
+    const id = e.datos && e.datos.persona_id
+    if (!id || estan.has(id)) continue
+    const p = fuera.get(id) || { id, desde: null, asignado_por: null }
+    fuera.set(id, e.tipo === clase + '_asignado' ? { ...p, nombre: e.datos.persona, asignado: true, desde: e.creado_en, asignado_por: e.actor, hasta: null, quitado_por: null } : { ...p, nombre: e.datos.persona, asignado: true, hasta: e.creado_en, quitado_por: e.actor })
+  }
+  for (const [id, nombre] of hizo) if (id && !estan.has(id) && !fuera.has(id)) fuera.set(id, { id, nombre, asignado: false, desde: null, hasta: null })
+  return [...fuera.values()]
+}
+
 export async function detalle(usuario, propietarioId, proyectoId, ahora = new Date()) {
   const p = [propietarioId, String(proyectoId)]
   const f = (await leerProyectos(usuario, Q.trazaListar, p))[0]
@@ -130,6 +144,15 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   const asignado = (tipo, id) => { const e = eventos.find((x) => x.tipo === tipo && x.datos && x.datos.persona_id === id); return e ? { asignado_por: e.actor || null, asignado_en: e.creado_en } : {} }
   personas.disenadores = personas.disenadores.map((x) => ({ ...x, ...asignado('disenador_asignado', x.id) }))
   personas.auditores = personas.auditores.map((x) => ({ ...x, ...asignado('auditor_asignado', x.id) }))
+  const trabajo = (nivel, tipos) => eventos.filter((e) => (e.nivel || null) === nivel && tipos.includes(e.tipo)).map((e) => [e.actor_id, e.actor])
+  const delCurso = (l) => l.map((x) => x.id)
+  personas.otros = {
+    diseno: participaron(eventos, 'disenador', [f.docente_id, ...delCurso(personas.disenadores)], trabajo(null, ['recurso_aprobado', 'recurso_editado', 'curso_republicado'])),
+    pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_aprobado', 'recurso_editado']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
+  }
+  const todas = [personas.docente, ...personas.calidad, ...personas.otros.diseno, ...personas.otros.pedagogica]
+  const eliminadas = new Set((await sinUsuario(Q.usuariosEliminados, [delCurso(todas)])).rows.map((x) => x.id))
+  for (const x of todas) if (eliminadas.has(x.id)) x.eliminado = true
   const fases = fasesDe(f, hitosDe(hitos), ahora)
   return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
     unidades: armarUnidades(datos, recursos, aud, eventos), conversaciones: armarConversaciones(charla, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, charla, recursos), desde: (desde[0] || {}).desde || null }

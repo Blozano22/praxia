@@ -68,6 +68,8 @@ export const porCorregir = (c) => c.cifras.correcciones.docente + c.cifras.corre
 
 // ---------------------------------------------------------------- lista
 export const enFase = (c, k) => (k === 'aprobado' ? Boolean(c.aprobado) : c.fases.some((f) => f.clave === k && f.estado === 'en_curso'))
+// Con nombre completo mientras quepan; si son muchos, los dos primeros y cuántos más.
+export const nombresLargos = (l) => (l.length < 4 ? enumerar(l.map((p) => p.nombre)) : l.slice(0, 2).map((p) => p.nombre).join(', ') + ' y ' + (l.length - 2) + '\u00a0más')
 // Todas las personas del curso. Los de calidad no cuentan: sin nadie asignado, serían los mismos en todos.
 export const primerNombre = (t) => String(t || '').trim().split(/\s+/)[0]
 // «Dina Rojas» · «Dina y Jorge» · «Darío, Sofía y 2 más».
@@ -121,7 +123,7 @@ const T = {
   evaluaciones_pedidas: ['trabajo', 'guion', 'guiones', (e) => 'mandó a generar las evaluaciones' + deUnidad(e.unidad)],
   enviado_diseno: ['hito', 'enviar', 'diseno', () => 'envió el curso a diseño'],
   disenador_asignado: ['persona', 'persona', 'diseno', (e) => 'asignó a ' + (e.datos.persona || 'una persona') + ' para diseñar el curso'],
-  disenador_quitado: ['persona', 'persona', 'diseno', (e) => 'quitó a ' + (e.datos.persona || 'una persona') + ' del diseño del curso'],
+  disenador_quitado: ['persona', 'persona', 'diseno', (e) => (e.datos.eliminado ? 'eliminó la cuenta de ' + e.datos.persona + ', que diseñaba el curso' : 'quitó a ' + (e.datos.persona || 'una persona') + ' del diseño del curso')],
   devuelto_diseno: ['hito', 'enviar', 'diseno', () => 'devolvió el curso a diseño'],
   matrices_pedidas: ['trabajo', 'tabla', 'diseno', (e) => ({ regenerar: 'volvió a generar', actualizar: 'actualizó' }[e.datos.modo] || 'mandó a generar') + ' las matrices' + (e.datos.unidades ? ' de ' + unidades(e.datos.unidades) : '')],
   matrices_listas: ['trabajo', 'tabla', 'diseno', (e) => { const de = (l) => (l && l.length ? unidades(l) : ''), ok = de(e.datos.unidades), mal = de(e.datos.errores); return (ok ? 'quedaron listas las matrices de ' + ok : '') + (mal ? (ok ? '; ' : '') + 'no se pudieron generar las de ' + mal : '') || 'terminó la generación de matrices' }],
@@ -147,7 +149,7 @@ const T = {
   correccion_reabierta: ['corregir', 'volver', 'diseno', (e) => 'reabrió la corrección de ' + (e.codigo || 'un recurso')],
   correccion_mensaje: ['mensaje', 'chat', 'diseno', (e) => 'escribió sobre la corrección de ' + (e.codigo || 'un recurso')],
   auditor_asignado: ['persona', 'persona', 'pedagogica', (e) => 'asignó a ' + (e.datos.persona || 'una persona') + ' a la auditoría pedagógica'],
-  auditor_quitado: ['persona', 'persona', 'pedagogica', (e) => 'quitó a ' + (e.datos.persona || 'una persona') + ' de la auditoría pedagógica'],
+  auditor_quitado: ['persona', 'persona', 'pedagogica', (e) => (e.datos.eliminado ? 'eliminó la cuenta de ' + e.datos.persona + ', que hacía la auditoría pedagógica' : 'quitó a ' + (e.datos.persona || 'una persona') + ' de la auditoría pedagógica')],
   temas_enviados: ['hito', 'enviar', null, (e) => 'envió ' + temasUnidad(e) + ' a ' + auditoria(e)],
   temas_reenviados: ['hito', 'enviar', null, (e) => 'envió de nuevo ' + temasUnidad(e) + ' a ' + auditoria(e)],
   temas_a_calidad: ['hito', 'enviar', 'calidad', (e) => 'aprobó ' + temasUnidad(e) + ' y ' + ((e.temas || []).length > 1 ? 'los' : 'lo') + ' envió a auditoría de calidad'],

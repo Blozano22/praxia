@@ -30,6 +30,7 @@ before(async () => {
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '024_curso_diseno.sql'), 'utf8'))
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '045_curso_disenadores.sql'), 'utf8'))
   await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '026_correcciones.sql'), 'utf8')) // el seguimiento cuenta las correcciones abiertas
+  await duenio.query(fs.readFileSync(path.join(aqui, '..', 'sql', '062_auditoria_unidades.sql'), 'utf8')) // eliminar una cuenta la saca de sus auditorías
   await duenio.end()
 
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
@@ -331,7 +332,7 @@ test('las direcciones de n8n son una sola para todos: las cambia solo el adminis
   assert.equal((await (await ana.api('GET', '/config/n8n')).json()).pruebas_plantillas, false)
 })
 
-test('el administrador elimina una cuenta con todo lo suyo; no la propia ni siendo otro rol', async () => {
+test('el administrador elimina una cuenta sin perder lo que hizo; no la propia ni siendo otro rol', async () => {
   const admin = await entrar('admin@u.co')
   const creada = await admin.api('POST', '/usuarios', { nombre: 'Temporal', correo: 'temporal@u.co', clave: CLAVE, roles: ['docente'] })
   assert.equal(creada.status, 201)
@@ -345,6 +346,10 @@ test('el administrador elimina una cuenta con todo lo suyo; no la propia ni sien
   assert.equal((await admin.api('DELETE', '/usuarios/' + id)).status, 404)
   assert.equal((await temporal.api('GET', '/proyectos')).status, 401) // su sesión deja de valer
   assert.equal((await entrar('temporal@u.co')).estado, 401)
+  const duenio = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await duenio.connect()
+  assert.deepEqual((await duenio.query("SELECT p.id, u.nombre FROM proyectos p JOIN usuarios u ON u.id = p.propietario_id WHERE p.propietario_id = $1", [id])).rows, [{ id: 't-1', nombre: 'Temporal' }]) // su curso y su nombre siguen
+  await duenio.end()
 })
 
 test('ninguna consulta se arma concatenando texto', () => {

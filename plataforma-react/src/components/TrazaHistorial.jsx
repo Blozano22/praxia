@@ -32,10 +32,11 @@ function Linea({ l, hilos, onHilo }) {
   )
 }
 
-export default function TrazaHistorial({ d, onHilo }) {
-  const [todo, setTodo] = useState(false)
+// persona: abre con todos los movimientos de esa persona.
+export default function TrazaHistorial({ d, persona = '', onHilo }) {
+  const [todo, setTodo] = useState(Boolean(persona))
   const [fase, setFase] = useState('')
-  const [quien, setQuien] = useState('')
+  const [quien, setQuien] = useState(persona)
   const [tope, setTope] = useState(TANDA)
   const hilos = useMemo(() => new Set(d.conversaciones.map((h) => h.clave)), [d])
   const personas = useMemo(() => [...new Set(d.historial.map((e) => e.actor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [d])

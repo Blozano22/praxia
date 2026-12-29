@@ -26,7 +26,8 @@ export function fasesDe(f, h = {}, ahora = new Date()) {
   const g = armar('guiones', enviado ? 'hecha' : empezoGuiones || unidadesListas ? 'en_curso' : 'pendiente', inicioGuiones ?? (unidadesListas ? ms(u.hasta) : null), enviado, enviado ? f.unidades : f.unidades_guion_ok, f.unidades, { listo: !enviado && guionesListos })
   // 3. Diseño: incluye la espera hasta que se asigna diseñador. Termina cuando el último tema sale hacia el auditor.
   const pasados = f.con_general + f.aprobados + f.cambiados, enviados = f.con_auditor + pasados, sinEnviar = Math.max(0, f.temas - enviados)
-  const asignado = ms(f.asignado_en), conDisenador = (f.disenadores || []).length > 0
+  // asignado_en se renueva cada vez que cambia el grupo de diseñadores: la espera termina con la PRIMERA asignación.
+  const conDisenador = (f.disenadores || []).length > 0, asignado = Math.max(enviado, primero(h.disenador_asignado && h.disenador_asignado.min, f.asignado_en, ...(f.disenadores || []).map((x) => x.desde)) ?? 0)
   const d = armar('diseno', !enviado ? 'pendiente' : f.temas > 0 && !sinEnviar ? 'hecha' : 'en_curso', enviado, max('temas_enviados') ?? ms(f.ultima_enviada), enviados, f.temas,
     { espera_hasta: enviado ? iso(conDisenador ? asignado : null) : null, sin_asignar: Boolean(enviado) && !conDisenador })
   // 4. Auditoría pedagógica (primera revisión).
