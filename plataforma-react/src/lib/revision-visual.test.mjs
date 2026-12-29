@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mover, numerar, puedeAprobar, recto, seVe, sumarPunto } from './revision-visual.js'
+
+const cap = (id, ...estados) => ({ id, comentarios: estados.map((estado, i) => ({ id: id + i, estado, hilo: [] })) })
+
+test('mover y medir: cada forma conserva su tamaño', () => {
+  for (const f of [{ pts: [[0, 0], [10, 20]] }, { x1: 10, y1: 5, x2: 0, y2: 25 }, { tipo: 'rect', x: 1, y: 2, w: 10, h: 20 }, { tipo: 'texto', x: 1, y: 2, tam: 10, texto: 'a\nbb' }]) {
+    const a = cajaDe(f), b = cajaDe(mover(f, 7, -3))
+    assert.deepEqual([b.x - a.x, b.y - a.y, b.w, b.h], [7, -3, a.w, a.h])
+  }
+})
+test('ajustar: la esquina opuesta no se mueve y nunca queda al revés', () => {
+  const r = { tipo: 'rect', x: 10, y: 10, w: 20, h: 20 }
+  assert.deepEqual(cajaDe(ajustar(r, 'se', 50, 40)), { x: 10, y: 10, w: 40, h: 30 })
+  assert.deepEqual(cajaDe(ajustar(r, 'no', 0, 5)), { x: 0, y: 5, w: 30, h: 25 })
+  const c = cajaDe(ajustar(r, 'no', 90, 90)); assert.deepEqual([c.w, c.h, c.x + c.w, c.y + c.h], [4, 4, 30, 30])
+  const t = ajustar({ tipo: 'texto', x: 0, y: 0, tam: 10, texto: 'hola' }, 'se', cajaDe({ tipo: 'texto', x: 0, y: 0, tam: 10, texto: 'hola' }).w * 2, 5)
+  assert.equal(Math.round(t.tam), 20)
+  assert.ok(ajustar({ pts: [[0, 0], [10, 0]] }, 'se', 20, 0).pts.every((p) => p.every(Number.isFinite)))
+})
+test('con Mayús la línea va recta y la figura queda cuadrada', () => {
+  assert.deepEqual(recto(0, 0, 100, 8).map(Math.round), [100, 0])
+  assert.deepEqual(recto(0, 0, -30, 50, true), [-50, 50])
+})
+test('trazos: sin puntos repetidos y un clic suelto no deja nada', () => {
+  assert.equal(sumarPunto([[0, 0]], [1, 0], 3).length, 1); assert.equal(sumarPunto([[0, 0]], [5, 0], 3).length, 2)
+  assert.ok(!/NaN/.test(camino([[0, 0], [5, 5], [9, 1], [12, 4]])))
+  assert.equal(seVe({ tipo: 'rect', w: 1, h: 1 }, 4), false); assert.equal(seVe({ tipo: 'texto', texto: ' ' }, 4), false); assert.equal(seVe({ x1: 0, y1: 0, x2: 30, y2: 0 }, 4), true)
+})
+test('los números corren por toda la revisión', () => assert.deepEqual([...numerar([cap('a', 'nuevo', 'nuevo'), cap('b', 'nuevo')]).values()], [1, 2, 3]))
+test('el auditor no puede devolver con capturas sin comentario ni con correcciones sin revisar', () => {
+  assert.match(faltaParaDevolver([]), /al menos una/)
+  assert.match(faltaParaDevolver([cap('a', 'nuevo'), cap('b')]), /captura 2/)
+  assert.match(faltaParaDevolver([cap('a', 'nuevo', 'hecho')]), /Falta revisar 1/)
+  assert.equal(faltaParaDevolver([cap('a', 'reabierto', 'cerrado')]), '')
+})
+test('diseño entrega con todo hecho; se aprueba con todo cerrado', () => {
+  const d = devolver([cap('a', 'nuevo', 'reabierto', 'cerrado')])
+  assert.equal(cuantos(d, 'pendiente'), 2); assert.match(faltaParaEntregar(d), /Faltan 2/); assert.equal(puedeAprobar(d), false)
+  assert.equal(faltaParaEntregar([cap('a', 'hecho')]), ''); assert.equal(puedeAprobar([cap('a', 'cerrado')]), true); assert.equal(puedeAprobar([]), true)
+})
