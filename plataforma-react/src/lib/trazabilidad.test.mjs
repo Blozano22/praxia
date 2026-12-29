@@ -64,6 +64,10 @@ test('lo que hace un auditor con los textos se lee en su fase', () => {
 })
 
 test('cada tipo de paso se puede leer, con y sin persona, y aunque falten datos', () => {
+  const parte = (p, codigo, h) => ({ tipo: 'auditoria_parte', actor: 'Aura', actor_id: 'a', nivel: 1, codigo, creado_en: hace(h), datos: { partes: [p] } })
+  assert.equal(textoEvento(parte('actividad', 'U1-T1-R1', 1)).texto, 'aprobó la actividad de U1-T1-R1 en auditoría pedagógica')
+  const juntas = { ...parte('bibliografia', 'U1-T1-R1', 1), juntos: [parte('bibliografia', 'U1-T1-R1', 1), parte('recurso', 'U1-T1-R1', 2)] }
+  assert.equal(textoLinea(juntas).texto, 'aprobó el recurso y la bibliografía de U1-T1-R1 en auditoría pedagógica')
   for (const tipo of [...TIPOS, 'uno_nuevo']) for (const e of [{ tipo, actor: 'Ana', datos: {} }, { tipo, actor: null, datos: {} }, { tipo, actor: 'Ana', unidad: 2, temas: [1, 2], codigo: 'U2-T1-R1', nivel: 2, datos: { unidades: [1, 2], persona: 'Dina', codigos: ['U2-T1-R1'], cuantos: 3 } }]) {
     const t = textoEvento(e)
     assert.ok(t.texto && t.tono && t.icono && t.fase, tipo)

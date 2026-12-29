@@ -251,6 +251,25 @@ test('al devolverlo corregido se publica solo lo que falte; si no se puede, no s
   await espera(aprobar(id, n, (await rec(id, n)).huella), 200)
 })
 
+test('por partes: los textos del auditor se publican al aprobar la última, y lo que corrige después de aprobarlo vuelve a revisarse', async () => {
+  const id = 'U2-T1-R9', nuevo = { ...C, titulo: 'Con la tilde' }
+  await pool.query(`INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, generador, estado, plantilla, contenido, actividad, aprobado_en, actualizado_en)
+    VALUES ($1, 'c1', $2, 2, 1, $2, 'Rec', 'H5P', 'GENERADO', 'g-08-tec-v01', $3::jsonb, $4::jsonb, now(), now() + interval '10 milliseconds')`, [ids.ana, id, JSON.stringify(C), JSON.stringify({ plantilla: 'act-g-01-v01', contenido: { pregunta: '¿Qué es?' } })])
+  await espera(pide.dina('POST', A + '/proyectos/c1/unidades/2/enviar?propietario=' + ids.ana, { temas: [1] }), 200)
+  const parte = async (p) => espera(pide.aura('POST', raiz(1) + '/recursos/' + id + '/aprobar', { huella: (await rec(id)).huella, parte: p }), 200)
+  const van = async () => { const a = await rec(id); return [a.estado, a.editado, a.partes.recurso, a.partes.actividad] }
+  ordenes.length = 0
+  await parte('recurso')
+  await espera(pide.aura('PUT', contenido(id, 1), { contenido: nuevo }), 200)
+  assert.deepEqual(await van(), ['sin_revisar', true, 'cambio', 'sin'])
+  assert.deepEqual((await parte('recurso')).faltan, ['actividad'])
+  assert.deepEqual([await van(), ordenes.length], [['sin_revisar', true, 'aprobada', 'sin'], 0])
+  assert.equal((await parte('actividad')).publicado, true)
+  assert.equal(ordenes.find((x) => x.parte !== 'entregable').contenido.titulo, 'Con la tilde')
+  await publicado(id)
+  assert.deepEqual([await van(), (await rec(id)).cambio], [['aprobado', false, 'aprobada', 'aprobada'], false])
+})
+
 test('sin la migración 067, la auditoría sigue y solo falla el guardado del auditor', async () => {
   await dueno.query('ALTER TABLE pipeline_recursos DROP COLUMN auditor_editado_en')
   assert.equal((await rec('U1-T1-R1', 2)).estado, 'aprobado')

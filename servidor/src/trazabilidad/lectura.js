@@ -138,7 +138,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
     tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
   // De calidad: a quienes se les asignó el curso y quienes ya hicieron algo en él o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
-  const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
+  const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_parte|auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
   const [generales, asignados] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p)])
   const suyos = asignados.map((x) => ({ id: x.id, nombre: x.nombre, correo: x.correo, desde: x.desde, asignado: true, ...(hizo.has(x.id) ? { reviso: true } : {}) }))
   for (const x of suyos) hizo.delete(x.id)
@@ -151,7 +151,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   const delCurso = (l) => l.map((x) => x.id)
   personas.otros = {
     diseno: participaron(eventos, 'disenador', [f.docente_id, ...delCurso(personas.disenadores)], trabajo(null, ['recurso_aprobado', 'recurso_editado', 'curso_republicado'])),
-    pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_aprobado', 'recurso_editado']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
+    pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_parte', 'auditoria_aprobado', 'recurso_editado']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
   }
   const todas = [personas.docente, ...personas.calidad, ...personas.otros.diseno, ...personas.otros.pedagogica]
   const eliminadas = new Set((await sinUsuario(Q.usuariosEliminados, [delCurso(todas)])).rows.map((x) => x.id))

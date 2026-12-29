@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PARTES, RAPIDOS, conArticulo, nombres, partesDe, partesPedidas } from './partes-auditoria.js'
+import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, porPartes, siguienteParte, sinAprobar } from './partes-auditoria.js'
 
 test('partes que tiene cada recurso y cómo se nombran', () => {
   assert.deepEqual(partesDe({}), ['recurso'])
@@ -17,6 +17,18 @@ test('partes pedidas: solo las de la vuelta actual', () => {
   assert.deepEqual(partesPedidas({ estado: 'aprobado', mensajes, ronda: ['1'] }), [])
   assert.deepEqual(partesPedidas({ estado: 'correccion', mensajes: [{ id: '1', parte: null }, ...mensajes.slice(1)], ronda: ['1', '2'] }), [])
   assert.deepEqual(partesPedidas(null), [])
+})
+
+test('cada parte se aprueba por separado', () => {
+  const r = { tieneActividad: true, tieneBibliografia: true, auditoria: { nivel: 1, estado: 'correccion', partes: { recurso: 'aprobada', actividad: 'correccion', bibliografia: 'sin' } } }
+  assert.deepEqual(porPartes(r, 1).map((x) => x.p + ': ' + x.texto), ['recurso: Aprobado', 'actividad: Corrección pedida', 'bibliografia: Por revisar'])
+  for (const [x, vista] of [[r, 2], [{ ...r, auditoria: { ...r.auditoria, partes: undefined } }, 1], [{ auditoria: { nivel: 1, partes: { recurso: 'sin' } } }, 1], [{}, 1], [null, 1]]) assert.deepEqual(porPartes(x, vista), [])
+  const { partes } = r.auditoria
+  assert.deepEqual(sinAprobar(partes), ['actividad', 'bibliografia'])
+  assert.deepEqual([siguienteParte(partes, 'recurso'), siguienteParte(partes, 'bibliografia')], ['bibliografia', '']) // la que espera al diseñador no le toca
+  assert.equal(siguienteParte({ recurso: 'cambio', actividad: 'aprobada', bibliografia: 'aprobada' }, 'bibliografia'), 'recurso')
+  assert.deepEqual([siguienteParte(undefined, 'recurso'), sinAprobar(undefined)], ['', []])
+  assert.deepEqual([falta(['actividad']), falta(['actividad', 'bibliografia'])], ['Falta la actividad.', 'Faltan la actividad y la bibliografía.'])
 })
 
 test('cada parte tiene mensajes rápidos, sin repetir', () => {

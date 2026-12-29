@@ -27,7 +27,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql', '071_auditores_calidad.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql', '071_auditores_calidad.sql', '072_aprobar_por_partes.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -458,6 +458,68 @@ test('la corrección dice qué parte es, se pueden pedir varias y cada una se re
   assert.equal((await rec('U3-T1-R1', 'gala')).estado, 'correccion')
   await espera(pide.gala('POST', gen() + '/recursos/U3-T1-R1/corregir', { mensaje: 'y', parte: 'recurso' }), 503)
   await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '066_partes_de_la_correccion.sql'), 'utf8'))
+})
+
+test('se aprueba parte por parte: cada una por su lado, y el recurso queda aprobado con la última', async () => {
+  const id = 'U4-T1-R1'
+  await recurso(id, 4, 1, 'GENERADO')
+  await pool.query("UPDATE pipeline_recursos SET actividad = '{\"p\":1}'::jsonb, bibliografia = '{\"b\":1}'::jsonb, aprobado_en = now() + interval '1 second', actualizado_en = now() + interval '2 seconds' WHERE id = $1", [id])
+  await espera(pide.dina('POST', dis('/unidades/4/enviar'), { temas: [1] }), 200)
+  const tema = async (n) => (await verCurso(n)).unidades.find((u) => u.unidad === 4).temas[0]
+  const cambia = (col, v) => pool.query('UPDATE pipeline_recursos SET ' + col + ' = $2::jsonb WHERE id = $1', [id, v])
+  for (const [n, raiz] of [['aura', cur()], ['gala', gen()]]) {
+    const r1 = raiz + '/recursos/' + id, aud = () => rec(id, n)
+    const parte = async (p, estado = 200) => espera(pide[n]('POST', r1 + '/aprobar', { huella: (await aud()).huella, parte: p }), estado)
+    const pedir = (mensaje, p) => espera(pide[n]('POST', r1 + '/corregir', { mensaje, parte: p }), 200)
+    const van = async () => { const a = await aud(); return [a.estado, a.partes.recurso, a.partes.actividad, a.partes.bibliografia] }
+    assert.deepEqual(await van(), ['sin_revisar', 'sin', 'sin', 'sin']) // el de calidad empieza de cero
+    await parte('otra', 400)
+    await espera(pide[n]('POST', r1 + '/aprobar', { huella: 'vieja', parte: 'recurso' }), 409)
+    assert.deepEqual((await parte('recurso')).faltan, ['actividad', 'bibliografia'])
+    assert.deepEqual(await van(), ['sin_revisar', 'aprobada', 'sin', 'sin'])
+    assert.equal((await tema(n)).aprobados, 0) // el tema no cuenta un recurso a medias
+    // pedir corregir la actividad no toca lo aprobado; aprobar otra parte deja la corrección pedida
+    await pedir('Faltan preguntas', 'actividad')
+    assert.deepEqual(await van(), ['correccion', 'aprobada', 'correccion', 'sin'])
+    assert.deepEqual((await parte('bibliografia')).faltan, ['actividad'])
+    assert.deepEqual(await van(), ['correccion', 'aprobada', 'correccion', 'aprobada'])
+    // el diseñador cambia la actividad y la devuelve: lo demás sigue aprobado
+    await cambia('actividad', JSON.stringify({ p: n }))
+    await espera(pide.dina('POST', dis('/recursos/' + id + '/corregida'), {}), 200)
+    assert.deepEqual(await van(), ['corregido', 'aprobada', 'corregida', 'aprobada'])
+    assert.equal((await parte('actividad')).estado, 'aprobado')
+    assert.deepEqual(await van(), ['aprobado', 'aprobada', 'aprobada', 'aprobada'])
+    assert.equal((await tema(n)).aprobados, 1)
+    // si después cambia la bibliografía, solo esa vuelve a revisarse
+    await cambia('bibliografia', JSON.stringify({ b: n }))
+    assert.deepEqual([...(await van()), (await aud()).cambio], ['aprobado', 'aprobada', 'aprobada', 'cambio', true])
+    assert.equal((await parte('bibliografia')).estado, 'aprobado')
+    // pedir algo de un recurso aprobado, y retirarlo: solo esa parte queda por revisar
+    await pedir('Ortografía', 'recurso')
+    assert.deepEqual(await van(), ['correccion', 'correccion', 'aprobada', 'aprobada'])
+    await espera(pide[n]('DELETE', r1 + '/mensajes/' + (await aud()).ronda[0]), 200)
+    assert.deepEqual(await van(), ['sin_revisar', 'sin', 'aprobada', 'aprobada'])
+    // dos partes pedidas: aprobar una retira solo lo suyo y, aprobada la otra, no queda nada pedido
+    await pedir('Ortografía', 'recurso'); await pedir('No funciona', 'actividad')
+    await parte('recurso')
+    assert.deepEqual([await van(), (await aud()).ronda.length], [['correccion', 'aprobada', 'correccion', 'aprobada'], 1])
+    assert.equal((await parte('actividad')).estado, 'aprobado')
+    // sin decir la parte se aprueba todo, como antes
+    await pedir('Ortografía', 'recurso')
+    await aprobar(id, n)
+    assert.deepEqual(await van(), ['aprobado', 'aprobada', 'aprobada', 'aprobada'])
+    if (n === 'aura') await espera(pide.aura('POST', cur() + '/unidades/4/enviar', { temas: [1] }), 200)
+  }
+  const hizo = (await dueno.query("SELECT nivel, datos -> 'partes' ->> 0 AS parte FROM curso_eventos WHERE tipo = 'auditoria_parte' AND recurso_id = $1 ORDER BY id", [id])).rows
+  assert.deepEqual(hizo.map((x) => x.nivel + ' ' + x.parte), ['1 recurso', '1 bibliografia', '1 recurso', '2 recurso', '2 bibliografia', '2 recurso'])
+  // sin la 072: se lee como antes, se aprueba completo y por partes avisa que falta
+  await dueno.query('ALTER TABLE auditoria_partes RENAME TO guardada_partes')
+  const a = await rec(id, 'gala')
+  assert.deepEqual([a.estado, a.partes], ['aprobado', undefined])
+  await espera(pide.gala('POST', gen() + '/recursos/' + id + '/aprobar', { huella: a.huella, parte: 'recurso' }), 503)
+  await espera(pide.gala('POST', gen() + '/recursos/' + id + '/corregir', { mensaje: 'x', parte: 'recurso' }), 200)
+  await aprobar(id, 'gala')
+  await dueno.query('ALTER TABLE guardada_partes RENAME TO auditoria_partes')
 })
 
 test('cada uno edita y elimina solo lo suyo; retirar una corrección devuelve el recurso a como estaba', async () => {

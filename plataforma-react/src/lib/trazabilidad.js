@@ -1,5 +1,5 @@
 // Textos y cuentas de «Seguimiento» (la trazabilidad de cada curso). Los datos llegan de /api/trazabilidad (servidor/src/trazabilidad). Sin React: se prueba en trazabilidad.test.mjs.
-import { PARTES, enumerar } from './partes-auditoria.js'
+import { PARTES, conArticulo, enumerar } from './partes-auditoria.js'
 
 const HORA = 3600000, DIA = 24 * HORA
 const ms = (v) => new Date(v).getTime()
@@ -154,6 +154,7 @@ const T = {
   temas_enviados: ['hito', 'enviar', null, (e) => 'envió ' + temasUnidad(e) + ' a ' + auditoria(e)],
   temas_reenviados: ['hito', 'enviar', null, (e) => 'envió de nuevo ' + temasUnidad(e) + ' a ' + auditoria(e)],
   temas_a_calidad: ['hito', 'enviar', 'calidad', (e) => 'aprobó ' + temasUnidad(e) + ' y ' + ((e.temas || []).length > 1 ? 'los' : 'lo') + ' envió a auditoría de calidad'],
+  auditoria_parte: ['aprobado', 'check', null, (e, n) => 'aprobó ' + (n > 1 ? 'partes de ' + n + ' recursos' : (conArticulo(Object.keys(PARTES).filter((p) => (e.datos.partes || []).includes(p))) || 'una parte') + ' de ' + (e.codigo || 'un recurso')) + ' en ' + auditoria(e)],
   auditoria_aprobado: ['aprobado', 'check', null, (e, n) => (e.datos.publicado ? 'aprobó con sus cambios y publicó ' : 'aprobó ') + (n > 1 ? n + ' recursos' : e.codigo || (e.datos.veces ? cuantos(e.datos.veces, 'recurso', 'recursos') : 'un recurso')) + ' en ' + auditoria(e)],
   unidad_calidad: ['aprobado', 'sello', 'calidad', (e) => 'aprobó ' + (e.unidad == null ? 'una unidad' : 'la Unidad ' + e.unidad) + ' en auditoría de calidad'],
   curso_aprobado: ['aprobado', 'sello', 'calidad', () => 'aprobó el curso completo'],
@@ -182,7 +183,7 @@ export function textoEvento(e, n = 1) {
 }
 
 // Lo repetido va en una sola línea: la misma persona haciendo lo mismo en varios recursos seguidos, con menos de 3 horas entre uno y otro.
-const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_aprobado', 'video_aprobado', 'variante_cambiada'])
+const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_parte', 'auditoria_aprobado', 'video_aprobado', 'variante_cambiada'])
 // historial (del más nuevo al más viejo) → [{ dia, pausa, lineas: [{ ...evento, juntos: [eventos] }] }]. pausa: días completos sin nada antes de ese día (hacia el más viejo).
 export function porDias(historial) {
   const dias = []

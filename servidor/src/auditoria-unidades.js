@@ -1,6 +1,6 @@
 // «Auditoría de unidades» (migraciones 062 y 065): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera). Todo se envía POR TEMA y pasa por dos revisiones:
 //   diseñador → auditor pedagógico (nivel 1, el asignado al curso) → auditor de calidad (nivel 2, ve todos los cursos con temas que ya aprobó el primero).
-//   Cada auditor aprueba o manda a corregir recurso por recurso; el diseñador le responde al que tiene el tema en ese momento. El de calidad aprueba después la unidad y al final el curso.
+//   Cada auditor aprueba o manda a corregir recurso por recurso, y dentro de cada uno parte por parte (recurso, actividad y bibliografía, migración 072): con todas aprobadas queda aprobado el recurso; el diseñador le responde al que tiene el tema en ese momento. El de calidad aprueba después la unidad y al final el curso.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
 //   Auditor pedagógico (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
 //     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad)
@@ -54,9 +54,10 @@ async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m,
   const [a, d] = await Promise.all(['auditor', 'disenador'].map((x) => personas(x, m.nivel, propietarioId, proyectoId, unidad)))
   await corregirNotificaciones({ usuarios: [...a, ...d], autorId: usuario.id, tipo, propietarioId, proyectoId, unidad, recursoId, desde: m.creado_en, antes: m.texto || m.enlace, nuevo })
 }
-// Partes de un recurso que se pueden mandar a corregir (sql/066); de un video solo se audita la actividad.
+// Partes de un recurso que se aprueban o se mandan a corregir por separado (sql/066 y 072); de un video solo se audita la actividad.
 const PARTES = { recurso: 'Recurso', actividad: 'Actividad', bibliografia: 'Bibliografía' }
 const tieneParte = (r, p) => (p === 'recurso' ? !r.actividadVideo : p === 'actividad' ? Boolean(r.actividadVideo || r.tieneActividad) : Boolean(r.tieneBibliografia))
+const partesDe = (r) => Object.keys(PARTES).filter((p) => tieneParte(r, p))
 const conParte = (parte, texto) => (parte && texto ? PARTES[parte] + ': ' + texto : texto) // como lo cita la notificación
 // Las correcciones de la última vuelta (ids): las pedidas desde pedida_en o, si no se guardó, las últimas seguidas. mensajes: del más viejo al más nuevo.
 export function rondaDe(mensajes, pedidaEn) {
@@ -64,6 +65,14 @@ export function rondaDe(mensajes, pedidaEn) {
   let l = desde ? pasos.filter((m) => m.tipo === 'correccion' && new Date(m.creado_en).getTime() >= desde) : []
   if (!l.length) { const fin = pasos.findLastIndex((m) => m.tipo === 'correccion'); l = pasos.slice(pasos.slice(0, fin + 1).findLastIndex((m) => m.tipo !== 'correccion') + 1, fin + 1) }
   return l.map((m) => m.id)
+}
+// Las correcciones de la vuelta en curso que siguen abiertas: aprobar una parte retira lo que se había pedido de ella. aprobadas: Set de partes.
+const abiertas = (mensajes, pedidaEn, aprobadas) => { const ids = new Set(rondaDe(mensajes, pedidaEn)); return mensajes.filter((m) => ids.has(m.id) && !aprobadas.has(m.parte)).map((m) => m.id) }
+// En qué va cada parte → { recurso?, actividad?, bibliografia? } con 'aprobada', 'correccion', 'corregida', 'cambio' (cambió después de aprobarla) o 'sin' (por revisar).
+// f: la fila del recurso; entera: aprobado completo y sin cambios; guardadas: Map parte → vigente; pedidas: los mensajes de la vuelta (sin parte = todas).
+function estadoPartes(partes, f, entera, guardadas, pedidas) {
+  const pidio = (p) => ['correccion', 'corregido'].includes(f && f.estado) && pedidas.some((m) => !m.parte || m.parte === p)
+  return Object.fromEntries(partes.map((p) => [p, entera || guardadas.get(p) ? 'aprobada' : pidio(p) ? (f.estado === 'correccion' ? 'correccion' : 'corregida') : guardadas.has(p) || (f && f.estado === 'aprobado') ? 'cambio' : 'sin']))
 }
 const delRec = (r) => ({ recursoId: r.id, codigo: r.codigo || r.id })
 
@@ -95,16 +104,19 @@ export function paraDevolver(r) {
 }
 const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todos sus recursos aprobados por quien lo tiene
 
-// recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso } o null sin la migración.
+// recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso, conPartes (ya está la migración 072) } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
 //   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
-//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, mensajes, ronda, devolver (con una corrección pedida: paraDevolver) } (ronda: ids de las correcciones de la vuelta en curso, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, partes (en qué va cada una, ver estadoPartes; falta sin la migración 072), mensajes, ronda, devolver (con una corrección pedida: paraDevolver) } (ronda: ids de las correcciones de la vuelta en curso que siguen abiertas, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
   try {
     const [t, r, m, a, g, h, ch, cu] = await Promise.all([Q.audTemas, Q.audRecursos, Q.audMensajes, Q.audActuales, Q.audGenerales, Q.audHuellas, Q.audChatCuentas, Q.audCursoLeer].map((q) => sinUsuario(q, q === Q.audGenerales ? [] : p)))
     const deAuditor = new Set((await sinUsuario(Q.audEdiciones, p).catch((x) => { if (sinMigrar(x)) return { rows: [] }; throw x })).rows.map((x) => x.id))
+    const porPartes = await sinUsuario(Q.audPartes, [...p, null]).then((x) => x.rows, (x) => { if (sinMigrar(x)) return null; throw x })
+    const guardadas = new Map()
+    for (const x of porPartes || []) guardadas.set(x.recurso_id, (guardadas.get(x.recurso_id) || new Map()).set(x.parte, x.vigente))
     const enviados = new Map(t.rows.map(({ unidad, tema, ...x }) => [unidad + '/' + tema, x]))
     const filas = new Map(r.rows.map((x) => [x.recurso_id, x]))
     const huellas = new Map(h.rows.map((x) => [x.id, x.huella]))
@@ -117,8 +129,12 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
       const editado = Boolean(x.cambiosSinAprobar && deAuditor.has(x.id))
       const f = filas.get(x.id), motivo = motivoNoListo(editado ? { ...x, cambiosSinAprobar: false } : x), huella = huellas.get(x.id) || null
       const nivel = env && nivelDe(env.estado), todos = mensajes.get(x.id) || []
-      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos, ...(f && f.estado === 'correccion' ? { devolver: paraDevolver(x) } : {}),
-        ronda: f && f.estado !== 'aprobado' ? rondaDe(todos.filter((m) => m.nivel === nivel), f.pedida_en) : [] }
+      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos, ...(f && f.estado === 'correccion' ? { devolver: paraDevolver(x) } : {}) }
+      if (e) {
+        const suyos = todos.filter((m) => m.nivel === nivel), ids = f && f.estado !== 'aprobado' ? rondaDe(suyos, f.pedida_en) : []
+        if (porPartes) e.partes = estadoPartes(partesDe(x), f, e.estado === 'aprobado' && !e.cambio, guardadas.get(x.id) || new Map(), suyos.filter((m) => ids.includes(m.id)))
+        e.ronda = ids.length ? abiertas(suyos, f.pedida_en, new Set(Object.keys(e.partes || {}).filter((k) => e.partes[k] === 'aprobada'))) : []
+      }
       if (e) porRecurso.set(x.id, e)
       const u = unidades.get(x.unidad) || { unidad: x.unidad, total: 0, chat: { 1: 0, 2: 0, ...charlas.get(x.unidad) }, temas: new Map() }
       const g2 = u.temas.get(tema) || { tema, presentacion: false, estado: null, ...env, total: 0, aprobados: 0, correcciones: 0, corregidos: 0, cambios: 0, faltan: [] }
@@ -131,7 +147,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
     const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado' && x.aprobados === x.total) } })
     // Si algo aprobado cambió después, la unidad y el curso dejan de verse aprobados hasta que el de calidad lo revise (volver a publicar sin cambios no cuenta).
     const curso = lista.every((u) => u.aprobada) ? cu.rows[0] || null : null
-    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso, porRecurso }
+    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso, porRecurso, conPartes: Boolean(porPartes) }
   } catch (e) { if (sinMigrar(e)) return null; throw e }
 }
 
@@ -273,7 +289,7 @@ export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad
   const p = [propietarioId, String(proyectoId)]
   const van = await conTransaccion(async (c) => {
     const x = (await c.query(Q.audTemasAlGeneral, [...p, unidad, temas, usuario.id])).rows.map((y) => y.tema)
-    if (x.length) { await c.query(Q.audTemasLimpiar, [...p, unidad, x]); await ponerNota(c, p, unidad, usuario, 'auditor', 2, x, nota) }
+    if (x.length) { await c.query(Q.audTemasLimpiar, [...p, unidad, x]); if (aud.conPartes) await c.query(Q.audPartesLimpiar, [...p, unidad, x]); await ponerNota(c, p, unidad, usuario, 'auditor', 2, x, nota) }
     return x
   })
   if (!van.length) return falla(409, 'Otra persona ya lo envió.')
@@ -348,6 +364,8 @@ export async function editarMensaje(usuario, propietarioId, proyectoId, recursoI
   await avisarCambio(usuario, propietarioId, proyectoId, t ? t.unidad : null, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, conParte(m.parte, texto), recursoId)
   return bien()
 }
+// Las partes de un recurso aprobadas y sin cambios. p: [dueño, curso, recurso].
+const aprobadasDe = (p, c = null) => (c ? c.query(Q.audPartes, p) : sinUsuario(Q.audPartes, p)).then((x) => new Set(x.rows.filter((y) => y.vigente).map((y) => y.parte)), (e) => { if (!c && sinMigrar(e)) return new Set(); throw e })
 // Eliminar una corrección pedida la retira; eliminar un «ya lo corregí» vuelve a dejarla pendiente. Solo si es de la última vuelta: si la otra parte ya actuó o el tema pasó al auditor de calidad, el historial no se deshace.
 export async function eliminarMensaje(usuario, propietarioId, proyectoId, recursoId, nivel, mensajeId) {
   const p = [propietarioId, String(proyectoId), recursoId]
@@ -359,11 +377,12 @@ export async function eliminarMensaje(usuario, propietarioId, proyectoId, recurs
     m = (await c.query(Q.audMensajeMio, [...p, mensajeId, usuario.id])).rows[0]
     if (!mio(m, nivel)) return falla(404, NO_ES_SUYO)
     if (m.tipo !== 'comentario') {
-      const pasos = (await c.query(Q.audPasos, [...p, m.nivel])).rows, ronda = rondaDe(pasos, fila && fila.pedida_en)
+      const pasos = (await c.query(Q.audPasos, [...p, m.nivel])).rows, ronda = rondaDe(pasos, fila && fila.pedida_en), ok = await aprobadasDe(p)
+      const antes = pasos.filter((x) => !ronda.includes(x.id)) // lo de las vueltas anteriores
       if (!t || nivelDe(t.estado) !== m.nivel || !fila || fila.estado !== m.tipo || (m.tipo === 'correccion' ? !ronda.includes(m.id) : pasos[pasos.length - 1].id !== m.id)) return falla(409, 'No se puede eliminar porque la revisión ya siguió adelante. Puede editar el texto.')
       if (m.tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'correccion', null])
-      else if (ronda.length > 1) { /* quedan otras correcciones pedidas: sigue pendiente */ }
-      else if (pasos.length > 1 && pasos[pasos.length - 2].tipo === 'corregido') await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
+      else if (abiertas(pasos, fila.pedida_en, ok).some((x) => x !== m.id)) { /* quedan otras correcciones pedidas: sigue pendiente */ }
+      else if (antes.length && antes[antes.length - 1].tipo === 'corregido' && abiertas(antes, null, ok).length) await c.query(Q.audRecursoGuardar, [...p, 'corregido', null])
       else await c.query(Q.audRecursoQuitar, p)
     }
     await c.query(Q.audMensajeBorrar, [m.id, usuario.id])
@@ -400,6 +419,11 @@ export async function pedirCorreccion(usuario, propietarioId, proyectoId, recurs
   const r = await conTema(p, rec.unidad, a.tema, nivel, async (c, estado) => {
     await c.query(Q.audRecursoPedir, [...p, recursoId])
     await c.query(Q.audCorreccionCrear, [...p, recursoId, usuario.id, mensaje, parte, nivel])
+    if (aud.conPartes) { // la parte que se manda a corregir deja de estar aprobada; las demás siguen (las de un recurso aprobado completo antes de la 072 se anotan ahora)
+      const siguen = parte ? Object.keys(a.partes).filter((x) => x !== parte && a.partes[x] === 'aprobada') : []
+      if (siguen.length) await c.query(Q.audPartesAprobar, [...p, recursoId, siguen, a.huella])
+      await c.query(Q.audPartesQuitar, [...p, recursoId, parte])
+    }
     if (estado === 'aprobado') { await c.query(Q.audTemaReabrir, [...p, rec.unidad, a.tema]); await c.query(Q.audCursoReabrir, p) } // la unidad y el curso dejan de estar aprobados
     return bien({ estado: 'correccion' })
   })
@@ -408,15 +432,20 @@ export async function pedirCorreccion(usuario, propietarioId, proyectoId, recurs
 }
 
 // huella: la del contenido que el auditor tenía en pantalla. Si el recurso cambió entretanto, no se aprueba a ciegas.
-// Si él mismo corrigió textos, aprobar también los publica (el mismo «Aprobar y publicar» del diseñador; la voz se rehace solo si cambió la indicación).
-export async function aprobarRecurso(usuario, propietarioId, proyectoId, recursoId, nivel, huella) {
+// parte: aprueba solo esa. El recurso queda aprobado cuando no le falta ninguna; sin parte, se aprueban todas de una vez.
+// Si él mismo corrigió textos, aprobar el recurso completo también los publica (el mismo «Aprobar y publicar» del diseñador; la voz se rehace solo si cambió la indicación).
+export async function aprobarRecurso(usuario, propietarioId, proyectoId, recursoId, nivel, huella, parte = null) {
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
   const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
   if (no) return no
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
   if (a.huella !== huella) return falla(409, 'El recurso cambió desde que lo abrió: revíselo de nuevo antes de aprobarlo.', { cambio: true })
-  const p = [propietarioId, String(proyectoId)]
-  const enTema = (trabajo) => conTema(p, recursos.find((x) => x.id === recursoId).unidad, a.tema, nivel, trabajo)
+  const rec = recursos.find((x) => x.id === recursoId), partes = partesDe(rec), p = [propietarioId, String(proyectoId)]
+  if (parte && !partes.includes(parte)) return falla(400, 'Este recurso no tiene ' + (parte === 'recurso' ? 'esa parte' : PARTES[parte].toLowerCase()) + '.')
+  if (parte && !aud.conPartes) return falla(503, SIN_ACTIVAR)
+  const enTema = (trabajo) => conTema(p, rec.unidad, a.tema, nivel, trabajo)
+  const faltan = parte ? partes.filter((x) => x !== parte && a.partes[x] !== 'aprobada') : []
+  if (faltan.length) return aprobarParte(usuario, p, recursoId, nivel, a, parte, partes, enTema)
   let final = a.huella
   if (a.editado) {
     const sigue = await enTema(() => bien())
@@ -429,10 +458,28 @@ export async function aprobarRecurso(usuario, propietarioId, proyectoId, recurso
   }
   const fin = await enTema(async (c) => {
     await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', final])
+    if (aud.conPartes) await c.query(Q.audPartesAprobar, [...p, recursoId, partes, final])
     return bien({ estado: 'aprobado', publicado: a.editado })
   })
   if (fin.codigo === 200) await trazar(propietarioId, proyectoId, 'auditoria_aprobado', usuario.id, { nivel, recursoId, ...(a.editado ? { datos: { publicado: true } } : {}) })
   return fin
+}
+
+// Una parte, con otras por revisar. Sus textos corregidos se publican al aprobar la última.
+async function aprobarParte(usuario, p, recursoId, nivel, a, parte, partes, enTema) {
+  const r = await enTema(async (c) => {
+    if (!(await c.query(Q.audPartesAprobar, [...p, recursoId, [parte], a.huella])).rowCount) return falla(409, 'El recurso cambió desde que lo abrió: revíselo de nuevo antes de aprobarlo.', { cambio: true })
+    const ok = await aprobadasDe([...p, recursoId], c), faltan = partes.filter((x) => !ok.has(x))
+    // Otra persona aprobó el resto en este momento: ya está completo.
+    if (!faltan.length && !a.editado) { await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', a.huella]); return bien({ estado: 'aprobado', publicado: false }) }
+    // Si ya no queda nada pedido, el recurso vuelve a estar por revisar (lo que falta).
+    const fila = (await c.query(Q.audRecursoBloquear, [...p, recursoId])).rows[0]
+    if (fila && (fila.estado === 'aprobado' || abiertas((await c.query(Q.audPasos, [...p, recursoId, nivel])).rows, fila.pedida_en, ok).length)) return bien({ estado: fila.estado, parte, faltan })
+    if (fila) await c.query(Q.audRecursoQuitar, [...p, recursoId])
+    return bien({ estado: 'sin_revisar', parte, faltan })
+  })
+  if (r.codigo === 200) await trazar(...p, r.cuerpo.parte ? 'auditoria_parte' : 'auditoria_aprobado', usuario.id, { nivel, recursoId, ...(r.cuerpo.parte ? { datos: { partes: [parte] } } : {}) })
+  return r
 }
 
 // ---- auditor de calidad: cuando aprobó todos los recursos de una unidad, aprueba la unidad; con todas, el curso.
@@ -608,8 +655,8 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
   const delRecurso = [validar(Curso.extend({ recurso: Recurso }), 'params'), soloAuditor], deUnidad = [validar(Curso.extend({ unidad: Unidad }), 'params'), soloAuditor]
   const p = (req) => [req.paramsOk.propietario, req.paramsOk.id]
   rutasAuditoriaUnidades.get(base, validar(Curso, 'params'), soloAuditor, hacer(null, (req) => cursoParaAuditor(req.usuario, ...p(req), nivel)))
-  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64) }).strict(), 'body'),
-    hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/aprobar', ...delRecurso, validar(z.object({ huella: z.string().max(64), parte: z.enum(Object.keys(PARTES)).optional() }).strict(), 'body'),
+    hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella, req.bodyOk.parte)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Correccion, 'body'),
     hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
   if (nivel === 1) {

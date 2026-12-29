@@ -168,9 +168,25 @@
 }
 @media(prefers-reduced-motion:reduce){.aud-barra i,.aud-ir{transition:none}}
 /* En las pestañas del editor: la parte que se mandó a corregir */
-.er-partes button:has(.er-parte-aud){display:inline-flex;align-items:center;gap:8px;padding-right:6px}
-.er-parte-aud{padding:2px 9px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-style:normal;font-size:.75rem;font-weight:700;white-space:nowrap}
+.er-partes button:has(.er-parte-aud){display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 10px}
+.er-parte-aud{padding:2px 7px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-style:normal;font-size:.75rem;font-weight:700;white-space:nowrap}
 .er-parte-aud.azul{background:#d9e8fb;color:#14498c}
+.er-parte-aud.verde{background:#d8f2e3;color:#1a6039}
+@media(max-width:640px){.er-partes:has(.er-parte-aud){flex:1 1 100%;flex-wrap:wrap;gap:6px}}
+/* Recurso, actividad y bibliografía, cada una con su estado (listas de los auditores) */
+.aud-partes{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:7px;color:#4a5672;font-size:.82rem;font-weight:600;line-height:1.35}
+.aud-partes>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.aud-partes i{display:grid;place-items:center;flex:none;width:16px;height:16px;box-sizing:border-box;border:1.5px dashed #8d9ab0;border-radius:50%;color:#fff}
+.aud-partes i svg{stroke-width:4}
+.aud-partes .aprobado{color:#1a6039}.aud-partes i:has(svg){border-style:solid}
+.aud-partes .aprobado i{border-color:#1f7a4d;background:#1f7a4d}
+.aud-partes .corregido{color:#14498c}.aud-partes .corregido i{border-color:#2c6cb8;background:#2c6cb8}
+.aud-partes :is(.correccion,.cambio){color:#7d3f00}.aud-partes :is(.correccion,.cambio) i{border-color:#b4530a;background:#b4530a}
+.aud-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.er-rec-tx small.er-rec-sep{overflow:visible;white-space:normal}
+.er-rec-sep .aud-partes{gap:4px 10px;margin-top:4px;font-size:.75rem}
+.er-rec-sep .aud-partes>span{gap:4px}
+.er-rec-sep .aud-partes i{width:14px;height:14px}
 
 /* Reparto entre los auditores de calidad (AsignarCalidad.jsx): una franja al pie de cada curso */
 .asd-tabs.cal-tabs{width:fit-content;margin:0 0 20px}

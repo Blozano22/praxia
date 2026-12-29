@@ -8,7 +8,7 @@ import EditorRecurso from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import AsignarCalidad, { FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
+import { ESTADOS_AUD, PartesAud, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
@@ -19,7 +19,7 @@ const FLECHA = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strok
 const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="asd-lbl">{rol}</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(nombre)} aria-hidden="true">{iniciales(nombre)}</span><span>{nombre}</span></span></div>
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 const TEXTOS = {
-  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: revise cada recurso y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
+  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: apruebe cada recurso, su actividad y su bibliografía y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
   2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Repártanselos entre ustedes, apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
 }
 
@@ -170,7 +170,7 @@ function Recurso({ r, nivel, onAbrir }) {
     <li>
       <button type="button" className={'aud-rec ' + (mod ? 'modificando' : g)} disabled={!a.listo} title={a.listo ? undefined : mod ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine'} onClick={() => onAbrir(r)}>
         <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{mod ? ICONO.modificando : ICONO[g]}</svg></span>
-        <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{codigo}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small></span>
+        <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{codigo}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small><PartesAud r={r} vista={nivel} /></span>
         {(g !== 'sin' || a.cambio || !a.listo) && <span className="aud-est">{estadoAud(a, nivel).texto}</span>}
         <svg className="aud-ir" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>

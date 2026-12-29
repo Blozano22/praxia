@@ -9,7 +9,7 @@
 //   matrices_pedidas {unidades, modo} · matrices_listas {unidades, errores} · actividades_actualizadas · recursos_pedidos {unidades, codigos, modo} · recursos_listos {generados, errores}
 //   recurso_editado {veces, partes: recurso | actividad | bibliografia | imagen} (con nivel: lo editó ese auditor) · recurso_aprobado · curso_republicado {cuantos} · variante_cambiada {plantilla} · variantes_guiones {cuantas} · actividad_separada · actividad_unida
 //   videos_pedidos {cuantos, codigos} · video_aprobado · evaluaciones_pedidas {evaluaciones} · correccion_pedida|corregida|cerrada|reabierta {correccion_id}
-//   auditor_asignado|auditor_quitado {persona_id, persona, eliminado} · temas_enviados · auditoria_aprobado {veces, publicado} · temas_a_calidad · temas_reenviados · unidad_calidad · curso_aprobado   (nivel 1 = pedagógica, 2 = de calidad)
+//   auditor_asignado|auditor_quitado {persona_id, persona, eliminado} · temas_enviados · auditoria_parte {partes} (aprobó solo eso) · auditoria_aprobado {veces, publicado} (el recurso completo) · temas_a_calidad · temas_reenviados · unidad_calidad · curso_aprobado   (nivel 1 = pedagógica, 2 = de calidad)
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 

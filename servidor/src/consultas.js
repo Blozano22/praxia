@@ -34,6 +34,8 @@ const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHER
 const TEMA_DE = 'COALESCE(NULLIF(r.tema, 0), 1)'
 // Huella de lo que ve el auditor en un recurso «r»: si cambia después de aprobarlo, hay que revisarlo de nuevo.
 const HUELLA_AUDITADA = "md5(concat_ws('|', r.plantilla, r.contenido::text, r.actividad::text, r.bibliografia::text, r.imagen_url))"
+// La de cada parte por separado (sql/072): una parte aprobada deja de estarlo solo si cambia ella.
+const HUELLAS_PARTES = "jsonb_build_object('recurso', md5(concat_ws('|', r.plantilla, r.contenido::text, r.imagen_url)), 'actividad', md5(coalesce(r.actividad::text, '')), 'bibliografia', md5(coalesce(r.bibliografia::text, '')))"
 // Cómo va la auditoría del curso «d», contada en temas (uno aprobado que cambió después cuenta en «cambiados», no en «aprobados»): con quién están, cuántas unidades quedaron aprobadas completas y las correcciones abiertas de cada revisión.
 const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
         SELECT coalesce(sum(y.temas), 0)::int AS temas, coalesce(sum(y.con_auditor), 0)::int AS con_auditor, coalesce(sum(y.con_general), 0)::int AS con_general, coalesce(sum(y.aprobados), 0)::int AS aprobados, coalesce(sum(y.cerrados - y.aprobados), 0)::int AS cambiados,
@@ -349,6 +351,21 @@ export const Q = Object.freeze({
     SELECT r.id, ` + HUELLA_AUDITADA + ` AS huella
       FROM pipeline_recursos r JOIN auditoria_temas a ON a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.unidad = r.unidad AND a.tema = ` + TEMA_DE + `
      WHERE r.propietario_id = $1 AND r.proyecto_id = $2`,
+  // Partes aprobadas (sql/072), de todo el curso o de un recurso ($3). vigente: no ha cambiado desde que se aprobó.
+  audPartes: `
+    SELECT a.recurso_id, a.parte, a.huella = (` + HUELLAS_PARTES + ` ->> a.parte) AS vigente
+      FROM auditoria_partes a JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND ($3::text IS NULL OR a.recurso_id = $3::text)`,
+  // Solo si el recurso sigue como lo vio el auditor ($5: su huella); si cambió, no devuelve filas.
+  audPartesAprobar: `
+    INSERT INTO auditoria_partes (propietario_id, proyecto_id, recurso_id, parte, huella)
+    SELECT r.propietario_id, r.proyecto_id, r.id, x.parte, ` + HUELLAS_PARTES + ` ->> x.parte FROM pipeline_recursos r, unnest($4::text[]) AS x(parte)
+     WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND r.id = $3 AND ` + HUELLA_AUDITADA + ` = $5
+    ON CONFLICT (propietario_id, proyecto_id, recurso_id, parte) DO UPDATE SET huella = EXCLUDED.huella, aprobada_en = now() RETURNING parte`,
+  audPartesQuitar: `DELETE FROM auditoria_partes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND ($4::text IS NULL OR parte = $4::text)`,
+  audPartesLimpiar: `
+    DELETE FROM auditoria_partes a USING pipeline_recursos r
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id AND r.unidad = $3 AND ` + TEMA_DE + ` = ANY($4::int[])`,
   // Los recursos cuya última edición la hizo un auditor (sql/067).
   audEdiciones: `SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND auditor_editado_en >= greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en, actividad_cambiada_en)`,
   audHuella: `SELECT ` + HUELLA_AUDITADA + ` AS huella, ` + CAMBIOS_SIN_APROBAR + ` AS cambios FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
@@ -390,7 +407,7 @@ export const Q = Object.freeze({
   audMensajeEditar: `UPDATE auditoria_mensajes SET texto = $3, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
   audMensajeBorrar: `DELETE FROM auditoria_mensajes WHERE id = $1 AND autor_id = $2 RETURNING id`,
   audRecursoBloquear: `SELECT estado, to_jsonb(auditoria_recursos) ->> 'pedida_en' AS pedida_en FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 FOR UPDATE`,
-  audPasos: `SELECT id, tipo, creado_en FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND tipo <> 'comentario' ORDER BY creado_en, id`,
+  audPasos: `SELECT id, tipo, creado_en, to_jsonb(auditoria_mensajes) ->> 'parte' AS parte FROM auditoria_mensajes WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND tipo <> 'comentario' ORDER BY creado_en, id`,
   audRecursoQuitar: `DELETE FROM auditoria_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3`,
   audChatMio: `SELECT id, texto, enlace, creado_en, nivel FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND id = $4 AND autor_id = $5`,
   audChatEditar: `UPDATE auditoria_chat SET texto = $3, enlace = $4, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
