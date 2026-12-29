@@ -144,6 +144,7 @@ export const Q = Object.freeze({
      WHERE id = $1 AND correo NOT ` + ELIMINADA + ` RETURNING id, nombre`,
   usuarioDejarDisenos: `DELETE FROM curso_disenadores WHERE disenador_id = $1 RETURNING propietario_id, proyecto_id`,
   usuarioDejarAuditorias: `DELETE FROM curso_auditores WHERE auditor_id = $1 RETURNING propietario_id, proyecto_id`,
+  usuarioDejarCalidad: `DELETE FROM curso_auditores_calidad WHERE auditor_id = $1 RETURNING propietario_id, proyecto_id`,
   usuariosEliminados: `SELECT id FROM usuarios WHERE id = ANY($1::uuid[]) AND correo ` + ELIMINADA + ``,
   historialListar: `
     SELECT id, plantilla, estado, observacion, doc_url AS "docUrl", usuario_id AS "usuarioId", usuario_nombre AS usuario, rol, referencia,
@@ -298,6 +299,16 @@ export const Q = Object.freeze({
       FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_unidades'
      WHERE u.activo ORDER BY u.nombre`,
   audGenerales: `SELECT u.id, u.nombre FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_general' WHERE u.activo ORDER BY u.nombre`,
+  // Quién se encarga de cada curso en la segunda revisión (sql/071). Todos los cursos ($1 y $2 en null) o uno.
+  audCalidadAsignados: `
+    SELECT x.propietario_id, x.proyecto_id, u.id, u.nombre, u.correo, x.asignado_en AS desde FROM curso_auditores_calidad x JOIN usuarios u ON u.id = x.auditor_id
+     WHERE ($1::uuid IS NULL OR x.propietario_id = $1::uuid) AND ($2::text IS NULL OR x.proyecto_id = $2::text) ORDER BY x.asignado_en, u.nombre`,
+  audCalidadGente: `
+    SELECT u.id, u.nombre, u.correo, (SELECT count(*)::int FROM curso_auditores_calidad x WHERE x.auditor_id = u.id) AS carga
+      FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_general'
+     WHERE u.activo ORDER BY u.nombre`,
+  audCalidadQuitar: `DELETE FROM curso_auditores_calidad WHERE propietario_id = $1 AND proyecto_id = $2 AND auditor_id = ANY($3::uuid[]) RETURNING auditor_id`,
+  audCalidadAgregar: `INSERT INTO curso_auditores_calidad (propietario_id, proyecto_id, auditor_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING RETURNING auditor_id`,
   audQuitar: `DELETE FROM curso_auditores WHERE propietario_id = $1 AND proyecto_id = $2 AND NOT (auditor_id = ANY($3::uuid[]))`,
   audAgregar: `INSERT INTO curso_auditores (propietario_id, proyecto_id, auditor_id) SELECT $1::uuid, $2::text, unnest($3::uuid[]) ON CONFLICT DO NOTHING`,
   audAsignacion: `
@@ -318,7 +329,7 @@ export const Q = Object.freeze({
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
      WHERE x.auditor_id = $1 ORDER BY av.con_auditor DESC, p.curso NULLS LAST, d.proyecto_id`,
-  // El auditor de calidad no tiene cursos asignados: ve todos los que ya tienen algún tema en la segunda revisión.
+  // El auditor de calidad ve todos los cursos que ya tienen algún tema en la segunda revisión, los tenga asignados o no.
   audGeneralMias: `
     SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
            (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,

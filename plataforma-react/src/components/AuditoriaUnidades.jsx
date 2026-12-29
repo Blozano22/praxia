@@ -6,6 +6,7 @@ import Titulo from './Titulo.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import EditorRecurso from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
+import AsignarCalidad, { FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
@@ -19,7 +20,7 @@ const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="a
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 const TEXTOS = {
   1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: revise cada recurso y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
-  2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
+  2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Repártanselos entre ustedes, apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
 }
 
 export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
@@ -31,9 +32,9 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
   const cargar = useCallback(async () => { try { setFilas(await api('GET', nivel === 2 ? '/auditoria-unidades/general/mias' : '/auditoria-unidades/mias')); setError('') } catch (e) { setError(e.message || 'No se pudo cargar.') } }, [nivel])
   useEffect(() => { if (!abierto) cargar() }, [abierto, cargar])
   useAlNotificar((n) => { if (!abierto && n.para === 'auditor' && (n.nivel || 1) === nivel) cargar() })
-  const tx = TEXTOS[nivel]
+  const tx = TEXTOS[nivel], reparto = useCalidad(nivel === 2, filas, cargar)
   if (abierto) return <CursoAuditor nivel={nivel} propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} volver={nivel === 2 ? tx.titulo : 'Cursos asignados'} onVolver={() => setAbierto(null)} />
-  const visibles = (filas || []).filter((f) => coincideCurso(f, q))
+  const buscados = (filas || []).filter((f) => coincideCurso(f, q)), visibles = buscados.filter((f) => reparto.pasa(f))
   return (
     <div className="wrapx fade">
       <Titulo icono="inicio">
@@ -44,8 +45,14 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
       {error && <div className="msg err" role="alert">{error}</div>}
       {filas === null && !error && <p className="aud-cargando" role="status">Cargando…</p>}
       {filas && filas.length === 0 && <Vacio titulo={tx.vacio}>{tx.vacioTx}</Vacio>}
+      {reparto.error && <div className="msg err" role="alert">{reparto.error}</div>}
       {filas && filas.length > 0 && <div className="asd-buscar aud-buscar"><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} /></div>}
-      {filas && filas.length > 0 && visibles.length === 0 && <Vacio titulo={'Ningún curso coincide con «' + q.trim() + '»'}>Pruebe con otra palabra del nombre.</Vacio>}
+      {filas && filas.length > 0 && reparto.gente && (
+        <div className="asd-tabs cal-tabs" role="group" aria-label="Filtrar cursos">
+          {FILTROS_CALIDAD.map(([k, t, cls]) => <button key={k} type="button" className={cls + (reparto.filtro === k ? ' on' : '')} aria-pressed={reparto.filtro === k} onClick={() => reparto.setFiltro(k)}>{t} <span>{buscados.filter((f) => reparto.pasa(f, k)).length}</span></button>)}
+        </div>
+      )}
+      {filas && filas.length > 0 && visibles.length === 0 && (buscados.length ? <Vacio titulo="No hay cursos en esta lista">Mire las otras pestañas.</Vacio> : <Vacio titulo={'Ningún curso coincide con «' + q.trim() + '»'}>Pruebe con otra palabra del nombre.</Vacio>)}
       {visibles.length > 0 && (
         <div className="asd-lista" role="list">
           <div className="asd-fila aud-fila asd-cab" aria-hidden="true"><span>Curso</span><span>Docente</span><span>Diseñador</span><span>Temas</span><span /></div>
@@ -60,7 +67,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                 <div className="aud-cuentas">
                   <span className="asd-lbl">Temas</span>
                   {f.curso_aprobado && <span className="aud-chip aprobado">Curso aprobado</span>}
-                  {suyos > 0 && <span className="aud-chip sin">{suyos} {suyos === 1 ? 'tema' : 'temas'} con usted</span>}
+                  {suyos > 0 && <span className="aud-chip sin">{suyos} {suyos === 1 ? 'tema' : 'temas'} {nivel === 2 ? 'por revisar' : 'con usted'}</span>}
                   {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
                   {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} en calidad</span>}
                   {nivel === 1 && f.general_correcciones > 0 && <span className="aud-chip correccion">{f.general_correcciones} por corregir en calidad</span>}
@@ -70,6 +77,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   {f.con_auditor + f.con_general + f.aprobados + (f.cambiados || 0) === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
                 </div>
                 <div className="aud-acc"><button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button></div>
+                {reparto.gente && <AsignarCalidad f={f} nombre={nombre} reparto={reparto} />}
               </div>
             )
           })}

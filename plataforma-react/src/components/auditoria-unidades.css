@@ -171,3 +171,14 @@
 .er-partes button:has(.er-parte-aud){display:inline-flex;align-items:center;gap:8px;padding-right:6px}
 .er-parte-aud{padding:2px 9px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-style:normal;font-size:.75rem;font-weight:700;white-space:nowrap}
 .er-parte-aud.azul{background:#d9e8fb;color:#14498c}
+
+/* Reparto entre los auditores de calidad (AsignarCalidad.jsx): una franja al pie de cada curso */
+.asd-tabs.cal-tabs{width:fit-content;margin:0 0 20px}
+.cal-reparto{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:4px;padding-top:16px;border-top:1px dashed var(--line)}
+.cal-lbl{font-size:.8rem;font-weight:700;color:var(--muted)}
+.cal-sin{font-size:.88rem;color:var(--muted)}
+.cal-reparto .asd-chips{gap:8px 10px}
+.cal-reparto .asd-chip-nom{max-width:240px}
+.cal-reparto .asd-agregar{min-height:40px}
+.cal-reparto .asd-falta{margin:0}
+@media(max-width:900px){.asd-tabs.cal-tabs{width:100%}.cal-reparto .asd-agregar{min-height:44px}.cal-reparto .asd-botones{width:100%}}

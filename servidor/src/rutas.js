@@ -912,8 +912,10 @@ rutas.delete('/usuarios/:id', ...admin, validar(z.object({ id: IdUsuario }), 'pa
       if (!r) return res.status(404).json({ error: 'No encontrado' })
       await auditar(req.usuario.id, 'usuario_eliminar', 'usuario', id, req)
       const datos = { persona_id: id, persona: r.nombre, eliminado: true }
+      const deCalidad = await sinUsuario(Q.usuarioDejarCalidad, [id]).then((x) => x.rows, (e) => { if (e.code === '42P01') return []; throw e }) // sin la migración 071
       for (const x of r.disenos) await trazar(x.propietario_id, x.proyecto_id, 'disenador_quitado', req.usuario.id, { datos })
       for (const x of r.auditorias) await trazar(x.propietario_id, x.proyecto_id, 'auditor_quitado', req.usuario.id, { nivel: 1, datos })
+      for (const x of deCalidad) await trazar(x.propietario_id, x.proyecto_id, 'auditor_quitado', req.usuario.id, { nivel: 2, datos })
       res.json({ ok: true })
     } catch (e) { next(e) }
   })

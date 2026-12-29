@@ -5,6 +5,7 @@
 //   Auditor pedagógico (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
 //     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad)
 //   Auditor de calidad (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
+//     Entre ellos se reparten los cursos (migración 071): GET /general/auditores · POST /general/asignar { propietarioId, proyectoId, agregar, quitar }. Solo organiza: todos ven y pueden revisar todos.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
@@ -504,6 +505,28 @@ export async function asignarAuditores(usuario, { propietarioId, proyectoId, aud
   return bien({ auditores: quedan })
 }
 
+// ---- los auditores de calidad se reparten los cursos entre ellos. Se envía solo lo que cambia: si dos personas asignan a la vez, ninguna borra lo de la otra.
+export async function asignarCalidad(usuario, { propietarioId, proyectoId, agregar, quitar }) {
+  const p = [propietarioId, proyectoId], veto = await vetoAuditor(usuario, propietarioId, proyectoId, 2)
+  if (veto) return falla(403, veto)
+  const gente = new Map((await sinUsuario(Q.audCalidadGente, [])).rows.map((x) => [x.id, x.nombre]))
+  if (agregar.some((id) => !gente.has(id))) return falla(400, 'La persona elegida no es un auditor de calidad activo.')
+  const antes = new Map((await sinUsuario(Q.audCalidadAsignados, p)).rows.map((x) => [x.id, x.nombre]))
+  const { fuera, nuevos } = await conTransaccion(async (c) => ({
+    fuera: (await c.query(Q.audCalidadQuitar, [...p, quitar])).rows.map((x) => x.auditor_id),
+    nuevos: (await c.query(Q.audCalidadAgregar, [...p, agregar])).rows.map((x) => x.auditor_id)
+  }))
+  await notificar({ usuarios: nuevos, autorId: usuario.id, para: 'auditor', nivel: 2, tipo: 'asignado', propietarioId, proyectoId })
+  for (const [tipo, ids] of [['auditor_quitado', fuera], ['auditor_asignado', nuevos]])
+    for (const id of ids) await trazar(propietarioId, proyectoId, tipo, usuario.id, { nivel: 2, datos: { persona_id: id, persona: gente.get(id) || antes.get(id) } })
+  return bien({ auditores: (await sinUsuario(Q.audCalidadAsignados, p)).rows.map(({ id, nombre, correo }) => ({ id, nombre, correo })) })
+}
+// Los cursos de la segunda revisión, con quién se encarga de cada uno. Sin la migración 071 la lista sale igual, sin asignaciones.
+async function cursosDeCalidad(usuario) {
+  const [cursos, asignados] = await Promise.all([leerProyectos(usuario, Q.audGeneralMias, []), sinUsuario(Q.audCalidadAsignados, [null, null]).then((r) => r.rows, (e) => { if (sinMigrar(e)) return []; throw e })])
+  return cursos.map((f) => ({ ...f, auditores: asignados.filter((x) => x.propietario_id === f.propietario_id && x.proyecto_id === f.proyecto_id).map(({ id, nombre, correo }) => ({ id, nombre, correo })) }))
+}
+
 // Cómo va la auditoría de los cursos de un diseñador: Map «dueño/curso» → cuentas (temas con cada auditor, aprobados, correcciones…). Vacío sin la migración.
 export async function auditoriaDeDisenador(usuario) {
   try { return new Map((await leerProyectos(usuario, Q.audPorDisenador, [usuario.id])).map(({ propietario_id: p, proyecto_id: c, ...x }) => [p + '/' + c, x])) } catch (e) { if (sinMigrar(e)) return new Map(); throw e }
@@ -547,7 +570,12 @@ rutasAuditoriaUnidades.post('/asignar', exigirPermiso('diseno.asignar'),
   hacer('auditoria.asignar', (req) => asignarAuditores(req.usuario, req.bodyOk)))
 
 rutasAuditoriaUnidades.get('/mias', exigirPermiso(PERMISO_AUDITAR), hacer(null, async (req) => ({ codigo: 200, cuerpo: await leerProyectos(req.usuario, Q.audMias, [req.usuario.id]) })))
-rutasAuditoriaUnidades.get('/general/mias', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: await leerProyectos(req.usuario, Q.audGeneralMias, []) })))
+rutasAuditoriaUnidades.get('/general/mias', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: await cursosDeCalidad(req.usuario) })))
+rutasAuditoriaUnidades.get('/general/auditores', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: { yo: req.usuario.id, auditores: (await sinUsuario(Q.audCalidadGente, [])).rows } })))
+const Gente = z.array(Uuid).max(30).default([])
+rutasAuditoriaUnidades.post('/general/asignar', exigirPermiso(PERMISO_GENERAL),
+  validar(z.object({ propietarioId: Uuid, proyectoId: Id, agregar: Gente, quitar: Gente }).strict().refine((x) => x.agregar.length + x.quitar.length > 0 && !x.agregar.some((id) => x.quitar.includes(id))), 'body'),
+  hacer('auditoria.asignar_calidad', (req) => asignarCalidad(req.usuario, req.bodyOk)))
 
 // Conversaciones: las mismas rutas para los tres. quien(req) → { dueno, rol, nivel } (nivel null: el diseñador, que escribe en las dos).
 function rutasDeConversacion(base, Curso, permiso, quien, nivelChat) {

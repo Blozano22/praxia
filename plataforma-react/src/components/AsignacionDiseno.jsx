@@ -367,7 +367,7 @@ export default function AsignacionDiseno() {
       {dialogo}
       <Titulo icono="inicio">
         <h1>Asignación a diseño</h1>
-        <p className="lead">{vista === 'auditores' ? 'Quién hace la primera revisión de cada curso. La segunda la hace el auditor de calidad, sin asignación.' : 'Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.'}</p>
+        <p className="lead">{vista === 'auditores' ? 'Quién hace la primera revisión de cada curso. La segunda les llega a todos los auditores de calidad, que se reparten los cursos entre ellos.' : 'Cursos enviados a diseño por los docentes. Asigne cada uno a uno o varios diseñadores.'}</p>
       </Titulo>
       <div className="asd-tabs aud-vistas" role="group" aria-label="Qué asignar">
         {[['disenadores', 'Diseñadores'], ['auditores', 'Auditores pedagógicos']].map(([k, t]) => <button key={k} type="button" className={vista === k ? 'on' : ''} aria-pressed={vista === k} onClick={() => cambiarVista(k)}>{t}</button>)}

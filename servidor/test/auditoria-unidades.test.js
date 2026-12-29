@@ -27,7 +27,7 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
+  for (const f of ['062_auditoria_unidades.sql', '063_notificaciones_y_chat_unidad.sql', '064_mensajes_editados.sql', '065_auditor_general.sql', '066_partes_de_la_correccion.sql', '071_auditores_calidad.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
   process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
   process.env.PRUEBAS_PLANTILLAS = '0'
@@ -316,6 +316,49 @@ test('la docente dueña puede auditar su propio curso, y quien lo diseña y audi
   await espera(pide.eva('POST', suyo + '/recursos/R1/aprobar', { huella: h }), 200)
   await espera(pide.eva('POST', suyo + '/unidades/1/enviar', { temas: [1] }), 200)
   assert.deepEqual((await espera(pide.gala('GET', A + '/general/mias'), 200)).map((x) => x.curso).sort(), ['Curso c1', 'Curso c2']) // sin que nadie se los asigne
+})
+
+test('los auditores de calidad se reparten los cursos entre ellos y todos siguen viendo todos', async () => {
+  const { hashClave } = await import('../src/seguridad.js'), { Q } = await import('../src/consultas.js')
+  ids.gina = (await pool.query(Q.usuarioCrear, ['gina', 'gina@u.co', await hashClave(CLAVE), ['auditor_general']])).rows[0].id
+  pide.gina = await entrar('gina@u.co')
+  const c1 = { propietarioId: ids.ana, proyectoId: 'c1' }, ruta = A + '/general/asignar'
+  const mias = async (n) => Object.fromEntries((await espera(pide[n]('GET', A + '/general/mias'), 200)).map((x) => [x.curso, x.auditores.map((y) => y.nombre)]))
+  const avisos = async (n) => (await espera(pide[n]('GET', '/notificaciones'), 200)).lista.filter((x) => x.tipo === 'asignado' && x.nivel === 2).map((x) => x.autor)
+  // llega a todos, sin nadie a cargo
+  for (const n of ['gala', 'gina']) assert.deepEqual(await mias(n), { 'Curso c1': [], 'Curso c2': [] })
+  // solo calidad reparte, y solo entre calidad
+  for (const n of ['ana', 'dina', 'aura', 'coco']) { await espera(pide[n]('POST', ruta, { ...c1, agregar: [ids[n]] }), 403); await espera(pide[n]('GET', A + '/general/auditores'), 403) }
+  for (const mal of [{ agregar: [ids.aura] }, {}, { agregar: [ids.gala], quitar: [ids.gala] }, { agregar: ['x'] }]) await espera(pide.gala('POST', ruta, { ...c1, ...mal }), 400)
+  await espera(pide.gala('POST', ruta, { propietarioId: ids.ana, proyectoId: 'no-existe', agregar: [ids.gala] }), 403)
+  // se lo asigna ella misma (sin avisarse) y otra persona se suma a la vez: ninguna borra a la otra
+  await espera(pide.gala('POST', ruta, { ...c1, agregar: [ids.gala] }), 200)
+  assert.deepEqual((await espera(pide.gina('POST', ruta, { ...c1, agregar: [ids.gina] }), 200)).auditores.map((x) => x.nombre), ['gala', 'gina'])
+  assert.deepEqual([await avisos('gala'), await avisos('gina')], [[], []])
+  // una se lo pasa a la otra: le avisa solo a ella
+  await espera(pide.gina('POST', ruta, { ...c1, quitar: [ids.gina] }), 200)
+  await espera(pide.gala('POST', ruta, { ...c1, agregar: [ids.gina], quitar: [ids.gala] }), 200)
+  for (const n of ['gala', 'gina']) assert.deepEqual(await mias(n), { 'Curso c1': ['gina'], 'Curso c2': [] })
+  assert.deepEqual([await avisos('gala'), await avisos('gina')], [[], ['gala']])
+  const g = await espera(pide.gala('GET', A + '/general/auditores'), 200)
+  assert.deepEqual([g.yo, g.auditores.map((x) => [x.nombre, x.carga])], [ids.gala, [['gala', 0], ['gina', 1]]])
+  await espera(pide.gala('GET', gen()), 200) // quien no lo tiene asignado también puede abrirlo
+  // en Seguimiento: quién está a cargo y el historial
+  const s = await espera(pide.admin('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)
+  assert.deepEqual(s.personas.calidad.map((x) => [x.nombre, Boolean(x.asignado), x.asignado_por || null, Boolean(x.reviso)]), [['gina', true, 'gala', false], ['gala', false, null, true]])
+  assert.deepEqual(s.historial.filter((e) => /^auditor_(asignado|quitado)$/.test(e.tipo) && e.nivel === 2).map((e) => [e.tipo, e.actor, e.datos.persona]).slice(0, 2).sort(), [['auditor_asignado', 'gala', 'gina'], ['auditor_quitado', 'gala', 'gala']])
+  // al eliminar la cuenta el curso queda sin nadie, pero lo que pasó se conserva
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.gina), 200)
+  assert.deepEqual(await mias('gala'), { 'Curso c1': [], 'Curso c2': [] })
+  const h = (await espera(pide.admin('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)).historial.find((e) => e.tipo === 'auditor_quitado' && e.datos.eliminado)
+  assert.deepEqual([h.nivel, h.datos.persona], [2, 'gina'])
+  // sin la migración, la lista sigue saliendo como antes
+  await dueno.query('ALTER TABLE curso_auditores_calidad RENAME TO x_calidad')
+  assert.deepEqual(await mias('gala'), { 'Curso c1': [], 'Curso c2': [] })
+  await espera(pide.gala('GET', A + '/general/auditores'), 503)
+  await espera(pide.admin('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)
+  await dueno.query('ALTER TABLE x_calidad RENAME TO curso_auditores_calidad')
+  delete pide.gina; delete ids.gina
 })
 
 test('chat de la unidad: uno por auditor, el enlace es opcional y nadie más entra', async () => {

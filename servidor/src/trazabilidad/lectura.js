@@ -24,10 +24,10 @@ const cifrasDe = (f) => ({ unidades: f.unidades, guiones: f.guiones, recursos: f
   correcciones: { docente: f.corr_docente, pedagogica: f.correcciones, calidad: f.general_correcciones } }) // por atender ahora mismo
 
 export async function listar(usuario, ahora = new Date()) {
-  const [filas, hitos, ultimos, calidad] = await Promise.all([leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, [])])
-  const h = porCurso(hitos), u = new Map(ultimos.map((x) => [clave(x), x]))
+  const [filas, hitos, ultimos, calidad, asignados] = await Promise.all([leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, [null, null])])
+  const h = porCurso(hitos), u = new Map(ultimos.map((x) => [clave(x), x])), suyos = porCurso(asignados)
   return filas.map((f) => {
-    const k = f.propietario_id + '/' + f.id, personas = personasDe(f, calidad.map(({ id, nombre }) => ({ id, nombre })))
+    const k = f.propietario_id + '/' + f.id, personas = personasDe(f, (suyos.get(k) || calidad).map(({ id, nombre }) => ({ id, nombre })))
     const fases = fasesDe(f, hitosDe(h.get(k)), ahora), { propietario_id: _p, proyecto_id: _c, ...ultimo } = u.get(k) || {}
     return { ...curso(f), personas, fases, aprobado: f.aprobado_en ? { en: f.aprobado_en, por: f.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f), ultimo: ultimo.tipo ? ultimo : null }
   })
@@ -137,13 +137,16 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
     leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
     tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
-  // De calidad no se asigna a nadie: son quienes ya hicieron algo en este curso o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
+  // De calidad: a quienes se les asignó el curso y quienes ya hicieron algo en él o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
   const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
-  const generales = await tolerante(Q.audGenerales, [])
-  const personas = personasDe(f, hizo.size ? [...hizo].map(([id, nombre]) => ({ id, nombre, reviso: true })) : generales.map(({ id, nombre }) => ({ id, nombre })))
-  const asignado = (tipo, id) => { const e = eventos.find((x) => x.tipo === tipo && x.datos && x.datos.persona_id === id); return e ? { asignado_por: e.actor || null, asignado_en: e.creado_en } : {} }
+  const [generales, asignados] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p)])
+  const suyos = asignados.map((x) => ({ id: x.id, nombre: x.nombre, correo: x.correo, desde: x.desde, asignado: true, ...(hizo.has(x.id) ? { reviso: true } : {}) }))
+  for (const x of suyos) hizo.delete(x.id)
+  const personas = personasDe(f, suyos.length + hizo.size ? [...suyos, ...[...hizo].map(([id, nombre]) => ({ id, nombre, reviso: true }))] : generales.map(({ id, nombre }) => ({ id, nombre })))
+  const asignado = (tipo, id, nivel = null) => { const e = eventos.find((x) => x.tipo === tipo && (x.nivel || null) === nivel && x.datos && x.datos.persona_id === id); return e ? { asignado_por: e.actor || null, asignado_en: e.creado_en } : {} }
   personas.disenadores = personas.disenadores.map((x) => ({ ...x, ...asignado('disenador_asignado', x.id) }))
-  personas.auditores = personas.auditores.map((x) => ({ ...x, ...asignado('auditor_asignado', x.id) }))
+  personas.auditores = personas.auditores.map((x) => ({ ...x, ...asignado('auditor_asignado', x.id, 1) }))
+  personas.calidad = personas.calidad.map((x) => (x.asignado ? { ...x, ...asignado('auditor_asignado', x.id, 2) } : x))
   const trabajo = (nivel, tipos) => eventos.filter((e) => (e.nivel || null) === nivel && tipos.includes(e.tipo)).map((e) => [e.actor_id, e.actor])
   const delCurso = (l) => l.map((x) => x.id)
   personas.otros = {
