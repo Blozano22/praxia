@@ -130,6 +130,7 @@
 .er-corr.aud-franja.correccion,.er-corr.aud-franja.cambio{border-bottom-color:#e6c98f;background:#fff6dd}
 .er-corr.aud-franja.aprobado{border-bottom-color:#a9d9bd;background:#eaf7ef}
 .er-corr.aud-franja .er-b.er-b-s{min-height:36px}
+@media(min-width:641px){.er-corr.aud-franja{flex-wrap:wrap}.er-corr.aud-franja .er-corr-res{flex:1 1 200px}}
 .er-b.aud-pedir{border-color:#d9a35c;color:#7d3f00}
 
 
