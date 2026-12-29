@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Praxia → guardar la guía en Drive.\n1) Cambie la ruta del Webhook por un texto aleatorio largo (Praxia no envía autenticación: la ruta es la única protección).\n2) Elija la credencial de Google Drive en «Buscar archivo», «Actualizar archivo» y «Crear archivo».\n3) Active el flujo y pegue la URL de producción en Praxia → Conexión n8n.",
+        "content": "Praxia → guardar en Drive la guía y las presentaciones de tema.\n1) Cambie la ruta del Webhook por un texto aleatorio largo (Praxia no envía autenticación: la ruta es la única protección).\n2) Elija la credencial de Google Drive en «Buscar archivo», «Actualizar archivo» y «Crear archivo».\n3) Active el flujo y pegue la URL de producción en Praxia → Conexión n8n.",
         "width": 520,
         "height": 180
       },
@@ -34,7 +34,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const b = $input.first().json.body || {};\nconst carpeta = String(b.carpeta_raiz || '').match(/(?:\\/folders\\/|[?&]id=)([A-Za-z0-9_-]{10,})/);\nconst nombre = String(b.nombre || '').trim();\nif (!carpeta) throw new Error('carpeta_raiz no es una carpeta de Drive');\nif (!/^Guia de la asignatura - .{1,160}\\.html$/.test(nombre)) throw new Error('nombre no válido');\nif (b.tipo_mime !== 'text/html' || typeof b.contenido !== 'string' || !b.contenido) throw new Error('contenido no válido');\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst subcarpeta = 'Guía de la asignatura';\nconst qCarpeta = `name = '${escapar(subcarpeta)}' and '${carpeta[1]}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;\nconst data = await this.helpers.prepareBinaryData(Buffer.from(b.contenido, 'utf8'), nombre, 'text/html');\nreturn [{ json: { raizId: carpeta[1], nombre, subcarpeta, qCarpeta }, binary: { data } }];"
+        "jsCode": "const b = $input.first().json.body || {};\nconst carpeta = String(b.carpeta_raiz || '').match(/(?:\\/folders\\/|[?&]id=)([A-Za-z0-9_-]{10,})/);\nconst nombre = String(b.nombre || '').trim();\nif (!carpeta) throw new Error('carpeta_raiz no es una carpeta de Drive');\nif (!/^[^\\\\/\\u0000-\\u001f]{1,200}\\.html$/.test(nombre) || nombre.startsWith('.')) throw new Error('nombre no válido');\nif (b.tipo_mime !== 'text/html' || typeof b.contenido !== 'string' || !b.contenido) throw new Error('contenido no válido');\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst permitidas = ['Guía de la asignatura', 'Presentación de tema'];\nconst subcarpeta = b.subcarpeta === undefined ? permitidas[0] : b.subcarpeta;\nif (!permitidas.includes(subcarpeta)) throw new Error('subcarpeta no permitida');\nconst qCarpeta = `name = '${escapar(subcarpeta)}' and '${carpeta[1]}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;\nconst data = await this.helpers.prepareBinaryData(Buffer.from(b.contenido, 'utf8'), nombre, 'text/html');\nreturn [{ json: { raizId: carpeta[1], nombre, subcarpeta, qCarpeta }, binary: { data } }];"
       },
       "id": "praxia-drive-02",
       "name": "Validar y convertir",
@@ -346,7 +346,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const j = $input.first().json;\nconst carpetaId = ((j.files || [])[0] || {}).id || j.id;\nif (!carpetaId) throw new Error('no se pudo crear la carpeta de la guía');\nconst origen = $('Validar y convertir').first();\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst q = `name = '${escapar(origen.json.nombre)}' and '${carpetaId}' in parents and mimeType = 'text/html' and trashed = false`;\nreturn [{ json: { carpetaId, nombre: origen.json.nombre, q }, binary: origen.binary }];"
+        "jsCode": "const j = $input.first().json;\nconst carpetaId = ((j.files || [])[0] || {}).id || j.id;\nif (!carpetaId) throw new Error('no se pudo crear la subcarpeta');\nconst origen = $('Validar y convertir').first();\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst q = `name = '${escapar(origen.json.nombre)}' and '${carpetaId}' in parents and mimeType = 'text/html' and trashed = false`;\nreturn [{ json: { carpetaId, nombre: origen.json.nombre, q }, binary: origen.binary }];"
       },
       "id": "praxia-drive-14",
       "name": "Carpeta lista",
