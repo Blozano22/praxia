@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mover, numerar, puedeAprobar, recto, seVe, sumarPunto } from './revision-visual.js'
+import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mover, numerar, paraDiseno, puedeAprobar, recto, resumenPorParte, seVe, siguienteNumero, sumarPunto } from './revision-visual.js'
 
 const cap = (id, ...estados) => ({ id, comentarios: estados.map((estado, i) => ({ id: id + i, estado, hilo: [] })) })
 
@@ -39,4 +39,14 @@ test('diseño entrega con todo hecho; se aprueba con todo cerrado', () => {
   const d = devolver([cap('a', 'nuevo', 'reabierto', 'cerrado')])
   assert.equal(cuantos(d, 'pendiente'), 2); assert.match(faltaParaEntregar(d), /Faltan 2/); assert.equal(puedeAprobar(d), false)
   assert.equal(faltaParaEntregar([cap('a', 'hecho')]), ''); assert.equal(puedeAprobar([cap('a', 'cerrado')]), true); assert.equal(puedeAprobar([]), true)
+})
+test('el número de un comentario no cambia al agregar otro en una captura anterior', () => {
+  const l = [{ id: 'a', comentarios: [{ id: 'x', n: 1 }, { id: 'z', n: 3 }] }, { id: 'b', comentarios: [{ id: 'y', n: 2 }] }]
+  assert.equal(numerar(l).get('y'), 2); assert.equal(siguienteNumero(l), 4); assert.equal(siguienteNumero([]), 1)
+})
+test('diseño no ve lo que el auditor aún no envía, y el mensaje lleva cada corrección en su parte', () => {
+  const l = [{ id: 'a', parte: 'recurso', comentarios: [{ id: '1', texto: 'uno', estado: 'pendiente', hilo: [] }, { id: '2', texto: 'dos', estado: 'reabierto', hilo: [{ texto: 'hecho' }, { texto: 'falta la coma' }] }] }, { id: 'b', parte: 'actividad', comentarios: [{ id: '3', texto: 'tres', estado: 'nuevo', hilo: [] }] }]
+  const d = paraDiseno(l)
+  assert.equal(d.length, 1); assert.deepEqual(d[0].comentarios.map((x) => x.estado), ['pendiente', 'hecho']); assert.equal(d[0].comentarios[1].hilo.length, 1)
+  assert.deepEqual(resumenPorParte(l).map((x) => [x.parte, x.mensaje.split('\n').slice(1).join('|')]), [['recurso', '2. falta la coma'], ['actividad', '3. tres']])
 })

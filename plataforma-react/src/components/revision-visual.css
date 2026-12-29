@@ -1,29 +1,25 @@
 /* Correcciones sobre capturas (RevisionVisual). */
-.capv-todo{position:fixed;inset:var(--capv-top,0) 0 0;z-index:2000;display:flex;flex-direction:column;background:var(--paper);color:var(--nav);font-size:.9rem}
+.capv-todo{position:fixed;inset:0;z-index:2100;display:flex;flex-direction:column;background:var(--paper);color:var(--nav);font-size:.9rem}
 .capv-todo button{font-family:inherit}
 .capv-todo :is(button,select,textarea):focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .capv-todo h2,.capv-todo h3,.capv-todo p{margin:0}
 .capv-todo :is(header,main,footer,section,nav,aside,article){max-width:none;width:auto;margin:0}
-.capv-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border:1px solid var(--line2);border-radius:11px;background:#fff;color:var(--nav);font-size:.88rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:background-color .15s,border-color .15s}
-.capv-b:hover:not(:disabled){background:var(--tint);border-color:var(--nav)}
-.capv-b.pri{background:var(--brand);border-color:var(--brand);color:#fff}
-.capv-b.pri:hover:not(:disabled){background:#0c7d6b}
-.capv-b.on,.capv-b.on:hover:not(:disabled){background:var(--nav);border-color:var(--nav);color:#fff}
-.capv-b:disabled{opacity:.45;cursor:not-allowed}
-.capv-b.s{min-height:36px;padding:0 13px;font-size:.8rem;border-radius:9px;gap:6px}
-.capv-b.mal{color:#b3261e}.capv-b.mal:hover{background:#fdf1f0;border-color:#e3aaa5}
-
-.capv-cab{flex:none;display:flex;align-items:center;gap:18px;min-height:68px;padding:10px 20px;box-sizing:border-box;background:#fff;border-bottom:1px solid var(--line)}
-.capv-titulo{display:flex;flex-direction:column;gap:3px;min-width:0}
-.capv-titulo>span{display:flex;align-items:center;gap:10px;font-size:.78rem;font-weight:800;letter-spacing:.04em;color:var(--brand)}
-.capv-titulo>b{font-size:1.02rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.capv-titulo em{font-style:normal;letter-spacing:0;padding:3px 10px;border-radius:99px;background:var(--tint);color:var(--nav)}
-.capv-titulo em.t-diseno{background:#fff0cc;color:#6d4700}.capv-titulo em.t-ok{background:#dff3e6;color:#0a5c38}
-.capv-cab-acc{margin-left:auto;display:flex;align-items:center;gap:16px}
-.capv-cab-acc small{font-size:.8rem;color:var(--muted);max-width:270px;text-align:right;line-height:1.35}
+.capv-todo .er-b{gap:7px}
+.capv-todo .er-b.on,.capv-todo .er-b.on:hover:not(:disabled){background:var(--nav);border-color:var(--nav);color:#fff}
+.capv-todo .er-b.mal{color:#b3261e}.capv-todo .er-b.mal:hover{background:#fdf1f0;border-color:#e3aaa5}
+.capv-todo .er-b.er-b-s{min-height:36px}
+.capv-todo .er-cab{gap:12px}
+.capv-todo .er-cab-acc{gap:10px}
+/* En la franja del editor: abrir aquí o en otra pestaña. */
+.capv-abrir{display:inline-flex;flex:none}
+@media (min-width:641px){.er-corr.aud-franja:has(.capv-abrir) .er-corr-res{flex-basis:130px}}
+.capv-abrir .er-b{gap:7px}
+.capv-abrir .er-b:first-child{border-radius:9px 0 0 9px}
+.capv-abrir .er-b:last-child{padding:0 10px;border-left:0;border-radius:0 9px 9px 0}
 
 .capv-cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:180px minmax(0,1fr) 336px}
-.capv-tiras{display:flex;flex-direction:column;gap:16px;padding:20px 18px;overflow-y:auto;background:#fff;border-right:1px solid var(--line)}
+.capv-tiras{display:flex;flex-direction:column;gap:16px;padding:18px;overflow-y:auto;background:#fff;border-right:1px solid #dde3ec}
+.capv-tiras>h2{font-size:.95rem}
 .capv-mini{position:relative;flex:none}
 .capv-mini-b{display:flex;flex-direction:column;gap:8px;width:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer;text-align:left;border-radius:12px}
 .capv-mini-img{position:relative;display:block;overflow:hidden;border-radius:10px;border:2px solid var(--line);background:#fff;transition:border-color .15s,box-shadow .15s}
@@ -42,7 +38,7 @@
 .capv-nueva:hover{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 5%,#fff)}
 
 .capv-centro{display:flex;flex-direction:column;min-width:0;min-height:0}
-.capv-barra{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);min-height:62px;box-sizing:border-box}
+.capv-barra{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;padding:8px 14px;background:#f7f9fc;border-bottom:1px solid #e6ebf2;min-height:56px;box-sizing:border-box}
 .capv-grupo{display:flex;align-items:center;gap:4px;padding-right:9px;margin-right:9px;border-right:1px solid var(--line)}
 .capv-grupo:last-child{border-right:0}
 .capv-h{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:38px;height:40px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--nav);font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:background-color .15s}
@@ -74,10 +70,11 @@
 .capv-hoja.h-mano>svg{cursor:grab}.capv-hoja.h-mano>svg:active{cursor:grabbing}.capv-hoja.h-texto>svg{cursor:text}
 .capv-forma{cursor:move}
 .capv-escribe{position:absolute;z-index:4;margin:-3px 0 0 -4px;padding:2px 3px!important;min-height:0!important;box-sizing:border-box;resize:none!important;overflow:hidden;white-space:pre;font-family:Montserrat,"Segoe UI",system-ui,sans-serif!important;font-weight:700!important;line-height:1.25!important;border:1.5px dashed #2563eb!important;border-radius:5px!important;background:rgba(255,255,255,.88)!important;box-shadow:none!important;outline:none!important}
-.capv-pin{position:absolute;z-index:3;width:32px;height:32px;margin:-32px 0 0;padding:0;border:2.5px solid #fff;border-radius:50% 50% 50% 4px;background:#c2410c;color:#fff;font-size:.8rem;font-weight:800;cursor:pointer;box-shadow:0 3px 10px rgba(var(--sombra),.4);touch-action:none;transform-origin:0 100%;transition:transform .15s}
+.capv-falta{flex:none;padding:12px 20px;border-bottom:1px solid #e6c98f;background:#fff6dd;color:#5f3f00;font-size:.84rem;line-height:1.45}
+.capv-pin{position:absolute;z-index:3;width:32px;height:32px;margin:-32px 0 0;padding:0;border:2.5px solid #fff;border-radius:50% 50% 50% 4px;background:#b4530a;color:#fff;font-size:.8rem;font-weight:800;cursor:pointer;box-shadow:0 3px 10px rgba(var(--sombra),.4);touch-action:none;transform-origin:0 100%;transition:transform .15s}
 .capv-pin:hover{transform:scale(1.1)}
 .capv-pin.on{transform:scale(1.22);z-index:4;box-shadow:0 0 0 4px rgba(37,99,235,.35),0 3px 10px rgba(var(--sombra),.4)}
-.capv-pin.e-hecho{background:#1d4ed8}.capv-pin.e-cerrado{background:#0a6b5c}
+.capv-pin.e-hecho{background:#14498c}.capv-pin.e-cerrado{background:var(--brand)}
 .capv-sobre{position:absolute;z-index:5;display:flex;gap:2px;padding:4px;transform:translateX(-50%);border-radius:12px;background:var(--nav);box-shadow:0 8px 24px -6px rgba(var(--sombra),.6)}
 .capv-sobre button{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 10px;border:0;border-radius:9px;background:none;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
 .capv-sobre button:hover{background:rgba(255,255,255,.16)}
@@ -109,12 +106,11 @@
 .capv-tarjeta:hover{border-color:var(--line2)}
 .capv-tarjeta.on{border-color:#2563eb;box-shadow:0 10px 26px -16px rgba(var(--sombra),.6)}
 .capv-tarjeta>header{display:flex;align-items:center;gap:11px}
-.capv-num{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50% 50% 50% 4px;background:#c2410c;color:#fff;font-size:.8rem;font-weight:800;cursor:pointer}
-.e-hecho .capv-num{background:#1d4ed8}.e-cerrado .capv-num{background:#0a6b5c}
+.capv-num{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50% 50% 50% 4px;background:#b4530a;color:#fff;font-size:.8rem;font-weight:800;cursor:pointer}
+.e-hecho .capv-num{background:#14498c}.e-cerrado .capv-num{background:var(--brand)}
 .capv-quien{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:.84rem}
 .capv-quien small{font-size:.74rem;color:var(--muted)}
-.capv-estado{margin-left:auto;padding:4px 10px;border-radius:99px;background:#fdeadf;color:#8a2c06;font-size:.73rem;font-weight:700;white-space:nowrap}
-.e-hecho .capv-estado{background:#e3ebfd;color:#17399b}.e-cerrado .capv-estado{background:#dff3e6;color:#0a5c38}
+.capv-tarjeta>header .aud-chip{margin-left:auto}
 .capv-tarjeta p{line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .capv-tarjeta.e-cerrado>p{color:var(--muted)}
 .capv-tarjeta>footer{display:flex;flex-wrap:wrap;gap:8px}
@@ -131,13 +127,15 @@
 .capv-aviso{position:absolute;left:50%;bottom:78px;z-index:21;transform:translateX(-50%);pointer-events:none}
 .capv-aviso span{display:block;padding:13px 20px;border-radius:12px;background:var(--nav);color:#fff;font-weight:600;box-shadow:0 12px 30px -10px rgba(var(--sombra),.6)}
 
-@media (max-width:1180px){.capv-cuerpo{grid-template-columns:150px minmax(0,1fr) 310px}.capv-tiras{padding:18px 14px}.capv-cab-acc small{display:none}}
+@media (max-width:1180px){.capv-cuerpo{grid-template-columns:150px minmax(0,1fr) 310px}.capv-tiras{padding:18px 14px}}
+@media (max-width:1100px){.capv-todo .er-cab-acc .er-b:not(.ok){font-size:0;gap:0;width:38px;padding:0}}
 @media (max-width:860px){
   .capv-todo{overflow-y:auto}
-  .capv-cab{position:sticky;top:0;z-index:10;flex-wrap:wrap;gap:12px}.capv-cab-acc{margin-left:0;flex-wrap:wrap;gap:12px}
+  .capv-todo .er-cab{position:sticky;top:0;z-index:10}
+  .capv-tiras>h2{display:none}
   .capv-cuerpo{display:flex;flex-direction:column;flex:none;width:100%}.capv-cuerpo>*{width:100%;box-sizing:border-box}
   .capv-barra{padding:10px 12px}.capv-grupo{border-right:0;margin-right:0;padding-right:8px}
-  .capv-tiras{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.capv-mini,.capv-nueva{width:140px}
+  .capv-tiras{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.capv-mini,.capv-nueva{flex:none;width:140px}
   .capv-vista{height:62vh;flex:none}.capv-vista.dos{grid-template-columns:1fr;grid-auto-rows:62vh;height:auto}
   .capv-vacio{min-height:50vh}.capv-panel{border-left:0;border-top:1px solid var(--line)}.capv-lista{overflow:visible}
 }

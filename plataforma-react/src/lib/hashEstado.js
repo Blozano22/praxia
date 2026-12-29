@@ -4,6 +4,13 @@ const partes = () => { const h = location.hash || ''; const i = h.indexOf('?'); 
 
 export const leerHash = (clave) => partes()[1].get(clave) || ''
 
+// La dirección completa con esas claves cambiadas, sin tocar la actual (para abrir en otra pestaña).
+export function enlaceHash(cambios) {
+  const [ruta, q] = partes()
+  for (const [k, v] of Object.entries(cambios)) { if (v) q.set(k, String(v)); else q.delete(k) }
+  return location.href.split('#')[0] + ruta + (q.toString() ? '?' + q : '')
+}
+
 // Cambia las claves dadas (un valor vacío o null la quita) y deja el resto igual.
 export function ponerHash(cambios) {
   const [ruta, q] = partes()

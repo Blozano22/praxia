@@ -961,6 +961,8 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
       } catch { r.mapas[r.parte] = false; r.pendiente = null /* sin mapa: queda la comparación por texto */ }
     }
   }, [])
+  // Una parte tal como está ahora, sin editor: es lo que se compara con las capturas del auditor. Cambia de identidad cada vez que se repinta.
+  const paginaSola = useCallback((k) => { const r = ref.current, p = r.partes[k]; return p ? armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, false, imagenVista(k, p, imgUrlRef.current), null, 'capturas') : '' }, [pagina, partesDisp, partesCargando]) // eslint-disable-line react-hooks/exhaustive-deps
   // conservar: es la misma parte (no se vacía la lista de textos). remapear: cambió la estructura y el mapa por marcas se calcula de nuevo.
   const pintar = useCallback((activoAhora, { remapear = false, conservar = false } = {}) => {
     const r = ref.current
@@ -1902,7 +1904,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
         </div>
 
         {propietario && !soloLectura && !auditor && <PanelCorreccion proyecto={proyecto} propietario={propietario} recurso={actual} onCambio={onActualizar} senal={senalCorr} />}
-        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} disponibles={estado === 'listo' ? partesDisp : undefined} onParte={(p) => elegirRecurso(actual, p)} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion && !ocupado} onCambio={onActualizar} pendiente={sucio || borrador} guardarAntes={guardarParaAprobar}
+        <PanelAuditoria proyecto={proyecto} propietario={propietario} recurso={actual} parte={parte} disponibles={estado === 'listo' ? partesDisp : undefined} onParte={(p) => elegirRecurso(actual, p)} rol={auditor ? 'auditor' : respondeAuditor && !soloLectura ? 'disenador' : ''} nivel={auditor || 0} listo={estado === 'listo' && !hayNueva && !nuevaVersion && !ocupado} onCambio={onActualizar} pendiente={sucio || borrador} guardarAntes={guardarParaAprobar} pagina={paginaSola}
           siguiente={auditor ? siguientePorRevisar(recursos.filter((r) => r.unidad === recurso.unidad), recurso.id, auditor) : null} onSiguiente={elegirRecurso} />
         {!auditor && !actVideo && noRegenerado(actual) && (
           <div className="er-alerta-act ver" role="status">

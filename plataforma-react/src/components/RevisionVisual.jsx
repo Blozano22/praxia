@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import './editor-recurso.css'
+import './auditoria-unidades.css'
 import './revision-visual.css'
 import { useConfirmar } from './Confirmar.jsx'
 import LienzoRevision, { Marcas } from './LienzoRevision.jsx'
+import { useFocoDialogo } from '../lib/foco.js'
 import { PARTES, RAPIDOS } from '../lib/partes-auditoria.js'
-import { COLORES, GROSORES, cambiarComentario, cuantos, faltaParaDevolver, faltaParaEntregar, mover, nuevoId, numerar, puedeAprobar, todos, unidad } from '../lib/revision-visual.js'
+import { COLORES, GROSORES, cambiarComentario, cuantos, faltaParaDevolver, faltaParaEntregar, mover, nuevoId, numerar, puedeAprobar, siguienteNumero, todos, unidad } from '../lib/revision-visual.js'
 
 const Ico = ({ d, t = 18 }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const D = {
@@ -18,7 +21,8 @@ const HERRAMIENTAS = [
   [['flecha', 'Flecha', 'F'], ['linea', 'Línea', 'L'], ['rect', 'Rectángulo', 'R'], ['elipse', 'Círculo', 'O']]
 ]
 const TECLAS = Object.fromEntries(HERRAMIENTAS.flat().map(([id, , k]) => [k.toLowerCase(), id]))
-const ESTADO = { nuevo: 'Sin enviar', pendiente: 'Por corregir', hecho: 'Corregida', cerrado: 'Aprobada', reabierto: 'Se devuelve' }
+const ESTADO = { nuevo: ['sin', 'Sin enviar'], pendiente: ['correccion', 'Por corregir'], hecho: ['corregido', 'Corregida'], cerrado: ['aprobado', 'Quedó bien'], reabierto: ['correccion', 'Se devuelve'] } // [clase de la etiqueta, texto]
+const QUIEN = { auditor: 'Auditor', diseno: 'Diseñador' }
 const hora = (v) => new Date(v).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true })
 
 // Lee una imagen y la deja como mucho de 2400 px de ancho, para que no pese de más.
@@ -44,24 +48,24 @@ function Escribir({ inicial = '', etiqueta, boton, rapidos, onListo, onCancelar 
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); listo() } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancelar() } }} />
       {rapidos && <div className="capv-rapidos" role="group" aria-label="Textos rápidos">{rapidos.map((r) => <button key={r} type="button" onClick={() => { setV((a) => (a.trim() ? a.trimEnd() + '. ' : '') + r); ref.current.focus() }}>{r}</button>)}</div>}
       <div className="capv-escribir-pie">
-        <button type="button" className="capv-b s" onClick={onCancelar}>Cancelar</button>
-        <button type="submit" className="capv-b s pri" disabled={!v.trim()}>{boton}</button>
+        <button type="button" className="er-b er-b-s" onClick={onCancelar}>Cancelar</button>
+        <button type="submit" className="er-b er-b-s pri" disabled={!v.trim()}>{boton}</button>
       </div>
     </form>
   )
 }
 
-function Tarjeta({ c, n, activa, auditor, miTurno, yo, onActivar, cambiar, onEliminar }) {
+function Tarjeta({ c, n, activa, auditor, miTurno, rol, onActivar, cambiar, onEliminar }) {
   const [modo, setModo] = useState(''), ref = useRef(null)
   useEffect(() => { if (activa) ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [activa])
-  const decir = (texto) => [...c.hilo, { id: nuevoId('h'), autor: yo.nombre, texto, en: Date.now() }]
-  const b = (texto, icono, f, cls = '') => <button type="button" className={'capv-b s ' + cls} onClick={(e) => { e.stopPropagation(); f() }}>{icono && <Ico d={D[icono]} t={15} />}{texto}</button>
+  const decir = (texto) => [...c.hilo, { id: nuevoId('h'), autor: QUIEN[rol], texto, en: Date.now() }]
+  const b = (texto, icono, f, cls = '') => <button type="button" className={'er-b er-b-s ' + cls} onClick={(e) => { e.stopPropagation(); f() }}>{icono && <Ico d={D[icono]} t={15} />}{texto}</button>
   return (
     <article ref={ref} className={'capv-tarjeta e-' + c.estado + (activa ? ' on' : '')} onClick={() => onActivar(c.id)}>
       <header>
         <button type="button" className="capv-num" aria-label={'Ver la corrección ' + n + ' en la captura'}>{n}</button>
         <span className="capv-quien"><b>{c.autor}</b><small>{hora(c.en)}{c.x === null ? ' · Toda la captura' : ''}</small></span>
-        <span className="capv-estado">{ESTADO[c.estado]}</span>
+        <span className={'aud-chip ' + ESTADO[c.estado][0]}>{ESTADO[c.estado][1]}</span>
       </header>
       {modo === 'editar' ? <Escribir inicial={c.texto} etiqueta="Diga qué hay que cambiar" boton="Guardar" onCancelar={() => setModo('')} onListo={(texto) => { cambiar(c.id, { texto }); setModo('') }} /> : <p>{c.texto}</p>}
       {c.hilo.length > 0 && <div className="capv-hilo">{c.hilo.map((h) => <div key={h.id}><b>{h.autor}</b><small>{hora(h.en)}</small><p>{h.texto}</p></div>)}</div>}
@@ -70,7 +74,7 @@ function Tarjeta({ c, n, activa, auditor, miTurno, yo, onActivar, cambiar, onEli
       {miTurno && !modo && (
         <footer>
           {auditor && c.estado === 'nuevo' && <>{b('Editar', 'editar', () => setModo('editar'))}{b('Eliminar', 'basura', () => onEliminar(c.id), 'mal')}</>}
-          {auditor && c.estado === 'hecho' && <>{b('Quedó bien', 'check', () => cambiar(c.id, { estado: 'cerrado' }), 'pri')}{b('Todavía no', 'regresar', () => setModo('devolver'))}</>}
+          {auditor && ['hecho', 'pendiente'].includes(c.estado) && <>{b('Quedó bien', 'check', () => cambiar(c.id, { estado: 'cerrado' }), 'pri')}{b('Todavía no', 'regresar', () => setModo('devolver'))}</>}
           {auditor && c.estado === 'cerrado' && b('Volver a revisar', 'regresar', () => cambiar(c.id, { estado: 'hecho' }))}
           {auditor && c.estado === 'reabierto' && b('Ya quedó bien', 'check', () => cambiar(c.id, { estado: 'cerrado' }))}
           {!auditor && c.estado === 'pendiente' && <>{b('Ya la corregí', 'check', () => cambiar(c.id, { estado: 'hecho' }), 'pri')}{b('Responder', '', () => setModo('responder'))}</>}
@@ -81,9 +85,10 @@ function Tarjeta({ c, n, activa, auditor, miTurno, yo, onActivar, cambiar, onEli
   )
 }
 
-// Correcciones sobre capturas. rol: 'auditor' | 'diseno'; turno: quién la tiene ahora. actual: dirección del recurso como está hoy, para comparar.
-export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, yo, capturas, setCapturas, actual, version, onEnviar, onAprobar, onVolver }) {
-  const auditor = rol === 'auditor', miTurno = turno === rol && !aprobado, edita = auditor && miTurno
+// Correcciones sobre capturas, encima del editor. rol: 'auditor' | 'diseno'; turno: quién la tiene ahora; puede: si no, solo mira. pagina(parte) → HTML del recurso como está hoy, para comparar.
+// impide: por qué diseño todavía no lo puede devolver (sin publicar, etc.).
+export default function RevisionVisual({ codigo, titulo, rol, turno, puede, aprobado, capturas, setCapturas, pagina, impide, enviando, error, onEnviar, onAprobar, onVolver, onOtraPestana }) {
+  const auditor = rol === 'auditor', miTurno = turno === rol && puede, edita = auditor && miTurno
   const [capId, setCapId] = useState(capturas[0]?.id || '')
   const [herr, setHerr] = useState('mano')
   const [color, setColor] = useState(COLORES[0][1])
@@ -98,18 +103,22 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
   const [aviso, setAviso] = useState('')
   const [hist, setHist] = useState({ atras: [], adelante: [] })
   const [confirmar, dialogo] = useConfirmar()
-  const archivo = useRef(null), panel = useRef(null)
-  const captura = capturas.find((c) => c.id === capId) || capturas[0] || null
+  const caja = useRef(null), archivo = useRef(null), panel = useRef(null)
+  useFocoDialogo(caja)
+  const captura = capturas.find((c) => c.id === capId) || capturas[0] || null, parteVista = captura?.parte
+  const actual = useMemo(() => (comparar && parteVista && pagina ? pagina(parteVista) : ''), [comparar, parteVista, pagina])
   const numeros = useMemo(() => numerar(capturas), [capturas])
   const lista = todos(capturas), total = lista.length
   const listas = auditor ? cuantos(capturas, 'cerrado') : cuantos(capturas, 'hecho', 'cerrado')
-  const falta = auditor ? faltaParaDevolver(capturas) : faltaParaEntregar(capturas)
-  const aprueba = edita && puedeAprobar(capturas)
+  const falta = auditor ? faltaParaDevolver(capturas) : faltaParaEntregar(capturas) || (impide ? 'Todavía no se puede devolver: ' + impide + '.' : '')
+  const aprueba = edita && total > 0 && puedeAprobar(capturas)
   const elegida = captura?.formas.find((f) => f.id === sel)
 
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 5000); return () => clearTimeout(t) }, [aviso])
 
   useEffect(() => { if (!menu) return; const f = (e) => { if (!e.target.closest('.capv-desp')) setMenu('') }; document.addEventListener('pointerdown', f, true); return () => document.removeEventListener('pointerdown', f, true) }, [menu])
+
+  useEffect(() => { if (error) setAviso(error) }, [error])
 
   const irA = (id) => { setCapId(id); setSel(null); setNota(null); setZoom(1) }
   const activar = (id) => { setActivo(id); if (!id) return; setSel(null); const c = lista.find((x) => x.id === id); if (c && c.captura !== captura?.id) irA(c.captura) }
@@ -137,7 +146,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
 
   const abrirNota = (x, y) => { setNota({ x, y }); setActivo(null); setSel(null); setHerr('mano'); panel.current?.scrollTo({ top: 0 }) }
   const guardarNota = (texto) => {
-    const n = { id: nuevoId('n'), x: nota.x, y: nota.y, texto, estado: 'nuevo', autor: yo.nombre, en: Date.now(), hilo: [] }
+    const n = { id: nuevoId('n'), x: nota.x, y: nota.y, texto, n: siguienteNumero(capturas), estado: 'nuevo', autor: QUIEN[rol], en: Date.now(), hilo: [] }
     setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, comentarios: [...c.comentarios, n] } : c)))
     setNota(null); setActivo(n.id)
   }
@@ -157,45 +166,47 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
       : { titulo: '¿Entregar al auditor?', texto: 'Verá cada captura al lado del recurso como está ahora.', textoConfirmar: 'Entregar' })
     if (ok) onEnviar()
   }
-  const aprobar = async () => { if (await confirmar({ titulo: '¿Aprobar ' + codigo + '?', texto: total ? 'Todas las correcciones quedaron bien.' : 'No hay ninguna corrección pedida.', textoConfirmar: 'Aprobar' })) onAprobar() }
 
   const teclas = useRef(null)
   teclas.current = (e) => {
     if (document.querySelector('.cf-fondo') || e.target.closest?.('input,textarea,select,[contenteditable=true]')) return
+    e.stopPropagation() // el editor de abajo no debe recibirlas (Esc lo cerraría, Ctrl + Z desharía sus textos)
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey
     if (e.key === 'Escape') { if (menu) return setMenu(''); setHerr('mano'); setSel(null); setActivo(null); setNota(null); return }
     if (!edita || !captura) return
     if (ctrl && k === 'z') { e.preventDefault(); paso(e.shiftKey ? 'adelante' : 'atras', e.shiftKey ? 'atras' : 'adelante') } else if (ctrl && k === 'y') { e.preventDefault(); paso('adelante', 'atras') } else if (ctrl && k === 'd' && elegida) { e.preventDefault(); const n = { ...mover(elegida, 18 * unidad(captura), 18 * unidad(captura)), id: nuevoId('f') }; onFormas([...captura.formas, n]); setSel(n.id) } else if ((k === 'delete' || k === 'backspace') && elegida) { e.preventDefault(); onFormas(captura.formas.filter((f) => f.id !== sel)); setSel(null) } else if (/^arrow/.test(k) && elegida) { e.preventDefault(); const p = (e.shiftKey ? 10 : 2) * unidad(captura); onFormas(captura.formas.map((f) => (f.id === sel ? mover(f, k === 'arrowleft' ? -p : k === 'arrowright' ? p : 0, k === 'arrowup' ? -p : k === 'arrowdown' ? p : 0) : f))) } else if (!ctrl && !e.altKey && TECLAS[k]) { setHerr(TECLAS[k]); setSel(null) }
   }
-  useEffect(() => { const f = (e) => teclas.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [])
+  useEffect(() => { const f = (e) => teclas.current(e); window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true) }, [])
   useEffect(() => { // Ctrl + V en cualquier parte de la pantalla
     if (!edita) return
-    const f = (e) => { const l = [...(e.clipboardData?.files || [])]; if (l.some((x) => x.type.startsWith('image/'))) { e.preventDefault(); agregar(l) } }
-    window.addEventListener('paste', f)
-    return () => window.removeEventListener('paste', f)
+    const f = (e) => { const l = [...(e.clipboardData?.files || [])]; if (l.some((x) => x.type.startsWith('image/'))) { e.preventDefault(); e.stopPropagation(); agregar(l) } }
+    window.addEventListener('paste', f, true)
+    return () => window.removeEventListener('paste', f, true)
   }, [edita, agregar])
 
   const elegir = <input ref={archivo} type="file" accept="image/*" multiple hidden onChange={(e) => { if (e.target.files.length) agregar(e.target.files); e.target.value = '' }} />
-  const estadoTexto = aprobado ? 'Aprobado' : turno === 'auditor' ? (auditor ? 'En revisión' : 'Lo tiene el auditor') : auditor ? 'Diseño lo está corrigiendo' : 'Correcciones por hacer'
+  const estado = aprobado ? ['aprobado', 'Aprobado'] : turno === 'auditor' ? (auditor ? ['sin', 'En revisión'] : ['corregido', 'Lo revisa el auditor']) : ['correccion', auditor ? 'Lo está corrigiendo el diseñador' : 'Correcciones por hacer']
 
   return (
-    <div className="capv-todo" onDragOver={(e) => { if (edita && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setEncima(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEncima(false) }} onDrop={(e) => { if (!edita) return; e.preventDefault(); setEncima(false); if (e.dataTransfer.files.length) agregar(e.dataTransfer.files) }}>
+    <div ref={caja} className="capv-todo" role="dialog" aria-modal="true" aria-label={'Capturas de ' + codigo} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()} onDragOver={(e) => { if (edita && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setEncima(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEncima(false) }} onDrop={(e) => { if (!edita) return; e.preventDefault(); setEncima(false); if (e.dataTransfer.files.length) agregar(e.dataTransfer.files) }}>
       {elegir}
-      <header className="capv-cab">
-        <button type="button" className="capv-b" onClick={onVolver}><Ico d={D.volver} />Volver</button>
-        <div className="capv-titulo"><span>{codigo}<em className={'t-' + (aprobado ? 'ok' : turno)}>{estadoTexto}</em></span><b>{titulo}</b></div>
-        <div className="capv-cab-acc">
-          {captura && actual && <button type="button" className={'capv-b' + (comparar ? ' on' : '')} aria-pressed={comparar} title="Ver la captura al lado del recurso como está ahora" onClick={() => setComparar(!comparar)}><Ico d={D.dividir} />Comparar con el actual</button>}
+      <header className="er-cab">
+        <button type="button" className="er-volver" onClick={onVolver} title="Volver al recurso"><Ico d={D.volver} /><span>Volver</span></button>
+        <div className="er-tt capv-tt"><b>{codigo}</b><span title={titulo}>{titulo}</span></div>
+        <span className={'aud-chip ' + estado[0]}>{estado[1]}</span>
+        <div className="er-cab-acc">
+          {onOtraPestana && <button type="button" className="er-b" title="Sigue en una pestaña aparte y aquí vuelve al recurso" onClick={onOtraPestana}><Ico d="M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5" t={16} />Abrir en otra pestaña</button>}
+          {captura && pagina && <button type="button" className={'er-b' + (comparar ? ' on' : '')} aria-pressed={comparar} title="Ver la captura al lado del recurso como está ahora" onClick={() => setComparar(!comparar)}><Ico d={D.dividir} t={16} />Comparar con el actual</button>}
           {miTurno && <>
-            {!aprueba && falta && total > 0 && <small>{falta}</small>}
-            {edita && aprueba && <button type="button" className="capv-b pri" onClick={aprobar}><Ico d={D.check} />Aprobar</button>}
-            {!aprueba && <button type="button" className="capv-b pri" disabled={!!falta} title={falta || undefined} onClick={enviar}><Ico d={D.enviar} />{auditor ? 'Devolver a diseño' : 'Entregar al auditor'}</button>}
+            {edita && aprueba && <button type="button" className="er-b ok" onClick={onAprobar}><Ico d={D.check} t={16} />Volver y aprobar</button>}
+            {!aprueba && <button type="button" className="er-b ok" disabled={!!falta || enviando} title={falta || undefined} onClick={enviar}><Ico d={D.enviar} t={16} />{enviando ? 'Enviando…' : auditor ? 'Devolver a diseño' : 'Entregar al auditor'}</button>}
           </>}
         </div>
       </header>
 
       <div className="capv-cuerpo">
         <nav className="capv-tiras" aria-label="Capturas">
+          <h2>Capturas</h2>
           {capturas.map((c, i) => (
             <div key={c.id} className={'capv-mini' + (c.id === captura?.id ? ' on' : '')}>
               <button type="button" className="capv-mini-b" aria-current={c.id === captura?.id} aria-label={'Captura ' + (i + 1) + ', ' + PARTES[c.parte].nombre} onClick={() => { irA(c.id); setActivo(null) }}>
@@ -229,9 +240,9 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
             </div>
           )}
           {captura ? (
-            <div className={'capv-vista' + (comparar && actual ? ' dos' : '')}>
+            <div className={'capv-vista' + (comparar && pagina ? ' dos' : '')}>
               <section className="capv-lado" aria-label="Captura">
-                {comparar && actual && <h3>Lo que vio el auditor</h3>}
+                {comparar && pagina && <h3>Lo que vio el auditor</h3>}
                 <LienzoRevision captura={captura} soloLectura={!edita} herr={edita ? herr : 'mano'} setHerr={setHerr} color={color} g={g} sel={sel} setSel={setSel} onFormas={onFormas} numeros={numeros} activo={activo} onActivar={activar} onNota={abrirNota} provisional={nota} zoom={zoom} setZoom={setZoom}
                   onMoverNota={(id, x, y) => cambiar(id, { x, y })} />
                 <div className="capv-zoom" role="group" aria-label="Tamaño">
@@ -240,13 +251,13 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
                   <button type="button" aria-label="Acercar" disabled={zoom >= 5} onClick={() => setZoom((z) => Math.min(5, z * 1.25))}><Ico d={D.mas} t={16} /></button>
                 </div>
               </section>
-              {comparar && actual && <section className="capv-lado" aria-label="Recurso actual"><h3>Como está ahora</h3><iframe key={version} src={actual(captura, version)} title="Recurso como está ahora" sandbox="allow-scripts" /></section>}
+              {comparar && pagina && <section className="capv-lado" aria-label="Recurso actual"><h3>Como está ahora</h3>{actual ? <iframe srcDoc={actual} title="Recurso como está ahora" sandbox="allow-scripts" /> : <p className="capv-nada">{PARTES[captura.parte].con.replace(/^./, (x) => x.toUpperCase())} todavía no se ha terminado de abrir en el editor.</p>}</section>}
             </div>
           ) : (
             <div className="capv-vacio">
               <span><Ico d={D.imagen} t={34} /></span>
               <h2>{edita ? 'Muestre qué hay que cambiar' : 'Todavía no hay capturas'}</h2>
-              {edita && <><p>Tome una captura del recurso con <kbd>Windows</kbd> + <kbd>Mayús</kbd> + <kbd>S</kbd> y péguela aquí con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p><button type="button" className="capv-b pri" onClick={() => archivo.current.click()}><Ico d={D.mas} />Subir una imagen</button></>}
+              {edita && <><p>Tome una captura del recurso con <kbd>Windows</kbd> + <kbd>Mayús</kbd> + <kbd>S</kbd> y péguela aquí con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p><button type="button" className="er-b pri" onClick={() => archivo.current.click()}><Ico d={D.mas} />Subir una imagen</button></>}
             </div>
           )}
         </main>
@@ -257,6 +268,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
             {total > 0 && <span>{listas} de {total} {auditor ? 'aprobadas' : 'hechas'}</span>}
             {total > 0 && <div className="capv-avance"><i style={{ width: (listas / total) * 100 + '%' }} /></div>}
           </div>
+          {miTurno && !aprueba && falta && total > 0 && <p className="capv-falta">{falta}</p>}
           <div className="capv-lista" ref={panel}>
             {nota && captura && (
               <div className="capv-tarjeta e-nuevo on">
@@ -267,13 +279,13 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, aprobado, y
             {edita && captura && !nota && (
               <div className="capv-esta">
                 <label>La captura es de<select value={captura.parte} onChange={(e) => setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, parte: e.target.value } : c)))}>{Object.entries(PARTES).map(([k, p]) => <option key={k} value={k}>{p.con}</option>)}</select></label>
-                <button type="button" className="capv-b s" onClick={() => abrirNota(null, null)}><Ico d={D.mas} t={15} />Comentar toda la captura</button>
+                <button type="button" className="er-b er-b-s" onClick={() => abrirNota(null, null)}><Ico d={D.mas} t={15} />Comentar toda la captura</button>
               </div>
             )}
             {capturas.map((c, i) => c.comentarios.length > 0 && (
               <section key={c.id} className="capv-de">
                 <h3>Captura {i + 1} · {PARTES[c.parte].boton}</h3>
-                {c.comentarios.map((x) => <Tarjeta key={x.id} c={x} n={numeros.get(x.id)} activa={activo === x.id} auditor={auditor} miTurno={miTurno} yo={yo} onActivar={activar} cambiar={cambiar} onEliminar={eliminarNota} />)}
+                {c.comentarios.map((x) => <Tarjeta key={x.id} c={x} n={numeros.get(x.id)} activa={activo === x.id} auditor={auditor} miTurno={miTurno} rol={rol} onActivar={activar} cambiar={cambiar} onEliminar={eliminarNota} />)}
               </section>
             ))}
             {!total && !nota && <p className="capv-nada">{captura ? 'Pulse «Comentar» y luego el punto de la captura que hay que cambiar.' : 'Aquí aparecerán los comentarios de las capturas.'}</p>}

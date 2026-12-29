@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { api, conPropietario } from '../lib/api.js'
 import { useBorrador } from '../lib/borrador.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -7,6 +7,7 @@ import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, 
 import { CajonLateral } from './PanelCorreccion.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { BotonChat, Burbujas, ENVIAR } from './Conversacion.jsx'
+import CapturasAuditoria, { Capturas } from './CapturasAuditoria.jsx'
 import './auditoria-unidades.css'
 
 // Auditoría de unidades (servidor/src/auditoria-unidades.js): lo que comparten las pantallas de los auditores, «Matrices y H5P» y el editor.
@@ -77,8 +78,8 @@ export function preguntaDevolver(r) {
 }
 // Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' (con su nivel) | 'disenador' | '' (solo mira). parte: la pestaña abierta, que es la que se aprueba y la que se propone corregir. disponibles: las que se pueden abrir; onParte(p) abre otra. pendiente: hay cambios sin guardar; guardarAntes() los guarda antes de aprobar o de devolver.
 // Cada revisión tiene su conversación: el auditor ve la suya; el diseñador, las dos, y escribe en la de quien tiene el tema.
-export default function PanelAuditoria({ proyecto, propietario, recurso, parte = 'recurso', disponibles, onParte, rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente, pendiente = false, guardarAntes }) {
-  const a = recurso.auditoria
+export default function PanelAuditoria({ proyecto, propietario, recurso, parte = 'recurso', disponibles, onParte, rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente, pendiente = false, guardarAntes, pagina }) {
+  const a = recurso.auditoria, usarCapturas = useContext(Capturas)
   const [texto, setTexto, limpiar] = useBorrador('auditoria:' + (propietario || '') + ':' + proyecto + ':' + recurso.id, '')
   // «hilo=1» o «hilo=2» en la dirección (se llega desde una notificación): se abre esa conversación.
   const [abierto, setAbierto] = useState(() => !!leerHash('hilo'))
@@ -113,7 +114,8 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
       setElegido('')
       if (HECHO[accion]) { const h = HECHO[accion](a.nivel, recurso, cuerpo, resp); avisar({ ...h, titulo: (recurso.codigo || recurso.id) + h.titulo }) }
       if (onCambio) await onCambio()
-    } catch (e) { setError(e.message || 'No se pudo completar la acción.'); if (e.datos && e.datos.cambio && onCambio) onCambio() }
+      return true
+    } catch (e) { setError(e.message || 'No se pudo completar la acción.'); if (e.datos && e.datos.cambio && onCambio) onCambio(); return false }
     finally { setOcupado('') }
   }
   const aprobar = async (cual) => {
@@ -125,8 +127,8 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   // Devolverlo corregido incluye lo que esté sin guardar y sin publicar.
   const devolver = async (cuerpo) => {
     setOcupado('corregida'); setError('')
-    if (pendiente && guardarAntes && (await guardarAntes()) === false) { setOcupado(''); setError('No se pudieron guardar los cambios, así que no se devolvió al auditor.'); return }
-    await hacer('corregida', cuerpo)
+    if (pendiente && guardarAntes && (await guardarAntes()) === false) { setOcupado(''); setError('No se pudieron guardar los cambios, así que no se devolvió al auditor.'); return false }
+    return hacer('corregida', cuerpo)
   }
   const t = texto.trim(), el = REVISOR[a.nivel]
   const msgs = todos.filter((m) => m.nivel === enHilo)
@@ -175,6 +177,8 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
         <ChipAud a={a} vista={nivel} />
         <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{mira ? 'Usted ya aprobó este tema y lo envió. Aquí puede consultarlo.' : esAuditor && loModifica(a) ? 'Podrá revisarlo cuando el diseñador termine y lo apruebe.' : conCambios ? (ultima ? 'Al aprobar se publican sus cambios.' : 'Sus cambios se publican al aprobar la última parte. ' + falta(pend)) : enParte && a.estado !== 'correccion' ? 'Ya aprobó ' + conArticulo(partes.filter((p) => !pend.includes(p))) + '. ' + falta(pend) : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Apruebe cada parte por separado: ' + nombres(partes) + '.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? (a.estado === 'correccion' ? 'Pedir otra corrección' : 'Pedir corrección o comentar') : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
+        {usarCapturas && <CapturasAuditoria usar={usarCapturas} clave={[propietario, proyecto, recurso.id, esAuditor ? nivel : a.nivel].join(':')} key={recurso.id} a={a} rol={rol} recurso={recurso} puedeCorregir={puedeCorregir} impide={puedeDevolver && impide} ocupado={ocupado} error={error} pagina={pagina} onCambio={onCambio}
+          enviarCorreccion={(p, mensaje) => hacer('corregir', { mensaje, parte: p }, true)} devolver={(mensaje) => devolver({ mensaje })} />}
         {porAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={() => aprobar(porAprobar)}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar ' + (a.partes ? PARTES[porAprobar].nombre : nombres(partes))}</button>}
         {pasaA && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} onClick={() => onParte(pasaA)}>Revisar {PARTES[pasaA].nombre}{ico(<path d="M9 6l6 6-6 6" />)}</button>}
         {esAuditor && !porAprobar && !pasaA && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}

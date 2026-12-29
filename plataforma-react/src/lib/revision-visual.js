@@ -76,12 +76,13 @@ export function flecha(f) {
 // ¿Quedó algo dibujado o fue un clic sin arrastrar?
 export const seVe = (f, min) => (f.pts ? f.pts.length > 1 : f.tipo === 'texto' ? !!f.texto.trim() : f.x1 !== undefined ? Math.hypot(f.x2 - f.x1, f.y2 - f.y1) > min : f.w > min && f.h > min)
 
-// El número de cada comentario corre por toda la revisión: «la 3» es la misma para todos.
+// El número corre por toda la revisión y se fija al crear el comentario (n): «la 3» sigue siendo la 3 aunque después se agreguen otras.
 export function numerar(capturas) {
   const m = new Map()
-  capturas.forEach((c) => c.comentarios.forEach((x) => m.set(x.id, m.size + 1)))
+  capturas.forEach((c) => c.comentarios.forEach((x) => m.set(x.id, x.n || m.size + 1)))
   return m
 }
+export const siguienteNumero = (capturas) => Math.max(0, ...numerar(capturas).values()) + 1
 export const todos = (capturas) => capturas.flatMap((c) => c.comentarios.map((x) => ({ ...x, captura: c.id })))
 export const cuantos = (capturas, ...estados) => todos(capturas).filter((x) => estados.includes(x.estado)).length
 
@@ -89,7 +90,7 @@ export const cuantos = (capturas, ...estados) => todos(capturas).filter((x) => e
 export function faltaParaDevolver(capturas) {
   const i = capturas.findIndex((c) => !c.comentarios.length)
   if (i >= 0) return 'La captura ' + (i + 1) + ' no tiene comentarios: diga qué hay que cambiar o quítela.'
-  const h = cuantos(capturas, 'hecho')
+  const h = cuantos(capturas, 'hecho', 'pendiente') // «pendiente» en manos del auditor: diseño lo devolvió por el chat sin marcarlas
   if (h) return h === 1 ? 'Falta revisar 1 corrección que diseño ya hizo.' : 'Falta revisar ' + h + ' correcciones que diseño ya hizo.'
   if (!cuantos(capturas, 'nuevo', 'reabierto')) return 'Agregue al menos una corrección.'
   return ''
@@ -100,4 +101,16 @@ export function faltaParaEntregar(capturas) {
 }
 export const puedeAprobar = (capturas) => todos(capturas).every((x) => x.estado === 'cerrado')
 export const cambiarComentario = (capturas, id, f) => capturas.map((c) => (c.comentarios.some((x) => x.id === id) ? { ...c, comentarios: c.comentarios.map((x) => (x.id === id ? { ...x, ...(typeof f === 'function' ? f(x) : f) } : x)) } : c))
+// Lo que ve diseño: nada de lo que el auditor todavía no ha enviado.
+export const paraDiseno = (capturas) => capturas.map((c) => ({ ...c, comentarios: c.comentarios.filter((x) => x.estado !== 'nuevo').map((x) => (x.estado === 'reabierto' ? { ...x, estado: 'hecho', hilo: x.hilo.slice(0, -1) } : x)) })).filter((c) => c.comentarios.length)
+// El mensaje con que se pide la corrección de cada parte → [{ parte, mensaje }]. Queda también en la conversación.
+export function resumenPorParte(capturas) {
+  const m = new Map(), num = numerar(capturas)
+  for (const c of capturas) for (const x of c.comentarios) {
+    if (!['nuevo', 'reabierto'].includes(x.estado)) continue
+    const texto = x.estado === 'reabierto' && x.hilo.length ? x.hilo[x.hilo.length - 1].texto : x.texto
+    m.set(c.parte, [...(m.get(c.parte) || []), num.get(x.id) + '. ' + texto])
+  }
+  return [...m].map(([parte, l]) => ({ parte, mensaje: ('Marcado en las capturas:\n' + l.join('\n')).slice(0, 4000) }))
+}
 export const devolver = (capturas) => capturas.map((c) => ({ ...c, comentarios: c.comentarios.map((x) => (['nuevo', 'reabierto'].includes(x.estado) ? { ...x, estado: 'pendiente' } : x)) }))
