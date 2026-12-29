@@ -56,8 +56,8 @@ export function imagenesDelRecurso(c, ejemplos = {}) {
   const deAct = c && c.actividad && c.actividad.contenido && esUrlImagen(c.actividad.imagen_url) ? c.actividad.imagen_url : '' // se guarda aparte del contenido
   if (deAct) lista.push({ ruta: 'actividad:IMAGEN_EJEMPLO', url: deAct, etiqueta: 'Imagen principal de la actividad' })
   if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesDelContenido(c.actividad.contenido, 'actividad:', deAct).map((x, i) => ({ ...x, etiqueta: 'Imagen de la actividad ' + (i + 1) })))
-  if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).filter((x) => llevaFoto(x.ruta, ejemplos.recurso, c.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva sin generar ' + (i + 1) })))
-  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').filter((x) => llevaFoto(x.ruta.slice('actividad:'.length), ejemplos.actividad, c.actividad.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen nueva de la actividad ' + (i + 1) })))
+  if (c && c.contenido) lista.push(...imagenesVaciasDelContenido(c.contenido).filter((x) => llevaFoto(x.ruta, ejemplos.recurso, c.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen sin foto ' + (i + 1) })))
+  if (c && c.actividad && c.actividad.contenido) lista.push(...imagenesVaciasDelContenido(c.actividad.contenido, 'actividad:').filter((x) => llevaFoto(x.ruta.slice('actividad:'.length), ejemplos.actividad, c.actividad.contenido)).map((x, i) => ({ ...x, etiqueta: 'Imagen sin foto de la actividad ' + (i + 1) })))
   return lista
 }
 
@@ -148,9 +148,9 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
           const banco = esFotoBanco(im.url) // las fotos del banco no se regeneran
           return (
           <li key={im.ruta}>
-            <label className={'rg-mini' + (!banco && elegidas[im.ruta] ? ' on' : '')} title={banco ? 'Foto del banco: no se regenera' : im.ruta} style={banco ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
-              {im.vacia || noAbren[im.ruta] ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: noAbren[im.ruta] ? '#92400e' : '#6b7280' }}>{noAbren[im.ruta] ? 'No abre' : 'Sin generar'}</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setNoAbren((x) => ({ ...x, [im.ruta]: true })); if (!banco) setElegidas((x) => (im.ruta in x ? x : { ...x, [im.ruta]: true })) }} />}
-              <span className="rg-mini-pie"><input type="checkbox" disabled={banco} checked={!banco && !!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{banco ? 'Foto del banco: no se regenera' : im.etiqueta}</span></span>
+            <label className={'rg-mini' + (!banco && elegidas[im.ruta] ? ' on' : '')} title={banco ? 'Ya es una foto del banco. Para cambiarla, ábrala en el editor.' : im.ruta} style={banco ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
+              {im.vacia || noAbren[im.ruta] ? <span style={{ display: 'block', padding: '18px 6px', textAlign: 'center', fontSize: 12, color: noAbren[im.ruta] ? '#92400e' : '#6b7280' }}>{noAbren[im.ruta] ? 'No abre' : 'Sin foto'}</span> : <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setNoAbren((x) => ({ ...x, [im.ruta]: true })); if (!banco) setElegidas((x) => (im.ruta in x ? x : { ...x, [im.ruta]: true })) }} />}
+              <span className="rg-mini-pie"><input type="checkbox" disabled={banco} checked={!banco && !!elegidas[im.ruta]} onChange={(e) => setElegidas((x) => ({ ...x, [im.ruta]: e.target.checked }))} /><span>{banco ? 'Ya es del banco' : im.etiqueta}</span></span>
             </label>
           </li>
           )
@@ -165,7 +165,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
         <div className="cf-texto"><p>{recurso.codigo ? <b>{recurso.codigo}</b> : null}{recurso.codigo && recurso.titulo ? ' · ' : ''}{recurso.titulo || ''}</p></div>
         <fieldset className="rg-grupo">
           <legend className="rg-sr">Alcance</legend>
-          <label className={'rg-op' + (modo === 'todo' ? ' on' : '')}><input type="radio" name="rg-modo" ref={principal} checked={modo === 'todo'} onChange={() => setModo('todo')} />{video ? <span><b>Toda la actividad</b><small>Se crea de nuevo con sus textos y sus imágenes. El video no se toca.</small></span> : <span><b>Todo</b><small>Se crea de nuevo con la misma plantilla (texto, imágenes{tieneActividad ? ', actividad' : ''}{tieneBibliografia ? ', bibliografía' : ''}).</small></span>}</label>
+          <label className={'rg-op' + (modo === 'todo' ? ' on' : '')}><input type="radio" name="rg-modo" ref={principal} checked={modo === 'todo'} onChange={() => setModo('todo')} />{video ? <span><b>Toda la actividad</b><small>Se crea de nuevo con sus textos y fotos del banco. El video no se toca.</small></span> : <span><b>Todo</b><small>Se crea de nuevo con la misma plantilla (texto, fotos del banco{tieneActividad ? ', actividad' : ''}{tieneBibliografia ? ', bibliografía' : ''}).</small></span>}</label>
           <label className={'rg-op' + (modo === 'partes' ? ' on' : '')}><input type="radio" name="rg-modo" checked={modo === 'partes'} onChange={() => setModo('partes')} />{video ? <span><b>Solo algunas imágenes</b><small>Los textos y las demás imágenes se conservan.</small></span> : <span><b>Solo algunas partes</b><small>Lo demás se conserva tal como está.</small></span>}</label>
           {taller && <label className={'rg-op' + (modo === 'claude' ? ' on' : '')}><input type="radio" name="rg-modo" checked={modo === 'claude'} onChange={() => setModo('claude')} /><span><b>Rediseñar con Claude (chat)</b><small>Abre un chat con la vista previa de este recurso: Claude ajusta una copia de la plantilla y usted aprueba o pide más cambios. No toca la plantilla original.</small></span></label>}
         </fieldset>
@@ -174,8 +174,8 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
           <fieldset className="rg-grupo rg-partes">
             <legend className="rg-sr">Partes</legend>
             <label className="rg-ck"><input type="checkbox" checked={partes.recurso} onChange={marca('recurso')} /><span>Texto del recurso</span></label>
-            {partes.recurso && <small className="rg-nota">Se conservan las imágenes actuales; solo se generan las que falten (por ejemplo, campos nuevos de la plantilla).</small>}
-            <label className="rg-ck"><input type="checkbox" checked={partes.imagenes} onChange={marca('imagenes')} /><span>Imágenes</span></label>
+            {partes.recurso && <small className="rg-nota">Se conservan las imágenes actuales; solo se pone una foto del banco en las que falten.</small>}
+            <label className="rg-ck"><input type="checkbox" checked={partes.imagenes} onChange={marca('imagenes')} /><span>Imágenes (se ponen fotos del banco)</span></label>
             {partes.imagenes && (
               <div className="rg-sub">
                 <label className="rg-ck"><input type="radio" name="rg-img" checked={modoImg === 'faltan'} onChange={() => setModoImg('faltan')} /><span>Solo las que faltan o ya no abren</span></label>
@@ -188,7 +188,7 @@ export default function RegenerarPartes({ recurso, cargar, taller, onConfirmar, 
           </fieldset>
         )}
         <div className="cf-texto rg-aviso">
-          <p>{modo === 'claude' ? 'Se trabaja en un borrador aparte: ni el recurso ni la plantilla original se modifican.' : modo === 'todo' ? 'Se perderán las ediciones hechas a mano en ' + (video ? 'la actividad.' : 'todo el recurso.') : video ? 'Las imágenes elegidas se reemplazarán por otras nuevas.' : 'Se perderán las ediciones hechas a mano solo en las partes elegidas.'}</p>
+          <p>{modo === 'claude' ? 'Se trabaja en un borrador aparte: ni el recurso ni la plantilla original se modifican.' : modo === 'todo' ? 'Se perderán las ediciones hechas a mano en ' + (video ? 'la actividad.' : 'todo el recurso.') : video ? 'Las imágenes elegidas se reemplazarán por fotos del banco.' : 'Se perderán las ediciones hechas a mano solo en las partes elegidas.'}</p>
           {modo !== 'claude' && <p>Si ya estaba publicado, el archivo se reemplazará solo cuando vuelva a aprobarlo.</p>}
         </div>
         <div className="cf-pie">
