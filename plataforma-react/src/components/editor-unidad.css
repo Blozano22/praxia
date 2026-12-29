@@ -1,0 +1,48 @@
+/* El editor de los auditores muestra una unidad a la vez: botones para pasar de una a otra, temas ya enviados recogidos y el aviso cuando no hay recurso abierto. */
+.er-nav.una .er-nav-cab{padding:14px 16px 12px}
+.er-nav.una .er-nav-cab b{padding-right:0;line-height:1.35;text-wrap:balance}
+.er-nav.una .er-nav-cab span{margin-top:2px}
+.er-unis{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px 12px;border-bottom:1px solid #eef1f6}
+.er-unis>span{margin-right:4px;color:#4a5672;font-size:.8rem;font-weight:700}
+.er-unis button{position:relative;display:grid;place-items:center;min-width:42px;height:40px;margin:0;padding:0 8px;border:1.5px solid #d3dae8;border-radius:11px;background:#fff;color:var(--nav);font:inherit;font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.er-unis button:hover{border-color:var(--nav);background:#f3f6fb}
+.er-unis button[aria-current]{border-color:var(--nav);background:var(--nav);color:#fff;cursor:default}
+.er-unis button:focus-visible,.er-tm-env button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.er-unis i{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#1f7a4d;color:#fff}
+.er-unis i svg{width:9px;height:9px;stroke-width:4.5}
+
+/* Tema que el pedagógico ya aprobó y envió: recogido, con un botón para volver a mirarlo */
+.er-nav.una .er-nav-lista{padding:8px 0 14px}
+.er-tm.er-env{margin:8px 12px;border-radius:13px;background:#eefaf3}
+.er-tm.er-env+.er-tm:not(.env){margin-top:14px}
+.er-tm-env{display:flex;align-items:center;gap:11px;min-height:58px;padding:7px 8px 7px 12px;box-sizing:border-box}
+.er-tm-env>i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#1f7a4d;color:#fff}
+.er-tm-env>div{flex:1;min-width:0}
+.er-tm-env b{display:block;color:var(--nav);font-size:.88rem;line-height:1.3}
+.er-tm-env span{display:block;color:#1a6039;font-size:.78rem;font-weight:600;line-height:1.35}
+.er-tm-env button{flex:none;min-height:40px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#1a6039;font:inherit;font-size:.8rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:background-color .15s ease}
+.er-tm-env button:hover{background:#d8f2e3}
+.er-tm.er-env ul{padding:2px 6px 8px}
+.er-tm.er-env .er-rec:not(.er-rec-hijo):has(>.er-rec-btn:not(:disabled)):hover,.er-tm.er-env .er-rec-hijo>.er-rec-btn:not(:disabled):hover{background:#e0f4e8}
+.er-tm.er-env .er-rec:not(.er-rec-hijo).on,.er-tm.er-env .er-rec-hijo.on>.er-rec-btn{background:#fff}
+
+/* Unidad sin recurso abierto */
+.er-uni{align-items:center;overflow:auto;padding:32px 24px;box-sizing:border-box}
+.er-uni-caja{width:min(520px,100%);margin:auto;box-sizing:border-box;padding:38px 36px 34px;border-radius:20px;background:#fff;box-shadow:0 10px 34px rgba(19,35,91,.09);text-align:center}
+.er-uni-ic{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 18px;border-radius:50%;background:#e8edf5;color:#33415f}
+.er-uni-caja.lista .er-uni-ic{background:#d8f2e3;color:#1f7a4d}
+.er-uni-caja h2{margin:0;color:var(--nav);font-size:1.3rem;line-height:1.35;text-wrap:balance}
+.er-uni-caja p{margin:10px auto 0;max-width:42ch;color:var(--ink);font-size:.95rem;line-height:1.55;text-wrap:pretty}
+.er-uni-caja ul{margin:26px 0 0;padding:0;list-style:none;text-align:left}
+.er-uni-caja li{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 0;box-sizing:border-box}
+.er-uni-caja li+li{border-top:1px solid #e8ecf3}
+.er-uni-caja li div{flex:1;min-width:0}
+.er-uni-caja li b{display:block;color:var(--nav);font-size:.95rem}
+.er-uni-caja li span{color:var(--muted);font-size:.86rem}
+@media(max-width:640px){
+  .er-unis button{min-width:44px;height:44px}
+  .er-tm-env button{min-height:44px}
+  .er-uni{padding:18px 14px}
+  .er-uni-caja{padding:28px 20px 22px}
+}
+@media(prefers-reduced-motion:reduce){.er-unis button,.er-tm-env button{transition:none}}

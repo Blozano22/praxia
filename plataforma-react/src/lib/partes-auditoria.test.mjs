@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, porPartes, siguienteParte, sinAprobar } from './partes-auditoria.js'
+import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, porPartes, siguienteParte, sinAprobar, yaEnviado } from './partes-auditoria.js'
 
 test('partes que tiene cada recurso y cómo se nombran', () => {
   assert.deepEqual(partesDe({}), ['recurso'])
@@ -33,4 +33,12 @@ test('cada parte se aprueba por separado', () => {
 
 test('cada parte tiene mensajes rápidos, sin repetir', () => {
   for (const p of Object.keys(PARTES)) { assert.ok(RAPIDOS[p].length >= 4); assert.equal(new Set(RAPIDOS[p]).size, RAPIDOS[p].length) }
+})
+
+test('lo que el pedagógico ya envió a calidad queda aprobado solo para él', () => {
+  assert.equal(yaEnviado({ nivel: 2, estado: 'correccion' }, 1), true)
+  assert.equal(yaEnviado({ nivel: 1 }, 1), false)
+  assert.equal(yaEnviado({ nivel: 2 }, 2), false)
+  assert.equal(yaEnviado({ nivel: 2 }, false), false) // el diseñador
+  assert.equal(yaEnviado(null, 1), false)
 })

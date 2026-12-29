@@ -9,7 +9,8 @@ import { CLAVE as TEXTOS_PLANTILLA, esDePlantilla, leerTexto, ponerTexto, sinTex
 import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
-import { conArticulo, nombres, partesPedidas, porPartes } from '../lib/partes-auditoria.js'
+import { conArticulo, nombres, partesPedidas, porPartes, yaEnviado } from '../lib/partes-auditoria.js'
+import { listaTemas } from '../lib/notificaciones.js'
 import { devueltos, etiquetaAuditoria } from '../lib/estado-diseno.js'
 import PanelAuditoria, { DEVOLVER, PartesAud, estadoAud, loModifica, MODIFICA, porDevolver, preguntaDevolver, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
@@ -27,6 +28,7 @@ import { ponerHash } from '../lib/hashEstado.js'
 import { textosCambiados, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
 import { useFocoDialogo, FOCO } from '../lib/foco.js'
 import './editor-recurso.css'
+import './editor-unidad.css'
 
 // Editor de un recurso H5P ya generado: se pinta la plantilla con el contenido (JSON) que guardó el flujo, dentro de un iframe aislado (sandbox sin
 // allow-same-origin: sus scripts no pueden usar la sesión de Praxia), y con un clic en un texto se edita ese campo del JSON. Solo se cambian textos:
@@ -176,7 +178,8 @@ const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCES
 // Ícono de voz (barras) que reemplaza al del estado en la lista cuando el recurso tiene botón de voz detectado: toma el color del estado (amarillo, blanco sobre verde o rojo).
 const IconoVoz = () => <svg className="er-rec-voz" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M3 10.5v3M6.5 7v10M10 3.5v17M13.5 8v8M17 6v12M20.5 10v4" /></svg>
 const textoVozLista = (v) => (v.error ? 'Voz con error' : v.cambio ? 'Voz desactualizada' : v.pendiente ? 'Voz pendiente (se genera al publicar)' : 'Voz lista')
-function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false, recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar, revisandoVoz = null, filtro, onFiltro, busqueda, onBusqueda }) {
+// Para un auditor, `unidades` trae los botones para pasar de una a otra (una unidad por editor) y `revisa`, los temas ya enviados a calidad que abrió con «Revisar tema».
+function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad, revisa = {}, onRevisar, conAuditoria = false, devuelve = false, recursos, actualId, parteActual, puedePublicar, sucio, onElegir, onAprobar, onRegenerarVarios, onQuitarCola, antesDeLanzar, revisandoVoz = null, filtro, onFiltro, busqueda, onBusqueda }) {
   const [confirmar, dialogo] = useConfirmar()
   const [cerradas, setCerradas] = useState({})
   const [ocupados, setOcupados] = useState({}) // id → true mientras se aprueba
@@ -212,7 +215,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
   }, [actualId, parteActual])
   const grupos = useMemo(() => {
     const m = new Map()
-    recursos.filter((r) => pasaFiltro(r, auditor ? 'todos' : filtro) && coincide(r, busqueda)).forEach((r) => { const u = r.unidad == null ? 0 : r.unidad; const t = temaDe(r); if (!m.has(u)) m.set(u, new Map()); const mt = m.get(u); if (!mt.has(t)) mt.set(t, []); mt.get(t).push(r) })
+    recursos.filter((r) => pasaFiltro(r, auditor ? 'todos' : filtro) && coincide(r, busqueda)).forEach((r) => { const u = r.unidad == null ? 0 : r.unidad; const t = yaEnviado(r.auditoria, auditor) ? r.auditoria.tema : temaDe(r); if (!m.has(u)) m.set(u, new Map()); const mt = m.get(u); if (!mt.has(t)) mt.set(t, []); mt.get(t).push(r) })
     // Para el auditor van siempre por código: que el diseñador regenere uno no lo cambia de sitio.
     const dev = (r) => (porDevolver(r) ? 0 : 1) // lo devuelto por el auditor, primero
     const orden = (a, b) => (auditor ? 0 : dev(a) - dev(b) || (ORDEN_ESTADO[a.estado] ?? 9) - (ORDEN_ESTADO[b.estado] ?? 9)) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })
@@ -220,7 +223,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
   }, [recursos, filtro, busqueda, auditor])
   // El auditor lo ve en la lista mientras el diseñador lo cambia, pero no lo puede abrir.
   const cerrado = (r) => !!auditor && !!r.auditoria && !r.auditoria.listo && r.id !== actualId
-  const porQue = (r) => (cerrado(r) ? (loModifica(r.auditoria) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine') : undefined)
+  const porQue = (r) => (cerrado(r) ? (yaEnviado(r.auditoria, auditor) ? 'Se está actualizando: podrá abrirlo cuando termine' : loModifica(r.auditoria) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine') : undefined)
   const aprobable = (r) => puedePublicar && onAprobar && !r.correccion && r.conContenido && !r.publicando && !r.enCola && (r.estado === 'POR_REVISAR' || r.estado === 'ERROR')
 
   // Misma regla que el botón «Regenerar» individual: con plantilla, no publicándose ni en cola, ya generado (o sin avisos), sin regeneración en cola ni corrección abierta.
@@ -300,9 +303,15 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
     : [['con', 'Disponibles', nCon], ['revisar', 'Por revisar', conteo.revisar], ['todos', 'Todos', conteo.total]]
   const activo = filtros.some(([k]) => k === filtro) ? filtro : 'todos'
   return (
-    <nav className="er-nav" aria-label="Recursos del curso">
+    <nav className={'er-nav' + (auditor ? ' una' : '')} aria-label={auditor ? 'Recursos de la unidad' : 'Recursos del curso'}>
       {dialogo}
-      <div className="er-nav-cab">
+      {auditor && unidades.length > 1 && (
+        <div className="er-unis" role="group" aria-label="Cambiar de unidad">
+          <span aria-hidden="true">Unidad</span>
+          {unidades.map((x) => <button key={x.unidad} type="button" className={x.hecha ? 'hecha' : ''} aria-current={x.unidad === unidad.unidad ? 'true' : undefined} aria-label={'Unidad ' + x.unidad + (x.hecha ? ', aprobada' : '')} title={'Unidad ' + x.unidad + (x.nombre ? ': ' + x.nombre : '') + (x.hecha ? ' · aprobada' : '')} onClick={() => onUnidad(x.unidad)}>{x.unidad}{x.hecha && <i aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg></i>}</button>)}
+        </div>
+      )}
+      {auditor ? <div className="er-nav-cab"><b>{unidad.nombre || 'Unidad ' + unidad.unidad}</b><span>{unidad.nombre ? 'Unidad ' + unidad.unidad + ' · ' : ''}{recursos.length} {recursos.length === 1 ? 'recurso' : 'recursos'}</span></div> : <div className="er-nav-cab">
         <b>Recursos del curso</b>
         {onRegenerarVarios && !modoSel && (
           <button type="button" className="er-sel-tog" onClick={() => setModoSel(true)} title="Seleccionar recursos para regenerarlos" aria-label="Seleccionar para regenerar">
@@ -310,7 +319,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
           </button>
         )}
         {!auditor && <span>{enviado ? '' : (conteo.revisar > 0 ? conteo.revisar + (conteo.revisar === 1 ? ' por revisar' : ' por revisar') : 'Nada por revisar') + ' · '}{enviado && !conteo.generando ? '' : conteo.generando + ' generándose'}{conteo.enCola > 0 ? (enviado && !conteo.generando ? '' : ' · ') + conteo.enCola + ' en cola' : ''}{enviado && !conteo.generando && !conteo.enCola ? '' : ' · '}{conteo.generados} de {conteo.total} publicados</span>}
-      </div>
+      </div>}
       <input type="search" className="er-nav-busca" placeholder="Buscar por código o título…" aria-label="Buscar recursos" value={busqueda} onChange={(e) => onBusqueda(e.target.value)} />
       {!auditor && <div className={'er-nav-filtros' + (enviado ? ' aud' : '')} role="tablist" aria-label="Filtrar">
         {filtros.map(([k, t, n]) => <button key={k} type="button" role="tab" aria-selected={activo === k} className={(activo === k ? 'on ' : '') + (k === 'revisar' && n > 0 ? 'prev' : k === 'devueltos' && n > 0 ? 'dev' : '')} onClick={() => onFiltro(k)}>{t} <b>{n}</b></button>)}
@@ -324,7 +333,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
           const cerrada = !buscando && !!cerradas[u]
           return (
             <section key={u} className="er-un">
-              <header className="er-un-cab">
+              {!auditor && <header className="er-un-cab">
                 <button type="button" className="er-un-t" aria-expanded={!cerrada} onClick={() => setCerradas((c) => ({ ...c, [u]: !c[u] }))}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cerrada ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
                   <b>{u === 0 ? 'Sin unidad' : 'Unidad ' + u}</b>
@@ -336,20 +345,28 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
                     {unidadBusy === u ? <><i className="er-gira" aria-hidden="true" />Aprobando…</> : <>Aprobar la unidad <em>{nRev}</em></>}
                   </button>
                 )}
-              </header>
+              </header>}
               {!cerrada && temas.map(([t, sub]) => {
                 const kT = u + ':' + t
-                const cT = !buscando && !!cerradas[kT]
+                // Un tema ya enviado a calidad va recogido hasta que pulsa «Revisar tema» (o si es el del recurso abierto).
+                const env = yaEnviado(sub[0].auditoria, auditor), abreEnv = env && (revisa[t] !== undefined ? revisa[t] : sub.some((x) => x.id === actualId))
+                const cT = !buscando && (env ? !abreEnv : !!cerradas[kT])
                 const nRevT = sub.filter((x) => x.estado === 'POR_REVISAR').length
                 return (
-                <div key={kT} className="er-tm">
-                  <div className="er-tm-fila">
+                <div key={kT} className={'er-tm' + (env ? ' er-env' : '')}>
+                  {env ? (
+                    <div className="er-tm-env">
+                      <i aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg></i>
+                      <div><b>Tema {t}</b><span>Tema aprobado</span></div>
+                      {!buscando && <button type="button" aria-expanded={abreEnv} aria-label={(abreEnv ? 'Ocultar el Tema ' : 'Revisar el Tema ') + t} onClick={() => onRevisar(t, !abreEnv)}>{abreEnv ? 'Ocultar' : 'Revisar tema'}</button>}
+                    </div>
+                  ) : <div className="er-tm-fila">
                   <button type="button" className="er-tm-t" aria-expanded={!cT} onClick={() => setCerradas((c) => ({ ...c, [kT]: !c[kT] }))}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cT ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
-                    <b>{t === 0 ? 'Sin tema' : 'Tema ' + t}</b><span>{sub.length}</span>{!auditor && devueltos(sub).length > 0 && <em className="er-dev">{devueltos(sub).length} por corregir</em>}{nRevT > 0 && <em>{nRevT} por revisar</em>}
+                    <b>{t === 0 ? (auditor ? 'Presentación de la unidad' : 'Sin tema') : 'Tema ' + t}</b><span>{sub.length}</span>{!auditor && devueltos(sub).length > 0 && <em className="er-dev">{devueltos(sub).length} por corregir</em>}{nRevT > 0 && <em>{nRevT} por revisar</em>}
                   </button>
                   {modoSel && casillaGrupo(sub, t === 0 ? 'Sin tema' : 'el tema ' + t)}
-                  </div>
+                  </div>}
                   {!cT && (
                 <ul>
                   {sub.map((r) => {
@@ -378,7 +395,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
                         <button type="button" className="er-rec-btn" disabled={cerrado(r) || (!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId)} title={porQue(r)} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
                           {(() => { const av = !!r.actividadVideo, vz = !av && !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (av ? ' av' : '') + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : av ? <IconoVideo /> : vz ? <IconoVoz /> : ['ok', 'pub', 'azul'].includes(k) ? '✓' : k === 'er' || k === 'dev' ? '!' : ''}</span> })()}
-                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{separadas.length > 0 && <small className="er-rec-sep"><PartesAud r={r} vista={auditor} /></small>}{!separadas.length && !r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{auditor && audPend && !separadas.length && <small className="er-rec-alerta">Corregir: {nombres(pedidas)}</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta dev" title={estadoAud(r.auditoria).texto}>{(r.auditoria.nivel === 2 ? 'Calidad' : 'Pedagógico') + ' pide ' + (pedidas.length ? 'cambiar ' + conArticulo(pedidas) : 'un cambio')}</small>}</span>
+                          <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{env && cerrado(r) && <small>Se está actualizando</small>}{separadas.length > 0 && <small className="er-rec-sep"><PartesAud r={r} vista={auditor} /></small>}{!separadas.length && !r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{auditor && audPend && !separadas.length && <small className="er-rec-alerta">Corregir: {nombres(pedidas)}</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta dev" title={estadoAud(r.auditoria).texto}>{(r.auditoria.nivel === 2 ? 'Calidad' : 'Pedagógico') + ' pide ' + (pedidas.length ? 'cambiar ' + conArticulo(pedidas) : 'un cambio')}</small>}</span>
                           <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : etq ? etq.texto : publicado ? 'Publicado' : TEXTO_ESTADO[est] || est}</span>
                         </button>
                         {aprobable(r) && (
@@ -707,8 +724,72 @@ function MenuAcciones({ items }) {
   )
 }
 
+// Cierra la entrada de «Atrás» que puso el editor, si sigue ahí.
+function retirarEntrada() {
+  if (!(window.history.state && window.history.state.praxiaEditor)) return
+  setTimeout(() => { // primero se desmonta el editor (sus iframes también dejan entradas en el historial)
+    if (!(window.history.state && window.history.state.praxiaEditor)) return
+    window.addEventListener('popstate', () => ponerHash({ r: '', parte: '', u: '' }), { once: true })
+    window.history.back()
+  }, 50)
+}
+
+// El editor de una unidad sin ningún recurso abierto: el auditor pedagógico ya envió todos sus temas (los vuelve a ver con «Revisar tema») o el diseñador los está cambiando todos.
+export function EditorUnidad({ auditor, unidad, unidades, onUnidad, revisa, onRevisar, onElegir, onCerrar }) {
+  const caja = useRef(null)
+  useLayoutEffect(() => { caja.current.focus({ preventScroll: true }) }, []) // el foco entra a la ventana sin marcar «Volver»
+  useFocoDialogo(caja)
+  const [nav, setNav] = useState(() => window.innerWidth > 860)
+  const [busqueda, setBusqueda] = useState('')
+  const alCerrar = useRef(onCerrar)
+  alCerrar.current = onCerrar
+  const cerrar = () => { alCerrar.current(); retirarEntrada() }
+  useEffect(() => {
+    const o = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const tecla = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) cerrar() }
+    const atras = () => { if (!(window.history.state && window.history.state.praxiaEditor)) alCerrar.current() }
+    if (!(window.history.state && window.history.state.praxiaEditor)) window.history.pushState({ ...window.history.state, praxiaEditor: true }, '', location.href)
+    window.addEventListener('keydown', tecla); window.addEventListener('popstate', atras)
+    return () => { document.body.style.overflow = o; window.removeEventListener('keydown', tecla); window.removeEventListener('popstate', atras) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const enviados = unidad.temas.filter((t) => auditor === 1 && t.estado !== 'con_auditor'), todos = enviados.length === unidad.temas.length
+  const ver = (t) => { const abrir = !revisa[t]; onRevisar(t, abrir); if (abrir) setNav(true) }
+  return createPortal(
+    <div className="er-fondo" ref={caja} tabIndex={-1} role="dialog" aria-modal="true" aria-label={'Unidad ' + unidad.unidad}>
+      <div className="er-caja">
+        <header className="er-cab">
+          <button type="button" className="er-volver" onClick={cerrar} aria-label="Volver a las unidades" title="Volver a las unidades"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg><span>Volver</span></button>
+          <button type="button" className={'er-navbtn' + (nav ? ' on' : '')} aria-expanded={nav} aria-label="Recursos" title="Recursos de la unidad" onClick={() => setNav(!nav)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg><span>Recursos</span></button>
+          <div className="er-tt"><b>Unidad {unidad.unidad}</b><span title={unidad.nombre}>{unidad.nombre || 'Unidad ' + unidad.unidad}</span></div>
+        </header>
+        <div className={'er-cols' + (nav ? ' nav' : '')}>
+          {nav && <ListaRecursos auditor={auditor} unidad={unidad} unidades={unidades} onUnidad={(n) => { if (n !== unidad.unidad) onUnidad(n) }} revisa={revisa} onRevisar={onRevisar} recursos={unidad.recursos} actualId="" filtro="todos" busqueda={busqueda} onBusqueda={setBusqueda} onElegir={onElegir} />}
+          <div className="er-main er-uni">
+            <section className={'er-uni-caja' + (todos ? ' lista' : '')}>
+              <span className="er-uni-ic" aria-hidden="true">{todos ? <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.500L19 7" /></svg> : <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z" /></svg>}</span>
+              <h2>{todos ? (unidad.porLlegar.length ? 'Ya aprobó los temas que le llegaron' : 'Ya aprobó todos los temas de esta unidad') : 'Por ahora no hay recursos para abrir'}</h2>
+              <p>{todos ? (unidad.porLlegar.length ? 'Todavía no le ha' + (unidad.porLlegar.length > 1 ? 'n' : '') + ' llegado ' + listaTemas(unidad.porLlegar) + '. ' : '') + 'Si quiere volver a mirar un tema, ábralo y elija el recurso en la lista.' : 'El diseñador los está modificando. Podrá abrirlos cuando termine.'}</p>
+              {enviados.length > 0 && (
+                <ul>{enviados.map((t) => (
+                  <li key={t.tema}>
+                    <div><b>Tema {t.tema}</b><span>{t.total} {t.total === 1 ? 'recurso' : 'recursos'}</span></div>
+                    <button type="button" className="er-b" aria-expanded={!!revisa[t.tema]} aria-label={(revisa[t.tema] ? 'Ocultar el Tema ' : 'Revisar el Tema ') + t.tema} onClick={() => ver(t.tema)}>{revisa[t.tema] ? 'Ocultar' : 'Revisar tema'}</button>
+                  </li>
+                ))}</ul>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
 // `auditor`: lo abre un auditor (1 = pedagógico, 2 = de calidad). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
-export default function EditorRecurso({ auditor = false, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
+// Un auditor abre una unidad a la vez: `unidad` es la abierta; `unidades`, las que tiene; onUnidad(n) pasa a otra, y `revisa` y onRevisar(tema, abrir) son los temas ya enviados que volvió a abrir.
+export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
   const confirmar = useCallback(async (opciones) => {
@@ -1402,12 +1483,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     if (cerrando.current) return
     cerrando.current = true
     onCerrar()
-    if (!(window.history.state && window.history.state.praxiaEditor)) return
-    setTimeout(() => { // primero se desmonta el editor (sus iframes también dejan entradas en el historial)
-      if (!(window.history.state && window.history.state.praxiaEditor)) return
-      window.addEventListener('popstate', () => ponerHash({ r: '', parte: '' }), { once: true })
-      window.history.back()
-    }, 50)
+    retirarEntrada()
   }
   const cerrar = async () => { if (await resolverPendientes('volver')) cerrarYa() }
   const dlgCambiadoRef = useRef(false)
@@ -1723,7 +1799,14 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     onElegir(r, p)
     if (typeof window !== 'undefined' && window.innerWidth <= 860) setNavAbierta(false)
   }
-  const { anterior, siguiente } = vecinos(auditor ? recursos.filter((r) => r.id === recurso.id || !r.auditoria || r.auditoria.listo) : recursos, recurso.id, auditor ? 'todos' : filtro, busqueda)
+  const cambiarUnidad = async (n) => {
+    if (n === recurso.unidad || !(await resolverPendientes('cambiar de unidad'))) return
+    parteDeseada.current = ''
+    onUnidad(n)
+  }
+  // Las flechas no meten al auditor en un tema ya enviado que tiene recogido, ni lo sacan del que está consultando.
+  const enSuTema = (r) => (yaEnviado(actual.auditoria, auditor) ? yaEnviado(r.auditoria, auditor) && r.auditoria.tema === actual.auditoria.tema : !yaEnviado(r.auditoria, auditor))
+  const { anterior, siguiente } = vecinos(auditor ? recursos.filter((r) => r.id === recurso.id || ((!r.auditoria || r.auditoria.listo) && enSuTema(r))) : recursos, recurso.id, auditor ? 'todos' : filtro, busqueda)
   const hayHistoria = !!(ref.current.historia[parte] || []).length
   // Página completa: el resto de la pantalla no se desplaza detrás
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o } }, [])
@@ -1737,7 +1820,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
       <div className="er-caja">
         <header className="er-cab">
           <button type="button" className="er-volver" onClick={cerrar} aria-label={auditor ? 'Volver a las unidades' : 'Volver a Matrices y H5P'} title={auditor ? 'Volver a las unidades' : 'Volver a Matrices y H5P'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg><span>Volver</span></button>
-          {recursos.length > 0 && <button type="button" className={'er-navbtn' + (navAbierta ? ' on' : '')} aria-expanded={navAbierta} aria-label="Recursos" title="Recursos del curso" onClick={() => setNavAbierta(!navAbierta)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg><span>Recursos</span></button>}
+          {recursos.length > 0 && <button type="button" className={'er-navbtn' + (navAbierta ? ' on' : '')} aria-expanded={navAbierta} aria-label="Recursos" title={auditor ? 'Recursos de la unidad' : 'Recursos del curso'} onClick={() => setNavAbierta(!navAbierta)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg><span>Recursos</span></button>}
           {recursos.length > 0 && (
             <div className="er-vecinos">
               {[[anterior, 'Recurso anterior', 'M15 6l-6 6 6 6'], [siguiente, 'Recurso siguiente', 'M9 6l6 6-6 6']].map(([x, t, d]) => {
@@ -1791,7 +1874,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
         </header>
 
         <div className={'er-cols' + (navAbierta ? ' nav' : '')}>
-        {recursos.length > 0 && navAbierta && <ListaRecursos auditor={auditor} conAuditoria={conAuditoria} devuelve={respondeAuditor && !soloLectura} recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio || borrador} filtro={filtro} onFiltro={setFiltro} busqueda={busqueda} onBusqueda={setBusqueda} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} revisandoVoz={ocupado === 'voz' ? actual.id : null} />}
+        {recursos.length > 0 && navAbierta && <ListaRecursos auditor={auditor} unidad={unidad} unidades={unidades} onUnidad={cambiarUnidad} revisa={revisa} onRevisar={onRevisar} conAuditoria={conAuditoria} devuelve={respondeAuditor && !soloLectura} recursos={recursos} actualId={recurso.id} parteActual={parte} puedePublicar={puedePublicar} sucio={sucio || borrador} filtro={filtro} onFiltro={setFiltro} busqueda={busqueda} onBusqueda={setBusqueda} onElegir={elegirRecurso} onAprobar={onAprobar} onRegenerarVarios={!soloLectura && puedePublicar && puedeGenerar && onRegenerarVarios ? regenerarVarios : undefined} onQuitarCola={!soloLectura && puedePublicar && puedeGenerar && onQuitarCola ? quitarCola : undefined} antesDeLanzar={antesDeLanzar} revisandoVoz={ocupado === 'voz' ? actual.id : null} />}
         <div className="er-main">
         <div className="er-toasts">
           {msg && (

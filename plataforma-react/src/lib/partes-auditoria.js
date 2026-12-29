@@ -14,6 +14,9 @@ export const conArticulo = (partes) => enumerar(partes.map((p) => PARTES[p].con)
 // Las que tiene un recurso (la misma regla del servidor): de un video solo se audita su actividad.
 export const partesDe = (r) => ORDEN.filter((p) => (p === 'recurso' ? !r.actividadVideo : p === 'actividad' ? r.actividadVideo || r.tieneActividad : r.tieneBibliografia))
 
+// Lo que el auditor pedagógico ya envió a calidad: para él quedó aprobado y solo lo consulta. No se le dice en qué va con calidad.
+export const yaEnviado = (a, vista) => Boolean(a) && vista === 1 && a.nivel > vista
+
 // Las que pidió corregir el auditor en la vuelta actual (a.ronda la calcula el servidor). Vacío si no hay o si se pidió sin decir la parte (mensajes anteriores a la migración 066).
 export function partesPedidas(a) {
   if (!a || !['correccion', 'corregido'].includes(a.estado)) return []
