@@ -1,0 +1,552 @@
+{
+  "name": "Praxia - guardar en Drive",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Praxia → guardar la guía en Drive.\n1) Cambie la ruta del Webhook por un texto aleatorio largo (Praxia no envía autenticación: la ruta es la única protección).\n2) Elija la credencial de Google Drive en «Buscar archivo», «Actualizar archivo» y «Crear archivo».\n3) Active el flujo y pegue la URL de producción en Praxia → Conexión n8n.",
+        "width": 520,
+        "height": 180
+      },
+      "id": "praxia-drive-00",
+      "name": "Leer antes de activar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "praxia-guardar-guia-CAMBIAR-POR-TEXTO-ALEATORIO",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "praxia-drive-01",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nconst carpeta = String(b.carpeta_raiz || '').match(/(?:\\/folders\\/|[?&]id=)([A-Za-z0-9_-]{10,})/);\nconst nombre = String(b.nombre || '').trim();\nif (!carpeta) throw new Error('carpeta_raiz no es una carpeta de Drive');\nif (!/^Guia de la asignatura - .{1,160}\\.html$/.test(nombre)) throw new Error('nombre no válido');\nif (b.tipo_mime !== 'text/html' || typeof b.contenido !== 'string' || !b.contenido) throw new Error('contenido no válido');\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst subcarpeta = 'Guía de la asignatura';\nconst qCarpeta = `name = '${escapar(subcarpeta)}' and '${carpeta[1]}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;\nconst data = await this.helpers.prepareBinaryData(Buffer.from(b.contenido, 'utf8'), nombre, 'text/html');\nreturn [{ json: { raizId: carpeta[1], nombre, subcarpeta, qCarpeta }, binary: { data } }];"
+      },
+      "id": "praxia-drive-02",
+      "name": "Validar y convertir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id)"
+            },
+            {
+              "name": "orderBy",
+              "value": "modifiedTime desc"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "praxia-drive-03",
+      "name": "Buscar archivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previo = ($input.first().json.files || [])[0];\nconst origen = $('Carpeta lista').first();\nreturn [{ json: { ...origen.json, archivoId: previo ? previo.id : '' }, binary: origen.binary }];"
+      },
+      "id": "praxia-drive-04",
+      "name": "Preparar subida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "existe",
+              "leftValue": "={{ $json.archivoId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "praxia-drive-05",
+      "name": "¿Ya existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.archivoId }}"
+        },
+        "changeFileContent": true,
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "praxia-drive-06",
+      "name": "Actualizar archivo",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        -100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "data",
+        "name": "={{ $json.nombre }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.carpetaId }}"
+        },
+        "options": {}
+      },
+      "id": "praxia-drive-07",
+      "name": "Crear archivo",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, url: 'https://drive.google.com/file/d/' + $json.id + '/view' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "praxia-drive-08",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Pedido no válido' }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "praxia-drive-09",
+      "name": "Responder pedido no válido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Google Drive no aceptó el archivo' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "praxia-drive-10",
+      "name": "Responder error de Drive",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.qCarpeta }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id)"
+            },
+            {
+              "name": "orderBy",
+              "value": "modifiedTime desc"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "praxia-drive-11",
+      "name": "Buscar carpeta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hay-carpeta",
+              "leftValue": "={{ ($json.files || [])[0]?.id || \"\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "praxia-drive-12",
+      "name": "¿Hay carpeta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "fields",
+              "value": "id"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Validar y convertir').first().json.subcarpeta, mimeType: 'application/vnd.google-apps.folder', parents: [$('Validar y convertir').first().json.raizId] }) }}",
+        "options": {}
+      },
+      "id": "praxia-drive-13",
+      "name": "Crear carpeta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst carpetaId = ((j.files || [])[0] || {}).id || j.id;\nif (!carpetaId) throw new Error('no se pudo crear la carpeta de la guía');\nconst origen = $('Validar y convertir').first();\nconst escapar = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\nconst q = `name = '${escapar(origen.json.nombre)}' and '${carpetaId}' in parents and mimeType = 'text/html' and trashed = false`;\nreturn [{ json: { carpetaId, nombre: origen.json.nombre, q }, binary: origen.binary }];"
+      },
+      "id": "praxia-drive-14",
+      "name": "Carpeta lista",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar y convertir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar y convertir": {
+      "main": [
+        [
+          {
+            "node": "Buscar carpeta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder pedido no válido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar archivo": {
+      "main": [
+        [
+          {
+            "node": "Preparar subida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar subida": {
+      "main": [
+        [
+          {
+            "node": "¿Ya existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya existe?": {
+      "main": [
+        [
+          {
+            "node": "Actualizar archivo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Crear archivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar archivo": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear archivo": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar carpeta": {
+      "main": [
+        [
+          {
+            "node": "¿Hay carpeta?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay carpeta?": {
+      "main": [
+        [
+          {
+            "node": "Carpeta lista",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Crear carpeta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear carpeta": {
+      "main": [
+        [
+          {
+            "node": "Carpeta lista",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carpeta lista": {
+      "main": [
+        [
+          {
+            "node": "Buscar archivo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

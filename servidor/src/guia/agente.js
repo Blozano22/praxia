@@ -23,6 +23,7 @@ Devuelve SOLO un objeto JSON (sin texto extra ni bloque de código) con esta for
  "evaluacion":[{"unidad":1,"actividades":[{"actividad":"","porcentaje":0}]}]}
 Reglas:
 - Copia el texto TAL COMO está en el documento (puedes quitar viñetas y saltos de línea). No resumas, no redactes, no inventes. Si un dato no aparece, deja "" o [].
+- objetivo_general: el «Objetivo general» de la asignatura; si el syllabus no lo trae, copia el «Objetivo del programa».
 - creditos: el número de créditos (y las horas si el syllabus las da). horas_ad = horas de acompañamiento docente; horas_ei = horas de estudio independiente del subtema (solo el número).
 - competencias: las competencias del programa (o de la asignatura si no hay del programa). resultados: los resultados de aprendizaje de la asignatura, uno por elemento.
 - metodologia: SOLO las «Metodología Activa de Aprendizaje» (ABC, ABP, ABPr…), una vez cada una aunque se repita por unidad. nombre = el nombre con su sigla, sin el rótulo «Metodología Activa de Aprendizaje:» (p. ej. «Aprendizaje Basado en Problemas (ABP)»); descripcion = su texto. NO incluyas recursos ni estrategias didácticas (lecturas, multimedia, audiovisuales, organización visual…).
