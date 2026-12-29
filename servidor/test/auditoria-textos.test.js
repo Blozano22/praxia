@@ -181,8 +181,32 @@ test('el auditor general hace lo mismo cuando el tema es suyo, y el primero ya n
   assert.equal(await ver(), true)
 })
 
+test('mientras el diseñador regenera un recurso, los auditores lo siguen viendo y se avisa que lo está modificando', async () => {
+  const id = 'U1-T1-R1', antes = await fila(id)
+  const cuentas = async () => [(await espera(pide.aura('GET', A + '/mias'), 200))[0].modificando, (await espera(pide.gala('GET', A + '/general/mias'), 200))[0].general_modificando]
+  const vistos = async (n) => (await espera(pide[n === 2 ? 'gala' : 'aura']('GET', raiz(n)), 200)).unidades.flatMap((u) => u.recursos).map((r) => r.id).sort()
+  const todos = ['U1-T1-R1', 'U1-T1-R2']
+  assert.deepEqual(await cuentas(), [0, 0])
+  for (const estado of ['EN_PROCESO', 'POR_REVISAR', 'ERROR', 'PENDIENTE']) {
+    await pool.query('UPDATE pipeline_recursos SET estado = $2 WHERE id = $1', [id, estado])
+    assert.deepEqual([await vistos(1), await vistos(2), await cuentas(), (await rec(id, 2)).listo], [todos, todos, [1, 1], false], estado)
+  }
+  await pool.query("UPDATE pipeline_recursos SET estado = 'GENERADO', actualizado_en = clock_timestamp() WHERE id = $1", [id])
+  assert.deepEqual(await cuentas(), [0, 0])
+  await pool.query('INSERT INTO regenerar_cola (propietario_id, proyecto_id, codigo) VALUES ($1, $2, $3)', [ids.ana, 'c1', id]) // en cola también
+  assert.deepEqual([await cuentas(), (await rec(id, 2)).listo], [[1, 1], false])
+  await pool.query('DELETE FROM regenerar_cola')
+  // editado por el diseñador: cuenta; por el auditor: no
+  await pool.query("UPDATE pipeline_recursos SET contenido_editado_en = clock_timestamp() + interval '1 second' WHERE id = $1", [id])
+  assert.deepEqual(await cuentas(), [1, 1])
+  await pool.query('UPDATE pipeline_recursos SET auditor_editado_en = contenido_editado_en WHERE id = $1', [id])
+  assert.deepEqual(await cuentas(), [0, 0])
+  await pool.query('UPDATE pipeline_recursos SET contenido_editado_en = $2, auditor_editado_en = $3, actualizado_en = $4 WHERE id = $1', [id, antes.contenido_editado_en, antes.auditor_editado_en, antes.actualizado_en])
+})
+
 test('sin la migración 067, la auditoría sigue y solo falla el guardado del auditor', async () => {
   await dueno.query('ALTER TABLE pipeline_recursos DROP COLUMN auditor_editado_en')
   assert.equal((await rec('U1-T1-R1', 2)).estado, 'aprobado')
+  assert.equal((await espera(pide.aura('GET', A + '/mias'), 200))[0].modificando, 0)
   await espera(pide.gala('PUT', contenido('U1-T1-R1', 2), { contenido: { ...C, titulo: 'X' } }), 503)
 })

@@ -7,7 +7,7 @@ import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import EditorRecurso from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { ESTADOS_AUD, estadoAud, grupoAud, publicaSuCambio, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
+import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
@@ -51,7 +51,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
           <div className="asd-fila aud-fila asd-cab" aria-hidden="true"><span>Curso</span><span>Docente</span><span>Diseñador</span><span>Temas</span><span /></div>
           {visibles.map((f, i) => {
             const nombre = f.curso || f.proyecto_id
-            const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos
+            const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos, cambiando = (nivel === 2 ? f.general_modificando : f.modificando) || 0
             return (
               <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : f.aprobados > 0 ? ' hecha' : '')} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
                 <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}</div>
@@ -64,6 +64,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
                   {nivel === 1 && f.con_general > 0 && <span className="aud-chip general">{f.con_general} en calidad</span>}
                   {!f.curso_aprobado && f.aprobados > 0 && <span className="aud-chip aprobado">{f.aprobados} de {f.temas} aprobados</span>}
+                  {cambiando > 0 && <span className="aud-chip espera">El diseñador está modificando {cambiando} {cambiando === 1 ? 'recurso' : 'recursos'}</span>}
                   {f.cambiados > 0 && <span className="aud-chip correccion">{f.cambiados === 1 ? '1 cambió después de aprobado' : f.cambiados + ' cambiaron después de aprobados'}</span>}
                   {f.con_auditor + f.con_general + f.aprobados + (f.cambiados || 0) === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
                 </div>
@@ -141,7 +142,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
       </div>
       {envio && <EnviarTemas envio={envio} desde="auditor" revisores={c ? c.generales : []} enviar={async (cuerpo) => { await api('POST', base + '/unidades/' + envio.unidad + '/enviar', cuerpo); cargar() }} onCerrar={() => setEnvio(null)} />}
       {chat != null && c && !viendo && c.unidades.some((u) => u.unidad === chat) && <ChatUnidad key={chat} cual={cual(chat)} pedir={(m, cuerpo, id) => api(m, base + '/unidades/' + chat + '/chat' + (id ? '/' + id : ''), cuerpo)} onCerrar={() => { setChat(null); cargar() }} />}
-      {viendo && <EditorRecurso auditor={nivel} proyecto={proyecto} propietario={propietario} soloLectura={av.nivel !== nivel || !av.listo} recurso={viendo} recursos={recursos.filter((r) => r.auditoria.listo || r.id === viendo.id)} parteInicial={parte} onParte={setParte} onElegir={(r, p) => { setParte(p || 'recurso'); setViendo(r) }} onActualizar={cargar} onCerrar={() => { setViendo(null); cargar() }} />}
+      {viendo && <EditorRecurso auditor={nivel} proyecto={proyecto} propietario={propietario} soloLectura={av.nivel !== nivel || !av.listo} recurso={viendo} recursos={recursos} parteInicial={parte} onParte={setParte} onElegir={(r, p) => { setParte(p || 'recurso'); setViendo(r) }} onActualizar={cargar} onCerrar={() => { setViendo(null); cargar() }} />}
     </div>
   )
 }
@@ -151,14 +152,15 @@ const ICONO = {
   aprobado: <path d="M5 12.5l4.5 4.5L19 7" />,
   corregido: <><path d="M20 11a8 8 0 10-2.3 6" /><path d="M20 5v6h-6" /></>,
   correccion: <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>,
+  modificando: <path d="M4 20l4-1L19 8l-3-3L5 16z" />,
   sin: null
 }
 function Recurso({ r, nivel, onAbrir }) {
-  const a = r.auditoria, g = grupoAud(a, nivel), n = a.mensajes.length, codigo = r.codigo || r.id
+  const a = r.auditoria, g = grupoAud(a, nivel), n = a.mensajes.length, codigo = r.codigo || r.id, mod = loModifica(a)
   return (
     <li>
-      <button type="button" className={'aud-rec ' + g} disabled={!a.listo} title={a.listo ? undefined : publicaSuCambio(a) ? 'Se está publicando: podrá abrirlo cuando termine' : 'El diseñador lo está cambiando: ' + a.motivo} onClick={() => onAbrir(r)}>
-        <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{ICONO[g]}</svg></span>
+      <button type="button" className={'aud-rec ' + (mod ? 'modificando' : g)} disabled={!a.listo} title={a.listo ? undefined : mod ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine'} onClick={() => onAbrir(r)}>
+        <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{mod ? ICONO.modificando : ICONO[g]}</svg></span>
         <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{codigo}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small></span>
         {(g !== 'sin' || a.cambio || !a.listo) && <span className="aud-est">{estadoAud(a, nivel).texto}</span>}
         <svg className="aud-ir" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -193,6 +195,7 @@ function UnidadAuditor({ u, nivel, cual, ocupada, onChat, onAbrir, onAprobar, on
   const [filtro, setFiltro] = useState('')
   const total = u.recursos.length
   const cuenta = Object.fromEntries(ESTADOS_AUD.map((e) => [e.id, u.recursos.filter((r) => grupoAud(r.auditoria, nivel) === e.id).length]))
+  const cambiando = u.recursos.filter((r) => loModifica(r.auditoria)).length
   const visto = filtro && cuenta[filtro] > 0 ? filtro : ''
   const toca = siguientePorRevisar(u.recursos, undefined, nivel)
   const empezo = cuenta.aprobado + cuenta.correccion + cuenta.corregido > 0
@@ -215,6 +218,7 @@ function UnidadAuditor({ u, nivel, cual, ocupada, onChat, onAbrir, onAprobar, on
       </header>
       <div className="aud-avance">
         <p><b>{cuenta.aprobado}</b> de {total} {total === 1 ? 'recurso aprobado' : 'recursos aprobados'}{lista && '. Ya puede aprobar la unidad.'}</p>
+        {cambiando > 0 && <p className="aud-mod" role="status">El diseñador está modificando {cambiando === 1 ? '1 recurso: podrá abrirlo' : cambiando + ' recursos: podrá abrirlos'} cuando termine.</p>}
         <div className="aud-barra" role="img" aria-label={ESTADOS_AUD.map((e) => cuenta[e.id] + ' ' + e.varios.toLowerCase()).join(', ')}>
           {ESTADOS_AUD.filter((e) => e.id !== 'sin').map((e) => <i key={e.id} className={e.id} style={{ flexGrow: cuenta[e.id] }} />)}
           <i className="sin" style={{ flexGrow: cuenta.sin }} />

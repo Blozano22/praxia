@@ -44,6 +44,9 @@
 :is(.aud-card,.aud-pasos,.aud-barra-min) .corregido{--e:#2c6cb8;--ef:#d9e8fb;--et:#14498c}
 :is(.aud-card,.aud-pasos,.aud-barra-min) .correccion{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
 :is(.aud-card,.aud-pasos,.aud-barra-min) .sin{--e:#c3ccda;--ef:#e8edf5;--et:#4a5672}
+.aud-card .modificando{--e:#6b7894;--ef:#e8edf5;--et:#33415f}
+.aud-rec.modificando .aud-ic{background:var(--ef);color:var(--et)}
+.aud-avance p.aud-mod{margin-bottom:16px;color:#33415f;font-size:.9rem;font-weight:700}
 .aud-avance{margin:24px 0 6px;padding:20px 22px;border-radius:14px;background:#f5f7fb}
 .aud-avance p{margin:0 0 12px;color:var(--ink);font-size:.95rem}
 .aud-avance p b{color:var(--nav);font-size:1.25rem;font-variant-numeric:tabular-nums}

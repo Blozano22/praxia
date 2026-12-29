@@ -18,13 +18,16 @@ const REVISOR = { 1: 'auditor pedagógico', 2: 'auditor de calidad' }
 
 // Lo que aprobó un auditor con textos suyos y todavía se está publicando: no es que el diseñador lo esté cambiando.
 export const publicaSuCambio = (a) => !a.listo && a.estado === 'aprobado' && !a.cambio && a.motivo === 'se está publicando'
+// El diseñador lo está cambiando (regenerando, editando o publicando): se sigue viendo, pero no se abre hasta que termine.
+export const loModifica = (a) => Boolean(a) && !a.listo && !publicaSuCambio(a)
+export const MODIFICA = 'El diseñador lo está modificando'
 // Estado de un recurso → { clase, texto, corto }. El texto dice qué parte se mandó a corregir; `corto`, para las listas. A quien no lo está revisando se le dice de quién depende.
 export function estadoAud(a, vista = 0) {
   if (!a) return null
+  if (vista && loModifica(a)) return { clase: 'espera', texto: MODIFICA, corto: 'Modificándose' }
   const partes = partesPedidas(a)
   if (vista === a.nivel) {
     if (publicaSuCambio(a)) return { clase: 'aprobado', texto: 'Aprobado: se está publicando', corto: 'Aprobado' }
-    if (!a.listo) return { clase: a.estado === 'correccion' ? 'correccion' : 'espera', texto: 'El diseñador lo está cambiando' }
     if (a.estado === 'aprobado') return a.cambio ? { clase: 'cambio', texto: 'Cambió después de aprobarlo' } : { clase: 'aprobado', texto: 'Aprobado' }
     if (a.estado === 'correccion') return { clase: 'correccion', corto: 'Corrección pedida', texto: 'Corrección pedida' + (partes.length ? ': ' + nombres(partes) : '') }
     return a.estado === 'corregido' ? { clase: 'corregido', corto: 'Corregido: revíselo', texto: 'Corregido: ' + (partes.length ? 'revise ' + conArticulo(partes) : 'revíselo') } : { clase: 'sin', texto: 'Por revisar' }
@@ -130,7 +133,7 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
     <>
       <div className={'er-corr aud-franja ' + (estadoAud(a, nivel) || {}).clase}>
         <ChipAud a={a} vista={nivel} />
-        <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{mira ? 'Usted ya lo aprobó. Ahora lo revisa el auditor de calidad y aquí puede consultarlo.' : conCambios ? 'Al aprobar se publican sus cambios.' : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Si algo está mal, pida corregir solo esa parte.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
+        <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{esAuditor && loModifica(a) ? 'Podrá revisarlo cuando el diseñador termine y lo apruebe.' : mira ? 'Usted ya lo aprobó. Ahora lo revisa el auditor de calidad y aquí puede consultarlo.' : conCambios ? 'Al aprobar se publican sus cambios.' : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Si algo está mal, pida corregir solo esa parte.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? (a.estado === 'correccion' ? 'Pedir otra corrección' : 'Pedir corrección o comentar') : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
         {puedeAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={aprobar}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar ' + nombres(partes)}</button>}
         {esAuditor && !puedeAprobar && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}

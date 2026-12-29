@@ -8,7 +8,7 @@ import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import { nombres, partesPedidas } from '../lib/partes-auditoria.js'
-import PanelAuditoria, { estadoAud, siguientePorRevisar } from './PanelAuditoria.jsx'
+import PanelAuditoria, { estadoAud, loModifica, MODIFICA, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
@@ -223,10 +223,14 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
   }, [actualId, parteActual])
   const grupos = useMemo(() => {
     const m = new Map()
-    recursos.filter((r) => pasaFiltro(r, filtro) && coincide(r, busqueda)).forEach((r) => { const u = r.unidad == null ? 0 : r.unidad; const t = temaDe(r); if (!m.has(u)) m.set(u, new Map()); const mt = m.get(u); if (!mt.has(t)) mt.set(t, []); mt.get(t).push(r) })
-    const orden = (a, b) => (ORDEN_ESTADO[a.estado] ?? 9) - (ORDEN_ESTADO[b.estado] ?? 9) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })
+    recursos.filter((r) => pasaFiltro(r, auditor ? 'todos' : filtro) && coincide(r, busqueda)).forEach((r) => { const u = r.unidad == null ? 0 : r.unidad; const t = temaDe(r); if (!m.has(u)) m.set(u, new Map()); const mt = m.get(u); if (!mt.has(t)) mt.set(t, []); mt.get(t).push(r) })
+    // Para el auditor van siempre por código: que el diseñador regenere uno no lo cambia de sitio.
+    const orden = (a, b) => (auditor ? 0 : (ORDEN_ESTADO[a.estado] ?? 9) - (ORDEN_ESTADO[b.estado] ?? 9)) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })
     return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([u, mt]) => [u, [...mt.entries()].sort((a, b) => a[0] - b[0]).map(([t, l]) => [t, l.sort(orden)])])
-  }, [recursos, filtro, busqueda])
+  }, [recursos, filtro, busqueda, auditor])
+  // El auditor lo ve en la lista mientras el diseñador lo cambia, pero no lo puede abrir.
+  const cerrado = (r) => !!auditor && !!r.auditoria && !r.auditoria.listo && r.id !== actualId
+  const porQue = (r) => (cerrado(r) ? (loModifica(r.auditoria) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine') : undefined)
   const aprobable = (r) => puedePublicar && onAprobar && !r.correccion && r.conContenido && !r.publicando && !r.enCola && (r.estado === 'POR_REVISAR' || r.estado === 'ERROR')
 
   // Misma regla que el botón «Regenerar» individual: con plantilla, no publicándose ni en cola, ya generado (o sin avisos), sin regeneración en cola ni corrección abierta.
@@ -365,7 +369,7 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                       <Fragment key={r.id}>
                       <li className={'er-rec ' + k + (r.actividadVideo ? ' vid' : '') + (r.id === actualId && !enActEnt ? ' on' : '')}>
                         {modoSel && <label className="er-sel-fila"><input type="checkbox" className="er-sel-ck" disabled={!marcable(r) || enviando} checked={sel.has(r.id) && marcable(r)} onChange={(e) => alternar([r.id], e.target.checked)} aria-label={'Seleccionar ' + (r.codigo || r.id)} title={marcable(r) ? undefined : 'No se puede regenerar ahora (en proceso, sin generar o con corrección abierta)'} /></label>}
-                        <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
+                        <button type="button" className="er-rec-btn" disabled={cerrado(r) || (!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId)} title={porQue(r)} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
                           {(() => { const av = !!r.actividadVideo, vz = !av && !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (av ? ' av' : '') + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : av ? <IconoVideo /> : vz ? <IconoVoz /> : k === 'ok' ? '✓' : k === 'er' ? '!' : ''}</span> })()}
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{!r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{auditor && audPend && <small className="er-rec-alerta">Corregir: {nombres(pedidas)}</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta">{estadoAud(r.auditoria).texto}</small>}</span>
                           <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : TEXTO_ESTADO[est] || est}</span>
@@ -379,7 +383,7 @@ function ListaRecursos({ auditor = false, recursos, actualId, parteActual, puede
                       {r.entregable && (
                         <li className={'er-rec er-rec-hijo ' + kE + (enActEnt ? ' on' : '')}>
                           <span className="er-rec-l" aria-hidden="true" />
-                          <button type="button" className="er-rec-btn" disabled={!r.conContenido && r.id !== actualId} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
+                          <button type="button" className="er-rec-btn" disabled={cerrado(r) || (!r.conContenido && r.id !== actualId)} title={porQue(r)} aria-current={enActEnt ? 'true' : undefined} onClick={() => onElegir(r, 'actividad')}>
                             {(() => { const vz = r.voz && r.voz.aplica && kE !== 'en', rv = revisandoVoz === r.id; return <span className={'er-rec-ic ' + kE + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv || kE === 'en' ? <i className="er-gira" /> : vz ? <IconoVoz /> : kE === 'ok' ? '✓' : kE === 'er' ? '!' : ''}</span> })()}
                             <span className="er-rec-tx"><b>{(r.codigo || r.id) + '.1'}</b><small title={'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}>{'Entregable · ' + ((r.actividadGuion && r.actividadGuion.nombre) || r.tipoActividad || 'Actividad de autoaprendizaje')}</small></span>
                             {etE && <span className={'er-rec-et ' + kE}>{etE}</span>}
@@ -1758,7 +1762,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     onElegir(r, p)
     if (typeof window !== 'undefined' && window.innerWidth <= 860) setNavAbierta(false)
   }
-  const { anterior, siguiente } = vecinos(recursos, recurso.id, filtro, busqueda)
+  const { anterior, siguiente } = vecinos(auditor ? recursos.filter((r) => r.id === recurso.id || !r.auditoria || r.auditoria.listo) : recursos, recurso.id, auditor ? 'todos' : filtro, busqueda)
   const hayHistoria = !!(ref.current.historia[parte] || []).length
   // Página completa: el resto de la pantalla no se desplaza detrás
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o } }, [])
