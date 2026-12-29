@@ -20,7 +20,8 @@ export function pasosDe(f) {
     { k: 'mat', t: 'Matrices', corto: 'Mat', hechos: m.listas || 0, total: totMat, error: (m.error || 0) > 0, enCurso: (m.generando || 0) > 0, de: 'unidades' },
     { k: 'h5p', t: 'H5P', corto: 'H5P', hechos: h.generados || 0, total: h.total || 0, error: (h.error || 0) > 0, enCurso: (h.en_proceso || 0) > 0, de: 'recursos' },
     { k: 'apr', t: 'Aprobación', corto: 'Apr', hechos: h.aprobados || 0, total: h.total || 0, de: 'aprobados' },
-    { k: 'rev', t: 'Revisión docente', corto: 'Rev', hechos: 0, total: 0 }
+    // Con las cuentas de la auditoría (lista del diseñador) el último paso son las revisiones de los auditores, por temas.
+    f.auditoria && f.estado !== 'en_revision_docente' ? { k: 'rev', t: 'Auditoría', corto: 'Aud', hechos: f.auditoria.aprobados || 0, total: f.auditoria.temas || 0, de: 'temas aprobados' } : { k: 'rev', t: 'Revisión docente', corto: 'Rev', hechos: 0, total: 0 }
   ]
   const hecho = (x) => x.total > 0 && x.hechos >= x.total
   let actual = f.estado === 'en_revision_docente' ? 3 : p.findIndex((x, i) => i < 3 && !hecho(x))

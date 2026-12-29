@@ -3,7 +3,9 @@ import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import DisenoCurso from './DisenoCurso.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
-import { Avance, colorAv, iniciales, pasosDe } from './AsignacionDiseno.jsx'
+import { Avance, colorAv, iniciales } from './AsignacionDiseno.jsx'
+import { BarraTemas, ICO_SITUACION } from './EstadoAuditoria.jsx'
+import { GRUPOS, ordenar, situacion } from '../lib/estado-diseno.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { useAlNotificar } from '../lib/notificaciones.js'
 import './asignacion-diseno.css'
@@ -11,60 +13,44 @@ import './mis-cursos-diseno.css'
 
 const ico = (d, t = 14) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 const IcoCarpeta = ({ size = 16 }) => ico(<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />, size)
-const ICO_ESTADO = {
-  en_diseno: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-  asignado: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
-  en_revision_docente: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
-}
-const ICO_MAT = <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></>
-const ICO_H5P = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></>
-const ICO_APR = <><path d="M9 11l3 3 8-8" /><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9" /></>
-const ICO_LISTO = <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>
-// Paso en que va cada curso (el mismo de la columna «Avance»): 0 Matrices, 1 H5P, 2 Aprobación, 3 terminado (todo aprobado o con el docente).
-const pasoDe = (f) => pasosDe(f).actual
-const ICO_CORR = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>
+const VACIO = { devuelto: 'No tiene cursos devueltos', diseno: 'No tiene cursos en diseño', revision: 'No tiene cursos en revisión', aprobado: 'Todavía no hay cursos aprobados' }
 
 // Inicio del diseñador: los cursos que la coordinación le asignó; cada uno abre su vista de diseño (matrices y H5P).
-const ESTADOS = { asignado: ['ok', 'Asignado'], en_revision_docente: ['info', 'En revisión del docente'], en_diseno: ['warn', 'Sin asignar'] }
+// Cada curso dice en qué está (devuelto, en diseño, en revisión o aprobado) y las tarjetas de arriba filtran por eso; primero va lo que tiene que corregir.
 
 export default function MisCursosDiseno({ pestanas }) {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
+  const [grupo, setGrupo] = useState('')
   // El curso abierto queda en la dirección (?p=<dueño>&c=<curso>): al recargar la página se vuelve a abrir (y DisenoCurso/MatricesH5P restauran el editor).
   const [abierto, setAbierto] = useState(() => (leerHash('p') && leerHash('c') ? { propietario_id: leerHash('p'), proyecto_id: leerHash('c') } : null))
   // Solo con esta pantalla en la dirección: al recargar «Generación de videos» se monta un instante y borraba su ?p=.
   useEffect(() => { if (location.hash.startsWith('#/mis-cursos-diseno')) ponerHash(abierto ? { p: abierto.propietario_id, c: abierto.proyecto_id } : { p: '', c: '', r: '', parte: '' }) }, [abierto])
   const cargar = () => api('GET', '/diseno/mios').then(setFilas).catch((e) => setError(e.message || 'No se pudo cargar.'))
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { if (!abierto) cargar() }, [abierto]) // también al volver de un curso: pudo devolver lo que le pidieron
   useAlNotificar((n) => { if (n.para === 'disenador') cargar() })
   if (abierto) return <DisenoCurso propietario={abierto.propietario_id} proyecto={abierto.proyecto_id} onVolver={() => setAbierto(null)} />
-  const visibles = (filas || []).filter((f) => coincideCurso(f, q))
+  const lista = ordenar(filas || []).map((f) => ({ ...f, s: situacion(f) }))
+  const cuantos = (g) => lista.filter((f) => f.s.grupo === g).length
+  const visibles = lista.filter((f) => (!grupo || f.s.grupo === grupo) && coincideCurso(f, q))
   return (
     <div className="wrapx fade">
       <Titulo icono="inicio">
         <h1>Cursos asignados a mí</h1>
-        <p className="lead">Cursos que la coordinación le asignó para diseñar.</p>
+        <p className="lead">Cursos que la coordinación le asignó para diseñar. Primero aparecen los que le devolvieron.</p>
       </Titulo>
       {pestanas}
       {error && <div className="msg err" role="alert">{error}</div>}
       {filas && filas.length > 0 && (
-        <div className="asd-resumen mcd-resumen">
-          {[
-            ['total', ICO_MAT, filas.filter((f) => pasoDe(f) === 0).length, 'en matrices'],
-            ['warn', ICO_H5P, filas.filter((f) => pasoDe(f) === 1).length, 'en H5P'],
-            ['info', ICO_APR, filas.filter((f) => pasoDe(f) === 2).length, 'por aprobar'],
-            ['ok', ICO_LISTO, filas.filter((f) => pasoDe(f) === 3).length, 'terminados'],
-            ['corr', ICO_CORR, filas.filter((f) => pasosDe(f).correcciones > 0 || f.correcciones_listas > 0 || f.correcciones_auditor > 0).length, 'con correcciones']
-          ].map(([cls, dibujo, n, texto]) => {
-            const pct = Math.round((n / filas.length) * 100)
+        <div className="asd-resumen mcd-resumen" role="group" aria-label="Filtrar los cursos por estado">
+          {GRUPOS.map(({ id, uno, titulo }) => {
+            const n = cuantos(id)
             return (
-              <div className={'asd-cifra ' + cls} key={cls}>
-                <span className="asd-cifra-ico" aria-hidden="true">{ico(dibujo, 22)}</span>
-                <div className="asd-cifra-txt"><b>{n}</b> <span>{texto}</span></div>
-                <small className="asd-cifra-pct">{pct}%</small>
-                <span className="asd-cifra-barra" aria-hidden="true"><i style={{ width: pct + '%' }} /></span>
-              </div>
+              <button type="button" className={'asd-cifra mcd-c-' + id + (n ? '' : ' cero')} key={id} aria-pressed={grupo === id} disabled={!n && grupo !== id} onClick={() => setGrupo(grupo === id ? '' : id)}>
+                <span className="asd-cifra-ico" aria-hidden="true">{ico(ICO_SITUACION[id], 22)}</span>
+                <span className="asd-cifra-txt"><b>{n}</b> <span>{n === 1 ? uno : titulo}</span></span>
+              </button>
             )
           })}
         </div>
@@ -97,34 +83,35 @@ export default function MisCursosDiseno({ pestanas }) {
           <p>Cuando la coordinación le asigne un curso, aparecerá aquí.</p>
         </div>
       )}
-      {filas && filas.length > 0 && <div className="asd-buscar"><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} /></div>}
+      {filas && filas.length > 0 && <div className="asd-buscar mcd-buscar"><BuscarCurso valor={q} onCambiar={setQ} n={visibles.length} />{grupo && <button type="button" className="mcd-todos" onClick={() => setGrupo('')}>Ver todos los cursos ({filas.length})</button>}</div>}
       {filas && filas.length > 0 && visibles.length === 0 && (
         <div className="asd-vacio">
-          <b>Ningún curso coincide con «{q.trim()}»</b>
-          <span>Pruebe con otra palabra del nombre.</span>
-          <button type="button" className="btn sec sm" onClick={() => setQ('')}>Ver todos los cursos</button>
+          <b>{q.trim() ? 'Ningún curso' + (grupo ? ' de este grupo' : '') + ' coincide con «' + q.trim() + '»' : VACIO[grupo]}</b>
+          <span>{q.trim() ? 'Pruebe con otra palabra del nombre.' : 'Puede ver los demás cursos.'}</span>
+          <button type="button" className="btn sec sm" onClick={() => { setQ(''); setGrupo('') }}>Ver todos los cursos</button>
         </div>
       )}
       {visibles.length > 0 && (
         <div className="asd-lista" role="list">
           <div className="asd-fila mcd-fila asd-cab" aria-hidden="true"><span>Curso</span><span>Docente</span><span>Estado</span><span>Avance</span><span>Acciones</span></div>
           {visibles.map((f, idx) => {
-            const [cls, txt] = ESTADOS[f.estado] || ['', f.estado]
+            const { s } = f, devuelto = s.grupo === 'devuelto'
             const nombreCurso = f.curso || f.proyecto_id
             return (
-              <div className={'asd-fila mcd-fila asd-e-' + f.estado} role="listitem" style={{ '--i': Math.min(idx, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
+              <div className={'asd-fila mcd-fila mcd-s-' + s.grupo} role="listitem" style={{ '--i': Math.min(idx, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
                 <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
                 <div className="asd-doc"><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
                 <div className="asd-est mcd-est">
                   <span className="asd-lbl">Estado</span>
-                  <span className={'pill ' + cls}>{ICO_ESTADO[f.estado] && ico(ICO_ESTADO[f.estado], 13)}{txt}</span>
-                  {f.correcciones_listas > 0 && <span className="pill mcd-corr">{ico(ICO_CORR, 13)}{f.correcciones_listas} {f.correcciones_listas === 1 ? 'corrección lista' : 'correcciones listas'} para revisar</span>}
-                  {f.correcciones_auditor > 0 && <span className="pill mcd-corr">{ico(ICO_CORR, 13)}{f.correcciones_auditor} {f.correcciones_auditor === 1 ? 'corrección' : 'correcciones'} del auditor</span>}
+                  <span className="mcd-sit">{ico(ICO_SITUACION[s.grupo], 15)}{s.texto}</span>
+                  {s.detalle.map((t) => <span className="mcd-det" key={t}>{t}</span>)}
+                  {f.correcciones_listas > 0 && <span className="mcd-det azul">{f.correcciones_listas === 1 ? '1 guion ya corregido por el docente' : f.correcciones_listas + ' guiones ya corregidos por el docente'}</span>}
+                  {s.temas.total > s.temas.sin && <BarraTemas temas={s.temas} />}
                 </div>
                 <Avance f={f} />
                 <div className="mcd-acc">
                   {f.carpeta && <a className="btn sec sm" href={f.carpeta} target="_blank" rel="noreferrer"><IcoCarpeta />Carpeta de Drive</a>}
-                  <button type="button" className="btn sm mcd-abrir" aria-label={'Abrir ' + nombreCurso} onClick={() => setAbierto(f)}>Abrir{ico(<path d="M5 12h14M13 6l6 6-6 6" />, 16)}</button>
+                  <button type="button" className="btn sm mcd-abrir" aria-label={(devuelto ? 'Corregir ' : 'Abrir ') + nombreCurso} onClick={() => setAbierto(f)}>{devuelto ? 'Corregir' : 'Abrir'}{ico(<path d="M5 12h14M13 6l6 6-6 6" />, 16)}</button>
                 </div>
               </div>
             )

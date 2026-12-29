@@ -210,10 +210,10 @@ export function pasoTema(t) {
     return faltan ? { clase: 'sin', estado: 'En diseño', detalle: (faltan === 1 ? 'Falta 1' : 'Faltan ' + faltan) + ' de ' + plural(t.total, 'recurso', 'recursos') + ' por aprobar y publicar.', envio, faltan } : { clase: 'lista', estado: 'Listo para enviar', detalle: plural(t.total, 'recurso aprobado y publicado', 'recursos aprobados y publicados') + '.', envio, faltan }
   }
   if (t.estado === 'aprobado') return { clase: 'aprobado', estado: 'Aprobado', detalle: 'Lo aprobó el auditor de calidad el ' + new Date(t.aprobada_en).toLocaleDateString() + '.', envio: '', faltan: 0 }
-  const de = t.aprobados + ' de ' + plural(t.total, 'recurso aprobado', 'recursos aprobados'), el = 'Con el ' + REVISOR[t.estado === 'con_auditor' ? 1 : 2]
-  return t.correcciones > 0 ? { clase: 'correccion', estado: el, detalle: 'Pide ' + plural(t.correcciones, 'corrección', 'correcciones') + ' · ' + de + '.', envio: '', faltan: 0 } : { clase: 'corregido', estado: el, detalle: de + '.', envio: '', faltan: 0 }
+  const de = t.aprobados + ' de ' + plural(t.total, 'recurso aprobado', 'recursos aprobados'), el = REVISOR[t.estado === 'con_auditor' ? 1 : 2]
+  return t.correcciones > 0 ? { clase: 'correccion', estado: 'Devuelto', detalle: 'El ' + el + ' pide ' + plural(t.correcciones, 'corrección', 'correcciones') + ' · ' + de + '.', envio: '', faltan: 0 } : { clase: 'general', estado: 'Con el ' + el, detalle: de + '.', envio: '', faltan: 0 }
 }
-const ICONO_TEMA = { aprobado: CHECK, correccion: ALERTA, cambio: ALERTA, corregido: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.500v5l3 2" /></>, lista: <path d="M5 12h14M13 6l6 6-6 6" />, sin: null }
+const ICONO_TEMA = { aprobado: CHECK, correccion: ALERTA, cambio: ALERTA, general: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.500v5l3 2" /></>, lista: <path d="M5 12h14M13 6l6 6-6 6" />, sin: null }
 
 function FilaTema({ t, puede, onEnviar }) {
   const [ver, setVer] = useState(false)

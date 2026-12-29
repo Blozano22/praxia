@@ -170,7 +170,8 @@ test('pedir corrección: exige comentario, el diseñador la ve, corrige y la dev
   await espera(pide.aura('POST', cur() + '/recursos/U1-T2-R1/corregir', { mensaje: 'x' }), 404)
   await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'La imagen está cortada' }), 200)
   await espera(pide.aura('POST', r1 + '/corregir', { mensaje: 'La imagen está cortada' }), 409) // la misma no se repite
-  assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200))[0].correcciones_auditor, 1)
+  const mio = (await espera(pide.dina('GET', '/diseno/mios'), 200))[0]
+  assert.deepEqual([mio.correcciones_auditor, mio.auditoria.con_auditor, mio.auditoria.con_general, mio.auditoria.aprobados, mio.auditoria.correcciones, mio.auditoria.devueltos, mio.auditoria.curso_aprobado], [1, 1, 0, 0, 1, 1, false])
   assert.deepEqual((await espera(pide.aura('GET', A + '/mias'), 200)).map((x) => [x.correcciones, x.general_correcciones]), [[1, 0]])
   const p = await verPipe()
   const a = p.recursos.find((x) => x.id === 'U1-T1-R1').auditoria
@@ -493,7 +494,7 @@ test('quitar al auditor le quita el acceso; sin la migración el resto de Praxia
   await espera(pide.aura('GET', contenido('U1-T1-R1')), 403)
   await dueno.query('DROP TABLE auditoria_temas')
   assert.equal((await verPipe()).auditoria, null)
-  assert.equal((await espera(pide.dina('GET', '/diseno/mios'), 200)).length, 1)
+  assert.deepEqual((await espera(pide.dina('GET', '/diseno/mios'), 200)).map((x) => [x.correcciones_auditor, x.auditoria]), [[0, null]])
   await espera(pide.dina('GET', contenido('U1-T1-R1')), 200)
   for (const [n, met, ruta, cuerpo] of [['dina', 'POST', dis('/unidades/2/enviar'), { temas: [1] }], ['dina', 'GET', dis('/unidades/1/chat')], ['otro', 'GET', A + '/mias'], ['gala', 'GET', A + '/general/mias'], ['coco', 'GET', A + '/asignacion']]) await espera(pide[n](met, ruta, cuerpo), 503)
   await espera(pide.gala('GET', gen()), 403); await espera(pide.gala('GET', contenido('U1-T1-R1')), 403)

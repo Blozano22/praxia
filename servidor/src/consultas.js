@@ -45,7 +45,8 @@ const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
                            AND (upper(coalesce(r.generador, '')) = 'H5P' OR (r.contenido IS NOT NULL AND r.contenido <> 'null'::jsonb))) x
                   LEFT JOIN auditoria_temas t ON t.propietario_id = d.propietario_id AND t.proyecto_id = d.proyecto_id AND t.unidad = x.unidad AND t.tema = x.tema GROUP BY x.unidad) y) av ON true
       LEFT JOIN LATERAL (
-        SELECT count(*) FILTER (WHERE a.estado = 'correccion' AND t.estado = 'con_auditor')::int AS correcciones, count(*) FILTER (WHERE a.estado = 'corregido' AND t.estado = 'con_auditor')::int AS corregidos,
+        SELECT count(DISTINCT (t.unidad, t.tema)) FILTER (WHERE a.estado = 'correccion')::int AS devueltos,
+               count(*) FILTER (WHERE a.estado = 'correccion' AND t.estado = 'con_auditor')::int AS correcciones, count(*) FILTER (WHERE a.estado = 'corregido' AND t.estado = 'con_auditor')::int AS corregidos,
                count(*) FILTER (WHERE a.estado = 'correccion' AND t.estado <> 'con_auditor')::int AS general_correcciones, count(*) FILTER (WHERE a.estado = 'corregido' AND t.estado <> 'con_auditor')::int AS general_corregidos
           FROM auditoria_recursos a JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id
           JOIN auditoria_temas t ON t.propietario_id = a.propietario_id AND t.proyecto_id = a.proyecto_id AND t.unidad = r.unidad AND t.tema = ` + TEMA_DE + `
@@ -57,7 +58,7 @@ const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
                    AND (estado <> 'GENERADO' OR EXISTS (SELECT 1 FROM regenerar_cola q WHERE q.propietario_id = r.propietario_id AND q.proyecto_id = r.proyecto_id AND q.codigo = coalesce(r.codigo, r.id))
                         OR CASE WHEN ` + CAMBIOS_SIN_APROBAR + ` THEN NOT coalesce((to_jsonb(r) ->> 'auditor_editado_en')::timestamptz >= greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en, actividad_cambiada_en), false) ELSE false END)) x
           JOIN auditoria_temas t ON t.propietario_id = d.propietario_id AND t.proyecto_id = d.proyecto_id AND t.unidad = x.unidad AND t.tema = x.tema) mo ON true`
-const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, av.unidades_aprobadas, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos, mo.modificando, mo.general_modificando,
+const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, av.unidades_aprobadas, co.devueltos, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos, mo.modificando, mo.general_modificando,
            av.temas = av.aprobados AND EXISTS (SELECT 1 FROM auditoria_cursos z WHERE z.propietario_id = d.propietario_id AND z.proyecto_id = d.proyecto_id) AS curso_aprobado,
            CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END AS unidades`
 
@@ -411,9 +412,13 @@ export const Q = Object.freeze({
   notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND leida_en IS NULL`,
   notifLeer: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND leida_en IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`,
   notifLimpiar: `DELETE FROM notificaciones WHERE creada_en < now() - interval '90 days'`,
+  // Cómo va la auditoría de cada curso de un diseñador (las mismas cuentas que ven los auditores).
   audPorDisenador: `
-    SELECT r.propietario_id, r.proyecto_id, count(*)::int AS n FROM auditoria_recursos r JOIN curso_disenadores x ON x.propietario_id = r.propietario_id AND x.proyecto_id = r.proyecto_id
-     WHERE x.disenador_id = $1 AND r.estado = 'correccion' GROUP BY 1, 2`,
+    SELECT d.propietario_id, d.proyecto_id, ` + CUENTAS_AUDITORIA + `
+      FROM curso_disenadores x JOIN curso_diseno d ON d.propietario_id = x.propietario_id AND d.proyecto_id = x.proyecto_id
+      LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
+      ` + JUNTA_AUDITORIA + `
+     WHERE x.disenador_id = $1`,
   disenoCursoDatos: `SELECT p.propietario_id, p.id, p.curso, p.programa, p.datos, up.nombre AS docente FROM proyectos p JOIN usuarios up ON up.id = p.propietario_id WHERE p.propietario_id = $1 AND p.id = $2`,
   // ---- pipeline: avisos de n8n guardados ligados al curso (sin sesión: la persona sale de pipeline_origen)
   pipeCarpetaDeProyecto: `SELECT datos->>'carpetaUrl' AS carpeta FROM proyectos WHERE propietario_id = $1 AND id = $2`,

@@ -39,6 +39,9 @@
 .aud-card-cab .btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin:0;flex:none;white-space:nowrap}
 /* Colores de cada estado: verde aprobado, azul corregido, naranja en corrección, gris por revisar */
 .aud-paso.lista{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
+.aud-paso.general{--e:#8a63c4;--ef:#ece4f8;--et:#563189}
+.aud-paso.correccion .aud-chip{background:#b4530a;color:#fff}
+.aud-paso.correccion .aud-ic{background:#b4530a!important;color:#fff!important}
 .aud-paso.cambio{--e:#e08a1e;--ef:#ffe3c2;--et:#7d3f00}
 :is(.aud-card,.aud-pasos,.aud-barra-min) .aprobado{--e:#1f7a4d;--ef:#d8f2e3;--et:#1a6039}
 :is(.aud-card,.aud-pasos,.aud-barra-min) .corregido{--e:#2c6cb8;--ef:#d9e8fb;--et:#14498c}

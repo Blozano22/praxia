@@ -1,0 +1,91 @@
+/* Estado de la auditoría para el diseñador: barra por temas (lista de cursos) y franja de arriba del curso.
+   Un color por estado, el mismo en toda la pantalla: naranja devuelto, azul corregido, violeta en revisión, verde aprobado. */
+.ead-temas{width:100%;min-width:0}
+.ead-barra{display:flex;gap:2px;height:8px;border-radius:99px;overflow:hidden}
+.ead-barra i{flex:1 1 0;min-width:4px;background:#d5dce8}
+.ead-barra .aprobados{background:#1f7a4d}
+.ead-barra .revision{background:#8a63c4}
+.ead-barra .devueltos{background:#b4530a}
+.ead-barra .cambiados{background:#eab56a}
+.ead-temas p{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;color:#4a5672;font-size:.78rem;line-height:1.4}
+.ead-temas p b{color:var(--nav)}
+.ead-temas p span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ead-temas p span::before{content:'';width:8px;height:8px;border-radius:50%;background:#c3ccda}
+.ead-temas p .aprobados::before{background:#1f7a4d}
+.ead-temas p .revision::before{background:#8a63c4}
+.ead-temas p .devueltos::before{background:#b4530a}
+.ead-temas p .cambiados::before{background:#eab56a}
+
+/* Franja de arriba del curso */
+.ead{--e:#4a5672;--ef:#e8edf5;--fondo:#fff;margin:0 0 26px;padding:24px 26px;border:1px solid var(--line);border-radius:18px;background:var(--fondo);box-shadow:0 6px 20px rgba(var(--sombra),.06)}
+.ead.devuelto{--e:#b4530a;--ef:#b4530a;--fondo:#fff7ec;border-color:#f0c48d}
+.ead.revision{--e:#563189;--ef:#ece4f8}
+.ead.aprobado{--e:#1a6039;--ef:#d8f2e3;--fondo:#f1fbf5;border-color:#b5dfc7}
+.ead-cab{display:flex;align-items:center;gap:18px}
+.ead-ic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--ef);color:var(--e)}
+.ead.devuelto .ead-ic{color:#fff}
+.ead-tx{flex:1;min-width:0}
+.ead-tx h3{margin:0;font-size:1.12rem;line-height:1.35;color:var(--nav);text-wrap:balance}
+.ead.devuelto .ead-tx h3{color:#7d3f00}
+.ead-tx p{margin:5px 0 0;color:var(--ink);font-size:.9rem;line-height:1.5}
+.ead-ir{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;margin:0;padding:0 22px;border:0;border-radius:12px;background:#b4530a;color:#fff;font:inherit;font-size:.92rem;font-weight:700;cursor:pointer;transition:background-color .15s}
+.ead-ir:hover{background:#96440a}
+.ead-ir svg{transition:transform .15s}
+.ead-ir:hover svg{transform:translateX(3px)}
+.ead-lista{margin:20px 0 0;padding:0;list-style:none;border-radius:14px;overflow:hidden;background:#fff}
+.ead-lista li+li{border-top:1px solid #f3e2cb}
+.ead-lista button{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:16px;width:100%;min-height:60px;margin:0;padding:12px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.ead-lista button:hover:not(:disabled){background:#fffaf3}
+.ead-lista button:disabled{cursor:default;opacity:.65}
+.ead-lista b{color:var(--nav);font-size:.88rem;font-variant-numeric:tabular-nums}
+.ead-rec{min-width:0}
+.ead-t{display:block;font-size:.93rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.ead-rec small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;color:#7d3f00;font-size:.84rem;line-height:1.45;overflow-wrap:anywhere}
+.ead-rec small em{margin-right:7px;padding:1px 8px;border-radius:99px;background:#ffe3c2;font-style:normal;font-weight:700;font-size:.75rem}
+.ead-rec small.mas{color:var(--muted)}
+.ead-lista svg{color:#b98a56;transition:transform .15s}
+.ead-lista button:hover:not(:disabled) svg{transform:translateX(3px)}
+.ead-lista button:disabled svg{visibility:hidden}
+.ead-todos{min-height:42px;margin:10px 0 0;padding:0 14px;border:0;border-radius:10px;background:none;color:#7d3f00;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer}
+.ead-todos:hover{background:#ffeed8}
+.ead>.ead-temas{margin-top:22px}
+:is(.ead-ir,.ead-lista button,.ead-todos):focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:-2px}
+@media(max-width:720px){
+  .ead{padding:20px 16px;margin-bottom:22px}
+  .ead-cab{flex-wrap:wrap;align-items:flex-start;gap:14px}
+  .ead-tx{flex:1 1 200px}
+  .ead-ir{flex:1 1 100%}
+  .ead-lista button{grid-template-columns:minmax(0,1fr) 18px;gap:4px 12px;padding:14px}
+  .ead-lista b,.ead-rec{grid-column:1}
+  .ead-lista svg{grid-column:2;grid-row:1/span 2}
+}
+@media(prefers-reduced-motion:reduce){.ead-ir svg,.ead-lista svg{transition:none}}
+
+/* La tarjeta de la unidad cuando el auditor devolvió algo */
+.mx4-card.dev{border-color:#f0c48d}
+.mx4-card.dev .mx4-cab{background:#fff7ec}
+.mx4-card.dev .mx4-n{background:#b4530a}
+.mx4-card.dev .mx4-chip{background:#b4530a;color:#fff}
+
+/* Los mismos estados en las etiquetas de cada recurso: lista del editor (er-*) y «Matrices y H5P» (mx4-*).
+   Publicado = marca sin relleno; aprobado por el auditor = verde lleno. */
+.er-rec-ic.dev,.mx4-pt.dev{background:#b4530a;border-color:#b4530a;color:#fff}
+.er-rec-ic.aud,.mx4-pt.aud{background:#ece4f8;border-color:#8a63c4}
+.er-rec-ic.pub,.mx4-pt.pub{background:#fff;border-color:var(--brand);color:var(--brand)}
+.mx4-pt.azul{background:#2c6cb8;border-color:#2c6cb8}
+.er-rec-ic.voz.dev,.er-rec-ic.voz.azul{color:#fff}
+.er-rec-ic.voz.aud{color:#563189}
+.er-rec-ic.voz.pub{color:var(--brand)}
+.er-rec-et.dev,.mx4-lista .mx4-r.dev .mx4-re,.mx4-ent.dev .mx4-re{background:#b4530a;color:#fff}
+.er-rec-et.aud,.mx4-lista .mx4-r.aud .mx4-re,.mx4-ent.aud .mx4-re{background:#ece4f8;color:#563189}
+.er-rec-et.pub,.mx4-lista .mx4-r.pub .mx4-re,.mx4-ent.pub .mx4-re{background:#eef1f7;color:#44506b}
+.mx4-lista .mx4-r.azul .mx4-re,.mx4-ent.azul .mx4-re{background:#d9e8fb;color:#14498c}
+.mx4-lista .mx4-r.dev{background:#fff7ec}
+.er-rec:not(.er-rec-hijo):not(.on).dev{background:#fff4e4}
+.er-rec:not(.er-rec-hijo):not(.on).dev:has(>.er-rec-btn:not(:disabled)):hover{background:#ffeacf}
+.er-rec-alerta.dev{background:#ffe3c2;color:#7d3f00}
+.er-nav .er-dev{margin-left:8px;padding:2px 9px;border-radius:99px;background:#b4530a;color:#fff;font-style:normal;font-weight:700;font-size:.75rem;white-space:nowrap}
+.er-nav .er-nav-filtros.aud{display:flex;flex-wrap:wrap;gap:7px 6px;overflow:visible}
+.er-nav .er-nav-filtros.aud button{flex:0 0 auto;width:auto;padding:0 9px}
+.er-nav-filtros button.dev:not(.on){border-color:#e3a868;background:#fff4e4;color:#7d3f00}
+.er-nav-filtros button.dev:not(.on) b{background:#b4530a;color:#fff}

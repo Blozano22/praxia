@@ -26,7 +26,7 @@ import * as asignarDiseno from './asignar-diseno.js'
 import * as correcciones from './correcciones.js'
 import { trazar, trazarCurso } from './trazabilidad/registro.js'
 import { separarTextos, textosValidos } from './pipeline/textos-plantilla.js'
-import { correccionesDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAuditor, soloCambianTextos } from './auditoria-unidades.js'
+import { auditoriaDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAuditor, soloCambianTextos } from './auditoria-unidades.js'
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, matricesDelCurso, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
@@ -653,8 +653,8 @@ rutas.get('/diseno/disenadores', exigirSesion, exigirPermiso('diseno.asignar'), 
 rutas.get('/diseno/mios', exigirSesion, async (req, res, next) => {
   try {
     if (!req.usuario.roles.includes('disenador')) return res.status(403).json({ error: 'No tiene permiso para esto' })
-    const [cursos, delAuditor] = await Promise.all([asignarDiseno.misCursos(req.usuario), correccionesDeDisenador(req.usuario.id)])
-    res.json(cursos.map((c) => ({ ...c, correcciones_auditor: delAuditor.get(c.propietario_id + '/' + c.proyecto_id) || 0 })))
+    const [cursos, auditorias] = await Promise.all([asignarDiseno.misCursos(req.usuario), auditoriaDeDisenador(req.usuario)])
+    res.json(cursos.map((c) => { const a = auditorias.get(c.propietario_id + '/' + c.proyecto_id) || null; return { ...c, correcciones_auditor: a ? a.correcciones + a.general_correcciones : 0, auditoria: a } }))
   } catch (e) { next(e) }
 })
 rutas.get('/diseno/cursos/:propietario/:id', exigirSesion, validar(z.object({ propietario: IdUuid, id: IdProyecto }), 'params'), async (req, res, next) => {

@@ -504,9 +504,9 @@ export async function asignarAuditores(usuario, { propietarioId, proyectoId, aud
   return bien({ auditores: quedan })
 }
 
-// Correcciones de los auditores por atender en los cursos de un diseñador: Map «dueño/curso» → cuántas.
-export async function correccionesDeDisenador(usuarioId) {
-  try { return new Map((await sinUsuario(Q.audPorDisenador, [usuarioId])).rows.map((x) => [x.propietario_id + '/' + x.proyecto_id, x.n])) } catch (e) { if (sinMigrar(e)) return new Map(); throw e }
+// Cómo va la auditoría de los cursos de un diseñador: Map «dueño/curso» → cuentas (temas con cada auditor, aprobados, correcciones…). Vacío sin la migración.
+export async function auditoriaDeDisenador(usuario) {
+  try { return new Map((await leerProyectos(usuario, Q.audPorDisenador, [usuario.id])).map(({ propietario_id: p, proyecto_id: c, ...x }) => [p + '/' + c, x])) } catch (e) { if (sinMigrar(e)) return new Map(); throw e }
 }
 
 // ---- rutas

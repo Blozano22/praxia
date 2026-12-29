@@ -43,6 +43,9 @@ export function leerDistribucion(texto) {
 export function pasaFiltro(r, filtro) {
   if (filtro === 'todos') return true
   if (filtro === 'revisar') return r.estado === 'POR_REVISAR'
+  if (filtro === 'devueltos') return !!r.auditoria && r.auditoria.estado === 'correccion'
+  if (filtro === 'auditoria') return !!r.auditoria && (r.auditoria.estado === 'aprobado' ? !!r.auditoria.cambio : r.auditoria.estado !== 'correccion') // con el auditor, también lo ya corregido y lo que cambió después
+  if (filtro === 'aprobados') return !!r.auditoria && r.auditoria.estado === 'aprobado' && !r.auditoria.cambio
   return r.estado !== 'PENDIENTE' || !!r.enCola || !!r.actividadVideo
 }
 

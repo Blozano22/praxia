@@ -30,6 +30,9 @@ test('pasaFiltro y coincide', () => {
   assert.equal(pasaFiltro({ estado: 'PENDIENTE' }, 'con'), false)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', enCola: true }, 'con'), true)
   assert.equal(pasaFiltro({ estado: 'GENERADO' }, 'revisar'), false)
+  const de = (estado, cambio) => ['devueltos', 'auditoria', 'aprobados'].filter((f) => pasaFiltro({ estado: 'GENERADO', auditoria: { estado, cambio } }, f))
+  assert.deepEqual([de('correccion'), de('corregido'), de('sin_revisar'), de('aprobado'), de('aprobado', true)], [['devueltos'], ['auditoria'], ['auditoria'], ['aprobados'], ['auditoria']])
+  assert.equal(pasaFiltro({ estado: 'GENERADO' }, 'auditoria'), false)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'con'), true)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'revisar'), false)
   const r = { codigo: 'U1-T2-R3', titulo: 'Introducción a la Gestión' }
