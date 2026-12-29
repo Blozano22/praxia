@@ -664,6 +664,25 @@ test('quien tiene los dos roles de auditor no recibe, ni ve, ni responde lo de c
   delete pide.dora; delete ids.dora
 })
 
+test('a quien le quitan el curso como diseñador se le ocultan esos avisos y no le llegan más; si se lo devuelven, reaparecen', async () => {
+  const de = async (n) => { const d = await espera(pide[n]('GET', '/notificaciones'), 200); return [d.lista.filter((x) => x.para === 'disenador' && x.proyecto_id === 'c1').length, d.sinLeer] }
+  const guardadas = async (n) => (await dueno.query("SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND para = 'disenador'", [ids[n]])).rows[0].n
+  const disenan = (l) => espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: l.map((n) => ids[n]) }), 200)
+  const corregir = (t) => espera(pide.gala('POST', gen() + '/recursos/U1-T1-R1/corregir', { mensaje: t }), 200)
+  await disenan(['dina', 'dario'])
+  await corregir('Oculta 1')
+  const antes = await de('dina'), n = await guardadas('dina'), otro = await guardadas('dario')
+  assert.ok(antes[0] > 0 && antes[1] > 0)
+  assert.ok((await dueno.query('SELECT 1 FROM auditoria_temas WHERE enviada_por = $1', [ids.dina])).rowCount > 0) // Dina había enviado temas
+  await disenan(['dario'])
+  assert.deepEqual(await de('dina'), [0, 0])
+  await corregir('Oculta 2')
+  assert.deepEqual([await guardadas('dina'), await guardadas('dario')], [n, otro + 1])
+  await disenan(['dina'])
+  assert.deepEqual(await de('dina'), antes) // nada se borró
+  await espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), {}), 200)
+})
+
 test('la migración conserva lo que ya se había enviado por unidad, repartido por temas, y no repite al volver a correrla', async () => {
   const sql = fs.readFileSync(path.join(aqui, '..', 'sql', '065_auditor_general.sql'), 'utf8')
   await dueno.query('DROP TABLE auditoria_temas')

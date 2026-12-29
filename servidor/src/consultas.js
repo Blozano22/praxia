@@ -68,6 +68,9 @@ const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobado
 const ELIMINADA = `LIKE '%.eliminado.invalid'`
 const correoDe = (u) => 'CASE WHEN ' + u + '.correo ' + ELIMINADA + ' THEN NULL ELSE ' + u + '.correo END'
 
+// Una notificación (alias n) de diseñador solo cuenta si la persona todavía diseña ese curso, o si es de administración y envió temas.
+const NOTA_VIGENTE = `(n.para <> 'disenador' OR EXISTS (SELECT 1 FROM curso_disenadores cd WHERE cd.propietario_id = n.propietario_id AND cd.proyecto_id = n.proyecto_id AND cd.disenador_id = n.usuario_id)
+       OR (EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = n.propietario_id AND te.proyecto_id = n.proyecto_id AND te.enviada_por = n.usuario_id) AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre = 'admin')))`
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -420,8 +423,8 @@ export const Q = Object.freeze({
   audChatMio: `SELECT id, texto, enlace, creado_en, nivel FROM auditoria_chat WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND id = $4 AND autor_id = $5`,
   audChatEditar: `UPDATE auditoria_chat SET texto = $3, enlace = $4, editado_en = now() WHERE id = $1 AND autor_id = $2 RETURNING id`,
   audChatBorrar: `DELETE FROM auditoria_chat WHERE id = $1 AND autor_id = $2 RETURNING id`,
-  // Del lado del diseñador: los asignados al curso y quien envió algo de la unidad, o de todo el curso con $3 nulo (puede ser administración).
-  audDisenadores: `SELECT disenador_id AS id FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 UNION SELECT enviada_por FROM auditoria_temas WHERE propietario_id = $1 AND proyecto_id = $2 AND ($3::int IS NULL OR unidad = $3::int) AND enviada_por IS NOT NULL`,
+  // Del lado del diseñador: los asignados al curso y, si es de administración, quien envió algo de la unidad, o de todo el curso con $3 nulo. A quien le quitan el curso no le llega nada más, aunque haya enviado temas.
+  audDisenadores: `SELECT disenador_id AS id FROM curso_disenadores WHERE propietario_id = $1 AND proyecto_id = $2 UNION SELECT enviada_por FROM auditoria_temas WHERE propietario_id = $1 AND proyecto_id = $2 AND ($3::int IS NULL OR unidad = $3::int) AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = enviada_por AND r.nombre = 'admin')`,
   audUnidadEnviada: `SELECT 1 FROM auditoria_temas WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND ($4::int = 1 OR estado <> 'con_auditor') LIMIT 1`,
   audChatLeer: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, m.autor_id, m.nivel, m.temas, m.editado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 AND m.unidad = $3 AND m.nivel = $4 ORDER BY m.creado_en, m.id`,
   audChatCrear: `INSERT INTO auditoria_chat (propietario_id, proyecto_id, unidad, autor_id, rol, texto, enlace, nivel, temas) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::int[]) RETURNING id, rol, texto, enlace, creado_en, autor_id, nivel, temas`,
@@ -441,12 +444,13 @@ export const Q = Object.freeze({
   notifCambiar: `
     UPDATE notificaciones SET texto = $9, veces = greatest(1, veces - $10::int) WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND recurso_id IS NOT DISTINCT FROM $4 AND autor_id = $5 AND creada_en >= $6::timestamptz
        AND tipo IN ($8, 'unidad_enviada', 'unidad_reenviada', 'temas_enviados', 'temas_reenviados') AND texto = $7`,
+  // Las que recibió como diseñador se ven mientras lo siga siendo (la misma regla de audDisenadores): si le quitan el curso se ocultan y, si se lo devuelven, reaparecen.
   // $2: los cursos («dueño/curso») donde la persona no cuenta como auditor de calidad; lo que ya le había llegado de esa revisión deja de verse.
   notifListar: `
     SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, coalesce((to_jsonb(n) ->> 'nivel')::int, 1) AS nivel, to_jsonb(n) -> 'temas' AS temas, u.nombre AS autor, p.curso
       FROM notificaciones n LEFT JOIN usuarios u ON u.id = n.autor_id LEFT JOIN proyectos p ON p.propietario_id = n.propietario_id AND p.id = n.proyecto_id
-     WHERE n.usuario_id = $1 AND NOT (n.para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND n.propietario_id::text || '/' || n.proyecto_id = ANY($2::text[])) ORDER BY n.creada_en DESC, n.id LIMIT 40`,
-  notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones n WHERE usuario_id = $1 AND leida_en IS NULL AND NOT (para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND propietario_id::text || '/' || proyecto_id = ANY($2::text[]))`,
+     WHERE n.usuario_id = $1 AND NOT (n.para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND n.propietario_id::text || '/' || n.proyecto_id = ANY($2::text[])) AND ` + NOTA_VIGENTE + ` ORDER BY n.creada_en DESC, n.id LIMIT 40`,
+  notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones n WHERE usuario_id = $1 AND leida_en IS NULL AND NOT (para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND propietario_id::text || '/' || proyecto_id = ANY($2::text[])) AND ` + NOTA_VIGENTE,
   notifLeer: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND leida_en IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`,
   // Cursos silenciados (sql/073). papel: 'disenador' | 'pedagogico' | 'calidad'. Solo se silencia un curso que a esa persona le avisa.
   notifSilencios: `SELECT propietario_id, proyecto_id, papel FROM notificaciones_silencio WHERE usuario_id = $1`,
