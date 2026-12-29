@@ -32,6 +32,11 @@
 @media(hover:hover){.con-sil:has(.sil:hover) .asd-nom{opacity:0;transition-delay:.09s}}
 @keyframes sil-tin{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}45%{transform:rotate(-11deg)}70%{transform:rotate(6deg)}}
 
+/* Filas con algo debajo («A cargo de», en calidad, o las acciones en pantallas medianas): la pestaña ocupa solo la parte del nombre, sin tapar esos botones */
+@media(min-width:901px){.aud-fila:has(.cal-reparto) .sil-zona{grid-row:auto/2;bottom:-10px}}
+@media(min-width:901px) and (max-width:1279px){.mcd-fila .sil-zona{grid-row:auto/2;bottom:-10px}}
+@media(min-width:901px) and (max-width:1180px){.aud-fila .sil-zona{grid-row:auto/2;bottom:-10px}}
+
 /* Tarjetas en columna (tableta y celular): pestaña de 44 px arriba a la derecha, siempre asomada porque no hay cursor */
 @media(max-width:900px){
   .con-sil{--sil-guardada:translateX(calc(100% - 46px));--sil-asomada:var(--sil-guardada)}
