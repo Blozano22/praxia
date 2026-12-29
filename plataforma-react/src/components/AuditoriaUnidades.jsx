@@ -11,7 +11,7 @@ import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, PartesAud, estadoAud, grupoAud, loModifica, MODIFICA, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
-import Silenciar, { useSilencios } from './Silenciar.jsx'
+import Silenciar, { claseSilencio, useSilencios } from './Silenciar.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
@@ -63,8 +63,8 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
             const nombre = f.curso || f.proyecto_id
             const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos, cambiando = (nivel === 2 ? f.general_modificando : f.modificando) || 0
             return (
-              <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : f.aprobados > 0 ? ' hecha' : '')} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
-                <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}<Silenciar f={f} silencios={silencios} /></div>
+              <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : f.aprobados > 0 ? ' hecha' : '') + claseSilencio(silencios, f)} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
+                <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}</div>
                 <Persona rol="Docente" nombre={f.docente} />
                 {f.disenador ? <Persona rol="Diseñador" nombre={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
                 <div className="aud-cuentas">
@@ -81,6 +81,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                 </div>
                 <div className="aud-acc"><button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button></div>
                 {reparto.gente && <AsignarCalidad f={f} nombre={nombre} reparto={reparto} />}
+                <Silenciar f={f} silencios={silencios} />
               </div>
             )
           })}

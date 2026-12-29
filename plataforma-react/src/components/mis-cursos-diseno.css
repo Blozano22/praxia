@@ -22,7 +22,7 @@ button.asd-cifra{width:100%;margin:0;color:inherit;font:inherit;text-align:left;
 .mcd-todos:hover{background:color-mix(in srgb,var(--brand) 8%,#fff)}
 .mcd-todos:focus-visible{outline:3px solid rgba(10,107,92,.35)}
 
-.asd-fila.mcd-fila{grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr) minmax(230px,1.1fr) 150px 270px;padding:20px 20px}
+.asd-fila.mcd-fila{grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr) minmax(254px,1.1fr) 146px 270px;padding:20px 20px}
 .asd-fila.mcd-fila.asd-cab{padding-top:10px;padding-bottom:10px}
 .asd-fila.mcd-s-devuelto{--c:#b4530a}
 .asd-fila.mcd-s-diseno{--c:#b9c4d6}
@@ -38,9 +38,10 @@ button.asd-cifra{width:100%;margin:0;color:inherit;font:inherit;text-align:left;
 .mcd-s-revision .mcd-sit{background:#ece4f8;color:#563189}
 .mcd-s-aprobado .mcd-sit{background:#d8f2e3;color:#1a6039}
 .mcd-det{color:var(--ink);font-size:.86rem;line-height:1.4}
-.mcd-s-devuelto .mcd-sit+.mcd-det{color:#7d3f00;font-weight:700}
 .mcd-det.azul{padding:3px 11px;border-radius:12px;background:#d9e8fb;color:#14498c;font-weight:700;font-size:.8rem}
-.mcd-est .ead-temas{margin-top:5px}
+.mcd-est .ead-temas{margin-top:3px}
+.mcd-est .ead-temas p{gap:3px 10px;margin-top:7px;font-size:.75rem}
+.mcd-est .ead-temas p span{gap:5px}
 .mcd-acc{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 .mcd-acc .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;text-decoration:none;white-space:nowrap}
 .mcd-acc .btn svg{flex:none}

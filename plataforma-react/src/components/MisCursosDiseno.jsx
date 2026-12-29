@@ -8,7 +8,7 @@ import { BarraTemas, ICO_SITUACION } from './EstadoAuditoria.jsx'
 import { GRUPOS, ordenar, situacion } from '../lib/estado-diseno.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
-import Silenciar, { useSilencios } from './Silenciar.jsx'
+import Silenciar, { claseSilencio, useSilencios } from './Silenciar.jsx'
 import './asignacion-diseno.css'
 import './mis-cursos-diseno.css'
 
@@ -101,13 +101,12 @@ export default function MisCursosDiseno({ pestanas }) {
             const { s } = f, devuelto = s.grupo === 'devuelto'
             const nombreCurso = f.curso || f.proyecto_id
             return (
-              <div className={'asd-fila mcd-fila mcd-s-' + s.grupo} role="listitem" style={{ '--i': Math.min(idx, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
-                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}<Silenciar f={f} silencios={silencios} /></div>
+              <div className={'asd-fila mcd-fila mcd-s-' + s.grupo + claseSilencio(silencios, f)} role="listitem" style={{ '--i': Math.min(idx, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
+                <div className="asd-nom"><b>{nombreCurso}</b>{f.programa && <small>{f.programa}</small>}</div>
                 <div className="asd-doc"><span className="asd-lbl">Docente</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(f.docente)} aria-hidden="true">{iniciales(f.docente)}</span><span>{f.docente}</span></span></div>
                 <div className="asd-est mcd-est">
                   <span className="asd-lbl">Estado</span>
-                  <span className="mcd-sit">{ico(ICO_SITUACION[s.grupo], 15)}{s.texto}</span>
-                  {s.detalle.map((t) => <span className="mcd-det" key={t}>{t}</span>)}
+                  <span className="mcd-sit" title={s.detalle.join(' · ') || undefined}>{ico(ICO_SITUACION[s.grupo], 15)}{s.texto}</span>
                   {f.correcciones_listas > 0 && <span className="mcd-det azul">{f.correcciones_listas === 1 ? '1 guion ya corregido por el docente' : f.correcciones_listas + ' guiones ya corregidos por el docente'}</span>}
                   {s.temas.total > s.temas.sin && <BarraTemas temas={s.temas} />}
                 </div>
@@ -116,6 +115,7 @@ export default function MisCursosDiseno({ pestanas }) {
                   {f.carpeta && <a className="btn sec sm" href={f.carpeta} target="_blank" rel="noreferrer"><IcoCarpeta />Carpeta de Drive</a>}
                   <button type="button" className="btn sm mcd-abrir" aria-label={(devuelto ? 'Corregir ' : 'Abrir ') + nombreCurso} onClick={() => setAbierto(f)}>{devuelto ? 'Corregir' : 'Abrir'}{ico(<path d="M5 12h14M13 6l6 6-6 6" />, 16)}</button>
                 </div>
+                <Silenciar f={f} silencios={silencios} />
               </div>
             )
           })}

@@ -30,17 +30,30 @@ export function useSilencios(papel) {
   return { papel, callados, ocupado, cambiar }
 }
 
+// Va en la fila del curso: le abre espacio a la pestaña y, si está silenciado, la deja siempre a la vista.
+export const claseSilencio = ({ papel, callados }, f) => (callados ? ' con-sil' + (callados.has(clave(f, papel)) ? ' callado' : '') : '')
+
+// Pestaña en el borde izquierdo de la fila (que es position:relative). Con el cursor sobre la fila asoma solo la campana; sobre la campana se abre y dice qué hace. Sin alterar el alto de la fila.
+// En pantallas táctiles la campana está siempre a la vista: el primer toque la abre y el segundo confirma.
 export default function Silenciar({ f, silencios }) {
   const { papel, callados, ocupado, cambiar } = silencios
+  const [abierto, setAbierto] = useState(false)
   if (!callados) return null
   const k = clave(f, papel), callado = callados.has(k), curso = f.curso || f.proyecto_id
+  const pulsar = (e) => {
+    if (e.detail > 1) return // el segundo clic de un doble clic lo desharía
+    if (!abierto && window.matchMedia('(hover:none)').matches) { setAbierto(true); return }
+    setAbierto(false); cambiar(f, !callado)
+  }
   return (
-    <button type="button" className={'sil' + (callado ? ' callado' : '')} disabled={ocupado === k} onClick={() => cambiar(f, !callado)}
-      aria-label={(callado ? 'Reactivar' : 'Silenciar') + ' las notificaciones de ' + curso} title={callado ? 'No le llegan notificaciones de este curso. Pulse para volver a recibirlas.' : 'Dejar de recibir notificaciones de este curso'}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {callado ? <><path d="M8.700 4a6 6 0 019.300 5c0 2.300.400 3.900.900 5" /><path d="M6.300 7A6 6 0 006 9c0 6-2.500 7-2.500 7H16" /><path d="M10 20a2.200 2.200 0 004 0" /><path d="M3 3l18 18" /></> : <><path d="M6 9a6 6 0 0112 0c0 6 2.500 7 2.500 7h-17S6 15 6 9z" /><path d="M10 20a2.200 2.200 0 004 0" /></>}
-      </svg>
-      {callado ? <span>Silenciado <u>Reactivar</u></span> : <span>Silenciar</span>}
-    </button>
+    <div className="sil-zona">
+      <button type="button" className={'sil' + (abierto ? ' abierto' : '')} disabled={ocupado === k} onClick={pulsar} onBlur={() => setAbierto(false)}
+        aria-label={(callado ? 'Reactivar' : 'Silenciar') + ' las notificaciones de ' + curso}>
+        <span className="sil-tx"><b>{callado ? 'Reactivar curso' : 'Silenciar curso'}</b><small>{callado ? 'Volverá a recibir sus notificaciones' : 'No recibirá sus notificaciones'}</small></span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9a6 6 0 0112 0c0 6 2.500 7 2.500 7h-17S6 15 6 9z" /><path d="M10 20a2.200 2.200 0 004 0" /><path className="sil-raya" pathLength="1" d="M3.500 3.500l17 17" />
+        </svg>
+      </button>
+    </div>
   )
 }
