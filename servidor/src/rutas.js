@@ -29,7 +29,7 @@ import { correccionesDeDisenador, escrituraAuditor, estadoAuditoria, lecturaAudi
 import { imagenesDe, imagenesRotas } from './imagenes-rotas.js'
 import { bloqueoDiseno, disenaSuCurso, enviarADiseno, estadoDiseno, pipelineCurso, revisarEnvio } from './diseno.js'
 import { publicarAviso, tomarAvisos } from './avisos.js'
-import { COOKIE, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
+import { COOKIE, cerrarSesion, claveValida, compararClave, emitirSesion, exigirAlguno, exigirPermiso, exigirSesion, hashClave } from './seguridad.js'
 
 export const rutas = Router()
 
@@ -75,7 +75,7 @@ rutas.post('/auth/login', limiteLogin,
 
 rutas.post('/auth/logout', exigirSesion, async (req, res, next) => {
   try {
-    await sinUsuario(Q.cerrarSesiones, [req.usuario.id])
+    await cerrarSesion(req) // solo la de este equipo
     res.clearCookie(COOKIE, { path: config.rutaBase })
     await auditar(req.usuario.id, 'logout', 'usuario', req.usuario.id, req)
     res.json({ ok: true })

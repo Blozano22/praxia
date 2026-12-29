@@ -84,7 +84,10 @@ export const Q = Object.freeze({
      WHERE id = $1`,
   registrarAcceso: `
     UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = now() WHERE id = $1`,
-  cerrarSesiones: `UPDATE usuarios SET version_token = version_token + 1 WHERE id = $1`,
+  // Cerrar sesión (sql/069): solo la de ese equipo. Desactivar, cambiar la clave o los roles sí termina todas (version_token).
+  sesionCerrada: `SELECT 1 FROM sesiones_cerradas WHERE sesion = $1`,
+  sesionCerrar: `INSERT INTO sesiones_cerradas (sesion, vence) VALUES ($1, to_timestamp($2)) ON CONFLICT DO NOTHING`,
+  sesionesCerradasLimpiar: `DELETE FROM sesiones_cerradas WHERE vence < now()`,
 
   // ---- administración de usuarios (permiso usuarios.gestionar)
   usuariosListar: `

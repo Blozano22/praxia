@@ -101,7 +101,7 @@ Lee la bibliografía de un syllabus: busca cada fuente (DOI, página web o PDF),
 
 ## Sesión y generación de guiones con n8n
 
-**Sesión.** Se renueva sola mientras se usa la plataforma: vence tras `SESION_DIAS_INACTIVIDAD` días sin actividad (7 por defecto) y, en todo caso, a los `SESION_DIAS_MAXIMO` días de haber iniciado (30). Una sesión también termina al cerrar sesión, desactivar a la persona, cambiarle la clave o los roles. `HORAS_SESION` (de versiones anteriores) ya no se usa: si está en el `.env`, se puede borrar.
+**Sesión.** Se renueva sola mientras se usa la plataforma: vence tras `SESION_DIAS_INACTIVIDAD` días sin actividad (7 por defecto) y, en todo caso, a los `SESION_DIAS_MAXIMO` días de haber iniciado (30). Cerrar sesión termina solo la de ese equipo (migración 069); desactivar a la persona, cambiarle la clave o los roles termina todas las suyas. `HORAS_SESION` (de versiones anteriores) ya no se usa: si está en el `.env`, se puede borrar.
 
 **Guiones con identificador.** La llamada al flujo de n8n que escribe los guiones la hace el **servidor**, no el navegador (`src/guiones/rutas.js`, tabla `guiones_trabajos`). Cada generación es un *trabajo* con identificador:
 
