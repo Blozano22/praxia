@@ -13,7 +13,7 @@ import CargaRecurso from './CargaRecurso.jsx'
 import VideosCurso from './VideosCurso.jsx'
 import PresentacionTemaCurso from './PresentacionTemaCurso.jsx'
 import { ChipVideo, EtiquetaVideo } from './ActividadVideo.jsx'
-import { useConfirmar, IconoAviso, IconoEditar } from './Confirmar.jsx'
+import { useConfirmar, IconoAviso, IconoEditar, IconoEnviar } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { useSondeo } from '../lib/sondeo.js'
@@ -480,13 +480,15 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const [pedidasU, setPedidasU] = useState({})
   // Aprobar = pedir a n8n que arme el .h5p y lo suba a Drive; si ya estaba publicado, reemplaza el contenido del mismo archivo. Lanza el error para que quien llama lo muestre.
   // Con una corrección del auditor pendiente se pregunta si ya se le devuelve. devolver: true o false si ya se preguntó (varios a la vez).
-  const aprobarRecurso = async (r, { devolver } = {}) => {
+  // Siempre se pregunta antes de publicar, una sola vez; confirmado: ya se preguntó (tenía una alerta).
+  const aprobarRecurso = async (r, { devolver, confirmado = false } = {}) => {
     let vuelve = devolver === true && porDevolver(r)
     if (devolver === undefined && porDevolver(r) && d && d.auditoria && d.auditoria.puede && !soloLectura) {
       const dec = await confirmar(preguntaDevolver(r))
       if (!dec) return false
       vuelve = dec === true
     } else if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: (r.actividadVideo ? 'La actividad de este video' : 'Este recurso') + ' ya se publicó en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
+    else if (r.estado !== 'GENERADO' && devolver === undefined && !confirmado && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el ' + formatoDe(r) + ' y se sube a Drive.', icono: IconoEnviar, textoConfirmar: 'Aprobar y publicar' }))) return false
     // Voz de la indicación: si el texto cambió desde que se generó su voz, se pregunta si se genera de nuevo (gasta ElevenLabs) o se publica con la anterior.
     // Se consulta el estado vigente (el de la lista puede ser anterior a una edición recién guardada).
     const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
@@ -603,7 +605,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       if (!dec) return
       if (dec === true) { setEditando(r); return }
     }
-    try { await aprobarRecurso(r) } catch (e) { setError(e.message || 'No se pudo aprobar el recurso.') } }
+    try { await aprobarRecurso(r, { confirmado: !!r.alertaActividad }) } catch (e) { setError(e.message || 'No se pudo aprobar el recurso.') } }
   const [editando, setEditando] = useState(null) // recurso abierto en el editor de textos
   const [parteEd, setParteEd] = useState(() => leerHash('parte')) // parte abierta en el editor (queda en la dirección)
   const hashLeido = useRef(false)

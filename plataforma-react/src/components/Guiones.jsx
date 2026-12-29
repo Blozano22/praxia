@@ -3,7 +3,7 @@ import { api } from '../lib/api.js'
 import EnlaceDoc from './EnlaceDoc.jsx'
 import { cargarConfigN8n, leerPruebasPlantillas, mensajeDeError } from '../lib/syllabus.js'
 import { descartarError, iniciarGuiones, sincronizar, useTrabajoGuiones } from '../lib/trabajosGuiones.js'
-import { useConfirmar } from './Confirmar.jsx'
+import { IconoAprobar, useConfirmar } from './Confirmar.jsx'
 import { guionAPendiente } from '../lib/guionJson.js'
 import { FORMACIONES } from '../lib/formaciones.js'
 
@@ -277,6 +277,10 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
     return { ...u, guionesUnidad: { ...u.guionesUnidad, [unidad]: { ...d, fecha: d.fecha || Date.now(), archivos: nuevos } } }
   })
   const [confirmar, dialogo] = useConfirmar()
+  const aprobar = async (i, a) => {
+    if (!(await confirmar({ titulo: '¿Aprobar este guion?', texto: '«' + a.nombre + '» queda como revisado y correcto.\nPuede quitar la aprobación después.', icono: IconoAprobar, textoConfirmar: 'Aprobar el guion' }))) return
+    cambiar(i, a, { aprobado: true, visto: true })
+  }
 
   // Syllabus creados antes de guardar su lectura de bibliografía: se elige aquí cuál es (sin volver a crear las unidades).
   const [lecturas, setLecturas] = useState(null)
@@ -465,7 +469,7 @@ export default function Guiones({ s, unidad, doc, onCambio, onCrear, soloLectura
               <Guion key={a.nombre + i} a={a} n={i + 1} activo={i === activoIdx} abierto={i === efectivo}
                 onAlternar={() => setAbierto(i === efectivo ? -2 : i)}
                 onVisto={() => { if (!a.visto) cambiar(i, a, { visto: true }) }}
-                onAprobar={() => cambiar(i, a, { aprobado: true, visto: true })}
+                onAprobar={() => aprobar(i, a)}
                 onDesaprobar={() => cambiar(i, a, { aprobado: false })}
                 soloLectura={soloLectura}
                 onCambiarUrl={soloLectura ? undefined : (url) => cambiar(i, a, { url })}

@@ -279,10 +279,10 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
 
   const aprobarUno = async (r) => {
     if (sucio && r.id === actualId) { setAviso({ tipo: 'warn', texto: 'Guarde o descarte los cambios del recurso abierto antes de aprobarlo.' }); return }
-    // Con una corrección del auditor, la pregunta la hace onAprobar (y es esa sola).
-    if (!(devuelve && porDevolver(r) && !r.alertaActividad) && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + (r.alertaActividad ? '\n' + r.alertaActividad : ''), tono: r.alertaActividad ? 'aviso' : 'normal', textoConfirmar: 'Aprobar y publicar' }))) return
+    // Sin alerta, la pregunta la hace onAprobar (y es esa sola).
+    if (r.alertaActividad && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: (r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el H5P y se sube a Drive.') + '\n' + r.alertaActividad, tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return
     setOcupados((o) => ({ ...o, [r.id]: true })); setAviso(null)
-    try { await onAprobar(r) } catch (e) { setAviso({ tipo: 'bad', texto: (r.codigo || r.id) + ': ' + textoError(e, 'No se pudo aprobar.') }) }
+    try { await onAprobar(r, { confirmado: !!r.alertaActividad }) } catch (e) { setAviso({ tipo: 'bad', texto: (r.codigo || r.id) + ': ' + textoError(e, 'No se pudo aprobar.') }) }
     setOcupados((o) => { const n = { ...o }; delete n[r.id]; return n })
   }
   const aprobarUnidad = async (u, lista) => {
@@ -310,7 +310,7 @@ function ListaRecursos({ auditor = false, conAuditoria = false, devuelve = false
       try { const ok = await onAprobar(r, { devolver }); if (ok !== false) hechos++ } catch (e) { fallos.push((r.codigo || r.id) + ' (' + textoError(e, 'error') + ')') }
     }
     setUnidadBusy(null)
-    setAviso(fallos.length ? { tipo: 'warn', texto: 'Se aprobaron ' + hechos + ' de ' + por.length + '. Con problema: ' + fallos.join('; ') } : { tipo: 'ok', texto: 'Se aprobaron los ' + hechos + ' de la Unidad ' + u + '. Se están publicando en Drive.' })
+    setAviso(fallos.length ? { tipo: 'warn', texto: 'Se aprobaron ' + hechos + ' de ' + por.length + '. Con problema: ' + fallos.join('; ') } : { tipo: 'ok', texto: (hechos === 1 ? 'Se aprobó 1 recurso' : 'Se aprobaron los ' + hechos + ' recursos') + ' de la Unidad ' + u + '. Se ' + (hechos === 1 ? 'está' : 'están') + ' publicando en Drive.' })
   }
 
   const cuantos = (f) => recursos.filter((r) => pasaFiltro(r, f)).length, nDev = devueltos(recursos).length
@@ -1391,7 +1391,7 @@ export default function EditorRecurso({ auditor = false, respondeAuditor = false
     }
     if (hayPendiente() && !(await guardar())) return
     setOcupado('aprobar'); setMsg(null)
-    try { const hecho = await onAprobar(actual); if (hecho) setMsg({ tipo: 'ok', texto: (hecho === 'devuelto' ? 'Enviado a publicar y devuelto al auditor. Puede' : 'Enviado a publicar. Puede') + ' seguir revisando otros recursos mientras se publica.' }) }
+    try { const hecho = await onAprobar(actual, { confirmado: !!actual.alertaActividad }); if (hecho) setMsg({ tipo: 'ok', texto: (hecho === 'devuelto' ? 'Enviado a publicar y devuelto al auditor. Puede' : 'Enviado a publicar. Puede') + ' seguir revisando otros recursos mientras se publica.' }) }
     catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, 'No se pudo aprobar el recurso.') }) }
     finally { setOcupado(''); setVozTick((n) => n + 1) }
   }

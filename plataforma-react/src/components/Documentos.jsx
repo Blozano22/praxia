@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import EnlaceDoc from './EnlaceDoc.jsx'
-import { useConfirmar } from './Confirmar.jsx'
+import { IconoAprobar, useConfirmar } from './Confirmar.jsx'
 
 // Revisión de los documentos por unidad: se revisan uno por uno y cada uno se aprueba antes de pasar al siguiente.
 function Estado({ d, activo }) {
@@ -81,6 +81,11 @@ export default function Documentos({ s, onCambio }) {
     }))) return
     poner((l) => l.filter((x) => !es(x, d)))
   }
+  const aprobar = async (d) => {
+    const ultimo = docs.every((x) => x.aprobado || es(x, d))
+    if (!(await confirmar({ titulo: '¿Aprobar el documento de la Unidad ' + d.unidad + '?', texto: '«' + d.nombre + '» queda como revisado y correcto.' + (ultimo ? ' Con este quedan todos aprobados y se habilitan los guiones.' : '') + '\nPuede quitar la aprobación después.', icono: IconoAprobar, textoConfirmar: 'Aprobar el documento' }))) return
+    cambiar(d, { aprobado: true, visto: true })
+  }
   return (
     <div>
       {dialogo}
@@ -104,7 +109,7 @@ export default function Documentos({ s, onCambio }) {
         {docs.map((d, i) => (
           <Doc key={i} d={d} activo={i === activoIdx}
             onVisto={() => { if (!d.visto) cambiar(d, { visto: true }) }}
-            onAprobar={() => cambiar(d, { aprobado: true, visto: true })}
+            onAprobar={() => aprobar(d)}
             onDesaprobar={() => cambiar(d, { aprobado: false })}
             onQuitar={() => quitar(d)} />
         ))}

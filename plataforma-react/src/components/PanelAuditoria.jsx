@@ -5,6 +5,7 @@ import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { avisar, leer, useAlNotificar, useNotificaciones } from '../lib/notificaciones.js'
 import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, porPartes, siguienteParte, sinAprobar } from '../lib/partes-auditoria.js'
 import { CajonLateral } from './PanelCorreccion.jsx'
+import { useConfirmar } from './Confirmar.jsx'
 import { BotonChat, Burbujas, ENVIAR } from './Conversacion.jsx'
 import './auditoria-unidades.css'
 
@@ -88,6 +89,7 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const [otraParte, setOtraParte] = useState('') // la que se manda a corregir, si no es la de la pestaña
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
+  const [confirmar, dialogo] = useConfirmar()
   const previo = useRef(recurso.id)
   useEffect(() => { ponerHash({ hilo: '' }) }, [])
   useEffect(() => { if (previo.current === recurso.id) return; previo.current = recurso.id; setError(''); setAbierto(false); setElegido(''); setHilo(0); setOtraParte('') }, [recurso.id])
@@ -117,6 +119,7 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
     finally { setOcupado('') }
   }
   const aprobar = async (cual) => {
+    if (!(await confirmar(preguntaAprobar(cual)))) return
     setOcupado('aprobar'); setError('')
     const h = guardarAntes ? await guardarAntes() : undefined
     if (h === false) setOcupado(''); else await hacer('aprobar', { huella: h || a.huella, ...(a.partes ? { parte: cual } : {}) })
@@ -149,6 +152,13 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const pasaA = revisa && !porAprobar && sigue && onParte ? sigue : ''
   const enParte = revisa && a.partes && pend.length > 0 && pend.length < partes.length
   const ultima = !a.partes || pend.every((p) => p === porAprobar)
+  const preguntaAprobar = (cual) => {
+    const cod = recurso.codigo || recurso.id, retira = a.partes ? a.partes[cual] === 'correccion' : a.estado === 'correccion', otras = pend.filter((p) => p !== cual)
+    return { titulo: '¿Aprobar ' + (!a.partes || partes.length < 2 ? cod : cual === 'recurso' ? 'el recurso ' + cod : PARTES[cual].con + ' de ' + cod) + '?', icono: ico(CHECK, 26), tono: retira ? 'aviso' : 'normal', textoConfirmar: 'Aprobar' + (a.partes && partes.length > 1 ? ' ' + PARTES[cual].nombre : ''),
+      texto: [retira && 'Tiene una corrección pedida: al aprobar se retira y el diseñador ya no tendrá que atenderla.',
+        otras.length ? 'Se aprueba solo esta parte. ' + falta(otras) : partes.length > 1 ? 'Queda aprobado completo: ' + nombres(partes) + '.' : 'Queda como revisado y correcto.',
+        conCambios && !otras.length && 'Los textos que corrigió se publican ahora.', 'Si después ve algo, puede pedir una corrección.'].filter(Boolean).join('\n') }
+  }
   const pedidas = a.estado === 'correccion' ? msgs.filter((m) => (a.ronda || []).includes(m.id)) : []
   const enviar = () => (modo === 'corregida' ? devolver : (c) => hacer(modo, c))( { mensaje: t, ...(modo === 'corregir' ? { parte: corrige } : {}) })
   // Los propios se editan siempre; una corrección pedida o devuelta solo se elimina mientras sea de la última vuelta (la misma regla del servidor).
@@ -162,6 +172,7 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const aviso = error && <p className="er-msg bad" role="alert"><span>{error}</span></p>
   return (
     <>
+      {dialogo}
       <div className={'er-corr aud-franja ' + (estadoAud(a, nivel) || {}).clase}>
         <ChipAud a={a} vista={nivel} />
         <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{mira ? enCalidad(a) : esAuditor && loModifica(a) ? 'Podrá revisarlo cuando el diseñador termine y lo apruebe.' : conCambios ? (ultima ? 'Al aprobar se publican sus cambios.' : 'Sus cambios se publican al aprobar la última parte. ' + falta(pend)) : enParte && a.estado !== 'correccion' ? 'Ya aprobó ' + conArticulo(partes.filter((p) => !pend.includes(p))) + '. ' + falta(pend) : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Apruebe cada parte por separado: ' + nombres(partes) + '.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>

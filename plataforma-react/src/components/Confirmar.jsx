@@ -6,6 +6,7 @@ import { useFocoDialogo } from '../lib/foco.js'
 const Svg = ({ children, size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 export const IconoEnviar = <Svg size={26}><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></Svg>
 export const IconoAviso = <Svg size={26}><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /><path d="M12 9v4M12 17h.01" /></Svg>
+export const IconoAprobar = <Svg size={26}><path d="M5 12.5l4.5 4.5L19 7" /></Svg>
 export const IconoCheck = <Svg size={16}><path d="M5 12.5l4.5 4.5L19 7" /></Svg>
 export const IconoOjo = <Svg size={16}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></Svg>
 export const IconoCandado = <Svg size={16}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></Svg>
