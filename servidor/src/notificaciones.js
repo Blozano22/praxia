@@ -8,6 +8,7 @@ import { sinUsuario } from './db.js'
 import { Q } from './consultas.js'
 import { exigirSesion } from './seguridad.js'
 import { leerProyectos } from './asignar-diseno.js'
+import { claveCurso, soloPedagogicos } from './auditoria-dobles.js'
 
 const LATIDO_MS = 25 * 1000 // menos que el minuto que espera nginx
 const DURA_MS = 10 * 60 * 1000 // el navegador vuelve a conectarse solo: así se revisa la sesión
@@ -61,7 +62,9 @@ rutasNotificaciones.use(exigirSesion)
 
 rutasNotificaciones.get('/', async (req, res, next) => {
   try {
-    const [lista, n] = await Promise.all([leerProyectos(req.usuario, Q.notifListar, [req.usuario.id]), sinUsuario(Q.notifSinLeer, [req.usuario.id])])
+    const dosRoles = ['unidades.auditar', 'unidades.auditar_general'].every((x) => req.usuario.permisos.has(x))
+    const p = [req.usuario.id, dosRoles ? (await soloPedagogicos(null, null, req.usuario.id)).map((x) => claveCurso(x.propietario_id, x.proyecto_id)) : []]
+    const [lista, n] = await Promise.all([leerProyectos(req.usuario, Q.notifListar, p), sinUsuario(Q.notifSinLeer, p)])
     res.json({ lista, sinLeer: n.rows[0].n })
   } catch (e) { sinTabla(e) ? res.json({ lista: [], sinLeer: 0 }) : next(e) }
 })

@@ -6,7 +6,8 @@ import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { leerProyectos } from '../asignar-diseno.js'
-import { cargarAuditoria } from '../auditoria-unidades.js'
+import { PERMISO_AUDITAR, PERMISO_GENERAL, cargarAuditoria } from '../auditoria-unidades.js'
+import { deCalidad, soloPedagogicos } from '../auditoria-dobles.js'
 import { archivos, documentos, orden, sinMigrar } from './registro.js'
 import { FASES, fasesDe, quienLoTiene } from './fases.js'
 
@@ -24,10 +25,10 @@ const cifrasDe = (f) => ({ unidades: f.unidades, guiones: f.guiones, recursos: f
   correcciones: { docente: f.corr_docente, pedagogica: f.correcciones, calidad: f.general_correcciones } }) // por atender ahora mismo
 
 export async function listar(usuario, ahora = new Date()) {
-  const [filas, hitos, ultimos, calidad, asignados] = await Promise.all([leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, [null, null])])
+  const [dobles, filas, hitos, ultimos, calidad, asignados] = await Promise.all([soloPedagogicos(), leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, [null, null])])
   const h = porCurso(hitos), u = new Map(ultimos.map((x) => [clave(x), x])), suyos = porCurso(asignados)
   return filas.map((f) => {
-    const k = f.propietario_id + '/' + f.id, personas = personasDe(f, (suyos.get(k) || calidad).map(({ id, nombre }) => ({ id, nombre })))
+    const k = f.propietario_id + '/' + f.id, personas = personasDe(f, (suyos.get(k) || deCalidad(calidad, dobles, f.propietario_id, f.id)).map(({ id, nombre }) => ({ id, nombre })))
     const fases = fasesDe(f, hitosDe(h.get(k)), ahora), { propietario_id: _p, proyecto_id: _c, ...ultimo } = u.get(k) || {}
     return { ...curso(f), personas, fases, aprobado: f.aprobado_en ? { en: f.aprobado_en, por: f.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f), ultimo: ultimo.tipo ? ultimo : null }
   })
@@ -129,20 +130,31 @@ export function participaron(eventos, clase, actuales, hizo = []) {
   return [...fuera.values()]
 }
 
+// Las conversaciones de los dos auditores son separadas también aquí. Las ven todas la administración, la coordinación y quien diseña el curso; un auditor, solo la suya.
+// Devuelve los niveles que no puede leer: del historial quedan los pasos (quién pidió o corrigió algo y cuándo), sin lo que se escribió.
+export function nivelesOcultos(usuario, f, dobles) {
+  const tiene = (x) => usuario.permisos.has(x), esta = (l) => (l || []).some((x) => x.id === usuario.id)
+  if (usuario.roles.includes('admin') || tiene('proyectos.ver_todos') || esta(f.disenadores) || !(tiene(PERMISO_AUDITAR) || tiene(PERMISO_GENERAL))) return []
+  return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id)))
+}
+
 export async function detalle(usuario, propietarioId, proyectoId, ahora = new Date()) {
   const p = [propietarioId, String(proyectoId)]
   const f = (await leerProyectos(usuario, Q.trazaListar, p))[0]
   if (!f) return null
-  const [datos, { recursos, aud }, eventos, hitos, correcciones, mensajes, charlas, desde] = await Promise.all([
-    leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
+  const [dobles, datos, { recursos, aud }, eventos, hitos, correcciones, mensajes, charlas, desde] = await Promise.all([
+    soloPedagogicos(...p), leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
     tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
+  const ocultos = nivelesOcultos(usuario, f, dobles), suya = (m) => !ocultos.includes(m.nivel)
+  const visible = { ...charla, mensajes: mensajes.filter(suya), charlas: charlas.filter(suya) }
+  const pasos = { ...visible, mensajes: mensajes.filter((m) => suya(m) || m.tipo !== 'comentario').map((m) => (suya(m) ? m : { ...m, texto: '' })) }
   // De calidad: a quienes se les asignó el curso y quienes ya hicieron algo en él o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
   const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_parte|auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
   const [generales, asignados] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p)])
   const suyos = asignados.map((x) => ({ id: x.id, nombre: x.nombre, correo: x.correo, desde: x.desde, asignado: true, ...(hizo.has(x.id) ? { reviso: true } : {}) }))
   for (const x of suyos) hizo.delete(x.id)
-  const personas = personasDe(f, suyos.length + hizo.size ? [...suyos, ...[...hizo].map(([id, nombre]) => ({ id, nombre, reviso: true }))] : generales.map(({ id, nombre }) => ({ id, nombre })))
+  const personas = personasDe(f, suyos.length + hizo.size ? [...suyos, ...[...hizo].map(([id, nombre]) => ({ id, nombre, reviso: true }))] : deCalidad(generales, dobles, ...p).map(({ id, nombre }) => ({ id, nombre })))
   const asignado = (tipo, id, nivel = null) => { const e = eventos.find((x) => x.tipo === tipo && (x.nivel || null) === nivel && x.datos && x.datos.persona_id === id); return e ? { asignado_por: e.actor || null, asignado_en: e.creado_en } : {} }
   personas.disenadores = personas.disenadores.map((x) => ({ ...x, ...asignado('disenador_asignado', x.id) }))
   personas.auditores = personas.auditores.map((x) => ({ ...x, ...asignado('auditor_asignado', x.id, 1) }))
@@ -158,7 +170,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   for (const x of todas) if (eliminadas.has(x.id)) x.eliminado = true
   const fases = fasesDe(f, hitosDe(hitos), ahora)
   return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
-    unidades: armarUnidades(datos, recursos, aud, eventos), conversaciones: armarConversaciones(charla, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, charla, recursos), desde: (desde[0] || {}).desde || null }
+    unidades: armarUnidades(datos, recursos, aud, eventos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, pasos, recursos), desde: (desde[0] || {}).desde || null }
 }
 
 export const rutasTrazabilidad = Router()

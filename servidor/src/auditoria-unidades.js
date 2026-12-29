@@ -9,7 +9,7 @@
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
-// Las conversaciones de los dos auditores son separadas: ninguno ve la del otro. El contenido de un recurso lo leen por la ruta de siempre, con lecturaAuditor.
+// Las conversaciones de los dos auditores son separadas: ninguno ve la del otro, ni siquiera quien tiene los dos roles (auditoria-dobles.js). El contenido de un recurso lo leen por la ruta de siempre, con lecturaAuditor.
 // Cada auditor puede además corregir TEXTOS del recurso que tiene en sus manos (escrituraAuditor, migración 067), y nada más. Al aprobarlo, ese cambio se publica como cuando aprueba el diseñador.
 import { Router } from 'express'
 import { z } from 'zod'
@@ -20,6 +20,7 @@ import { estadoDiseno, pipelineCurso } from './diseno.js'
 import { conCorrecciones } from './correcciones.js'
 import { leerProyectos } from './asignar-diseno.js'
 import { corregirNotificaciones, notificar } from './notificaciones.js'
+import { claveCurso, deCalidad, soloPedagogicos } from './auditoria-dobles.js'
 import { trazar } from './trazabilidad/registro.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
@@ -40,10 +41,15 @@ const temaDe = (r) => Number(r.tema) || 1
 const nivelDe = (estado) => (estado === 'con_auditor' ? 1 : 2) // quién tiene el tema; lo ya aprobado sigue siendo del de calidad
 const listaTemas = (l) => (l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1])
 
-// Avisa a la otra parte: para 'auditor' (los del curso o, en el nivel 2, todos los generales) o 'disenador' (los diseñadores y quien envió algo de la unidad).
+// Avisa a la otra parte: para 'auditor' (los del curso o, en el nivel 2, los de calidad, menos quien hace la revisión pedagógica de este curso) o 'disenador' (los diseñadores y quien envió algo de la unidad).
+const generalesDe = async (propietarioId, proyectoId) => {
+  const [g, dobles] = await Promise.all([sinUsuario(Q.audGenerales, []), soloPedagogicos(propietarioId, proyectoId)])
+  return deCalidad(g.rows, dobles, propietarioId, proyectoId)
+}
 const personas = async (para, nivel, propietarioId, proyectoId, unidad) => {
   const p = [propietarioId, String(proyectoId)]
-  const { rows } = para === 'disenador' ? await sinUsuario(Q.audDisenadores, [...p, unidad]) : nivel === 2 ? await sinUsuario(Q.audGenerales, []) : await sinUsuario(Q.audActuales, p)
+  if (para === 'auditor' && nivel === 2) return (await generalesDe(...p)).map((x) => x.id)
+  const { rows } = para === 'disenador' ? await sinUsuario(Q.audDisenadores, [...p, unidad]) : await sinUsuario(Q.audActuales, p)
   return rows.map((x) => x.id)
 }
 async function avisar(para, nivel, usuario, propietarioId, proyectoId, unidad, tipo, mas = {}) {
@@ -112,7 +118,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
   try {
-    const [t, r, m, a, g, h, ch, cu] = await Promise.all([Q.audTemas, Q.audRecursos, Q.audMensajes, Q.audActuales, Q.audGenerales, Q.audHuellas, Q.audChatCuentas, Q.audCursoLeer].map((q) => sinUsuario(q, q === Q.audGenerales ? [] : p)))
+    const [t, r, m, a, g, h, ch, cu] = await Promise.all([...[Q.audTemas, Q.audRecursos, Q.audMensajes, Q.audActuales].map((q) => sinUsuario(q, p)), generalesDe(...p), ...[Q.audHuellas, Q.audChatCuentas, Q.audCursoLeer].map((q) => sinUsuario(q, p))])
     const deAuditor = new Set((await sinUsuario(Q.audEdiciones, p).catch((x) => { if (sinMigrar(x)) return { rows: [] }; throw x })).rows.map((x) => x.id))
     const porPartes = await sinUsuario(Q.audPartes, [...p, null]).then((x) => x.rows, (x) => { if (sinMigrar(x)) return null; throw x })
     const guardadas = new Map()
@@ -147,7 +153,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
     const lista = [...unidades.values()].sort((x, y) => x.unidad - y.unidad).map((u) => { const temas = [...u.temas.values()].sort((x, y) => x.tema - y.tema); return { ...u, temas, aprobada: temas.every((x) => x.estado === 'aprobado' && x.aprobados === x.total) } })
     // Si algo aprobado cambió después, la unidad y el curso dejan de verse aprobados hasta que el de calidad lo revise (volver a publicar sin cambios no cuenta).
     const curso = lista.every((u) => u.aprobada) ? cu.rows[0] || null : null
-    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.rows.map((x) => x.nombre), curso, porRecurso, conPartes: Boolean(porPartes) }
+    return { unidades: lista, auditores: a.rows.map((x) => x.nombre), generales: g.map((x) => x.nombre), curso, porRecurso, conPartes: Boolean(porPartes) }
   } catch (e) { if (sinMigrar(e)) return null; throw e }
 }
 
@@ -176,12 +182,12 @@ const conTema = (p, unidad, tema, nivel, trabajo) => conTransaccion(async (c) =>
 
 // ---- quién puede auditar
 const SIN_PERMISO = 'No tiene permiso para esto'
-// null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: cualquier curso que ya tenga algo en la segunda revisión.
+// null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: cualquier curso que ya tenga algo en la segunda revisión, menos aquel donde hace la pedagógica.
 async function vetoAuditor(usuario, propietarioId, proyectoId, nivel) {
   if (!usuario.permisos.has(nivel === 2 ? PERMISO_GENERAL : PERMISO_AUDITAR)) return SIN_PERMISO
   const p = [propietarioId, String(proyectoId)]
   try {
-    const puede = nivel === 2 ? (await sinUsuario(Q.audConGeneral, p)).rowCount > 0 : (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id)
+    const puede = nivel === 2 ? (await sinUsuario(Q.audConGeneral, p)).rowCount > 0 && !(await soloPedagogicos(...p, usuario.id)).length : (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id)
     return puede ? null : SIN_PERMISO
   } catch (e) { if (sinMigrar(e)) return SIN_PERMISO; throw e }
 }
@@ -570,7 +576,8 @@ export async function asignarCalidad(usuario, { propietarioId, proyectoId, agreg
 }
 // Los cursos de la segunda revisión, con quién se encarga de cada uno. Sin la migración 071 la lista sale igual, sin asignaciones.
 async function cursosDeCalidad(usuario) {
-  const [cursos, asignados] = await Promise.all([leerProyectos(usuario, Q.audGeneralMias, []), sinUsuario(Q.audCalidadAsignados, [null, null]).then((r) => r.rows, (e) => { if (sinMigrar(e)) return []; throw e })])
+  const [todos, dobles, asignados] = await Promise.all([leerProyectos(usuario, Q.audGeneralMias, []), soloPedagogicos(null, null, usuario.id), sinUsuario(Q.audCalidadAsignados, [null, null]).then((r) => r.rows, (e) => { if (sinMigrar(e)) return []; throw e })])
+  const ajenos = new Set(dobles.map((x) => claveCurso(x.propietario_id, x.proyecto_id))), cursos = todos.filter((f) => !ajenos.has(claveCurso(f.propietario_id, f.proyecto_id)))
   return cursos.map((f) => ({ ...f, auditores: asignados.filter((x) => x.propietario_id === f.propietario_id && x.proyecto_id === f.proyecto_id).map(({ id, nombre, correo }) => ({ id, nombre, correo })) }))
 }
 

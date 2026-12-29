@@ -300,6 +300,14 @@ export const Q = Object.freeze({
     SELECT u.id, u.nombre, u.correo, (SELECT count(*)::int FROM curso_auditores x WHERE x.auditor_id = u.id) AS carga
       FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_unidades'
      WHERE u.activo ORDER BY u.nombre`,
+  // Quienes tienen los dos roles de auditor y en un curso solo cuentan como pedagógicos (auditoria-dobles.js). Curso y persona son opcionales.
+  audSoloPedagogicos: `
+    SELECT x.propietario_id, x.proyecto_id, x.auditor_id AS usuario_id FROM curso_auditores x
+     WHERE ($1::uuid IS NULL OR x.propietario_id = $1::uuid) AND ($2::text IS NULL OR x.proyecto_id = $2::text) AND ($3::uuid IS NULL OR x.auditor_id = $3::uuid)
+       AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = x.auditor_id AND r.nombre = 'auditor_general')
+       AND NOT EXISTS (SELECT 1 FROM curso_auditores_calidad c WHERE c.propietario_id = x.propietario_id AND c.proyecto_id = x.proyecto_id AND c.auditor_id = x.auditor_id)
+       AND EXISTS (SELECT 1 FROM usuarios g JOIN usuario_roles gr ON gr.usuario_id = g.id JOIN roles gl ON gl.id = gr.rol_id AND gl.nombre = 'auditor_general'
+                    WHERE g.activo AND NOT EXISTS (SELECT 1 FROM curso_auditores y WHERE y.propietario_id = x.propietario_id AND y.proyecto_id = x.proyecto_id AND y.auditor_id = g.id))`,
   audGenerales: `SELECT u.id, u.nombre FROM usuarios u JOIN usuario_roles ur ON ur.usuario_id = u.id JOIN roles r ON r.id = ur.rol_id AND r.nombre = 'auditor_general' WHERE u.activo ORDER BY u.nombre`,
   // Quién se encarga de cada curso en la segunda revisión (sql/071). Todos los cursos ($1 y $2 en null) o uno.
   audCalidadAsignados: `
@@ -433,11 +441,12 @@ export const Q = Object.freeze({
   notifCambiar: `
     UPDATE notificaciones SET texto = $9, veces = greatest(1, veces - $10::int) WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND recurso_id IS NOT DISTINCT FROM $4 AND autor_id = $5 AND creada_en >= $6::timestamptz
        AND tipo IN ($8, 'unidad_enviada', 'unidad_reenviada', 'temas_enviados', 'temas_reenviados') AND texto = $7`,
+  // $2: los cursos («dueño/curso») donde la persona no cuenta como auditor de calidad; lo que ya le había llegado de esa revisión deja de verse.
   notifListar: `
     SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, coalesce((to_jsonb(n) ->> 'nivel')::int, 1) AS nivel, to_jsonb(n) -> 'temas' AS temas, u.nombre AS autor, p.curso
       FROM notificaciones n LEFT JOIN usuarios u ON u.id = n.autor_id LEFT JOIN proyectos p ON p.propietario_id = n.propietario_id AND p.id = n.proyecto_id
-     WHERE n.usuario_id = $1 ORDER BY n.creada_en DESC, n.id LIMIT 40`,
-  notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND leida_en IS NULL`,
+     WHERE n.usuario_id = $1 AND NOT (n.para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND n.propietario_id::text || '/' || n.proyecto_id = ANY($2::text[])) ORDER BY n.creada_en DESC, n.id LIMIT 40`,
+  notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones n WHERE usuario_id = $1 AND leida_en IS NULL AND NOT (para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND propietario_id::text || '/' || proyecto_id = ANY($2::text[]))`,
   notifLeer: `UPDATE notificaciones SET leida_en = now() WHERE usuario_id = $1 AND leida_en IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`,
   // Cursos silenciados (sql/073). papel: 'disenador' | 'pedagogico' | 'calidad'. Solo se silencia un curso que a esa persona le avisa.
   notifSilencios: `SELECT propietario_id, proyecto_id, papel FROM notificaciones_silencio WHERE usuario_id = $1`,

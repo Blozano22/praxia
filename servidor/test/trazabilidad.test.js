@@ -231,6 +231,13 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   assert.ok(d.historial.every((e, i, l) => !i || new Date(l[i - 1].creado_en) >= new Date(e.creado_en)))
   assert.deepEqual(d.conversaciones.map((c) => [c.fase, c.tipo, c.estado]), [['pedagogica', 'recurso', 'aprobado'], ['pedagogica', 'chat', null], ['diseno', 'correccion', 'cerrada']])
 
+  // calidad ve los pasos del pedagógico (quién y cuándo), no lo que conversó con el diseñador; coordinación lo ve todo
+  const g = await ver('c1', 'gala'), pide1 = (x) => x.historial.filter((e) => e.tipo === 'aud_correccion' && e.nivel === 1)
+  assert.deepEqual([d.reservadas, g.reservadas, g.conversaciones.map((x) => x.fase)], [[], ['pedagogica'], ['diseno']])
+  assert.deepEqual([pide1(d).map((e) => [e.actor, e.texto]), pide1(g).map((e) => [e.actor, e.texto])], [[['aura', 'Ortografía']], [['aura', '']]])
+  assert.ok(!/Ortografía|Va el primero/.test(JSON.stringify(g)))
+  assert.deepEqual([g.unidades, g.fases.map((f) => f.estado), g.personas], [d.unidades, d.fases.map((f) => f.estado), d.personas])
+
   const { cursos } = await espera(pide.gala('GET', T), 200), c = cursos.find((x) => x.id === 'c1')
   assert.deepEqual([c.curso, c.programa, c.aprobado.por, c.ultimo.tipo, c.ultimo.actor, c.personas.docente.nombre, c.cifras.temas], ['Curso c1', 'Derecho', 'gala', 'curso_aprobado', 'gala', 'ana', 3])
   assert.equal(c.historial, undefined) // la lista va ligera

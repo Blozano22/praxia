@@ -624,6 +624,46 @@ test('con el tema en calidad, al pedagógico no le llegan sus correcciones; sile
   await dueno.query('ALTER TABLE guardada_silencio RENAME TO notificaciones_silencio')
 })
 
+test('quien tiene los dos roles de auditor no recibe, ni ve, ni responde lo de calidad en el curso donde es pedagógico', async () => {
+  const { hashClave } = await import('../src/seguridad.js'), { Q } = await import('../src/consultas.js'), { soloPedagogicos } = await import('../src/auditoria-dobles.js')
+  ids.dora = (await pool.query(Q.usuarioCrear, ['dora', 'dora@u.co', await hashClave(CLAVE), ['auditor_unidades', 'auditor_general']])).rows[0].id
+  pide.dora = await entrar('dora@u.co')
+  const corregir = (n) => espera(pide.gala('POST', gen() + '/recursos/U1-T1-R1/corregir', { mensaje: 'Doble ' + n }), 200), devolver = (n) => espera(pide.dina('POST', dis('/recursos/U1-T1-R1/corregida'), { mensaje: 'Hecho ' + n }), 200)
+  const deCalidad = async () => { const d = await espera(pide.dora('GET', '/notificaciones'), 200); return [d.lista.filter((x) => x.para === 'auditor' && x.nivel === 2 && x.proyecto_id === 'c1').length, d.sinLeer] }
+  const guardadas = async () => (await dueno.query("SELECT count(*)::int AS n FROM notificaciones WHERE usuario_id = $1 AND nivel = 2", [ids.dora])).rows[0].n
+  const cursos = async () => (await espera(pide.dora('GET', A + '/general/mias'), 200)).map((x) => x.proyecto_id).sort()
+  const pedagogicos = (l) => espera(pide.coco('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: l }), 200)
+  // mientras no sea pedagógica del curso, es de calidad como cualquiera
+  await corregir('a'); await devolver('a')
+  assert.deepEqual([await deCalidad(), await cursos()], [[1, 1], ['c1', 'c2']])
+  // pedagógica de c1: allí deja de ser de calidad, también con lo que ya le había llegado; en c2 sigue igual
+  await pedagogicos([ids.aura, ids.dora])
+  assert.deepEqual([await deCalidad(), await cursos()], [[0, 1], ['c2']]) // lo único sin leer es que le asignaron el curso
+  const n = await guardadas()
+  await corregir('b'); await espera(pide.gala('POST', gen() + '/unidades/1/chat', { texto: 'Entre calidad y diseño' }), 200)
+  await espera(pide.dina('POST', dis('/unidades/1/chat').replace('?', '?nivel=2&'), { texto: 'Lo reviso' }), 200); await devolver('b')
+  assert.equal(await guardadas(), n)
+  await espera(pide.dora('GET', gen()), 403)
+  for (const [m, r, c] of [['GET', '/unidades/1/chat'], ['POST', '/unidades/1/chat', { texto: 'x' }], ['POST', '/recursos/U1-T1-R1/comentar', { mensaje: 'x' }], ['POST', '/recursos/U1-T1-R1/corregir', { mensaje: 'x' }]]) await espera(pide.dora(m, gen() + r, c), 403)
+  const suyo = JSON.stringify([await verCurso('dora'), await espera(pide.dora('GET', cur() + '/unidades/1/chat'), 200)])
+  assert.ok(!/Doble|Entre calidad/.test(suyo))
+  await espera(pide.dora('POST', cur() + '/recursos/U1-T1-R1/comentar', { mensaje: 'x' }), 409) // ya pasó a calidad
+  assert.deepEqual((await verCurso('dora')).generales, ['gala']) // a quién le llega lo que envíe
+  // en Seguimiento lee solo su conversación
+  const s = await espera(pide.dora('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)
+  assert.deepEqual([s.reservadas, s.conversaciones.some((c) => c.fase === 'calidad'), s.conversaciones.some((c) => c.fase === 'pedagogica'), /Doble|Entre calidad/.test(JSON.stringify(s))], [['calidad'], false, true, false])
+  // si le asignan también la segunda revisión, o si nadie más puede hacerla, sí la hace
+  const reparto = (x) => espera(pide.gala('POST', A + '/general/asignar', { propietarioId: ids.ana, proyectoId: 'c1', ...x }), 200)
+  await reparto({ agregar: [ids.dora] }); await espera(pide.dora('GET', gen()), 200)
+  await reparto({ quitar: [ids.dora] }); await espera(pide.dora('GET', gen()), 403)
+  await dueno.query('UPDATE usuarios SET activo = false WHERE id = $1', [ids.gala])
+  assert.deepEqual(await soloPedagogicos(ids.ana, 'c1'), [])
+  await dueno.query('UPDATE usuarios SET activo = true WHERE id = $1', [ids.gala])
+  await pedagogicos([ids.aura])
+  await espera(pide.admin('DELETE', '/usuarios/' + ids.dora), 200)
+  delete pide.dora; delete ids.dora
+})
+
 test('la migración conserva lo que ya se había enviado por unidad, repartido por temas, y no repite al volver a correrla', async () => {
   const sql = fs.readFileSync(path.join(aqui, '..', 'sql', '065_auditor_general.sql'), 'utf8')
   await dueno.query('DROP TABLE auditoria_temas')

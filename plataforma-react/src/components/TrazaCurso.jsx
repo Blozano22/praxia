@@ -162,7 +162,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
             </div>
           </div>
           {pest === 'unidades' && <TrazaUnidades d={d} onHilo={irAHilo} />}
-          {pest === 'conversaciones' && <TrazaConversaciones hilos={d.conversaciones} elegido={hilo} onElegir={setHilo} />}
+          {pest === 'conversaciones' && <TrazaConversaciones hilos={d.conversaciones} reservadas={d.reservadas} elegido={hilo} onElegir={setHilo} />}
           {pest === 'historial' && <TrazaHistorial key={persona} d={d} persona={persona} onHilo={irAHilo} />}
           {d.desde && new Date(d.creado_en) < new Date(d.desde) && <p className="tz-nota pie">Praxia guarda cada paso con su persona desde el {fechaLarga(d.desde).split(',')[0]}. Lo anterior se reconstruyó con lo que estaba guardado: donde no se sabe quién o cuándo, se dice.</p>}
         </>
