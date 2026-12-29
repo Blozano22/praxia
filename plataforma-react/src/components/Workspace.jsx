@@ -14,6 +14,7 @@ import { useConfirmar, IconoEnviar, IconoCandado, IconoOjo, IconoEditar } from '
 import { FormacionCurso, formacionDe } from './Guiones.jsx'
 import { Recursos, Unidades, UnidadVista } from './Unidades.jsx'
 import { recursosDeGuion } from '../lib/guionJson.js'
+import { motivoEnvioDe } from '../lib/envio-diseno.js'
 import { temaBase } from '../lib/render.js'
 import { uid } from '../lib/util.js'
 
@@ -71,7 +72,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   const enviarADiseno = async () => {
     const ok = await confirmar({
       titulo: '¿Enviar el curso a diseño?',
-      texto: 'Un diseñador generará las matrices y los recursos H5P a partir de sus guiones aprobados.',
+      texto: 'Un diseñador generará los recursos H5P a partir de sus guiones aprobados y sus matrices.',
       icono: IconoEnviar,
       items: [
         { icono: IconoCandado, texto: 'Ya no podrá editar el curso mientras esté en diseño' },
@@ -104,7 +105,14 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
   ]
   // Un paso se marca como listo (chulito) cuando su trabajo está terminado, sin importar en cuál paso se esté: así «Unidades» sigue con su chulito al volver al syllabus.
   const guionesOk = docs.length > 0 && docs.every((d) => { const a = ((s.guionesUnidad || {})[d.unidad] || {}).archivos || []; return a.length > 0 && a.every((x) => x.aprobado) })
-  const motivoEnvio = !docs.length ? 'El curso no tiene unidades.' : faltan ? 'Apruebe todas las unidades.' : !guionesOk ? 'Genere y apruebe los guiones de todas las unidades.' : ''
+  const motivoEnvio = motivoEnvioDe({ sinFormacion, unidades: docs.map((d) => Number(d.unidad)), faltan, guionesOk, envio: dis && dis.envio }) // el servidor comprueba lo mismo al enviar
+  // Mientras solo falten matrices se vuelve a preguntar: terminan de generarse aunque la persona esté en otro paso.
+  const esperaMatrices = !sup && !!dis && !estadoDis && !sinFormacion && guionesOk && !faltan && !!motivoEnvio
+  useEffect(() => {
+    if (!esperaMatrices) return undefined
+    const t = setInterval(() => { if (!document.hidden) cargarDis() }, 10000)
+    return () => clearInterval(t)
+  }, [esperaMatrices, cargarDis])
   const completo = { syllabus: !!s.syllabusUrl && !sinFormacion, docs: docs.length > 0 && !faltan, unidades: guionesOk, evaluaciones: false, matrices: false }
   if (faltan && (tab === 'unidades' || tab === 'recursos' || tab === 'evaluaciones' || tab === 'matrices')) setTimeout(() => setTab('docs'), 0)
   // Al cambiar de paso el contenido se desliza: entra por la derecha al avanzar y por la izquierda al volver.
@@ -309,7 +317,7 @@ export default function Workspace({ s, tab, setTab, unidadSel, setUnidadSel, rec
             : <div className="msg info" style={{ marginBottom: 10 }}>{disenaPropio
               ? <><b>Usted es el diseñador asignado de este curso.</b> Puede generar aquí las matrices y los recursos H5P, revisarlos y publicarlos.</>
               : matricesDocente
-              ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados'}.</>
+              ? <><b>Puede generar y volver a generar las matrices de su curso.</b> Los recursos H5P los genera el diseñador asignado{estadoDis ? ' (revisión solicitada)' : ': envíe el curso a diseño cuando sus guiones estén aprobados y todas las unidades tengan su matriz'}.</>
               : <><b>Mientras el curso está con el diseñador, él genera las matrices y los recursos H5P.</b> Estado de diseño: {estadoDis === 'asignado' ? 'asignado a ' + ((dis && dis.disenador) || 'un diseñador') : 'en diseño, pendiente de asignar'}.</>}</div>}
           <MatricesH5P s={s} soloLectura={sup || sinEstado ? true : !esAdmin && !disenaPropio} matricesDocente={matricesDocente} conPresentacion={!sup || esAdmin} propietario={sup ? sup.propietario : disenaPropio || undefined} />
         </>

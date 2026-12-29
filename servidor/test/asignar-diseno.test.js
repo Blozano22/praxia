@@ -8,6 +8,7 @@ import crypto from 'node:crypto'
 import http from 'node:http'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -72,7 +73,7 @@ async function entrar(correo) {
   })
 }
 const doc = (u) => ({ unidad: u, nombre: 'U' + u, url: 'https://docs.google.com/document/d/abc' + u, aprobado: true })
-const proyecto = (id) => ({ id, programa: 'Licenciatura', curso: 'Curso ' + id, creado: 1, carpetaUrl: 'https://drive.google.com/drive/folders/CARPETA' + id,
+const proyecto = (id) => ({ id, programa: 'Licenciatura', curso: 'Curso ' + id, creado: 1, info: { nivel: 'Profesional' }, carpetaUrl: 'https://drive.google.com/drive/folders/CARPETA' + id,
   syllabus: { estado: 'listo', documentos: [doc(1)] }, guionesUnidad: { 1: { fecha: 1, archivos: [{ nombre: 'g.docx', aprobado: true }] } } })
 const idUsuario = async (correo) => (await pool.query('SELECT id FROM usuarios WHERE correo = $1', [correo])).rows[0].id
 const filaBd = async (id) => (await pool.query('SELECT * FROM curso_diseno WHERE proyecto_id = $1', [id])).rows[0]
@@ -82,7 +83,7 @@ let ana, coord, admin, dina, dario, anaId
 
 async function enviar(id) {
   assert.equal((await ana('PUT', '/proyectos/' + id, proyecto(id))).status, 200)
-  assert.equal((await ana('POST', '/proyectos/' + id + '/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'ana@u.co', id, () => ana('POST', '/proyectos/' + id + '/enviar-diseno', {}))).status, 200)
 }
 
 test('la bandeja y los diseñadores solo los ve quien tiene diseno.asignar', async () => {

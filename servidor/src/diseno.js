@@ -4,7 +4,7 @@
 // Los administradores no se bloquean (soporte).
 import { conUsuario, sinUsuario } from './db.js'
 import { Q } from './consultas.js'
-import { estadoAprobacion } from './pipeline/preparacion.js'
+import { estadoAprobacion, formacionDeCurso } from './pipeline/preparacion.js'
 
 export const MENSAJE_BLOQUEO = 'El curso está en diseño: solo lectura.'
 export const MENSAJE_PIPELINE = 'Las matrices y los H5P los genera el diseñador asignado: envíe el curso a diseño.'
@@ -96,10 +96,18 @@ export const pipelineCurso = (permiso, escritura = true, opciones = {}) => async
   } catch (e) { next(e) }
 }
 
-// ¿Está el curso listo para enviarlo? Todas las unidades aprobadas y todos los guiones de todas ellas aprobados (al menos uno por unidad).
-export function revisarEnvio(datos) {
+const MATRIZ_LISTA = ['creada', 'omitida', 'reemplazada', 'actualizada']
+// Matrices del curso (filas de pipeLeerMatrices) que necesita revisarEnvio.
+export const matricesDelCurso = async (propietarioId, proyectoId) => (await sinUsuario(Q.pipeLeerMatrices, [propietarioId, String(proyectoId)])).rows
+
+// ¿Está el curso listo para enviarlo? Formación elegida, todas las unidades aprobadas, todos los guiones de todas ellas aprobados (al menos uno por unidad)
+// y la matriz de recursos de cada unidad generada.
+export function revisarEnvio(datos, matrices = []) {
   const a = estadoAprobacion(datos)
   const faltan = []
+  // La que se elige en el paso «Syllabus» (info.nivel), igual que la pantalla.
+  const sinFormacion = !formacionDeCurso({ info: { nivel: ((datos && datos.info) || {}).nivel } })
+  if (sinFormacion) faltan.push('Falta elegir la formación del curso en el paso «Syllabus».')
   if (!a.hay) faltan.push('El curso no tiene unidades.')
   if (a.pendientes.length) faltan.push('Unidades sin aprobar: ' + a.pendientes.join(', ') + '.')
   const gu = (datos && datos.guionesUnidad && typeof datos.guionesUnidad === 'object') ? datos.guionesUnidad : {}
@@ -113,14 +121,21 @@ export function revisarEnvio(datos) {
   }
   if (sinGuion.length) faltan.push('Unidades sin guiones generados: ' + sinGuion.join(', ') + '.')
   if (sinAprobar.length) faltan.push('Unidades con guiones sin aprobar: ' + sinAprobar.join(', ') + '.')
-  return { listo: faltan.length === 0, faltan, unidadesSinAprobar: a.pendientes, unidadesSinGuion: sinGuion, unidadesGuionesSinAprobar: sinAprobar }
+  const lista = Array.isArray(matrices) ? matrices : []
+  const matricesListas = lista.filter((m) => MATRIZ_LISTA.includes(m.estado)).map((m) => Number(m.unidad))
+  const matricesGenerando = lista.filter((m) => m.estado === 'generando' && !m.sinRespuesta).map((m) => Number(m.unidad))
+  const sinMatriz = a.unidades.map((d) => Number(d.unidad)).filter((n) => !matricesListas.includes(n))
+  const generando = sinMatriz.filter((n) => matricesGenerando.includes(n)); const sinGenerar = sinMatriz.filter((n) => !matricesGenerando.includes(n))
+  if (sinGenerar.length) faltan.push('Unidades sin matriz de recursos: ' + sinGenerar.join(', ') + '.')
+  if (generando.length) faltan.push('Unidades con la matriz generándose: ' + generando.join(', ') + '.')
+  return { listo: faltan.length === 0, faltan, sinFormacion, unidadesSinAprobar: a.pendientes, unidadesSinGuion: sinGuion, unidadesGuionesSinAprobar: sinAprobar, unidadesSinMatriz: sinMatriz, matricesListas, matricesGenerando }
 }
 
 export async function enviarADiseno(usuario, proyectoId) {
   const datos = ((await conUsuario(usuario, (c) => c.query(Q.pipeProyectoDatos, [usuario.id, proyectoId]))).rows[0] || {}).datos
   if (!datos) return { codigo: 404, cuerpo: { error: 'No encontrado' } }
   if (await estadoDiseno(usuario.id, proyectoId)) return { codigo: 409, cuerpo: { error: 'El curso ya fue enviado a diseño.', yaEnviado: true } }
-  const r = revisarEnvio(datos)
+  const r = revisarEnvio(datos, await matricesDelCurso(usuario.id, proyectoId))
   if (!r.listo) return { codigo: 409, cuerpo: { error: 'Aún no se puede enviar a diseño. ' + r.faltan.join(' '), faltan: r.faltan, ...r } }
   const f = (await sinUsuario(Q.disenoCrear, [usuario.id, proyectoId, usuario.id])).rows[0]
   if (!f) return { codigo: 409, cuerpo: { error: 'El curso ya fue enviado a diseño.', yaEnviado: true } }

@@ -8,6 +8,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -151,7 +152,7 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   assert.deepEqual(d.unidades[0].documento.por, 'ana'); assert.ok(d.unidades[0].documento.en)
   assert.deepEqual([d.unidades[0].temas.map((t) => [t.tema, t.nombre, t.guion.estado, t.guion.por])], [[[1, 'Tema 1', 'aprobado', 'ana'], [2, 'Tema 2', 'aprobado', 'ana']]])
   assert.deepEqual(d.tiene.map((x) => [x.rol, x.motivo]), [['docente', 'enviar']]) // todo listo: solo falta enviarlo
-  await espera(pide.ana('POST', '/proyectos/c1/enviar-diseno', {}), 200)
+  await espera(conMatrices(pool, 'ana@u.co', 'c1', () => pide.ana('POST', '/proyectos/c1/enviar-diseno', {})), 200)
   d = await verCon('c1', 'enviado_diseno')
   assert.deepEqual([d.tiene.map((x) => [x.rol, x.motivo]), fase(d, 'diseno').sin_asignar], [[['coordinacion', 'asignar_disenador']], true])
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)

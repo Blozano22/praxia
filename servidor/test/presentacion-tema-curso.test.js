@@ -7,6 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 import JSZip from 'jszip'
 
@@ -113,7 +114,7 @@ test('permisos: otro docente no entra; sin x-ova no; sin sesión no; curso inexi
 test('el diseñador asignado usa las rutas del curso ajeno', async () => {
   const ana = await entrar('ana@u.co'); const dina = await entrar('dina@u.co')
   assert.equal((await dina('POST', ruta('analizar', ids.ana), { url: URL_DOC })).status, 403)
-  assert.equal((await ana('POST', '/proyectos/c1/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'ana@u.co', 'c1', () => ana('POST', '/proyectos/c1/enviar-diseno', {}))).status, 200)
   await pool.query("UPDATE curso_diseno SET estado = 'asignado' WHERE proyecto_id = 'c1'")
   await pool.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c1', $2)", [ids.ana, ids.dina])
   assert.equal((await dina('POST', ruta('analizar', ids.ana), { url: URL_DOC })).status, 200)

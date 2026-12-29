@@ -7,6 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -59,14 +60,14 @@ async function entrar(correo) {
 }
 const doc = (u, aprobado = true) => ({ unidad: u, nombre: 'U' + u, url: 'https://docs.google.com/document/d/abc' + u, aprobado })
 const guion = (aprobado) => ({ fecha: 1, archivos: [{ nombre: 'g.docx', aprobado }] })
-const proyecto = (extra = {}) => ({ id: 'curso-1', programa: 'Licenciatura', curso: 'Didáctica', creado: 1, syllabus: { estado: 'listo', documentos: [doc(1), doc(2)] }, guionesUnidad: { 1: guion(true), 2: guion(true) }, ...extra })
+const proyecto = (extra = {}) => ({ id: 'curso-1', programa: 'Licenciatura', curso: 'Didáctica', creado: 1, info: { nivel: 'Profesional' }, syllabus: { estado: 'listo', documentos: [doc(1), doc(2)] }, guionesUnidad: { 1: guion(true), 2: guion(true) }, ...extra })
 const GUIONES = '/../api/guiones/trabajos' // la ayuda de arriba antepone /api: esto llega a /api/guiones/trabajos
 const pedidoGuion = { proyecto: 'curso-1', unidad: 1, unidadUrl: 'https://docs.google.com/document/d/abc1', bibliografiaId: crypto.randomUUID() }
 
 test('enviar a diseño: sin aprobar todo responde 409 con el detalle y no crea estado', async () => {
   const ana = await entrar('ana@u.co')
   assert.equal((await ana('PUT', '/proyectos/curso-1', proyecto({ syllabus: { estado: 'listo', documentos: [doc(1), doc(2, false)] }, guionesUnidad: { 1: guion(true), 2: guion(false) } }))).status, 200)
-  let r = await ana('POST', '/proyectos/curso-1/enviar-diseno', {})
+  let r = await conMatrices(pool, 'ana@u.co', 'curso-1', () => ana('POST', '/proyectos/curso-1/enviar-diseno', {}))
   assert.equal(r.status, 409)
   const d = await r.json()
   assert.match(d.error, /Unidades sin aprobar: 2/)
@@ -76,7 +77,7 @@ test('enviar a diseño: sin aprobar todo responde 409 con el detalle y no crea e
   // unidad sin guiones generados
   const v = (await (await ana('GET', '/proyectos')).json())[0]._v
   await ana('PUT', '/proyectos/curso-1', proyecto({ _v: v, guionesUnidad: { 1: guion(true) } }))
-  r = await ana('POST', '/proyectos/curso-1/enviar-diseno', {})
+  r = await conMatrices(pool, 'ana@u.co', 'curso-1', () => ana('POST', '/proyectos/curso-1/enviar-diseno', {}))
   assert.equal(r.status, 409)
   assert.match((await r.json()).error, /sin guiones generados: 2/)
 })
@@ -85,11 +86,11 @@ test('enviar a diseño: con todo aprobado crea en_diseno; el segundo envío es 4
   const ana = await entrar('ana@u.co'); const bea = await entrar('bea@u.co')
   const v = (await (await ana('GET', '/proyectos')).json())[0]._v
   assert.equal((await ana('PUT', '/proyectos/curso-1', proyecto({ _v: v }))).status, 200)
-  assert.equal((await bea('POST', '/proyectos/curso-1/enviar-diseno', {})).status, 404) // el curso es de Ana: para Bea no existe
-  const ok = await ana('POST', '/proyectos/curso-1/enviar-diseno', {})
+  assert.equal((await conMatrices(pool, 'bea@u.co', 'curso-1', () => bea('POST', '/proyectos/curso-1/enviar-diseno', {}))).status, 404) // el curso es de Ana: para Bea no existe
+  const ok = await conMatrices(pool, 'ana@u.co', 'curso-1', () => ana('POST', '/proyectos/curso-1/enviar-diseno', {}))
   assert.equal(ok.status, 200)
   assert.equal((await ok.json()).estado, 'en_diseno')
-  const otra = await ana('POST', '/proyectos/curso-1/enviar-diseno', {})
+  const otra = await conMatrices(pool, 'ana@u.co', 'curso-1', () => ana('POST', '/proyectos/curso-1/enviar-diseno', {}))
   assert.equal(otra.status, 409)
   assert.match((await otra.json()).error, /ya fue enviado/)
   const e = await (await ana('GET', '/proyectos/curso-1/diseno')).json()
@@ -97,6 +98,34 @@ test('enviar a diseño: con todo aprobado crea en_diseno; el segundo envío es 4
   assert.ok(e.enviado_en)
   assert.deepEqual((await (await ana('GET', '/diseno')).json()).map((x) => x.estado), ['en_diseno'])
   assert.equal((await (await bea('GET', '/diseno')).json()).length, 0)
+})
+
+test('enviar a diseño: exige la formación elegida y la matriz de todas las unidades', async () => {
+  const ana = await entrar('ana@u.co'); const id = 'curso-m'; const ruta = '/proyectos/' + id
+  const dueno = (await pool.query("SELECT id FROM usuarios WHERE correo = 'ana@u.co'")).rows[0].id
+  const enviar = async () => { const r = await ana('POST', ruta + '/enviar-diseno', {}); return { ...(await r.json()), estado: r.status } }
+  const matriz = (u, estado, minutos = 0) => pool.query(`INSERT INTO pipeline_matrices (propietario_id, proyecto_id, unidad, estado, actualizado_en) VALUES ($1, $2, $3, $4, now() - $5 * interval '1 minute')
+    ON CONFLICT (propietario_id, proyecto_id, unidad) DO UPDATE SET estado = EXCLUDED.estado, actualizado_en = EXCLUDED.actualizado_en`, [dueno, id, u, estado, minutos])
+  // con las matrices pero sin formación (tampoco vale una que no se reconoce)
+  await matriz(1, 'creada'); await matriz(2, 'omitida')
+  assert.equal((await ana('PUT', ruta, { ...proyecto({ info: {} }), id })).status, 200)
+  let r = await enviar()
+  assert.deepEqual([r.estado, r.sinFormacion, r.faltan], [409, true, ['Falta elegir la formación del curso en el paso «Syllabus».']])
+  const v = (await (await ana('GET', '/proyectos')).json()).find((x) => x.id === id)._v
+  assert.equal((await ana('PUT', ruta, { ...proyecto({ _v: v }), id })).status, 200)
+  // con formación: cada unidad necesita su matriz
+  for (const [e, min, texto] of [['generando', 0, /matriz generándose: 2/], ['generando', 30, /sin matriz de recursos: 2/], ['error', 0, /sin matriz de recursos: 2/]]) {
+    await matriz(2, e, min); r = await enviar()
+    assert.deepEqual([r.estado, r.unidadesSinMatriz], [409, [2]]); assert.match(r.error, texto)
+  }
+  await pool.query('DELETE FROM pipeline_matrices WHERE proyecto_id = $1', [id])
+  assert.match((await enviar()).error, /sin matriz de recursos: 1, 2/)
+  assert.equal((await (await ana('GET', ruta + '/diseno')).json()).envio.listo, false)
+  await matriz(1, 'reemplazada'); await matriz(2, 'actualizada')
+  const d = await (await ana('GET', ruta + '/diseno')).json()
+  assert.deepEqual([d.estado, d.envio.listo, d.envio.matricesListas], [null, true, [1, 2]])
+  assert.equal((await enviar()).estado, 200)
+  await pool.query('DELETE FROM curso_diseno WHERE proyecto_id = $1', [id]); await ana('DELETE', ruta)
 })
 
 test('en_diseno y asignado: el docente no guarda ni usa guiones ni pipeline; leer sí', async () => {
@@ -138,7 +167,7 @@ test('en_revision_docente: guarda el curso, lanza guiones y genera matrices, per
 test('un administrador no se bloquea aunque su curso esté en diseño', async () => {
   const adm = await entrar('admin@u.co')
   assert.equal((await adm('PUT', '/proyectos/curso-a', { ...proyecto(), id: 'curso-a' })).status, 200)
-  assert.equal((await adm('POST', '/proyectos/curso-a/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'admin@u.co', 'curso-a', () => adm('POST', '/proyectos/curso-a/enviar-diseno', {}))).status, 200)
   assert.equal((await adm('PUT', '/proyectos/curso-a', { ...proyecto(), id: 'curso-a', curso: 'Soporte' })).status, 200)
   const m = await adm('POST', '/proyectos/curso-a/pipeline/matrices', {})
   assert.ok(!((await m.json()).bloqueado))

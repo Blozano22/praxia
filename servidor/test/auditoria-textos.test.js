@@ -8,6 +8,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -79,7 +80,7 @@ test('preparación: un tema con el auditor de unidades', async () => {
     syllabus: { estado: 'listo', mensaje: '', documentos: [{ unidad: 1, nombre: 'Uno', url: 'https://docs.google.com/document/d/g1abcdefghij', aprobado: true, visto: true, temas: [] }] }, recursos: [], guiones: [], info: { nivel: 'Profesional' },
     guionesUnidad: { 1: { fecha: 1, archivos: [{ nombre: 'G', tema: 1, url: 'https://docs.google.com/document/d/u1g1abcdefghij', aprobado: true, info: {} }] } } }
   await espera(pide.ana('PUT', '/proyectos/c1', curso), 200)
-  await espera(pide.ana('POST', '/proyectos/c1/enviar-diseno', {}), 200)
+  await espera(conMatrices(pool, 'ana@u.co', 'c1', () => pide.ana('POST', '/proyectos/c1/enviar-diseno', {})), 200)
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina, ids.dario] }), 200)
   await espera(pide.coco('POST', A + '/asignar', { propietarioId: ids.ana, proyectoId: 'c1', auditorIds: [ids.aura, ids.dario] }), 200)
   for (const [id, enlace] of [['U1-T1-R1', 'https://drive.google.com/file/d/archivo1/view'], ['U1-T1-R2', null]]) {

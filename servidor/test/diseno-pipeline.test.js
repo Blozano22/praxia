@@ -8,6 +8,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -90,7 +91,7 @@ const q = () => '?propietario=' + ids.ana
 test('preparación: curso de Ana enviado a diseño y asignado a Dina', async () => {
   const ana = await entrar('ana@u.co')
   assert.equal((await ana('PUT', '/proyectos/c1', curso('c1'))).status, 200)
-  assert.equal((await ana('POST', '/proyectos/c1/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'ana@u.co', 'c1', () => ana('POST', '/proyectos/c1/enviar-diseno', {}))).status, 200)
   await estado('c1', 'asignado', ids.dina)
 })
 
@@ -185,7 +186,7 @@ test('docente y diseñador a la vez: opera su propio curso solo si se lo asignar
   ids.dora = (await pool.query(Q.usuarioCrear, ['Dora', 'dora@u.co', await hashClave(CLAVE), ['docente', 'disenador']])).rows[0].id
   const dora = await entrar('dora@u.co'); const suyo = '?propietario=' + ids.dora
   assert.equal((await dora('PUT', '/proyectos/c2', { ...curso('c2'), carpetaUrl: CARPETA + 'b' })).status, 200)
-  assert.equal((await dora('POST', '/proyectos/c2/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'dora@u.co', 'c2', () => dora('POST', '/proyectos/c2/enviar-diseno', {}))).status, 200)
   const propio = async () => (await (await dora('GET', '/proyectos/c2/diseno')).json()).disenadorPropio
   // enviado sin asignar, o asignado a otra persona: sigue bloqueada
   for (const [st, dis] of [['en_diseno', null], ['asignado', ids.dina]]) {

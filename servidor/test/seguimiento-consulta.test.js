@@ -7,6 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -63,7 +64,7 @@ const q = () => '?propietario=' + ids.ana
 test('preparación: Ana tiene c1 asignado a Dina; Beto tiene c2 con él', async () => {
   const ana = await entrar('ana@u.co'); const beto = await entrar('beto@u.co')
   assert.equal((await ana('PUT', '/proyectos/c1', curso('c1'))).status, 200)
-  assert.equal((await ana('POST', '/proyectos/c1/enviar-diseno', {})).status, 200)
+  assert.equal((await conMatrices(pool, 'ana@u.co', 'c1', () => ana('POST', '/proyectos/c1/enviar-diseno', {}))).status, 200)
   await pool.query("UPDATE curso_diseno SET estado = 'asignado' WHERE proyecto_id = 'c1'")
   await pool.query("INSERT INTO curso_disenadores (propietario_id, proyecto_id, disenador_id) VALUES ($1, 'c1', $2)", [ids.ana, ids.dina])
   assert.equal((await beto('PUT', '/proyectos/c2', curso('c2', 'Tecnológico'))).status, 200)

@@ -7,6 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import EmbeddedPostgres from 'embedded-postgres'
+import { conMatrices } from './_envio.js'
 import pg from 'pg'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -80,7 +81,7 @@ test('preparación: curso c1 de Ana con Dina de diseñadora, dos unidades y la p
     recursos: [], guiones: [], info: { nivel: 'Profesional' },
     guionesUnidad: Object.fromEntries([1, 2].map((u) => [u, { fecha: 1, archivos: [{ nombre: 'G', tema: 1, url: 'https://docs.google.com/document/d/u' + u + 'g1abcdefghij', aprobado: true, info: {} }] }])) }
   await espera(pide.ana('PUT', '/proyectos/c1', curso), 200)
-  await espera(pide.ana('POST', '/proyectos/c1/enviar-diseno', {}), 200)
+  await espera(conMatrices(pool, 'ana@u.co', 'c1', () => pide.ana('POST', '/proyectos/c1/enviar-diseno', {})), 200)
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)
   await recurso('U1-PRES', 1, null, 'GENERADO'); await recurso('U1-T1-R1', 1, 1, 'GENERADO'); await recurso('U1-T1-R3', 1, 1, 'PENDIENTE', 'VIDEO'); await recurso('U1-T2-R1', 1, 2, 'POR_REVISAR')
   await recurso('U2-T1-R1', 2, 1, 'GENERADO')
@@ -301,7 +302,7 @@ test('la docente dueña puede auditar su propio curso, y quien lo diseña y audi
   await espera(pide.eva('PUT', '/proyectos/c2', { id: 'c2', programa: 'P', curso: 'Curso c2', creado: Date.now(), syllabusUrl: 'https://docs.google.com/document/d/syllabusX1234', carpetaUrl: 'https://drive.google.com/drive/folders/carpeta1',
     syllabus: { estado: 'listo', mensaje: '', documentos: [{ unidad: 1, nombre: 'Uno', url: 'https://docs.google.com/document/d/g1abcdefghij', aprobado: true, visto: true, temas: [] }] }, recursos: [], guiones: [], info: { nivel: 'Profesional' },
     guionesUnidad: { 1: { fecha: 1, archivos: [{ nombre: 'G', tema: 1, url: 'https://docs.google.com/document/d/u1g1abcdefghij', aprobado: true, info: {} }] } } }), 200)
-  await espera(pide.eva('POST', '/proyectos/c2/enviar-diseno', {}), 200)
+  await espera(conMatrices(pool, 'eva@u.co', 'c2', () => pide.eva('POST', '/proyectos/c2/enviar-diseno', {})), 200)
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.eva, proyectoId: 'c2', disenadorIds: [ids.dario] }), 200)
   await pool.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, generador, estado, plantilla, contenido, aprobado_en, actualizado_en) VALUES ($1, 'c2', 'R1', 1, 1, 'R1', 'Uno', 'H5P', 'GENERADO', 'pub-x', '{\"a\":1}'::jsonb, now() - interval '1 minute', now())", [ids.eva])
   await espera(pide.coco('POST', A + '/asignar', { propietarioId: ids.eva, proyectoId: 'c2', auditorIds: [ids.eva, ids.dario] }), 200)
