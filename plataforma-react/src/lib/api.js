@@ -44,6 +44,23 @@ export async function api(metodo, ruta, cuerpo, { espera } = {}) {
   return datos
 }
 
+// Sube un archivo tal cual (p. ej. una foto al banco); el nombre va en una cabecera porque el cuerpo es solo el archivo.
+export async function apiSubir(ruta, archivo, nombre, { espera = 10 * 60000 } = {}) {
+  let r, datos = null
+  try {
+    r = await fetch(RUTA_API + ruta, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'x-ova': '1', 'content-type': 'application/octet-stream', 'x-nombre': encodeURIComponent(nombre) },
+      body: archivo,
+      signal: AbortSignal.timeout(espera)
+    })
+    const texto = await r.text()
+    try { datos = JSON.parse(texto) } catch { /* sin cuerpo */ }
+  } catch (e) { throw sinRespuesta(e, false) }
+  if (!r.ok) throw falla(ruta, r.status, datos)
+  return datos
+}
+
 // Fase 3: el diseñador opera el curso de otra persona; se añade el propietario a la ruta del pipeline.
 export const conPropietario = (ruta, propietario) => (propietario ? ruta + (ruta.includes('?') ? '&' : '?') + 'propietario=' + encodeURIComponent(propietario) : ruta)
 

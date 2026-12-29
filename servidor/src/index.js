@@ -6,6 +6,7 @@ import { limpiarPipeline } from './pipeline/eventos.js'
 import { revisarColasRegenerar } from './pipeline/lanzar.js'
 import { seguirPedidos } from './videos/rutas.js'
 import { limpiarNotificaciones } from './notificaciones.js'
+import { recuperarFotos } from './banco-fotos-subir.js'
 
 // Un error no capturado no debe tumbar el servidor sin dejar rastro. Una promesa rechazada se registra y se sigue; una excepción
 // no controlada deja el proceso en estado dudoso: se registra y se sale (un servicio de systemd lo vuelve a levantar).
@@ -15,6 +16,7 @@ process.on('uncaughtException', (e) => { console.error('[excepción sin capturar
 // Lo que estaba generándose cuando el servidor se detuvo ya no tiene quien espere la respuesta: se marca como fallido para poder reintentarlo.
 recuperarTrabajos().catch((e) => console.error('[guiones]', e && e.message))
 recuperarUnidades().catch((e) => console.error('[unidades]', e && e.message))
+recuperarFotos().catch((e) => console.error('[banco-fotos]', e && e.message)) // fotos que se estaban analizando para el banco
 // Los avisos viejos y la correspondencia de trabajos antiguos se borran solos (al arrancar y una vez al día).
 const limpiar = () => { limpiarPipeline().catch((e) => console.error('[pipeline]', e && e.message)); limpiarNotificaciones().catch((e) => console.error('[notificaciones]', e && e.message)) }
 limpiar()

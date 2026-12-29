@@ -261,7 +261,7 @@ export default function App() {
     const acomoda = sinEntrada.current || !location.hash || Date.now() - atrasEn.current < 400 // redirecciones tras «Atrás»: no se apilan
     sinEntrada.current = false
     if (location.hash.split('?')[0] !== h.split('?')[0]) history[acomoda ? 'replaceState' : 'pushState'](acomoda ? history.state : null, '', h)
-    else if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso', 'trazabilidad'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
+    else if (location.hash !== h && !(['auditor-guiones', 'mis-cursos-diseno', 'workspace', 'plantillas', 'seguimiento-curso', 'trazabilidad', 'galeria-videos'].includes(vista) && location.hash.startsWith(h + '?'))) history.replaceState(history.state, '', h)
   }, [restaurado, vista, actualId, tab, unidadSel, recId, supSel, videosSel, marca]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const preguntarSalida = (texto) => confirmar({ titulo: 'Hay cambios sin guardar', texto, tono: 'aviso', textoConfirmar: 'Salir sin guardar', textoCancelar: 'Quedarme aquí', enfocarCancelar: true })

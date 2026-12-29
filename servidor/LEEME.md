@@ -386,6 +386,16 @@ Los videos de los guiones (podcast, video académico, microlearning: recursos de
   - `POST …/trabajos/:t/aprobar` → `/revision/{trabajo}/{token}/aprobar` (el token sale de la base; el navegador solo recibe el enlace de revisión, que ya se mostraba antes).
   - La revisión previa del servicio se abre en un iframe dentro de Praxia: `app.js` agrega el origen del servicio (`SERVICIO_VIDEOS_URL`) a `frameSrc` de la política de seguridad. Si el servicio prohíbe ser embebido, el botón «Abrir aparte» sigue sirviendo.
 - Variables: `SERVICIO_VIDEOS_CLAVE` (= `SERVICIO_CLAVE` del servicio; solo en el servidor) y `SERVICIO_VIDEOS_URL` (opcional). La cuenta de Drive del servicio debe ser editora de la carpeta del curso. Los videos de unidad sin tema (U1-VI: bienvenida, intro o cierre) no se listan: el servicio de videos no los genera.
+## Galería → Imágenes: el banco de fotos de la DIEPO (tabla `banco_fotos`, migración 070, módulo `src/banco-fotos-subir.js`)
+
+- **Qué es:** el banco vive en el S3 (`Banco-Imagenes-DIEPO/`: `IMG-0001.jpg`…, `catalogo.json` e `indice.json`) y lo escribe **solo el servicio de plantillas**. Praxia lee el catálogo (1 h en memoria, `src/banco-fotos.js`) y lleva la cola de subidas y quién subió cada una. El catálogo es público: ahí nunca van nombres de personas.
+- **Permisos:** `banco_fotos.subir` (disenador y admin) añade fotos y corrige o quita **las propias**; `banco_fotos.administrar` (admin), cualquiera, también las que ya estaban. Ver la galería, cualquiera con sesión. Las quitadas solo las ve quien puede reponerlas.
+- **Recorrido:** la foto llega del computador (`POST /api/banco-fotos/subidas/:id/archivo`, el archivo tal cual, máximo 25 MB, HEIC incluido) o de una carpeta **pública** de Drive (`/drive/explorar` y `/drive/subir`; recorre las subcarpetas). Se analiza en segundo plano, de a cuatro (`analizando` → `lista` | `repetida` | `error`), la persona la revisa y `POST /subidas/guardar` la pasa al banco. Hasta 50 por revisar a la vez; lo que no se guarda queda para otro día.
+- **Tamaño de los envíos:** el nginx del servicio de plantillas rechaza peticiones de más de unos 2 MB: Praxia le manda cada archivo en partes de 1 MB. Las de Drive las baja el propio servicio.
+- **Quitar es ocultar** (`oculta` en el catálogo): el archivo sigue en el S3 porque puede estar en recursos ya publicados. `POST /fotos/:id/corregir|quitar|reponer`; queda en `auditoria` (`banco_foto`).
+- **Al reiniciar** (`recuperarFotos`): las de Drive se vuelven a pedir; las de archivo que estaban a medias quedan con error, para subirlas otra vez.
+- **Pantalla:** `GaleriaVideos.jsx` (pestañas), `GaleriaImagenes.jsx`, `SubirFotos.jsx`, `lib/useSubidaFotos.js` y `lib/fotosSubir.js`. Requiere la versión del servicio de plantillas con `/banco/fotos`.
+
 ## Seguimiento: la trazabilidad de cada curso (migración 068, módulo `src/trazabilidad/`)
 
 Pantalla «Seguimiento» (`#/seguimiento` y `#/seguimiento/<dueño>/<id>`): por dónde pasó cada curso, quién hizo cada paso, cuánto tardó, quién aprobó qué y qué se conversó. Permiso `cursos.trazabilidad` (24): admin, coordinador y auditor de calidad. Solo lectura.

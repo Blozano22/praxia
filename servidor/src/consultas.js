@@ -1430,6 +1430,26 @@ export const Q = Object.freeze({
      WHERE f.trabajo_id = $1 AND p.busqueda @@ websearch_to_tsquery('spanish', $2)
      ORDER BY relevancia DESC LIMIT 30`,
 
+  // ---- banco de fotos: las que suben los diseñadores (sql/070, src/banco-fotos-subir.js). «Por revisar» = analizando, lista, repetida o error.
+  bancoFotoCrear: `INSERT INTO banco_fotos (id, usuario_id, usuario_nombre, origen, drive_id, nombre) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+  bancoFotosMias: `SELECT * FROM banco_fotos WHERE usuario_id = $1 AND estado IN ('analizando','lista','repetida','error') ORDER BY creado_en, id`,
+  bancoFotosEnMarcha: `SELECT id, drive_id, nombre, usuario_id FROM banco_fotos WHERE estado = 'analizando' ORDER BY creado_en`,
+  bancoFotoMismaHuella: `SELECT id, nombre FROM banco_fotos WHERE usuario_id = $1 AND id <> $2 AND estado = 'lista' AND datos ->> 'huella' = $3 LIMIT 1`,
+  bancoFotoAnalizada: `UPDATE banco_fotos SET estado = $2, error = $3, datos = $4::jsonb, actualizado_en = now() WHERE id = $1 AND estado = 'analizando'`,
+  // Si cambia la descripción, la frase de la escena que puso la IA deja de valer.
+  bancoFotoEditar: `
+    UPDATE banco_fotos SET datos = datos || $3::jsonb || (CASE WHEN $3::jsonb ? 'descripcion' AND $3::jsonb ->> 'descripcion' IS DISTINCT FROM datos ->> 'descripcion' THEN '{"escena":""}'::jsonb ELSE '{}'::jsonb END), actualizado_en = now()
+     WHERE id = $1 AND usuario_id = $2 AND estado = 'lista' RETURNING *`,
+  bancoFotoReintentar: `UPDATE banco_fotos SET estado = 'analizando', error = NULL, actualizado_en = now() WHERE id = $1 AND usuario_id = $2 AND estado = 'error' AND drive_id IS NOT NULL RETURNING drive_id, nombre`,
+  bancoFotosDescartar: `UPDATE banco_fotos SET estado = 'descartada', actualizado_en = now() WHERE id = ANY($1::uuid[]) AND usuario_id = $2 AND estado IN ('analizando','lista','repetida','error') RETURNING id`,
+  bancoFotosParaGuardar: `SELECT id, datos FROM banco_fotos WHERE id = ANY($1::uuid[]) AND usuario_id = $2 AND estado = 'lista' ORDER BY creado_en, id`,
+  bancoFotoGuardada: `UPDATE banco_fotos SET estado = 'guardada', foto_id = $2, error = NULL, guardado_en = now(), actualizado_en = now() WHERE id = $1`,
+  bancoFotoRepetida: `UPDATE banco_fotos SET estado = 'repetida', datos = datos || jsonb_build_object('repetida', $2::jsonb), actualizado_en = now() WHERE id = $1`,
+  bancoFotoFallo: `UPDATE banco_fotos SET error = $2, actualizado_en = now() WHERE id = $1`,
+  bancoFotosDrive: `SELECT DISTINCT drive_id FROM banco_fotos WHERE estado = 'guardada' AND drive_id = ANY($1::text[])`,
+  bancoFotosAutores: `SELECT b.foto_id, b.usuario_id, COALESCE(u.nombre, b.usuario_nombre) AS nombre, b.guardado_en FROM banco_fotos b LEFT JOIN usuarios u ON u.id = b.usuario_id WHERE b.foto_id IS NOT NULL`,
+  bancoFotoAutor: `SELECT usuario_id FROM banco_fotos WHERE foto_id = $1`,
+
   // ---- auditoría
   auditoriaRegistrar: `
     INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id, ip) VALUES ($1, $2, $3, $4, $5)`,
