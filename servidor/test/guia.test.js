@@ -56,11 +56,21 @@ test('generarGuia llama a Haiku una vez y arma el HTML con las 5 secciones, esca
   assert.match(h, /id="unit2" role="tabpanel" aria-labelledby="tab2" hidden/)
   assert.ok(!/\{\{[A-Z]+\}\}/.test(h), 'no quedan marcas de la plantilla')
   assert.ok(!/Última modificación/.test(h), 'sin fecha de modificación')
-  assert.match(h, /font\/ttf;base64/, 'conserva las fuentes de la plantilla')
+  assert.match(h, /<div id="diepo-guide">/); assert.match(h, /class="fs-btn"/)
+  assert.equal(h.match(/<details class="section-acc" open>/g).length, 5)
+  assert.ok(!/Fundamentos administrativos para|Policía Nacional|15:34/.test(h), 'sin contenido del ejemplo')
 })
 
 test('Haiku sin JSON o cortado: error claro', async () => {
   const resp = (d) => async () => ({ ok: true, json: async () => d })
   await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'no sé' }] }) }), /no devolvió JSON/)
   await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'max_tokens', content: [] }) }), /cortó la respuesta/)
+})
+
+test('armarGuia: 8 unidades, datos vacíos como «—» y marcas en los datos sin reprocesar', () => {
+  const unidades = Array.from({ length: 8 }, (_, k) => ({ n: k + 1, nombre: 'U' + k, temas: k ? [{ n: 1, nombre: 'T', subtemas: [] }] : [] }))
+  const h = armarGuia({ asignatura: '{{PANELES}} $&', competencias: [], resultados: [], metodologia: [], unidades, evaluacion: unidades.map((u) => ({ unidad: u.n, actividades: [], total: 0 })) })
+  assert.match(h, /<td>\{\{PANELES\}\} \$&amp;<\/td>/)
+  assert.match(h, /id="unit8" role="tabpanel"/); assert.match(h, /<th scope="col" style="width:6.75%">Unidad 8<\/th>/)
+  assert.match(h, /Tema 0 de 0/); assert.match(h, /<p>—<\/p>/)
 })

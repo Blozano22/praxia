@@ -13,6 +13,20 @@ import './sustento.css'
 // La plantilla usa solo azul marino #142749 y verde #00665F (y sus rgba). Otro nivel: se cambian por su oscuro y su tinta (contraste en texto).
 const rgba = (hex) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ','
 const recolor = (html, p) => (!p ? html : html.replaceAll('#142749', p.oscuro).replaceAll('#00665F', p.tinta).replaceAll('rgba(20,39,73,', rgba(p.oscuro)).replaceAll('rgba(0,102,95,', rgba(p.tinta)))
+// Qué pasó con la copia en Drive que hace el servidor. 'sin_configurar' no se menciona.
+const AVISO_DRIVE = {
+  sin_carpeta: 'No se guardó en Drive: este curso no tiene una carpeta de Drive en Praxia.',
+  sin_permiso: 'No se guardó en Drive: allí solo la guardan el dueño del curso, la administración o el diseñador asignado.',
+  error: 'No se pudo guardar en Drive. Descárguela y súbala a mano, o genérela de nuevo'
+}
+function LineaDrive({ drive, recoloreada }) {
+  if (!drive || drive.estado === 'sin_configurar') return null
+  if (drive.estado === 'guardado') return (
+    <div className="msg info" role="status">Guardada en la carpeta de Drive del curso{recoloreada ? ' (con los colores originales; para otros colores use «Descargar HTML»)' : ''}. <a href={drive.url} target="_blank" rel="noopener noreferrer">Abrir en Drive</a></div>
+  )
+  if (!AVISO_DRIVE[drive.estado]) return null
+  return <div className="msg warn" role="status">{AVISO_DRIVE[drive.estado]}{drive.estado === 'error' ? (drive.detalle ? ' (' + drive.detalle + ').' : '.') : ''}</div>
+}
 const esDoc =(u) => /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}/.test(String(u || '').trim())
 
 export default function GuiaAsignatura() {
@@ -110,6 +124,7 @@ export default function GuiaAsignatura() {
             </select>
             <button type="button" className="btn" onClick={bajar}>Descargar HTML</button>
           </div>
+          <LineaDrive drive={guia.drive} recoloreada={!!paleta} />
           {guia.avisos.length > 0 && <div className="msg warn"><strong>Revise:</strong><ul>{guia.avisos.map((a) => <li key={a}>{a}</li>)}</ul></div>}
           <iframe className="se-html" title={'Vista de la guía de ' + guia.curso} srcDoc={html} sandbox="allow-scripts" style={{ width: '100%', height: '75vh', border: '1px solid #dfe4ec', borderRadius: 8 }} />
         </section>
