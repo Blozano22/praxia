@@ -107,7 +107,7 @@ test('la lista del curso: el video con actividad sale como «actividad de un vid
   assert.equal(g.recursos.find((x) => x.codigo === 'U2-T1-R6').actividadVideo, undefined) // ese video no lleva actividad
   assert.equal(g.recursos.find((x) => x.codigo === 'U2-T1-R1').actividadVideo, undefined)
   const micro = g.recursos.find((x) => x.codigo === 'U2-T1-R7')
-  assert.equal(micro.estado, 'PENDIENTE'); assert.equal(micro.video.pausa, true) // el video está en pausa; su actividad se puede generar
+  assert.equal(micro.estado, 'PENDIENTE'); assert.equal(micro.video.pausa, undefined) // el microlearning ya no está en pausa
 
   await comoDueno(sql('048_videos_trabajos.sql'))
   const pedido = (estado, progreso, hace) => pool.query("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, estado, progreso, pedido_en) VALUES ($1, 'c-lista', 'U2-T1-R3', 'U2-T1-R3', $2, $3, now() - $4::interval)", [ana, estado, progreso, hace])

@@ -424,11 +424,15 @@ test('videos: código del guion que no trae el video → el pedido queda en «fa
   assert.ok(!pedidos.slice(antes).some((p) => p.ruta === 'POST /lotes/archivos'), 'no se creó lote')
 })
 
-test('videos: el microlearning está en pausa: se ve en la lista con el motivo y no se puede pedir', async () => {
+test('videos: el microlearning se puede pedir; un formato en pausa se ve en la lista con el motivo y no se puede pedir', async (t) => {
   const admi = await entrar('admi@u.co')
   const yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
   await recurso(yo, 'r-micro', 'U1-T1-R10', 'Video de micro-learning', 'Videos')
-  const v = (await (await admi('GET', '/videos/proyectos/c1')).json()).videos
+  const listar = async () => (await (await admi('GET', '/videos/proyectos/c1')).json()).videos
+  assert.ok((await listar()).every((x) => !/en pausa/.test(x.noSePuede)), 'hoy no hay ninguno en pausa')
+  const { PAUSADOS } = await import('../src/videos/servicio.js')
+  PAUSADOS.push({ si: /micro/i, motivo: 'Los microlearning están en pausa.' }); t.after(() => { PAUSADOS.length = 0 })
+  const v = await listar()
   assert.match(v.find((x) => x.id === 'r-micro').noSePuede, /en pausa/)
   assert.ok(v.filter((x) => x.id !== 'r-micro').every((x) => !/en pausa/.test(x.noSePuede)), 'los demás formatos no cambian')
   const antes = pedidos.length

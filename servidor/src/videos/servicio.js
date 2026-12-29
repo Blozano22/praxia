@@ -32,9 +32,9 @@ export function esVideo(r) {
   return /(video|podcast|micro[\s-]?learning|micro[\s-]?video)/i.test(String(r.formato || ''))
 }
 
-// Formatos que por ahora no se generan (el servicio de videos también los rechaza). Para volver a permitir el microlearning: devolver '' aquí.
-export const enPausa = (r) => (/micro/i.test(String((r && r.formato) || '')) || /\bG-06\b/i.test(String((r && r.codigo) || ''))
-  ? 'Los microlearning están en pausa: falta el HTML de este recurso.' : '')
+// Por qué no se puede generar por ahora un formato (el servicio de videos también lo rechaza), o ''. Hoy no hay ninguno en pausa: el microlearning volvió el 29-12-2026.
+export const PAUSADOS = [] // { si: /micro/i, motivo: 'Los microlearning están en pausa: …' }
+export const enPausa = (r) => (PAUSADOS.find((p) => p.si.test(String((r && r.formato) || '') + ' ' + String((r && r.codigo) || ''))) || { motivo: '' }).motivo
 
 // Primer «token» de un código: «U1-T1-R3 · G-05-C» → «U1-T1-R3».
 export const codigoBase = (c) => String(c || '').trim().split(/[\s·|]+/)[0].toUpperCase()
