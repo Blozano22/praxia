@@ -22,6 +22,9 @@ import { pendientesPorTope, omitidasDe, soloDesactualizados, avisoActividad, det
 import { enEditor, enlacePublicado, formatoDe } from '../lib/actividad-video.js'
 import './matrices.css'
 
+// «Rediseñar con Claude (chat)» está oculto en «¿Qué desea regenerar?» (lo pidió Roger, 30-12-2026). Con true vuelve a verse.
+const REDISENAR_CON_CLAUDE = false
+
 // Paso «Matrices y H5P» del curso: muestra lo que n8n AVISÓ a Praxia (la matriz de cada unidad, sus recursos y las corridas de H5P).
 // Lee solo de Praxia (GET /api/proyectos/:id/pipeline); no consulta a n8n ni a Google. Se refresca solo mientras haya algo en proceso.
 
@@ -505,7 +508,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
   const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: r.actividadVideo ? r.conContenido : true, sinRespuesta: false }) : r)) }))
   const regenerarRecurso = async (r, selFijo, parte) => {
-    const sel = selFijo !== undefined ? selFijo : r.actividadVideo && !r.conContenido ? null : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), true) // undefined = canceló; null = todo (la actividad de un video que aún no existe se pide completa, sin preguntar)
+    const sel = selFijo !== undefined ? selFijo : r.actividadVideo && !r.conContenido ? null : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), REDISENAR_CON_CLAUDE) // undefined = canceló; null = todo (la actividad de un video que aún no existe se pide completa, sin preguntar)
     if (sel === undefined) return false
     if (sel && sel.claude) { // «Rediseñar con Claude»: borrador aparte con el contenido de este recurso; abre el taller (chat) sin regenerar nada
       const c = await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido')
