@@ -184,6 +184,15 @@ test('una variante puede tener fotos que las demás no tienen; las fotos fijas e
   assert.deepEqual(cat.variantes.map((v) => v.esquema_ok), [true, true])
 })
 
+test('fotosFijas: una imagen incrustada grande no detiene el servidor', async () => {
+  const { fotosFijas } = await import('../src/plantillas/subidas.js')
+  const base64 = 'iVBORw0KGgoAAAANSUhEUgAA'.repeat(20000) // 480 KB seguidos
+  const foto = 'https://diepo.sfo3.cdn.digitaloceanspaces.com/Cursos/A/f.jpg'
+  const inicio = performance.now()
+  assert.deepEqual(fotosFijas('<img src="data:image/png;base64,' + base64 + '"><img src="' + foto + '">'), [foto])
+  assert.ok(performance.now() - inicio < 1000, 'tardó ' + Math.round(performance.now() - inicio) + ' ms')
+})
+
 test('fotosFijas: qué cuenta y qué no', async () => {
   const { fotosFijas } = await import('../src/plantillas/subidas.js')
   const B = 'https://diepo.sfo3.digitaloceanspaces.com/Banco-Imagenes-DIEPO/'

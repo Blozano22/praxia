@@ -130,11 +130,22 @@ export function compararVariantes(referencia, nuevo) {
 
 // Fotos de un curso escritas en el código de la plantilla (fuera del contenido de ejemplo y de los comentarios): las del banco y las de la carpeta de un curso.
 // También cuenta la dirección a medias («…/Banco-Imagenes-DIEPO/IMG-» + número). IMAGEN_EJEMPLO no cuenta: ahí el sistema pone la imagen principal del recurso.
-const RE_FOTO_CURSO = /[^\s"'`(),;<>]*(?:Banco(?:-|%20| )Imagenes(?:-|%20| )DIEPO|digitaloceanspaces\.com\/(?:[^\s"'`(),;<>]*\/)?Cursos)\/[^\s"'`(),;<>]*/gi
+// Se busca la marca y desde ahí se retrocede hasta el comienzo de la dirección. Con la búsqueda empezando por «cualquier texto» cada imagen incrustada (base64) la hacía repetir
+// desde cada letra: 5 segundos por plantilla con todo Praxia detenido (30-dic-2026).
+const RE_FOTO_CURSO = /(?:Banco(?:-|%20| )Imagenes(?:-|%20| )DIEPO|digitaloceanspaces\.com\/(?:[^\s"'`(),;<>]*\/)?Cursos)\/[^\s"'`(),;<>]*/gi
+const RE_CORTE = /[\s"'`(),;<>]/
 export function fotosFijas(crudo) {
   const t = String(crudo || '').replace(RE_EJEMPLO, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\\\//g, '/')
     .replace(/(?:var|let|const)\s+IMAGEN_EJEMPLO\s*=\s*(?:'[^'\n]*'|"[^"\n]*")/g, '')
-  return [...new Set(t.match(RE_FOTO_CURSO) || [])]
+  const fotos = new Set()
+  let fin = 0
+  for (const m of t.matchAll(RE_FOTO_CURSO)) {
+    let i = m.index
+    while (i > fin && !RE_CORTE.test(t[i - 1])) i--
+    fin = m.index + m[0].length
+    fotos.add(t.slice(i, fin))
+  }
+  return [...fotos]
 }
 
 // Cabeceras con las que se entrega una plantilla subida: aislada del resto de la plataforma.
