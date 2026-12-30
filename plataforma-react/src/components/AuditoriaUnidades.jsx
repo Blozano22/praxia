@@ -8,7 +8,7 @@ import EditorRecurso, { EditorUnidad } from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import AsignarCalidad, { Asignarmelo, FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
+import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, siguientePorRevisar, sinMandar, temaCompleto } from './PanelAuditoria.jsx'
 import { yaEnviado } from '../lib/partes-auditoria.js'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
@@ -233,14 +233,14 @@ const PALOMA = <path d="M5 12.5l4.5 4.5L19 7" />
 const ICONO = { aprobado: PALOMA, lista: PALOMA, corregido: <><path d="M20 11a8 8 0 10-2.3 6" /><path d="M20 5v6h-6" /></>, correccion: <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>, modificando: <path d="M4 20l4-1L19 8l-3-3L5 16z" />, sin: null }
 
 // Un tema dentro de la tarjeta de su unidad: en qué va y, con todo aprobado, el botón para enviarlo a calidad.
-function TemaAuditor({ t, nivel, ocupada, onEnviar }) {
+function TemaAuditor({ t, nivel, sinEnviar, ocupada, onEnviar }) {
   const enviado = temaEnviado(t, nivel), completo = temaCompleto(t), lista = nivel === 1 && !enviado && completo
   const clase = enviado || (completo && !lista) ? 'aprobado' : lista ? 'lista' : t.corregidos ? 'corregido' : t.correcciones ? 'correccion' : 'sin'
   return (
     <li className={'aud-tema ' + clase}>
       <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{ICONO[clase]}</svg></span>
       <div><b>Tema {t.tema}{t.presentacion && <small> y presentación</small>}</b>
-        <span>{clase === 'aprobado' ? 'Tema aprobado' : lista ? 'Listo para enviar' : [t.aprobados + ' de ' + t.total + (t.total === 1 ? ' aprobado' : ' aprobados'), t.corregidos > 0 && t.corregidos + (t.corregidos === 1 ? ' corregido' : ' corregidos'), t.correcciones > 0 && t.correcciones + ' en corrección'].filter(Boolean).join(' · ')}</span></div>
+        <span>{clase === 'aprobado' ? 'Tema aprobado' : lista ? 'Listo para enviar' : [t.aprobados + ' de ' + t.total + (t.total === 1 ? ' aprobado' : ' aprobados'), t.corregidos > 0 && t.corregidos + (t.corregidos === 1 ? ' corregido' : ' corregidos'), t.correcciones > 0 && t.correcciones + ' en corrección'].filter(Boolean).join(' · ')}</span>{sinEnviar > 0 && <span className="aud-sinenviar">{sinMandar(sinEnviar)}</span>}</div>
       {lista && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor de calidad'} onClick={() => onEnviar(t)}>Enviar a calidad{FLECHA}</button>}
     </li>
   )
@@ -252,7 +252,7 @@ function Recurso({ r, nivel, onAbrir }) {
     <li>
       <button type="button" className={'aud-rec ' + (mod ? 'modificando' : g)} disabled={!a.listo} title={a.listo ? undefined : loModifica(a) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine'} onClick={() => onAbrir(r)}>
         <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{mod ? ICONO.modificando : ICONO[g]}</svg></span>
-        <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{orden(r)}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small><PartesAud r={r} vista={nivel} /></span>
+        <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{orden(r)}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small>{a.sinEnviar > 0 && <small className="aud-sinenviar">{sinMandar(a.sinEnviar)}</small>}<PartesAud r={r} vista={nivel} /></span>
         {(g !== 'sin' || a.cambio || !a.listo) && <span className="aud-est">{estadoAud(a, nivel).texto}</span>}
         <svg className="aud-ir" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
@@ -325,7 +325,7 @@ function UnidadAuditor({ u, nivel, detalle, onRecurso, cual, ocupada, onChat, on
         )}
       </div>
       {detalle ? u.temas.map((t) => <TemaDetalle key={t.tema} t={t} nivel={nivel} recursos={deTema(t)} filtrado={!!visto} ocupada={ocupada} onAbrir={onRecurso} onEnviar={onEnviar} />)
-        : <ul className="aud-temas">{u.temas.map((t) => <TemaAuditor key={t.tema} t={t} nivel={nivel} ocupada={ocupada} onEnviar={onEnviar} />)}</ul>}
+        : <ul className="aud-temas">{u.temas.map((t) => <TemaAuditor key={t.tema} t={t} nivel={nivel} sinEnviar={u.recursos.reduce((n, r) => n + (r.auditoria.tema === t.tema ? r.auditoria.sinEnviar || 0 : 0), 0)} ocupada={ocupada} onEnviar={onEnviar} />)}</ul>}
     </article>
   )
 }

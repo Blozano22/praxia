@@ -273,6 +273,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
             {total > 0 && <div className="capv-avance"><i style={{ width: (listas / total) * 100 + '%' }} /></div>}
           </div>
           {miTurno && !aprueba && falta && total > 0 && <p className="capv-falta">{falta}</p>}
+          {miTurno && auditor && edita && !video && !falta && <p className="capv-falta">{cuantos(capturas, 'nuevo', 'reabierto') === 1 ? 'Diseño todavía no ve esta corrección. Para enviarla, pulse «Devolver a diseño».' : 'Diseño todavía no ve estas correcciones. Para enviarlas, pulse «Devolver a diseño».'}</p>}
           <div className="capv-lista" ref={panel}>
             {nota && captura && (
               <div className="capv-tarjeta e-nuevo on">

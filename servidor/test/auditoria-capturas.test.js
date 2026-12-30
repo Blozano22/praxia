@@ -108,6 +108,7 @@ test('solo el auditor del curso sube y guarda; se rechaza lo que no es una captu
 })
 
 test('lo que no se ha enviado no le llega al diseñador, ni la imagen', async () => {
+  assert.equal((await rec('U1-T1-R1')).sinEnviar, 2) // al auditor sí se le recuerda
   assert.deepEqual((await ver('dina', delDis('U1-T1-R1'))).capturas, [])
   await espera(pide.dina('GET', delDis('U1-T1-R1', '/imagenes/' + img)), 404)
   await espera(pide.dina('PUT', delDis('U1-T1-R1'), { comentarios: [] }), 409)
@@ -125,6 +126,7 @@ test('se envían juntas: una corrección por parte, un solo aviso, y el auditor 
   await espera(pide.aura('POST', AU() + '/enviar', { version: 1 }), 200)
   const a = await rec('U1-T1-R1')
   assert.deepEqual([a.estado, a.partes.recurso, a.partes.actividad, a.mensajes.length, a.ronda.length], ['correccion', 'correccion', 'correccion', 2, 2])
+  assert.equal(a.sinEnviar, 0)
   assert.match(a.mensajes.find((m) => m.parte === 'actividad').texto, /2\. Cambio 2/)
   const avisos = (await pide.dina('GET', '/notificaciones')).datos.lista.filter((n) => n.tipo === 'correccion')
   assert.equal(avisos.length, 1)

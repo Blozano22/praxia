@@ -584,12 +584,13 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
 }
 
 // Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los demás de Drive y sin la conversación del otro auditor.
-// El pedagógico recibe además la carpeta del curso; el de calidad no.
+// El pedagógico recibe además la carpeta del curso; el de calidad no. auditoria.sinEnviar: correcciones que marcó en las capturas y todavía no manda a diseño.
 const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta']
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')
-  const [{ recursos, aud }, [f]] = await Promise.all([cargar(propietarioId, proyectoId), leerProyectos(usuario, Q.audFormacion, [propietarioId, String(proyectoId)])])
+  const [{ recursos, aud }, [f], marcadas] = await Promise.all([cargar(propietarioId, proyectoId), leerProyectos(usuario, Q.audFormacion, [propietarioId, String(proyectoId)]),
+    sinUsuario(Q.capSinEnviar, [propietarioId, String(proyectoId), nivel]).then((x) => new Map(x.rows.map((y) => [y.id, y.n])), (e) => { if (sinMigrar(e)) return new Map(); throw e })])
   const docs = documentosDe(p)
   const nombre = (n) => (docs.find((d) => Number(d.unidad) === n) || {}).nombre || ''
   const visible = (t) => Boolean(t.estado) && nivelDe(t.estado) >= nivel
@@ -599,7 +600,7 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel
     unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
     unidades: unidades.map((u) => ({ ...u,
       recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })
-        .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel), ronda: a.nivel === nivel ? a.ronda : [] } } }) })) } }
+        .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel), ronda: a.nivel === nivel ? a.ronda : [], sinEnviar: (a.nivel === nivel && marcadas.get(r.id)) || 0 } } }) })) } }
 }
 
 // ---- coordinación

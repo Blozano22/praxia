@@ -262,3 +262,5 @@
 .cal-reparto .asd-agregar{min-height:40px}
 .cal-reparto .asd-falta{margin:0}
 @media(max-width:900px){.asd-tabs.cal-tabs{width:100%}.cal-reparto .asd-agregar{min-height:44px}.cal-reparto .asd-botones{width:100%}}
+/* Correcciones marcadas en las capturas que el auditor no ha mandado a diseño. */
+.aud-rt small.aud-sinenviar,.aud-tema span.aud-sinenviar,b.aud-sinenviar{color:#8a4300;font-weight:700}

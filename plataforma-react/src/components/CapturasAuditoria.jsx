@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { conImagen, useCapturas } from '../lib/capturas.js'
 import { enlaceHash, leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -19,7 +19,8 @@ export default function CapturasAuditoria({ ruta, clave, a, rol, recurso, partes
   useEffect(() => { if (!abierto) return; const t = document.title; document.title = 'Capturas · ' + codigo; return () => { document.title = t } }, [abierto, codigo])
   useEffect(() => { sinEnviar.current = (p) => (auditor && todas ? cuantos(todas.filter((c) => c.parte === p), 'nuevo', 'reabierto') : 0); return () => { sinEnviar.current = null } }, [todas, auditor, sinEnviar])
   const capturas = useMemo(() => conImagen(auditor ? todas || [] : paraDiseno(todas || []), ruta), [todas, auditor, clave]) // eslint-disable-line react-hooks/exhaustive-deps
-  const cerrar = useCallback(() => setAbierto(false), [])
+  // Al cerrar se vuelve a leer el curso: la lista y la franja dicen cuántas quedaron sin enviar.
+  const cerrar = () => { setAbierto(false); if (auditor && onCambio && cuantos(todas, 'nuevo', 'reabierto') !== (a.sinEnviar || 0)) guardar().then(onCambio, () => { /* el aviso de guardado ya lo dice */ }) }
   if (!todas) return null
   const enDiseno = a.estado === 'correccion' && cuantos(todas, 'pendiente', 'hecho') > 0, n = capturas.length
   if (!n && !(auditor && puedeCorregir)) return null

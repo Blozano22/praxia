@@ -394,6 +394,9 @@ export const Q = Object.freeze({
   // Correcciones sobre capturas (sql/074). $1-$4: dueño, curso, recurso y nivel.
   capActiva: `SELECT to_regclass('auditoria_capturas') IS NOT NULL AS hay`,
   capLeer: `SELECT version, capturas FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4`,
+  // Cuántas correcciones marcadas no ha enviado el auditor, por recurso. $1-$3: dueño, curso y nivel.
+  capSinEnviar: `SELECT a.recurso_id AS id, count(*)::int AS n FROM auditoria_capturas a, jsonb_array_elements(a.capturas) c, jsonb_array_elements(c -> 'comentarios') x
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.nivel = $3 AND x ->> 'estado' IN ('nuevo', 'reabierto') GROUP BY 1`,
   capCrear: `INSERT INTO auditoria_capturas (propietario_id, proyecto_id, recurso_id, nivel) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
   capBloquear: `SELECT version, capturas FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 FOR UPDATE`,
   capGuardar: `UPDATE auditoria_capturas SET capturas = $5::jsonb, version = version + 1, cambiado_por = $6, cambiado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 RETURNING version`,
