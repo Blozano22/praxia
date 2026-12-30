@@ -3,7 +3,7 @@
 //   POST /generar { proyecto } | { syllabus, urls } → { curso, datos, avisos, niveles, html, drive } (niveles: paletas para recolorear en el cliente)
 //     drive = { estado, url?, detalle? }: copia en la carpeta de Drive del curso (ver drive.js); el archivo lleva los colores originales
 // Del curso de Praxia se toman el syllabus (datos.syllabusUrl) y los documentos de unidad (datos.syllabus.documentos);
-// fuera de Praxia se pegan el enlace del syllabus y los de las unidades. Claude Haiku lee todo en un solo pedido (≈1 min).
+// fuera de Praxia se pegan el enlace del syllabus y los de las unidades. OpenAI lee todo en un solo pedido (≈1 min).
 import { Router } from 'express'
 import { z } from 'zod'
 import { config } from '../config.js'
@@ -58,7 +58,7 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
     try {
       const p = Cuerpo.safeParse(req.body || {})
       if (!p.success) throw new ErrorPeticion(400, 'Datos no válidos')
-      if (!config.anthropicApiKey) { console.error('[guia] falta ANTHROPIC_API_KEY'); throw new ErrorPeticion(503, 'El agente no está activo en este servidor: avise a la administración de la plataforma.') }
+      if (!config.openaiApiKey) { console.error('[guia] falta OPENAI_API_KEY'); throw new ErrorPeticion(503, 'El agente no está activo en este servidor: avise a la administración de la plataforma.') }
       if (EN_CURSO.has(yo)) throw new ErrorPeticion(409, 'Ya tiene una guía generándose; espere a que termine.')
       EN_CURSO.add(yo); mio = true
       const { curso, syllabusUrl, urls, dueno, id } = await fuentes(req.usuario, p.data)
@@ -80,7 +80,7 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
       res.set('Cache-Control', 'no-store').json({ ...guia, drive })
     } catch (e) {
       if (e instanceof ErrorPeticion) res.status(e.estado).json({ error: e.message })
-      else if (/Claude Haiku/.test(e.message)) res.status(502).json({ error: e.message })
+      else if (/^OpenAI/.test(e.message)) res.status(502).json({ error: e.message })
       else next(e)
     } finally { if (mio) EN_CURSO.delete(yo) }
   })

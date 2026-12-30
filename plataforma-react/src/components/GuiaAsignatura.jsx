@@ -9,7 +9,7 @@ import './matriz-aula/tablero.css'
 import './sustento.css'
 
 // «Guía de la asignatura»: se elige un syllabus de Praxia (o se pegan los Google Docs de un curso de fuera). En el servidor (/api/guia)
-// Claude Haiku lee el syllabus y las tablas de EVALUACIONES de los documentos de unidad, y se arma el HTML de la guía para Moodle.
+// OpenAI lee el syllabus y las tablas de EVALUACIONES de los documentos de unidad, y se arma el HTML de la guía para Moodle.
 // La plantilla usa solo azul marino #142749 y verde #00665F (y sus rgba). Otro nivel: se cambian por su oscuro y su tinta (contraste en texto).
 const rgba = (hex) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ','
 const recolor = (html, p) => (!p ? html : html.replaceAll('#142749', p.oscuro).replaceAll('#00665F', p.tinta).replaceAll('rgba(20,39,73,', rgba(p.oscuro)).replaceAll('rgba(0,102,95,', rgba(p.tinta)))
@@ -105,7 +105,7 @@ export default function GuiaAsignatura() {
           <div className="ma-hero-tx">
             <h2 className="ma-hero-et"><span>Guía de la asignatura</span></h2>
             <p className="ma-hero-curso ma-hero-suave">{guia ? guia.curso : 'Elija un syllabus'}</p>
-            <p className="ma-hero-sub" aria-live="polite">{ocupado ? 'Claude Haiku está leyendo los documentos (cerca de un minuto)…' : 'Al elegirlo se le pedirá confirmar antes de generar la guía.'}</p>
+            <p className="ma-hero-sub" aria-live="polite">{ocupado ? 'OpenAI está leyendo los documentos (cerca de un minuto)…' : 'Al elegirlo se le pedirá confirmar antes de generar la guía.'}</p>
           </div>
           <div className="ma-hero-ctl">
             <SelectorSyllabus items={cat.items} valor={elegido} onElegir={(k) => { setElegido(k); if (!ocupado) generar({ proyecto: k }, (cat.items.find((x) => x.clave === k) || {}).nombre || 'este curso') }} cargando={cat.cargando} error={cat.error} onReintentar={cargar} todos={cat.todos} deshabilitado={ocupado} />

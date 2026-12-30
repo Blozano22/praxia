@@ -38,13 +38,13 @@ test('normalizar: totales por script, quita numeración de subtemas y avisa suma
   assert.deepEqual(mal.avisos, ['Unidad 2: no se encontró su tabla de evaluaciones', 'Las evaluaciones suman 45% en total, no 100%'])
 })
 
-test('generarGuia llama a Haiku una vez y arma el HTML con las 5 secciones, escapado', async () => {
+test('generarGuia llama a OpenAI una vez y arma el HTML con las 5 secciones, escapado', async () => {
   let pedidos = 0
   const fetchFn = async (url, op) => {
     pedidos++
-    assert.equal(url, 'https://api.anthropic.com/v1/messages')
-    assert.ok(!JSON.parse(op.body).tools, 'Haiku solo lee: sin búsqueda web')
-    return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(HAIKU) }] }) }
+    assert.equal(url, 'https://api.openai.com/v1/chat/completions')
+    assert.ok(!JSON.parse(op.body).tools, 'el lector solo lee: sin búsqueda web')
+    return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(HAIKU) } }] }) }
   }
   const { datos } = await generarGuia({ curso: 'X', syllabus: 's', evaluaciones: [] }, { fetchFn })
   assert.equal(pedidos, 1)
@@ -61,10 +61,10 @@ test('generarGuia llama a Haiku una vez y arma el HTML con las 5 secciones, esca
   assert.ok(!/Fundamentos administrativos para|Policía Nacional|15:34/.test(h), 'sin contenido del ejemplo')
 })
 
-test('Haiku sin JSON o cortado: error claro', async () => {
+test('OpenAI sin JSON o cortado: error claro', async () => {
   const resp = (d) => async () => ({ ok: true, json: async () => d })
-  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'no sé' }] }) }), /no devolvió JSON/)
-  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ stop_reason: 'max_tokens', content: [] }) }), /cortó la respuesta/)
+  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ choices: [{ finish_reason: 'stop', message: { content: 'no sé' } }] }) }), /no devolvió JSON/)
+  await assert.rejects(generarGuia({ syllabus: 's', evaluaciones: [] }, { fetchFn: resp({ choices: [{ finish_reason: 'length', message: { content: '' } }] }) }), /cortó la respuesta/)
 })
 
 test('armarGuia: 8 unidades, datos vacíos como «—» y marcas en los datos sin reprocesar', () => {
