@@ -1,0 +1,24 @@
+/* La formación del curso: punto con su color y nombre. Encabezado del curso y del editor, y listas de cursos de los auditores. */
+.fmc{flex:none;display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;max-width:100%;min-height:34px;padding:4px 14px 4px 12px;border:1px solid #ccd5e3;border-radius:99px;background:#fff;color:#4a5672;font-size:.88rem;line-height:1.3;white-space:nowrap}
+.fmc i{flex:none;width:11px;height:11px;margin-right:2px;border-radius:50%}
+.fmc b{color:var(--nav);font-weight:700}
+.fmc.sin{border-style:dashed}
+.fmc.sin i{box-sizing:border-box;border:2px solid #8590a8}
+.fmc.sin b{color:#4a5672}
+.fmc.corta{min-height:24px;padding:1px 10px 1px 8px;gap:5px;font-size:.78rem}
+.fmc.corta i{width:9px;height:9px}
+.asd-nom .fmc.corta b{display:inline;font-size:inherit;line-height:inherit}
+/* Encabezado del curso: la formación primero y, al lado, el programa y el docente */
+.aud-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+.tit-tx .aud-meta .lead{margin:0}
+/* Listas de cursos: debajo del nombre, junto al programa */
+.aud-nom-et{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px}
+.asd-nom .aud-nom-et small,.asd-pag .asd-nom .aud-nom-et small{margin-top:0;line-height:22px}
+/* Editor: entre el título del recurso y las acciones */
+.er-cab .fmc{margin-left:4px}
+@media (max-width:860px){.er-cab .fmc{font-size:.8rem;min-height:30px;padding:3px 11px 3px 9px}.er-cab .fmc:not(.sin)>span{display:none}}
+@media (max-width:620px){
+  .er-cab:has(.fmc) .er-tt{flex:1 1 calc(100% - 150px)}
+  .er-cab:has(.fmc) .er-cab-acc{flex:1 1 auto}
+  .er-cab .fmc{margin-left:0}
+}

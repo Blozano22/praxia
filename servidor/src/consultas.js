@@ -26,6 +26,9 @@ const ACTIVIDAD_SIN_PUBLICAR = `COALESCE(actividad_cambiada_en > entregable_actu
 const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en,
               CASE WHEN aprobado_en IS NOT NULL OR ` + ACTIVIDAD_SIN_PUBLICAR + ` THEN actividad_cambiada_en END) > coalesce(aprobado_en, '-infinity'), false))`
 
+// Fragmento FIJO: de dónde sale la formación del curso «p»: la que se eligió en su ficha y, para los cursos que no la guardan, la de las variantes que ya se le asignaron.
+const DE_FORMACION = `p.datos->'info'->>'nivel' AS info_nivel, p.datos->'info'->>'nivel_de_formacion' AS info_nivel_formacion,
+           (SELECT av1.formacion FROM asignacion_variantes av1 WHERE av1.propietario_id = p.propietario_id AND av1.proyecto_id = p.id GROUP BY av1.formacion ORDER BY count(*) DESC, av1.formacion LIMIT 1) AS formacion_variantes`
 // Fragmento FIJO: la plantilla de actividad que la preparación asignó al recurso «r» (U1-T2-R3 ↔ U1-T2-A3 en asignacion_variantes), o NULL.
 const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.estado = 'asignada' AND a.plantilla IS NOT NULL
               AND r.codigo ~ '-T[0-9]+-R[0-9]+$' AND a.codigo ~ '-A[0-9]+$' AND a.codigo = regexp_replace(r.codigo, '-R([0-9]+)$', '-A\\1') LIMIT 1)`
@@ -344,7 +347,7 @@ export const Q = Object.freeze({
      ORDER BY p.curso NULLS LAST, d.proyecto_id`,
   // Un curso asignado aparece desde que el diseñador le envía el primer tema: antes no hay nada que revisar.
   audMias: `
-    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
+    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente, ` + DE_FORMACION + `,
            (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,
            ` + CUENTAS_AUDITORIA + `
       FROM curso_auditores x JOIN curso_diseno d ON d.propietario_id = x.propietario_id AND d.proyecto_id = x.proyecto_id
@@ -354,13 +357,14 @@ export const Q = Object.freeze({
      WHERE x.auditor_id = $1 AND EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = d.propietario_id AND te.proyecto_id = d.proyecto_id) ORDER BY av.con_auditor DESC, p.curso NULLS LAST, d.proyecto_id`,
   // El auditor de calidad ve todos los cursos que ya tienen algún tema en la segunda revisión, para repartírselos; abrirlos exige tenerlos asignados (vetoAuditor).
   audGeneralMias: `
-    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
+    SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente, ` + DE_FORMACION + `,
            (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,
            ` + CUENTAS_AUDITORIA + `
       FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
      WHERE av.con_general + av.aprobados + av.cambiados > 0 ORDER BY av.con_general DESC, p.curso NULLS LAST, d.proyecto_id`,
+  audFormacion: `SELECT ` + DE_FORMACION + ` FROM proyectos p WHERE p.propietario_id = $1 AND p.id = $2`,
   audTemas: `
     SELECT a.unidad, a.tema, a.estado, a.enviada_en, u1.nombre AS enviada_por, a.general_en, u2.nombre AS general_por, a.aprobada_en, u3.nombre AS aprobada_por
       FROM auditoria_temas a LEFT JOIN usuarios u1 ON u1.id = a.enviada_por LEFT JOIN usuarios u2 ON u2.id = a.general_por LEFT JOIN usuarios u3 ON u3.id = a.aprobada_por

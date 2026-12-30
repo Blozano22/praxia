@@ -25,6 +25,7 @@ import { claveCurso, deCalidad, soloPedagogicos } from './auditoria-dobles.js'
 import { trazar } from './trazabilidad/registro.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
+import { formacionDeCurso } from './pipeline/preparacion.js'
 import { lanzarPublicar } from './pipeline/lanzar.js'
 import { DelAuditor, DelDisenador, Imagen, bloquear, cerrarCapturas, enDiseno, guardarCapturas, leerCapturas, leerImagen, poner, subirImagen } from './auditoria-capturas.js'
 import { devolver, faltaParaDevolver, resumenPorParte } from '../../plataforma-react/src/lib/revision-visual.js'
@@ -566,6 +567,8 @@ const documentosDe = (p) => { const l = ((p.datos && p.datos.syllabus) || {}).do
 // Las unidades del curso que aún no están aprobadas (o cambiaron después): las del documento del curso y las que tengan recursos.
 const unidadesPorAprobar = (aud, docs) => [...new Set([...docs.map((d) => Number(d.unidad)), ...aud.unidades.map((u) => u.unidad)])].sort((a, b) => a - b)
   .filter((n) => { const u = aud.unidades.find((x) => x.unidad === n); return !u || !u.aprobada || !u.temas.every(completo) })
+// La formación del curso para los auditores: { …fila, formacion: 'especializacion' | … | null } en vez de las columnas de Q con que se averigua.
+const conFormacion = ({ info_nivel: nivel, info_nivel_formacion: otro, formacion_variantes: variantes, ...f }) => ({ ...f, formacion: formacionDeCurso({ info: { nivel, nivel_de_formacion: otro } }) || variantes || null })
 const leerCurso = async (usuario, propietarioId, proyectoId) => (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
 export async function aprobarCurso(usuario, propietarioId, proyectoId) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
@@ -586,13 +589,13 @@ const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generado
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')
-  const { recursos, aud } = await cargar(propietarioId, proyectoId)
+  const [{ recursos, aud }, [f]] = await Promise.all([cargar(propietarioId, proyectoId), leerProyectos(usuario, Q.audFormacion, [propietarioId, String(proyectoId)])])
   const docs = documentosDe(p)
   const nombre = (n) => (docs.find((d) => Number(d.unidad) === n) || {}).nombre || ''
   const visible = (t) => Boolean(t.estado) && nivelDe(t.estado) >= nivel
   const carpeta = nivel === 1 && /^https:\/\//.test((p.datos && p.datos.carpetaUrl) || '') ? { carpeta: p.datos.carpetaUrl } : {}
   const unidades = ((aud && aud.unidades) || []).map((u) => ({ ...u, nombre: nombre(u.unidad), chat: u.chat[nivel], temas: u.temas.filter(visible), porLlegar: nivel === 2 ? porLlegar(u) : u.temas.filter((t) => !t.estado).map((t) => t.tema) })).filter((u) => u.temas.length)
-  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, ...carpeta, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
+  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, ...conFormacion(f || {}), ...carpeta, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
     unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
     unidades: unidades.map((u) => ({ ...u,
       recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })
@@ -638,7 +641,7 @@ export async function asignarCalidad(usuario, { propietarioId, proyectoId, agreg
 async function cursosDeCalidad(usuario) {
   const [todos, dobles, asignados] = await Promise.all([leerProyectos(usuario, Q.audGeneralMias, []), soloPedagogicos(null, null, usuario.id), sinUsuario(Q.audCalidadAsignados, [null, null]).then((r) => r.rows, (e) => { if (sinMigrar(e)) return []; throw e })])
   const ajenos = new Set(dobles.map((x) => claveCurso(x.propietario_id, x.proyecto_id))), cursos = todos.filter((f) => !ajenos.has(claveCurso(f.propietario_id, f.proyecto_id)))
-  return cursos.map((f) => ({ ...f, auditores: asignados.filter((x) => x.propietario_id === f.propietario_id && x.proyecto_id === f.proyecto_id).map(({ id, nombre, correo }) => ({ id, nombre, correo })) }))
+  return cursos.map((f) => ({ ...conFormacion(f), auditores: asignados.filter((x) => x.propietario_id === f.propietario_id && x.proyecto_id === f.proyecto_id).map(({ id, nombre, correo }) => ({ id, nombre, correo })) }))
 }
 
 // Cómo va la auditoría de los cursos de un diseñador: Map «dueño/curso» → cuentas (temas con cada auditor, aprobados, correcciones…). Vacío sin la migración.
@@ -683,7 +686,7 @@ rutasAuditoriaUnidades.post('/asignar', exigirPermiso('diseno.asignar'),
   validar(z.object({ propietarioId: Uuid, proyectoId: Id, auditorIds: z.array(Uuid).max(10).refine((a) => new Set(a).size === a.length) }).strict(), 'body'),
   hacer('auditoria.asignar', (req) => asignarAuditores(req.usuario, req.bodyOk)))
 
-rutasAuditoriaUnidades.get('/mias', exigirPermiso(PERMISO_AUDITAR), hacer(null, async (req) => ({ codigo: 200, cuerpo: await leerProyectos(req.usuario, Q.audMias, [req.usuario.id]) })))
+rutasAuditoriaUnidades.get('/mias', exigirPermiso(PERMISO_AUDITAR), hacer(null, async (req) => ({ codigo: 200, cuerpo: (await leerProyectos(req.usuario, Q.audMias, [req.usuario.id])).map(conFormacion) })))
 rutasAuditoriaUnidades.get('/general/mias', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: await cursosDeCalidad(req.usuario) })))
 rutasAuditoriaUnidades.get('/general/auditores', exigirPermiso(PERMISO_GENERAL), hacer(null, async (req) => ({ codigo: 200, cuerpo: { yo: req.usuario.id, auditores: (await sinUsuario(Q.audCalidadGente, [])).rows } })))
 const Gente = z.array(Uuid).max(30).default([])

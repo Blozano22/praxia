@@ -247,6 +247,19 @@ test('el auditor de calidad ve en su lista cualquier curso con temas enviados, s
   assert.deepEqual((await de('dina')).slice(0, 2).map((x) => [x.tipo, x.nivel, x.temas]), [['correccion', 2, null], ['temas_aprobados', 1, [1]]])
 })
 
+test('los dos auditores ven la formación del curso: la de su ficha o, si no la guarda, la de las variantes asignadas', async () => {
+  const lee = async () => [(await espera(pide.aura('GET', A + '/mias'), 200))[0], (await espera(pide.gala('GET', A + '/general/mias'), 200))[0], await verCurso('aura'), await verCurso('gala')]
+  const todas = async () => { const l = await lee(); for (const x of l) assert.deepEqual(Object.keys(x).filter((k) => /^info|variantes|datos/.test(k)), []); return [...new Set(l.map((x) => x.formacion))] }
+  const ficha = (info) => dueno.query("UPDATE proyectos SET datos = jsonb_set(datos, '{info}', $2::jsonb) WHERE propietario_id = $1 AND id = 'c1'", [ids.ana, JSON.stringify(info)])
+  assert.deepEqual(await todas(), ['profesional'])
+  await ficha({}); assert.deepEqual(await todas(), [null])
+  for (const [n, x] of [['U1-T1-R1', 'especializacion'], ['U1-T1-R2', 'especializacion'], ['U1-T1-R3', 'doctorado']]) await dueno.query("INSERT INTO asignacion_variantes (propietario_id, proyecto_id, codigo, unidad, categoria, formacion, estado, motivo) VALUES ($1, 'c1', $2, 1, 'G-01', $3, 'pendiente', 'x')", [ids.ana, n, x])
+  assert.deepEqual(await todas(), ['especializacion'])
+  await ficha({ nivel_de_formacion: 'Educación continua' }); assert.deepEqual(await todas(), ['educacion-continua'])
+  await dueno.query("DELETE FROM asignacion_variantes WHERE propietario_id = $1 AND proyecto_id = 'c1'", [ids.ana])
+  await ficha({ nivel: 'Profesional' })
+})
+
 test('aprobar la unidad: solo con todos sus temas enviados y aprobados', async () => {
   const unidad = gen() + '/unidades/1/aprobar'
   await aprobar('U1-PRES', 'gala'); await aprobar('U1-T1-R1', 'gala')

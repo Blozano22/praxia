@@ -12,6 +12,7 @@ import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, sigu
 import { yaEnviado } from '../lib/partes-auditoria.js'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
+import FormacionCurso from './FormacionCurso.jsx'
 import Silenciar, { claseSilencio, useSilencios } from './Silenciar.jsx'
 import VideosPorRevisar from './VideosPorRevisar.jsx'
 import './asignacion-diseno.css'
@@ -97,7 +98,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
             const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos, cambiando = (nivel === 2 ? f.general_modificando : f.modificando) || 0
             return (
               <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : listos > 0 ? ' hecha' : '') + claseSilencio(silencios, f)} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
-                <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}</div>
+                <div className="asd-nom"><b>{nombre}</b><div className="aud-nom-et"><FormacionCurso formacion={f.formacion} corta />{f.programa && <small>{f.programa}</small>}</div></div>
                 <Persona rol="Docente" nombre={f.docente} />
                 {f.disenador ? <Varios rol="Diseñador" nombres={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
                 <div className="aud-cuentas">
@@ -168,7 +169,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const nombre = (c && (c.curso || c.id)) || (ajeno && ajeno.curso) || 'Curso'
   // Puede corregir textos mientras el tema esté con él y el diseñador no lo esté cambiando.
   const { auditoria: av } = (viendo && abierta && abierta.recursos.find((r) => r.id === viendo.id)) || viendo || {}
-  const editor = { auditor: nivel, unidad: abierta, unidades: c ? c.unidades.map((u) => ({ unidad: u.unidad, nombre: nombreDe(u), hecha: unidadHecha(u, nivel) })) : [], onUnidad: cambiar, revisa, onRevisar: (tema, abrir) => setRevisa((x) => ({ ...x, [tema]: abrir })), onElegir: (r, p) => { setParte(p || 'recurso'); setViendo(r) }, onCerrar: () => { setUnidad(null); setViendo(null); cargar() } }
+  const editor = { auditor: nivel, formacion: c ? c.formacion : null, unidad: abierta, unidades: c ? c.unidades.map((u) => ({ unidad: u.unidad, nombre: nombreDe(u), hecha: unidadHecha(u, nivel) })) : [], onUnidad: cambiar, revisa, onRevisar: (tema, abrir) => setRevisa((x) => ({ ...x, [tema]: abrir })), onElegir: (r, p) => { setParte(p || 'recurso'); setViendo(r) }, onCerrar: () => { setUnidad(null); setViendo(null); cargar() } }
   const faltan = c ? c.unidadesPorAprobar : []
   return (
     <div className="wrapx fade">
@@ -177,7 +178,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
       <div className="aud-cab">
         <Titulo icono="inicio">
           <h1>{nombre}</h1>
-          <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error || ajeno ? '' : 'Cargando…'}</p>
+          <div className="aud-meta">{c && <FormacionCurso formacion={c.formacion} />}<p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error || ajeno ? '' : 'Cargando…'}</p></div>
         </Titulo>
         {c && c.carpeta && <a className="btn sec" href={c.carpeta} target="_blank" rel="noreferrer" title="Se abre en otra pestaña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>Carpeta de Drive</a>}
       </div>

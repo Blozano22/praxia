@@ -15,6 +15,7 @@ import { devueltos, etiquetaAuditoria } from '../lib/estado-diseno.js'
 import PanelAuditoria, { DEVOLVER, PartesAud, estadoAud, loModifica, MODIFICA, porDevolver, preguntaDevolver, siguientePorRevisar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
+import FormacionCurso from './FormacionCurso.jsx'
 import SelectorBancoFotos from './SelectorBancoFotos.jsx'
 import { ChipVideo, EtiquetaVideo, IconoVideo, LineaVideo, SinActividadVideo } from './ActividadVideo.jsx'
 import { formatoDe } from '../lib/actividad-video.js'
@@ -739,7 +740,7 @@ function retirarEntrada() {
 }
 
 // El editor de una unidad sin ningún recurso abierto: el auditor pedagógico ya envió todos sus temas (los vuelve a ver con «Revisar tema») o el diseñador los está cambiando todos.
-export function EditorUnidad({ auditor, unidad, unidades, onUnidad, revisa, onRevisar, onElegir, onCerrar }) {
+export function EditorUnidad({ auditor, formacion, unidad, unidades, onUnidad, revisa, onRevisar, onElegir, onCerrar }) {
   const caja = useRef(null)
   useLayoutEffect(() => { caja.current.focus({ preventScroll: true }) }, []) // el foco entra a la ventana sin marcar «Volver»
   useFocoDialogo(caja)
@@ -766,6 +767,7 @@ export function EditorUnidad({ auditor, unidad, unidades, onUnidad, revisa, onRe
           <button type="button" className="er-volver" onClick={cerrar} aria-label="Volver a las unidades" title="Volver a las unidades"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg><span>Volver</span></button>
           <button type="button" className={'er-navbtn' + (nav ? ' on' : '')} aria-expanded={nav} aria-label="Recursos" title="Recursos de la unidad" onClick={() => setNav(!nav)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg><span>Recursos</span></button>
           <div className="er-tt"><b>Unidad {unidad.unidad}</b><span title={unidad.nombre}>{unidad.nombre || 'Unidad ' + unidad.unidad}</span></div>
+          <FormacionCurso formacion={formacion} />
         </header>
         <div className={'er-cols' + (nav ? ' nav' : '')}>
           {nav && <ListaRecursos auditor={auditor} unidad={unidad} unidades={unidades} onUnidad={(n) => { if (n !== unidad.unidad) onUnidad(n) }} revisa={revisa} onRevisar={onRevisar} recursos={unidad.recursos} actualId="" filtro="todos" busqueda={busqueda} onBusqueda={setBusqueda} onElegir={onElegir} />}
@@ -793,7 +795,7 @@ export function EditorUnidad({ auditor, unidad, unidades, onUnidad, revisa, onRe
 
 // `auditor`: lo abre un auditor (1 = pedagógico, 2 = de calidad). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones ni modo «Editar» del guion; descarga todo en un solo HTML (nunca .h5p); aprueba o pide correcciones en la franja de PanelAuditoria.
 // Un auditor abre una unidad a la vez: `unidad` es la abierta; `unidades`, las que tiene; onUnidad(n) pasa a otra, y `revisa` y onRevisar(tema, abrir) son los temas ya enviados que volvió a abrir.
-export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
+export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, formacion = null, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
   const confirmar = useCallback(async (opciones) => {
@@ -1866,6 +1868,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
             if (mal.length) { const u = mal[0].src; return <small className="er-cons" style={{ color: '#92400e' }} title={'No cargó: haga clic en la imagen para revisar el enlace (' + u + ')'}>Imagen no cargó</small> }
             return null
           })()}{actual.consumo && /* el servidor solo envía el consumo a administradores */ <small className="er-cons" title="Consumo de la generación de este recurso">{miles(tokensDe(actual.consumo))} tokens · {imagenesDe(actual.consumo)} img · {usd(costoDe(actual.consumo))}{actual.consumo.costo_parcial ? ' (parcial)' : ''}</small>}</div></div>
+          {auditor && <FormacionCurso formacion={formacion} />}
           {estado === 'listo' && (
             <div className="er-cab-acc">
               {!soloLectura && (sucio || borrador) && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
