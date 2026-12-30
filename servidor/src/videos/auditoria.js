@@ -184,7 +184,7 @@ export async function detalleAuditor(usuario, v, nivel) {
   const curso = (await leerProyectos(usuario, Q.disenoCursoDatos, [v.propietario_id, v.proyecto_id]))[0] || {}
   return { codigo: 200, cuerpo: {
     id: v.id, propietario_id: v.propietario_id, proyecto_id: v.proyecto_id, curso: curso.curso || '', programa: curso.programa || '', codigo: v.codigo, titulo: v.titulo, formato: v.formato,
-    estado: v.aud, nivel: v.nivel, turno: v.aud === 'con_auditor' && v.nivel === nivel, enviadoEn: v.enviado_en, aprobaciones: aprobaciones(v), url: urlVer(v.trabajo, v.token),
+    estado: v.aud, nivel: v.nivel, turno: v.aud === 'con_auditor' && v.nivel === nivel, enviadoEn: v.enviado_en, aprobaciones: aprobaciones(v), url: urlVer(v.trabajo, v.token), guion: v.guion || '',
     notas: (await leerNotas(v.id)).filter((x) => x.nivel === nivel)
   } }
 }

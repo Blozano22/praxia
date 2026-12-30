@@ -1,0 +1,2 @@
+// Dirección para mostrar dentro de Praxia un guion que es un documento de Google; vacía si es otra cosa. editar: con sesión de Google; si no, solo lectura.
+export const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/preview') : '' }

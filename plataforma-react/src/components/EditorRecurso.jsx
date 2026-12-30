@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom'
 import CargaRecurso from './CargaRecurso.jsx'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
+import { vistaGuion } from '../lib/guion.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
 import codigoEditor from '../lib/editor-campos.js?raw'
 import codigoTextos from '../lib/textos-plantilla-pagina.js?raw'
@@ -208,7 +209,6 @@ export function DescargarUnidad({ nivel, proyecto, propietario, curso, unidad, r
 // Para leerlo no se usa la sesión de Google de la persona (iframe «credentialless»: los guiones están compartidos con enlace). Con ella, Google a veces desvía a renovarla
 // en accounts.google.com y el panel quedaba en gris. Editar sí la necesita.
 // Solo lectura = /preview (formato fiel y Ctrl+F; Google no deja copiar ahí). Probados y descartados: /mobilebasic (pierde formato, actividades y búsqueda) y /view?rm=minimal (deja editar).
-const vistaGuion = (url, editar) => { const m = /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/.exec(String(url || '')); return m ? 'https://docs.google.com/document/d/' + m[1] + (editar ? '/edit?rm=minimal' : '/preview') : '' }
 const CLAVE_MODO_GUION = 'praxia.guion.modo'
 const ORDEN_ESTADO = { POR_REVISAR: 0, ERROR: 1, EN_PROCESO: 2, GENERADO: 3, PENDIENTE: 4 }
 const TEXTO_ESTADO = { POR_REVISAR: 'Por revisar', ERROR: 'Con error', EN_PROCESO: 'Generando', GENERADO: 'Aprobado', PENDIENTE: 'Por generar' }

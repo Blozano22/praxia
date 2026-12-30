@@ -216,6 +216,12 @@ test('corregido: hay que marcarlo todo, y vuelve al mismo auditor, que lo da por
   await espera(pide.vera('POST', dis('/auditoria/enviar')), 200)
 })
 
+test('el auditor recibe el guion de ese video, y no el de otro', async () => {
+  const suyo = (await dueno.query('SELECT r.enlace_guion AS g FROM videos_trabajos v JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id WHERE v.id = $1', [t])).rows[0].g
+  await dueno.query("UPDATE pipeline_recursos SET enlace_guion = 'https://docs.google.com/document/d/guionDeOtroVideoabcdefgh/edit' WHERE id <> (SELECT recurso_id FROM videos_trabajos WHERE id = $1)", [t])
+  assert.match(suyo, /^https:\/\/docs\.google\.com\/document\/d\//)
+  assert.equal((await espera(pide.aura('GET', aud(1)), 200)).guion, suyo)
+})
 test('al aprobar el pedagógico se graba la voz; a calidad le llega cuando está lista, y con una sola aprobación no se genera', async () => {
   lote.falla = 503
   assert.notEqual((await pide.aura('POST', aud(1, '/aprobar'))).estado, 200)

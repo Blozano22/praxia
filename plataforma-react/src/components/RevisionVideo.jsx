@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { api, conPropietario } from '../lib/api.js'
 import { conImagen, useCapturas } from '../lib/capturas.js'
 import { useFocoDialogo } from '../lib/foco.js'
+import { vistaGuion } from '../lib/guion.js'
 import { avisar, useAlNotificar } from '../lib/notificaciones.js'
 import { RAPIDOS } from '../lib/partes-auditoria.js'
 import { cuantos, paraDiseno } from '../lib/revision-visual.js'
@@ -19,7 +20,7 @@ import './revision-video.css'
 const Ico = ({ d, t = 16 }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const D = {
   volver: 'M19 12H5M11 18l-6-6 6-6', check: 'M5 12.5l4.5 4.5L19 7', enviar: 'M22 2L11 13M22 2l-7 20-4-9-9-4z', imagen: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01', regresar: 'M3 12a9 9 0 109-9 9 9 0 00-7 3.4L3 8M3 3v5h5',
-  editar: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z', basura: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', play: 'M7 4.5v15l12-7.5z', reloj: 'M12 7v5l3.5 2M12 3a9 9 0 100 18 9 9 0 000-18z', mas: 'M12 5v14M5 12h14'
+  editar: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z', basura: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', play: 'M7 4.5v15l12-7.5z', reloj: 'M12 7v5l3.5 2M12 3a9 9 0 100 18 9 9 0 000-18z', mas: 'M12 5v14M5 12h14', guion: 'M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6', fuera: 'M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5', cerrar: 'M6 6l12 12M18 6L6 18'
 }
 const ESTADO = { nuevo: ['sin', 'Sin enviar'], pendiente: ['correccion', 'Por corregir'], hecho: ['corregido', 'Corregida'], cerrado: ['aprobado', 'Quedó bien'], reabierto: ['correccion', 'Se devuelve'] }
 const nada = () => {}
@@ -124,6 +125,20 @@ function Ventana({ etiqueta, codigo, titulo, chip, acciones, avisos, url, versio
     </div>, document.body)
 }
 
+// El guion del video, en solo lectura, sobre las correcciones: el video queda a la vista para comparar.
+function Guion({ enlace, codigo, onCerrar }) {
+  const vista = vistaGuion(enlace)
+  return (
+    <aside className="rvv-guion" id="rvv-guion" aria-label={'Guion del video ' + codigo}>
+      <header><b>Guion {codigo}</b>
+        <a className="er-b er-b-s" href={enlace} target="_blank" rel="noopener noreferrer"><Ico d={D.fuera} t={14} />Otra pestaña</a>
+        <button type="button" className="er-b er-b-s" onClick={onCerrar}><Ico d={D.cerrar} t={14} />Cerrar</button>
+      </header>
+      {vista ? <iframe title={'Guion del video ' + codigo} credentialless src={vista} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" /> : <p className="rvv-nada">Este guion no se puede mostrar aquí. Ábralo en otra pestaña.</p>}
+    </aside>
+  )
+}
+
 // Capturas marcadas: las mismas de los recursos, encima de la ventana.
 function Capturas({ datos, rol, puede, codigo, titulo, aprobado, enDiseno, otras, impide, enviando, error, abierto, onCerrar, onEnviar }) {
   return abierto && createPortal(
@@ -144,6 +159,7 @@ export function AuditarVideo({ nivel, id, onVolver }) {
   const [falla, setFalla] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [conCapturas, setConCapturas] = useState(false)
+  const [conGuion, setConGuion] = useState(false)
   const [confirmar, dialogo] = useConfirmar()
   const { marco, donde, ir, preguntar } = useDiapositiva()
   const cap = useCapturasDe({ ruta: (sub) => base + '/' + sub, clave: 'video:' + id + ':' + nivel, auditor: true })
@@ -172,12 +188,15 @@ export function AuditarVideo({ nivel, id, onVolver }) {
   return (
     <>
       <Ventana etiqueta={'Revisión del video ' + v.titulo} codigo={v.codigo} titulo={v.titulo} chip={chip} volver="Volver" onCerrar={salir} url={v.url} version="ver" marco={marco} alCargar={preguntar}
-        acciones={v.turno && <>
+        acciones={<>
+          {v.guion && <button type="button" className="er-b" aria-expanded={conGuion} aria-controls="rvv-guion" onClick={() => setConGuion((x) => !x)}><Ico d={D.guion} />{conGuion ? 'Ocultar guion' : 'Ver guion'}</button>}
+          {v.turno && <>
           <button type="button" className="er-b" disabled={ocupado || !!porQueNo} title={porQueNo || undefined} onClick={() => devolver()}><Ico d={D.enviar} />Devolver{van ? ' (' + van + ')' : ''}</button>
           <button type="button" className="er-b ok" disabled={ocupado || van > 0} title={van ? 'Tiene correcciones sin enviar: devuélvalas o quítelas' : undefined} onClick={aprobar}><Ico d={D.check} />Aprobar</button>
+          </>}
         </>}
         avisos={(error || falla) && <div className="rvv-falla" role="alert">{falla || error}</div>}
-        panel={
+        panel={<>
           <aside className="rvv-panel" aria-label="Correcciones">
             <div className="rvv-donde"><small>{[v.curso, v.formato].filter(Boolean).join(' · ')}</small><b>{donde ? 'Diapositiva ' + (donde.i + 1) + ' de ' + donde.total : 'Diapositivas'}</b>{donde && donde.titulo && <span>{donde.titulo}</span>}</div>
             {!v.turno && <p className="rvv-info"><Ico d={D.reloj} />{v.estado === 'correccion' && v.nivel === nivel ? 'Lo están corrigiendo. Le avisaremos cuando vuelva.' : v.estado === 'voz' && nivel === 2 ? 'Ya lo corrigieron: se está grabando la voz de lo que cambió. Le avisaremos cuando esté.' : 'Ya no lo tiene usted: solo puede consultarlo.'}</p>}
@@ -188,7 +207,9 @@ export function AuditarVideo({ nivel, id, onVolver }) {
             {v.turno && faltan > 0 && <p className="rvv-info">Revise lo que ya corrigieron: «Quedó bien» o «Todavía no».</p>}
             {v.notas.length === 0 && <p className="rvv-nada">Todavía no hay notas.</p>}
             <ul className="rvv-notas">{ordenar(v.notas, 'auditor').map((x) => <Nota key={x.id} x={x} rol="auditor" miTurno={v.turno} ocupado={ocupado} aqui={!!donde && x.i === donde.i && x.n === donde.n} onIr={(y) => ir(y.n, y.i)} cambiar={(y, cuerpo) => hacer(() => api('PATCH', base + '/notas/' + y.id, cuerpo))} borrar={(y) => hacer(() => api('DELETE', base + '/notas/' + y.id))} />)}</ul>
-          </aside>} />
+          </aside>
+          {conGuion && <Guion enlace={v.guion} codigo={v.codigo} onCerrar={() => setConGuion(false)} />}
+        </>} />
       <Capturas datos={cap} rol="auditor" puede={v.turno} codigo={v.codigo} titulo={v.titulo} aprobado={v.estado === 'aprobado' || v.nivel > nivel} enDiseno={v.estado === 'correccion'} otras={nuevas} enviando={ocupado} error={falla} abierto={conCapturas} onCerrar={() => setConCapturas(false)} onEnviar={() => devolver(true)} />
       {dialogo}
     </>

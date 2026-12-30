@@ -560,7 +560,7 @@ export const Q = Object.freeze({
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY pedido_en DESC LIMIT 60`,
   // ---- auditoría de los videos (sql/077; videos/auditoria.js). La fila de auditoría solo cuenta si es del mismo borrador (revision_token).
   vaudVideo: `
-    SELECT v.id, v.propietario_id, v.proyecto_id, v.recurso_id, v.codigo, v.titulo, v.estado, v.trabajo_id AS trabajo, v.revision_token AS token, v.pedido_por, r.formato, r.unidad, r.tema,
+    SELECT v.id, v.propietario_id, v.proyecto_id, v.recurso_id, v.codigo, v.titulo, v.estado, v.trabajo_id AS trabajo, v.revision_token AS token, v.pedido_por, r.formato, r.unidad, r.tema, r.enlace_guion AS guion,
            a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, a.voz_version, a.voz_error, a.voz_vuelve, a.voz_por, u1.nombre AS aprobado1, u2.nombre AS aprobado2,
            EXISTS (SELECT 1 FROM curso_diseno d WHERE d.propietario_id = v.propietario_id AND d.proyecto_id = v.proyecto_id) AS en_diseno
       FROM videos_trabajos v
