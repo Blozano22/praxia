@@ -556,7 +556,8 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
   return bien()
 }
 
-// Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los de Drive y sin la conversación del otro auditor.
+// Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los demás de Drive y sin la conversación del otro auditor.
+// El pedagógico recibe además la carpeta del curso; el de calidad no.
 const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta']
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
@@ -565,8 +566,9 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel
   const docs = documentosDe(p)
   const nombre = (n) => (docs.find((d) => Number(d.unidad) === n) || {}).nombre || ''
   const visible = (t) => Boolean(t.estado) && nivelDe(t.estado) >= nivel
+  const carpeta = nivel === 1 && /^https:\/\//.test((p.datos && p.datos.carpetaUrl) || '') ? { carpeta: p.datos.carpetaUrl } : {}
   const unidades = ((aud && aud.unidades) || []).map((u) => ({ ...u, nombre: nombre(u.unidad), chat: u.chat[nivel], temas: u.temas.filter(visible), porLlegar: nivel === 2 ? porLlegar(u) : u.temas.filter((t) => !t.estado).map((t) => t.tema) })).filter((u) => u.temas.length)
-  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
+  return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, ...carpeta, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
     unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
     unidades: unidades.map((u) => ({ ...u,
       recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })

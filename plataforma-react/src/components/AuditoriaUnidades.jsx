@@ -166,10 +166,13 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
     <div className="wrapx fade">
       {dialogo}
       <div className="crumbs"><button className="lnk" onClick={onVolver}>{volver}</button> <span aria-hidden="true">›</span> <b>{nombre}</b></div>
-      <Titulo icono="inicio">
-        <h1>{nombre}</h1>
-        <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error ? '' : 'Cargando…'}</p>
-      </Titulo>
+      <div className="aud-cab">
+        <Titulo icono="inicio">
+          <h1>{nombre}</h1>
+          <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error ? '' : 'Cargando…'}</p>
+        </Titulo>
+        {c && c.carpeta && <a className="btn sec" href={c.carpeta} target="_blank" rel="noreferrer" title="Se abre en otra pestaña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>Carpeta de Drive</a>}
+      </div>
       {(error || falla) && <div className="msg err" role="alert">{error || falla}</div>}
       {c && c.unidades.length === 0 && <Vacio titulo={nivel === 2 ? 'Este curso no tiene temas en la segunda revisión' : 'El diseñador todavía no ha enviado temas'}>{nivel === 2 ? 'Aparecerán cuando el auditor pedagógico se los envíe.' : 'Cuando termine uno y lo envíe, aparecerá aquí con todos sus recursos.'}</Vacio>}
       {c && c.unidades.length > 0 && (c.aprobado || nivel === 2) && (

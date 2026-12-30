@@ -342,6 +342,8 @@ test('los auditores de calidad se reparten los cursos entre ellos y todos siguen
   assert.deepEqual([await avisos('gala'), await avisos('gina')], [[], ['gala']])
   const g = await espera(pide.gala('GET', A + '/general/auditores'), 200)
   assert.deepEqual([g.yo, g.auditores.map((x) => [x.nombre, x.carga])], [ids.gala, [['gala', 0], ['gina', 1]]])
+  assert.equal((await espera(pide.aura('GET', cur()), 200)).carpeta, 'https://drive.google.com/drive/folders/carpeta1') // la carpeta del curso, solo para el pedagógico
+  assert.ok(!JSON.stringify(await espera(pide.gala('GET', gen()), 200)).includes('carpeta1'))
   await espera(pide.gala('GET', gen()), 200) // quien no lo tiene asignado también puede abrirlo
   // en Seguimiento: quién está a cargo y el historial
   const s = await espera(pide.admin('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)

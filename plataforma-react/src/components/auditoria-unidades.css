@@ -40,6 +40,9 @@
 @media(max-width:900px){.asd-resumen.aud-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Unidades de un curso: resumen (solo los temas) o detallada (con sus recursos) */
+.aud-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;margin-bottom:20px}
+.aud-cab .tit{flex:1 1 380px;margin-bottom:0}
+.aud-cab>.btn{display:inline-flex;align-items:center;gap:9px;flex:none;min-height:44px;margin:0;text-decoration:none}
 .aud-vista{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:26px}
 .aud-vista p{margin:0;color:#4a5672;font-size:.93rem;font-weight:600}
 .aud-vista>div{display:flex;gap:4px;padding:4px;border-radius:14px;background:#dfe6ef}
@@ -206,6 +209,8 @@
   .aud-curso .btn{flex:1 1 100%;min-height:44px;justify-content:center;margin:0}
   .aud-tema,.aud-tema.lista{flex:1 1 100%;max-width:100%;flex-wrap:wrap}
   .aud-tema .btn{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-cab .tit,.aud-cab>.btn{flex:1 1 100%}
+  .aud-cab>.btn{justify-content:center}
   .aud-vista{flex-wrap:wrap}
   .aud-vista>div{flex:1 1 100%}
   .aud-vista button{flex:1;justify-content:center;min-height:44px}
