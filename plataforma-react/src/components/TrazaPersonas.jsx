@@ -68,7 +68,7 @@ export default function TrazaPersonas({ d, onMovimientos }) {
     { clave: 'docente', icono: 'unidades', titulo: 'Generó el curso', gente: [docente], otros: [], sub: () => ['Lo creó el ' + fechaCorta(d.creado_en), enviado ? 'Lo envió a diseño el ' + fechaCorta(enviado) : 'Aún no lo envía a diseño'] },
     { clave: 'diseno', icono: 'diseno', titulo: 'Diseño', gente: porTrabajo(disenadores), otros: porTrabajo(otros.diseno), sub: asigno, falta: enviado ? 'Lo asigna la coordinación' : 'Aún no se envía a diseño' },
     { clave: 'pedagogica', icono: 'pedagogica', titulo: 'Auditoría pedagógica', gente: porTrabajo(auditores), otros: porTrabajo(otros.pedagogica), sub: asigno, falta: 'Lo asigna la coordinación' },
-    { clave: 'calidad', icono: 'calidad', titulo: 'Auditoría de calidad', gente: porTrabajo(calidad), otros: [], sub: (p) => (p.asignado ? asigno(p) : [p.reviso ? 'Revisa este curso' : 'Revisa todos los cursos']), falta: 'Nadie tiene este rol todavía' }
+    { clave: 'calidad', icono: 'calidad', titulo: 'Auditoría de calidad', gente: porTrabajo(calidad), otros: [], sub: (p) => (p.asignado ? asigno(p) : [p.reviso ? 'Revisa este curso' : 'Puede asignárselo']), falta: 'Nadie tiene este rol todavía' }
   ]
   const caja = cajas.find((c) => c.clave === abierta)
   return (

@@ -5,6 +5,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { z } from 'zod'
 import { conUsuario } from '../db.js'
 import { Q } from '../consultas.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { exigirAlguno, exigirPermiso, exigirSesion } from '../seguridad.js'
 import { extraerEntradas, parseEntrada } from './entrada.js'
 import express from 'express'
@@ -88,6 +89,7 @@ rutasBibliografia.post('/trabajos', exigirPermiso('proyectos.crear'), limiteCrea
     })
     // El trabajo corre en segundo plano: la persona consulta el avance con GET /trabajos/:id.
     correrTrabajo(req.usuario, id).catch((e) => console.error('[bibliografia]', e && e.message))
+    if (d.proyectoId) trazar(uid, d.proyectoId, 'bibliografia_leida', uid, { datos: { cuantas: entradas.length } })
     res.status(202).json({ id, total: entradas.length })
   } catch (e) {
     if (e.estado) return res.status(e.estado).json({ error: e.message })

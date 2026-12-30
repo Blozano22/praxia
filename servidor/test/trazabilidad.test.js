@@ -52,15 +52,20 @@ before(async () => {
   for (let i = 0; i < 3; i++) await act('dina', 'recurso.contenido_editar', 'proyecto', 'viejo', 21)
   await dueno.query("INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id, creado) VALUES ($1, 'recurso.aprobar_publicar', 'proyecto', 'viejo', $2::timestamptz + interval '3 seconds')", [ids.dina, hace(20)])
   await act('ana', 'login', 'usuario', ids.ana, 5) // nada que ver con un curso
+  // Lo que solo estaba en el registro de actividad (075) y un pedido de videos de antes de guardar cuáles eran.
+  for (const a of ['videos.generar', 'videos.cancelar', 'videos.eliminar', 'h5p.cola_quitar']) await act('dina', a, 'proyecto', 'viejo', 19)
+  for (let i = 0; i < 2; i++) await act('dina', 'recurso.h5p_descargar', 'proyecto', 'viejo', 1)
+  await dueno.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, formato, generador, estado, actualizado_en) VALUES ($1, 'viejo', 'V2', 1, 1, 'U1-T1-R2', 'Charla', 'Podcast', 'Videos', 'PENDIENTE', now())", [ids.ana])
+  await dueno.query("INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por, estado, pedido_en) VALUES ($1, 'viejo', 'V2', 'U1-T1-R2', 'Charla', $2, 'subido', $3)", [ids.ana, ids.dina, hace(19)])
   await dueno.query("INSERT INTO auditoria_temas (propietario_id, proyecto_id, unidad, tema, enviada_por, enviada_en) VALUES ($1, 'viejo', 1, 1, $2, $3)", [ids.ana, ids.dina, hace(10)])
   await dueno.query("INSERT INTO pipeline_eventos (evento_id, tipo, etapa, propietario_id, proyecto_id, fecha_evento, resultado, carga) VALUES ('e1', 'matrices_fin', 'matrices', $1, 'viejo', $2, 'aplicado', $3)", [ids.ana, hace(25), JSON.stringify({ resultados: [{ unidad: 1, resultado: 'creada', filas: 4 }, { unidad: 2, resultado: 'error', filas: null }] })])
   // Como en producción: quien migra es dueño de las tablas pero no superusuario, y «configuracion» es de otro usuario.
   await dueno.query(`CREATE ROLE migrador NOLOGIN NOSUPERUSER NOBYPASSRLS; GRANT USAGE, CREATE ON SCHEMA public TO migrador;
     DO $$ DECLARE x record; BEGIN FOR x IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'configuracion' LOOP EXECUTE format('ALTER TABLE %I OWNER TO migrador', x.tablename); END LOOP; END $$`)
-  await dueno.query('SET ROLE migrador'); await correr('068_trazabilidad.sql'); await dueno.query('RESET ROLE')
+  await dueno.query('SET ROLE migrador'); await correr('068_trazabilidad.sql'); await correr('075_trazabilidad_completa.sql'); await dueno.query('RESET ROLE')
   for (const f of todas.filter((x) => x >= '068')) await correr(f)
   const n = (await dueno.query('SELECT count(*)::int AS n FROM curso_eventos')).rows[0].n
-  await correr('068_trazabilidad.sql'); await correr('065_auditor_general.sql'); await correr('068_trazabilidad.sql')
+  await correr('068_trazabilidad.sql'); await correr('065_auditor_general.sql'); await correr('068_trazabilidad.sql'); await correr('075_trazabilidad_completa.sql')
   assert.equal((await dueno.query('SELECT count(*)::int AS n FROM curso_eventos')).rows[0].n, n) // idempotente: no se repite nada
 
   process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
@@ -113,8 +118,13 @@ test('lo anterior a la migración se reconstruye con lo que estaba guardado, y l
   const h = d.historial.map((e) => [e.tipo, e.actor, (e.datos || {}).persona || e.codigo || null])
   assert.deepEqual(h.map(String).sort(), [
     ['temas_enviados', 'dina', null], ['recurso_aprobado', 'dina', 'U1-T1-R1'], ['recurso_editado', 'dina', null], ['matrices_listas', null, null], ['matrices_pedidas', 'dina', null],
-    ['disenador_quitado', 'coco', 'dario'], ['disenador_asignado', 'coco', 'dario'], ['disenador_asignado', 'coco', 'dina'], ['enviado_diseno', 'ana', null], ['guiones_generados', 'ana', null], ['curso_creado', 'ana', null]
+    ['disenador_quitado', 'coco', 'dario'], ['disenador_asignado', 'coco', 'dario'], ['disenador_asignado', 'coco', 'dina'], ['enviado_diseno', 'ana', null], ['guiones_generados', 'ana', null], ['curso_creado', 'ana', null],
+    ['videos_pedidos', 'dina', 'U1-T1-R2'], ['video_cancelado', 'dina', null], ['video_eliminado', 'dina', null], ['cola_quitada', 'dina', null], ['recurso_descargado', 'dina', null]
   ].map(String).sort())
+  assert.equal(paso(d, 'recurso_descargado').datos.veces, 2)
+  assert.notEqual((await espera(pide.coco('GET', T), 200)).cursos[0].ultimo.tipo, 'recurso_descargado') // descargar no mueve el curso
+  const v = d.unidades[0].temas[0]
+  assert.deepEqual([v.videos, v.lista.map((r) => [r.codigo, r.video && [r.video.estado, r.video.por, Boolean(r.video.en)]])], [{ total: 1, listos: 1 }, [['U1-T1-R1', null], ['U1-T1-R2', ['listo', 'dina', true]]]])
   assert.ok(d.historial.every((e) => e.datos.reconstruido))
   assert.equal(paso(d, 'recurso_editado').datos.veces, 3)
   assert.deepEqual([paso(d, 'matrices_listas').datos.unidades, paso(d, 'matrices_listas').datos.errores], [[1], [2]])
@@ -244,6 +254,32 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   assert.equal(c.historial, undefined) // la lista va ligera
 })
 
+test('los videos de un curso: quién los generó, quién los aprobó y en qué van; y quién generó cada recurso', async () => {
+  const p = [ids.ana, 'c1'], { trazar } = registro
+  const video = (id, codigo) => dueno.query("INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, tema, codigo, titulo, formato, generador, estado, actualizado_en) VALUES ($1, $2, $3, 1, 2, $4, 'Video', 'Podcast', 'Videos', 'PENDIENTE', now())", [...p, id, codigo])
+  const pedir = (id, codigo, quien, estado) => dueno.query('INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, pedido_por, estado) VALUES ($1, $2, $3, $4, $5, $6)', [...p, id, codigo, ids[quien], estado])
+  for (const n of [5, 6, 7, 8]) await video('v' + n, 'U1-T2-R' + n)
+  await trazar(...p, 'videos_pedidos', ids.dina, { datos: { cuantos: 3, codigos: ['U1-T2-R5', 'U1-T2-R6', 'U1-T2-R7'] } })
+  await pedir('v5', 'U1-T2-R5', 'dina', 'subido'); await pedir('v6', 'U1-T2-R6', 'dario', 'procesando') // R7 ya no tiene pedido: se eliminó
+  await trazar(...p, 'video_listo', null, { recursoId: 'v5', codigo: 'U1-T2-R5' }); await trazar(...p, 'video_aprobado', ids.dina, { recursoId: 'v5', codigo: 'U1-T2-R5' })
+  await trazar(...p, 'video_eliminado', ids.dina, { recursoId: 'v7', codigo: 'U1-T2-R7' })
+  await trazar(...p, 'recursos_pedidos', ids.dina, { datos: { unidades: [1] } })
+  try {
+    const d = await ver('c1'), t = d.unidades[0].temas[1], de = (c) => t.lista.find((r) => r.codigo === c)
+    assert.deepEqual([t.videos, ['U1-T2-R5', 'U1-T2-R6', 'U1-T2-R7', 'U1-T2-R8'].map((c) => [de(c).video.estado, de(c).video.por || null])], [{ total: 4, listos: 1 }, [['listo', 'dina'], ['en_curso', 'dario'], ['eliminado', 'dina'], ['sin', null]]])
+    assert.deepEqual([de('U1-T2-R5').video.aprobado.por, Boolean(de('U1-T2-R5').video.listo_en), de('U1-T2-R7').video.eliminado.por], ['dina', true, 'dina'])
+    assert.deepEqual([de('U1-T2-R1').video, de('U1-T2-R1').generado.por], [null, 'dina'])
+    assert.ok(d.personas.otros.diseno.some((x) => x.nombre === 'dario')) // generó un video sin estar asignado: también sale
+    // dos personas pidieron la unidad completa: no se adivina de quién es cada recurso, pero los dos pedidos están
+    await trazar(...p, 'recursos_pedidos', ids.dario, { datos: { unidades: [1] } })
+    const e = await ver('c1')
+    assert.deepEqual([e.unidades[0].temas[1].lista.find((r) => r.codigo === 'U1-T2-R1').generado, e.historial.filter((x) => x.tipo === 'recursos_pedidos').map((x) => x.actor)], [null, ['dario', 'dina']])
+  } finally { // no cuenta en las pruebas que siguen
+    await dueno.query("DELETE FROM videos_trabajos WHERE proyecto_id = 'c1'"); await dueno.query("DELETE FROM pipeline_recursos WHERE proyecto_id = 'c1' AND id LIKE 'v_'")
+    await dueno.query("DELETE FROM curso_eventos WHERE proyecto_id = 'c1' AND (tipo LIKE 'video%' OR tipo = 'recursos_pedidos')")
+  }
+})
+
 test('un mensaje que su autor elimina deja de verse también aquí', async () => {
   const cur = A + '/cursos/' + ids.ana + '/c1'
   await espera(pide.aura('POST', cur + '/unidades/1/chat', { texto: 'Me equivoqué de curso' }), 200)
@@ -253,6 +289,7 @@ test('un mensaje que su autor elimina deja de verse también aquí', async () =>
   await espera(pide.aura('DELETE', cur + '/unidades/1/chat/' + m.id), 200)
   d = await ver('c1')
   assert.ok(!JSON.stringify(d).includes('Me equivoqué'))
+  assert.deepEqual([d.historial[0].tipo, d.historial[0].actor, d.historial[0].datos.era], ['mensaje_eliminado', 'aura', 'chat']) // queda que lo eliminó, no lo que decía
 })
 
 test('si falta la migración, guardar un curso funciona igual', async () => {
@@ -305,6 +342,11 @@ test('pasosDelCurso: solo lo que de verdad cambió', () => {
   // se vuelven a generar conservando lo aprobado: es otra generación, no otra aprobación
   assert.deepEqual(pasosDelCurso(c([], g('a', guion(1, 1, true))), c([], g('b', { ...guion(1, 1, true), url: 'https://docs.google.com/document/d/otro' }))).map((p) => [p.tipo, p.datos.otra_vez]), [['guiones_generados', true]])
   assert.deepEqual(pasosDelCurso(c([], g('a', guion(1, 1, true), guion(1, 2))), c([], g('a', guion(1, 1), { ...guion(1, 2), url: 'https://docs.google.com/document/d/otro' }))).map((p) => [p.tipo, p.temas]), [['guion_cambiado', [2]], ['guiones_reabiertos', [1]]])
+  // el mismo documento leído otra vez con otro contenido, y los datos del curso
+  const con = (guionLeido) => ({ ...guion(1, 1), guion: guionLeido })
+  assert.deepEqual(pasosDelCurso(c([], g('a', con({ a: 1, b: 2 }))), c([], g('a', con({ b: 2, a: 1 })))), [])
+  assert.deepEqual(pasosDelCurso(c([], g('a', con({ a: 1 }))), c([], g('a', con({ a: 2 })))).map((p) => [p.tipo, p.temas]), [['guion_actualizado', [1]]])
+  assert.deepEqual(pasosDelCurso(c([]), { ...c([]), curso: 'Otro nombre', carpetaUrl: 'https://drive.google.com/drive/folders/otra' }).map((p) => [p.tipo, p.datos.campos]), [['curso_cambiado', ['nombre', 'carpeta']]])
   assert.deepEqual(pasosDelCurso({}, { id: 'x', guionesUnidad: { 1: null, a: { archivos: [guion(1, 1)] } }, syllabus: null }), []) // datos raros: no se cae
 })
 

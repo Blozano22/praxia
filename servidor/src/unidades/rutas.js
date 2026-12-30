@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { armarPaquete, idDoc } from '../bibliografia/rutas.js'
 import { paqueteGrande, publicar } from '../guiones/rutas.js'
@@ -93,6 +94,7 @@ rutasUnidades.post('/trabajos', exigirPermiso('proyectos.crear'), limiteCrear, v
     if (grande) return res.status(413).json({ error: grande })
     const t = await lanzarUnidades({ usuarioId: req.usuario.id, syllabusUrl, carpetaUrl, curso: curso || '', proyecto: proyecto || null, bibliografiaId, url, cuerpo: cuerpoN8n })
     if (t.ya) return res.status(409).json({ ya: true, id: t.id, creado: t.creado, error: 'Ya se están creando las unidades de este syllabus.' })
+    if (proyecto) trazar(req.usuario.id, proyecto, 'unidades_pedidas', req.usuario.id)
     res.status(202).json({ id: t.id, estado: 'en_curso', creado: t.creado })
   } catch (e) { next(e) }
 })

@@ -15,6 +15,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { cargarDocumentos, descargarDocumento, idDeDocumento, mensajeDocumento, parsearDocumento } from '../matriz-aula/documento-unidad.js'
 import { listarSyllabus } from '../matriz-aula/rutas.js'
@@ -125,7 +126,11 @@ export function crearRutasSustento({ generar = generarSustento, descargar = desc
     const unidades = elegidas.map((d) => ({ n: d.n, nombre: d.nombre, presentacion: d.doc.unidad.presentacion, temas: temasDe(d.doc) }))
     const guardarUnidad = (u, avisos) => sinUsuario(Q.sustentoGuardar, [yo, clave, u.n, curso, JSON.stringify({ ...u, url: elegidas.find((d) => d.n === u.n).url }), JSON.stringify(avisos)])
     generar({ curso, unidades }, { progreso: (x) => { t.progreso = x }, alUnidad: guardarUnidad })
-      .then(() => { t.estado = 'listo' })
+      .then(() => {
+        t.estado = 'listo'
+        const [dueno, id] = clave.split('~')
+        if (UUID.test(dueno)) trazar(dueno, id, 'sustento_generado', yo, { datos: { unidades: elegidas.map((d) => d.n) } }) // «ext~…»: no es un curso de Praxia
+      })
       .catch((e) => { t.error = 'El agente falló: ' + e.message + ' (las unidades ya terminadas quedaron guardadas)'; t.estado = 'error'; console.error('[sustento]', e) })
     res.status(202).json({ id: t.id })
   }))

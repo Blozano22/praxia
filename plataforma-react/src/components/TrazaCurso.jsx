@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
-import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
+import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, mueve, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
 import Titulo from './Titulo.jsx'
 import TrazaPersonas from './TrazaPersonas.jsx'
 import TrazaUnidades from './TrazaUnidades.jsx'
@@ -125,7 +125,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
   const cargar = useCallback((callado) => {
     if (!callado) setError('')
     cuando.current = Date.now()
-    return api('GET', '/trazabilidad/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id)).then((r) => { setD({ ...r, ultimo: r.historial[0] || null }); setError('') }).catch((e) => { setNoEsta(e.estado === 404); if (!callado) setError(e.message || 'No se pudo cargar el recorrido del curso.') })
+    return api('GET', '/trazabilidad/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id)).then((r) => { setD({ ...r, ultimo: r.historial.find(mueve) || null }); setError('') }).catch((e) => { setNoEsta(e.estado === 404); if (!callado) setError(e.message || 'No se pudo cargar el recorrido del curso.') })
   }, [propietario, id])
   useEffect(() => { cargar() }, [cargar])
   // Al volver a la pestaña del navegador se pone al día sola, sin mover nada de sitio.
@@ -156,7 +156,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
           <Recorrido d={d} />
           <div className="tz-pestanas" ref={pestanas}>
             <div className="asd-tabs" role="group" aria-label="Detalle del curso">
-              {[['unidades', 'Quién aprobó qué', null], ['conversaciones', 'Conversaciones', d.conversaciones.length], ['historial', 'Historial', d.historial.length]].map(([k, t, n]) => (
+              {[['unidades', 'Quién hizo qué', null], ['conversaciones', 'Conversaciones', d.conversaciones.length], ['historial', 'Historial', d.historial.length]].map(([k, t, n]) => (
                 <button key={k} type="button" className={pest === k ? 'on' : ''} aria-pressed={pest === k} onClick={() => { setPest(k); setPersona('') }}>{t}{n != null && <> <span>{n}</span></>}</button>
               ))}
             </div>

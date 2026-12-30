@@ -17,6 +17,7 @@ import { armarGuia } from './html.js'
 import { NIVELES } from '../sustento/html.js'
 import { guardarResultado } from '../resultados/guardar.js'
 import { guardarEnDrive } from './drive.js'
+import { trazar } from '../trazabilidad/registro.js'
 
 const Clave = z.string().regex(/^[A-Za-z0-9_~-]{1,140}$/)
 const Url = z.string().trim().min(1).max(600)
@@ -77,6 +78,7 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
       await guardar(yo, 'guia', guia.curso || 'Guía de la asignatura', guia) // aunque la persona ya haya cerrado la página, queda guardada
       // nunca lanza: un fallo de Drive no hace fallar la generación
       const drive = await aDrive({ usuario: req.usuario, lector: lector(req.usuario), dueno, id, curso: curso || guia.curso, html: guia.html, ip: req.ip })
+      if (id) trazar(dueno, id, 'guia_generada', yo, { datos: drive && drive.estado === 'guardado' ? { drive: true } : {} })
       res.set('Cache-Control', 'no-store').json({ ...guia, drive })
     } catch (e) {
       if (e instanceof ErrorPeticion) res.status(e.estado).json({ error: e.message })

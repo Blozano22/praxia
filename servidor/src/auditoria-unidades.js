@@ -51,7 +51,7 @@ const generalesDe = async (propietarioId, proyectoId) => {
 }
 // A cargo de la segunda revisión (sql/071): ids, o null si falta la migración.
 const aCargo = async (p) => { try { return (await sinUsuario(Q.audCalidadAsignados, p)).rows.map((x) => x.id) } catch (e) { if (sinMigrar(e)) return null; throw e } }
-// soloACargo: en el nivel 2, quienes tienen el curso asignado (si nadie lo tiene, todos los de calidad, para que no se pierda).
+// soloACargo: en el nivel 2, quienes tienen el curso asignado. Mientras nadie lo tenga, todos los de calidad.
 const personas = async (para, nivel, propietarioId, proyectoId, unidad, soloACargo = false) => {
   const p = [propietarioId, String(proyectoId)]
   if (para === 'auditor' && nivel === 2) {
@@ -62,8 +62,7 @@ const personas = async (para, nivel, propietarioId, proyectoId, unidad, soloACar
   return rows.map((x) => x.id)
 }
 async function avisar(para, nivel, usuario, propietarioId, proyectoId, unidad, tipo, mas = {}) {
-  // Lo que llega para revisar les llega a todos los de calidad (se lo reparten ellos); la conversación, solo a quien tiene el curso.
-  await notificar({ usuarios: await personas(para, nivel, propietarioId, proyectoId, unidad, !/^temas_/.test(tipo)), autorId: usuario.id, para, nivel, tipo, propietarioId, proyectoId, unidad, ...mas })
+  await notificar({ usuarios: await personas(para, nivel, propietarioId, proyectoId, unidad, true), autorId: usuario.id, para, nivel, tipo, propietarioId, proyectoId, unidad, ...mas })
 }
 // Un mensaje editado o eliminado: se corrige en las notificaciones y en las pantallas abiertas de los demás de esa conversación.
 async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m, nuevo, recursoId = null) {
@@ -408,7 +407,10 @@ export async function eliminarMensaje(usuario, propietarioId, proyectoId, recurs
     await c.query(Q.audMensajeBorrar, [m.id, usuario.id])
     return bien()
   })
-  if (r.codigo === 200) await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, null, recursoId)
+  if (r.codigo === 200) {
+    await avisarCambio(usuario, propietarioId, proyectoId, unidad, m.tipo, { ...m, texto: conParte(m.parte, m.texto) }, null, recursoId)
+    await trazar(propietarioId, proyectoId, 'mensaje_eliminado', usuario.id, { nivel: m.nivel, recursoId, datos: { era: m.tipo } })
+  }
   return r
 }
 export async function editarChat(usuario, propietarioId, proyectoId, unidad, nivel, mensajeId, { texto = '', enlace = '' }) {
@@ -422,6 +424,7 @@ export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, n
   const m = (await sinUsuario(Q.audChatMio, [propietarioId, String(proyectoId), unidad, mensajeId, usuario.id])).rows[0]
   if (!mio(m, nivel) || !(await sinUsuario(Q.audChatBorrar, [m.id, usuario.id])).rowCount) return falla(404, NO_ES_SUYO)
   await avisarCambio(usuario, propietarioId, proyectoId, unidad, 'chat', m, null)
+  await trazar(propietarioId, proyectoId, 'mensaje_eliminado', usuario.id, { nivel: m.nivel, unidad, datos: { era: 'chat' } })
   return bien()
 }
 

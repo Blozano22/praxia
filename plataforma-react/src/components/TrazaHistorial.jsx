@@ -3,8 +3,8 @@ import { FASES, ORDEN_FASES, PARADO, conCorrecciones, diasParado, faseEvento, fe
 import { ArteVacio } from './AsignacionDiseno.jsx'
 import { Ico, Selector, conCodigos } from './traza-comun.jsx'
 
-// «Historial»: paso a paso, del más nuevo al más viejo. «Lo importante» deja fuera las ediciones, las generaciones y los mensajes sueltos, menos lo que se hizo para atender una corrección.
-const importante = (e) => e.corrige || !['trabajo', 'mensaje'].includes(textoEvento(e).tono) || /_list[ao]s$/.test(e.tipo)
+// «Historial»: paso a paso, del más nuevo al más viejo, y abre con todo. «Lo importante» deja fuera las ediciones, las generaciones y los mensajes sueltos, menos los videos y lo que se hizo para atender una corrección.
+const importante = (e) => e.corrige || !['trabajo', 'mensaje'].includes(textoEvento(e).tono) || /_list[ao]s$|^videos?_/.test(e.tipo)
 const PAUSA = 3 // días seguidos sin nada desde los que se marca la pausa
 const TANDA = 40, CODIGOS = 8
 
@@ -36,7 +36,7 @@ function Linea({ l, hilos, onHilo }) {
 // persona: abre con todos los movimientos de esa persona.
 export default function TrazaHistorial({ d: curso, persona = '', onHilo }) {
   const d = useMemo(() => ({ ...curso, historial: conCorrecciones(curso.historial) }), [curso])
-  const [todo, setTodo] = useState(Boolean(persona))
+  const [todo, setTodo] = useState(true)
   const [fase, setFase] = useState('')
   const [quien, setQuien] = useState(persona)
   const [tope, setTope] = useState(TANDA)
@@ -54,8 +54,8 @@ export default function TrazaHistorial({ d: curso, persona = '', onHilo }) {
     <section className="tz-caja tz-historial" aria-label="Historial del curso">
       <div className="tz-h-barra">
         <div className="asd-tabs" role="group" aria-label="Cuánto detalle ver">
-          <button type="button" className={todo ? '' : 'on'} aria-pressed={!todo} onClick={() => cambiar(setTodo)(false)}>Lo importante <span>{nImportantes}</span></button>
           <button type="button" className={todo ? 'on' : ''} aria-pressed={todo} onClick={() => cambiar(setTodo)(true)}>Todo <span>{d.historial.length}</span></button>
+          <button type="button" className={todo ? '' : 'on'} aria-pressed={!todo} onClick={() => cambiar(setTodo)(false)}>Lo importante <span>{nImportantes}</span></button>
         </div>
         <span className="tz-h-filtros">
           <Selector etiqueta="Fase" valor={fase} onCambiar={cambiar(setFase)} className={fase ? 'on' : ''}><option value="">Todas las fases</option>{ORDEN_FASES.map((k) => <option key={k} value={k}>{FASES[k].nombre}</option>)}</Selector>

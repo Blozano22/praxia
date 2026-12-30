@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
+import { TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, mueve, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
 
 const AHORA = new Date(2026, 11, 28, 15, 0)
 const hace = (d, h = 0) => new Date(AHORA.getTime() - d * 86400000 - h * 3600000).toISOString()
@@ -98,6 +98,21 @@ test('historial: se agrupa por día, lo repetido va junto y se ven las pausas', 
   const [v] = porDias([e(0, 'recurso_editado', { codigo: 'R1', datos: { partes: ['imagen'], veces: 2 } }), e(0, 'recurso_editado', { codigo: 'R1', creado_en: hace(0, 1), datos: { partes: ['recurso'] } })])[0].lineas
   assert.deepEqual([textoLinea(v).texto, textoLinea(v).aparte], ['editó R1', '3 veces'])
   assert.equal(textoEvento(e(0, 'recurso_editado', { codigo: 'R1', datos: { partes: ['imagen'] } })).texto, 'cambió la imagen de R1')
+})
+
+test('historial: los videos dicen cuáles son y quién hizo qué con ellos', () => {
+  const e = (tipo, mas = {}) => ({ id: Math.random(), tipo, actor: 'Dina', actor_id: 'd', nivel: null, datos: {}, creado_en: hace(0), ...mas }), linea = (...l) => textoLinea(porDias(l)[0].lineas[0])
+  const pedido = linea(e('videos_pedidos', { datos: { cuantos: 2, codigos: ['U1-T1-R2', 'U1-T1-R5'] } }))
+  assert.deepEqual([pedido.texto, pedido.codigos], ['mandó a generar 2 videos', ['U1-T1-R2', 'U1-T1-R5']])
+  assert.deepEqual(linea(e('videos_pedidos', { codigo: 'U1-T1-R2', datos: { cuantos: 1, codigos: ['U1-T1-R2'] } })).codigos, [])
+  const auto = { actor: null, actor_id: null }
+  const listos = linea(e('video_listo', { ...auto, codigo: 'U1-T1-R2' }), e('video_listo', { ...auto, codigo: 'U1-T1-R5' }))
+  assert.deepEqual([listos.texto, listos.codigos], ['Quedaron listos 2 videos', ['U1-T1-R2', 'U1-T1-R5']])
+  assert.equal(textoEvento(e('video_fallo', { ...auto, codigo: 'U1-T1-R2', datos: { motivo: 'No se pudo leer el guion.' } })).texto, 'Falló el video de U1-T1-R2: No se pudo leer el guion')
+  assert.equal(textoEvento(e('video_eliminado', { codigo: 'U1-T1-R2' })).texto, 'eliminó el video de U1-T1-R2')
+  assert.equal(textoEvento(e('video_editables', { codigo: 'U1-T1-R2' })).texto, 'pidió los archivos editables del video de U1-T1-R2')
+  assert.equal(textoEvento(e('curso_cambiado', { datos: { campos: ['nombre', 'carpeta'] } })).texto, 'cambió el nombre y la carpeta de Drive del curso')
+  assert.deepEqual([mueve(e('recurso_descargado')), mueve(e('video_listo'))], [false, true])
 })
 
 test('historial: se ve qué se hizo por una corrección y si falta devolverla al auditor', () => {

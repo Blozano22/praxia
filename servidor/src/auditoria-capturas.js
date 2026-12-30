@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { conTransaccion, sinUsuario } from './db.js'
 import { Q } from './consultas.js'
+import { trazar } from './trazabilidad/registro.js'
 import { cuantos, paraDiseno, todos } from '../../plataforma-react/src/lib/revision-visual.js'
 
 const falla = (codigo, error, mas = {}) => ({ codigo, cuerpo: { error, ...mas } })
@@ -67,8 +68,11 @@ export async function leerCapturas(p, rol) {
   return { codigo: 200, cuerpo: { version: f.version, capturas: rol === 'auditor' ? f.capturas : paraDiseno(f.capturas) } }
 }
 
+// ¿Cambió algo de lo ya enviado (estado o respuestas)? Lo que el auditor todavía no envía es solo suyo y no se registra.
+const atendio = (antes, ahora) => { const m = new Map(todos(antes).filter((x) => x.estado !== 'nuevo').map((x) => [x.id, x])); return todos(ahora).some((x) => { const a = m.get(x.id); return a && (a.estado !== x.estado || a.hilo.length !== x.hilo.length) }) }
 export async function guardarCapturas(usuario, p, rol, cuerpo) {
-  return conTransaccion(async (c) => {
+  let cambio = false
+  const r = await conTransaccion(async (c) => {
     let t = await deTema(p, c)
     if (t) { await c.query(Q.audTemaBloquear, [p[0], p[1], t.unidad, t.tema]); t = await deTema(p, c) } // no se cruza con un envío ni con una aprobación
     const no = veto(t, p[3])
@@ -78,17 +82,21 @@ export async function guardarCapturas(usuario, p, rol, cuerpo) {
     if (rol === 'disenador') {
       if (!turno) return falla(409, 'Estas correcciones ya no las tiene usted: las está revisando el auditor.')
       const l = delDisenador(f.capturas, cuerpo.comentarios)
+      cambio = atendio(f.capturas, l)
       return { codigo: 200, cuerpo: { version: await poner(c, p, usuario.id, l) } }
     }
     if (turno) return falla(409, 'El diseñador ya está corrigiendo estas capturas: podrá cambiarlas cuando se las devuelva.')
     if (f.version !== cuerpo.version) return falla(409, 'Otra persona cambió estas capturas.', { version: f.version, capturas: f.capturas })
     const l = delAuditor(f.capturas, cuerpo.capturas)
     if (!l) return falla(409, 'Una corrección que ya se envió a diseño no se puede eliminar.')
+    cambio = atendio(f.capturas, l)
     const imgs = [...new Set(l.map((x) => x.img))]
     if ((await c.query(Q.capImagenesHay, [...p, imgs])).rows[0].n !== imgs.length) return falla(400, 'Falta la imagen de una captura: quítela y vuelva a pegarla.')
     await c.query(Q.capImagenesSobran, [...p, imgs]) // las que quitó hace más de un día
     return { codigo: 200, cuerpo: { version: await poner(c, p, usuario.id, l) } }
   })
+  if (r.codigo === 200 && cambio) await trazar(p[0], p[1], rol === 'disenador' ? 'capturas_atendidas' : 'capturas_revisadas', usuario.id, { nivel: p[3], recursoId: p[2], unir: 2 })
+  return r
 }
 
 export async function subirImagen(usuario, p, src) {

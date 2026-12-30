@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { config } from '../config.js'
 import { conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
+import { trazar } from '../trazabilidad/registro.js'
 import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { armarPaquete } from '../bibliografia/rutas.js'
 import { registrarOrigen } from '../pipeline/eventos.js'
@@ -161,6 +162,7 @@ rutasGuiones.post('/trabajos', exigirPermiso('proyectos.crear'), limiteCrear, va
     try {
       await registrarOrigen({ trabajoId: t.id, propietarioId: req.usuario.id, proyectoId: proyecto, carpeta, etapa: 'guiones', unidad })
     } catch (e) { console.error('[pipeline] no se pudo anotar el origen del trabajo', e && e.message) } // no debe impedir la generación
+    trazar(req.usuario.id, proyecto, 'guiones_pedidos', req.usuario.id, { unidad })
     res.status(202).json({ id: t.id, estado: 'en_curso', creado: t.creado })
   } catch (e) { next(e) }
 })

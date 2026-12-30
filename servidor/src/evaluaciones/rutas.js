@@ -253,6 +253,7 @@ export function crearRutasAvisoEvaluaciones() {
       const { estado, documentos, carpeta_url: carpeta, error } = b.data
       const final = estado === 'listo' && documentos.length ? 'listo' : 'error'
       await sinUsuario(terminar, [t.data, final, JSON.stringify(documentos), carpeta || null, final === 'error' ? (error || 'La generación terminó sin entregar documentos.') : null])
+      if (terminar === Q.evalTerminar) trazar(fila.propietario_id, fila.proyecto_id, 'evaluaciones_listas', null, { unidad: fila.unidad, datos: final === 'error' ? { error: true } : { cuantas: documentos.length } })
       res.json({ ok: true })
     } catch (e) { next(e) }
   })

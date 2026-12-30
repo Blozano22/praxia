@@ -14,7 +14,7 @@ export const ICONOS = {
   unidades: HOJA, guiones: LINEAS, diseno: CAPAS,
   pedagogica: <path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13" />,
   calidad: <>{ESCUDO}<path d="M8.5 12l2.5 2.5 4.5-5" /></>, aprobado: <path d="M5 21V4h12l-2.5 4L17 12H5" />,
-  check: CHECK, lapiz: LAPIZ, doc: HOJA, guion: LINEAS, recurso: CAPAS, sello: <>{ESCUDO}<path d="M8.5 12l2.5 2.5 4.5-5" /></>,
+  bajar: <path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14" />, check: CHECK, lapiz: LAPIZ, doc: HOJA, guion: LINEAS, recurso: CAPAS, sello: <>{ESCUDO}<path d="M8.5 12l2.5 2.5 4.5-5" /></>,
   chat: <path d="M4 5h16v11H9l-5 4z" />, enviar: <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />, persona: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>,
   tabla: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M9 10v9" /></>, video: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></>,
   curso: <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" /></>, volver: <path d="M4 5v5h5M4.6 10A8 8 0 1112 20a8 8 0 01-7.6-5.5" />,

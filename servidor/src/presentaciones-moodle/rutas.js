@@ -19,6 +19,7 @@ import { formacionDeCurso, formacionDeSyllabus } from '../pipeline/preparacion.j
 import { conUsuario } from '../db.js'
 import { guardarVariosEnDrive, limpiarNombre } from '../guia/drive.js'
 import { Q } from '../consultas.js'
+import { trazar } from '../trazabilidad/registro.js'
 
 const Url = z.string().trim().min(1).max(600)
 const Nivel = z.enum(NIVELES.map((n) => n.id))
@@ -98,6 +99,7 @@ rutasPresentacionesMoodle.post('/curso/:id/zip', accesoCurso, async (req, res, n
   try {
     const o = await temasCurso(req, res); if (!o) return
     adjunto(res, `Presentaciones de tema - ${o.curso.slice(0, 80)}.zip`, 'application/zip', await armarZipTemas(o.temas, o.nivel))
+    trazar(req.pipe.propietarioId, req.params.id, 'presentaciones_tema', req.usuario.id, { datos: { cuantas: o.temas.filter((t) => t.estado === 'listo').length } })
   } catch (e) { next(e) }
 })
 
@@ -107,6 +109,7 @@ rutasPresentacionesMoodle.post('/curso/:id/drive', accesoCurso, async (req, res,
     const archivos = o.temas.filter((t) => t.estado === 'listo').map((t) => ({ nombre: `${t.clave} - ${limpiarNombre(t.titulo) || 'Tema'}.html`, html: armarHtmlTema(t, o.nivel) }))
     // nunca lanza: un fallo de Drive se informa en la respuesta
     const r = await guardarVariosEnDrive({ usuario: req.usuario, lector: req.pipe.usuario, dueno: req.pipe.propietarioId, id: req.params.id, subcarpeta: 'Presentación de tema', accion: 'presentacion_tema_drive', archivos, ip: req.ip })
+    if (r.guardados) trazar(req.pipe.propietarioId, req.params.id, 'presentaciones_tema', req.usuario.id, { datos: { cuantas: r.guardados, drive: true } })
     res.set('Cache-Control', 'no-store').json(r)
   } catch (e) { next(e) }
 })

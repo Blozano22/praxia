@@ -372,6 +372,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/voz/revisar', exigirSesion
       const revision = {}
       for (const { parte, plantilla } of aRevisar) { const r = resultados[plantilla] || {}; revision[parte] = { plantilla, voz: r.voz ?? null, conectable: !!r.conectable, tipo: r.tipo || null, boton: r.boton || null, motivo: r.motivo || '', error: r.error || null } }
       auditar(req.usuario.id, 'plantilla.voz_revisar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'voz_revisada', req.usuario.id, { recursoId: req.paramsOk.recurso, unir: 2 })
       res.json({ ...(await leerEstadoVoz(f)), revision })
     } catch (err) { next(err) }
   })
@@ -510,6 +511,7 @@ rutas.post('/proyectos/:id/pipeline/recursos/:recurso/h5p', exigirSesion, pipeli
       res.set({ 'Content-Type': enHtml ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + nombre + (enHtml ? '.html' : '.h5p') + '"', 'Content-Length': String(buf.length), 'Cache-Control': 'no-store',
         'Access-Control-Expose-Headers': 'X-Iconos-Sin-Resolver', ...(sin ? { 'X-Iconos-Sin-Resolver': sin.replace(/[^\x20-\x7E]/g, '').slice(0, 500) } : {}) })
       auditar(req.usuario.id, 'recurso.h5p_descargar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'recurso_descargado', req.usuario.id, { recursoId: req.paramsOk.recurso, datos: { partes: [soloEntregable ? 'actividad' : 'recurso'] }, unir: 2 })
       res.send(buf)
     } catch (err) { next(err) }
   })
@@ -583,7 +585,10 @@ rutas.delete('/proyectos/:id/pipeline/cola-regenerar', exigirSesion, exigirPermi
   try {
     const pedidos = [...new Set(req.bodyOk.codigos)]
     const quitados = (await sinUsuario(Q.colaReclamar, [req.pipe.propietarioId, req.paramsOk.id, pedidos])).rows.map((x) => x.codigo)
-    if (quitados.length) auditar(req.usuario.id, 'h5p.cola_quitar', 'proyecto', req.paramsOk.id, req)
+    if (quitados.length) {
+      auditar(req.usuario.id, 'h5p.cola_quitar', 'proyecto', req.paramsOk.id, req)
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'cola_quitada', req.usuario.id, { ...(quitados.length === 1 ? { codigo: quitados[0] } : {}), datos: { codigos: quitados.slice(0, 60) } })
+    }
     res.json({ quitados, noEstaban: pedidos.filter((c) => !quitados.includes(c)) })
   } catch (err) { next(err) }
 })

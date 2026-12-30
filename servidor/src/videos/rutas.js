@@ -58,8 +58,16 @@ const sigueEnMarcha = (t, ahora) => !ESTADOS_FINALES.has(t.estado) || ((tienePre
 
 const DETALLES = new Map() // trabajoId → detalle vivo del servicio (se olvida al terminar)
 
-const actualizar = (id, proyecto, s) => sinUsuario(Q.videosActualizar, [id, proyecto, s.estado, s.loteId ?? null, s.trabajoId ?? null, s.progreso ?? null, s.paso ?? null,
-  s.mensaje ?? null, s.error ?? null, s.revisionToken ?? null, s.archivos ? JSON.stringify(s.archivos) : null])
+// Cómo terminó cada video también queda en Seguimiento, una sola vez: cuando el pedido pasa a ese estado.
+const TERMINO = { subido: 'video_listo', error: 'video_fallo', error_drive: 'video_fallo', fallo_envio: 'video_fallo', rechazada: 'video_rechazado' }
+const trazarFin = (f, proyecto, estado, motivo) => trazar(f.propietario_id, proyecto, TERMINO[estado], null, { recursoId: f.recurso_id, codigo: f.codigo, datos: motivo && TERMINO[estado] === 'video_fallo' ? { motivo: String(motivo).slice(0, 300) } : {} })
+async function actualizar(id, proyecto, s) {
+  const r = await sinUsuario(Q.videosActualizar, [id, proyecto, s.estado, s.loteId ?? null, s.trabajoId ?? null, s.progreso ?? null, s.paso ?? null,
+    s.mensaje ?? null, s.error ?? null, s.revisionToken ?? null, s.archivos ? JSON.stringify(s.archivos) : null])
+  const f = r.rows[0]
+  if (f && f.antes !== s.estado && TERMINO[s.estado]) await trazarFin(f, proyecto, s.estado, s.error)
+  return r
+}
 
 // Pregunta al servicio por UN pedido y guarda lo que diga, sin perder lo ya entregado (unir). Devuelve si el servicio respondió.
 async function consultar(t, proyecto) {
@@ -289,7 +297,7 @@ async function retomarEnvios() {
     const filas = (await sinUsuario(Q.videosPorRetomar, [[...ENVIANDO], RETOMAR_HORAS])).rows
     enviarTodos(filas.map((f) => ({ fila: f.id, proyecto: f.proyectoId, envio: f.archivos.find((a) => a.tipo === ENVIO) })))
   }
-  await sinUsuario(Q.videosEnvioPerdido, [[...ENVIANDO], ENVIO_PERDIDO, ENVIO_VENCE_MIN])
+  for (const f of (await sinUsuario(Q.videosEnvioPerdido, [[...ENVIANDO], ENVIO_PERDIDO, ENVIO_VENCE_MIN])).rows) await trazarFin(f, f.proyecto_id, 'fallo_envio', ENVIO_PERDIDO)
 }
 
 // Dos personas (o dos pestañas) que piden videos del mismo curso a la vez van una detrás de otra: la segunda ya ve lo que pidió la primera. Si no, los
@@ -375,7 +383,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar|editabl
     if (!(await activo())) return res.status(409).json({ error: 'La generación de videos está apagada: avise a la administración de la plataforma (se enciende en «Conexión n8n»).' })
     const t = (await sinUsuario(Q.videosUno, [req.pipe.propietarioId, req.paramsOk.id, req.paramsOk.t])).rows[0]
     if (!t) return res.status(404).json({ error: 'No existe ese pedido de video.' })
-    const accion = req.params.accion
+    const accion = req.params.accion, soloSubir = t.estado === 'error_drive'
     const pedir = (ruta, tiempoMs = 30000) => () => llamar('POST', ruta, undefined, { tiempoMs })
     if (accion === 'cancelar' && t.estado === 'enviando') { // todavía no sale hacia el servicio: se quita de la tanda
       if (!(await sinUsuario(Q.videosCancelarEnvio, [t.id, req.paramsOk.id])).rowCount) return res.status(409).json({ error: 'Ese pedido se acaba de enviar: cancélelo otra vez.' })
@@ -395,6 +403,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/:accion(cancelar|reintentar|editabl
       await accionar(t, req.paramsOk.id, pedir('/videos/' + encodeURIComponent(t.trabajoId) + (conError ? '/regenerar' : '/drive')), conError ? EN_FILA : SUBIENDO)
     }
     auditar(req.usuario.id, 'videos.' + accion, 'proyecto', req.paramsOk.id, req)
+    trazar(req.pipe.propietarioId, req.paramsOk.id, { cancelar: 'video_cancelado', editables: 'video_editables', reintentar: 'video_reintentado' }[accion], req.usuario.id, { recursoId: t.recursoId, codigo: t.codigo, datos: accion === 'reintentar' && soloSubir ? { subir: true } : {} })
     res.json({ ok: true })
   } catch (err) {
     if (err && err.status) return res.status(err.status).json({ error: err.message })
@@ -417,6 +426,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, pipelineCu
     }
     await sinUsuario(Q.videosEliminarTerminados, [req.pipe.propietarioId, req.paramsOk.id, t.recursoId, [...ESTADOS_FINALES]])
     auditar(req.usuario.id, 'videos.eliminar', 'proyecto', req.paramsOk.id, req)
+    trazar(req.pipe.propietarioId, req.paramsOk.id, 'video_eliminado', req.usuario.id, { recursoId: t.recursoId, codigo: t.codigo })
     res.json({ ok: true })
   } catch (err) {
     if (err && err.status) return res.status(err.status).json({ error: err.message })
@@ -433,7 +443,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/aprobar', exigirSesion, pipelineCur
     if (!t || t.estado !== 'en_revision' || !t.trabajoId || !t.revisionToken) return res.status(409).json({ error: 'Ese video no está esperando aprobación.' })
     await accionar(t, req.paramsOk.id, () => llamar('POST', '/revision/' + encodeURIComponent(t.trabajoId) + '/' + encodeURIComponent(t.revisionToken) + '/aprobar', undefined, { tiempoMs: 30000, json: { ediciones: [] } }))
     auditar(req.usuario.id, 'videos.aprobar', 'proyecto', req.paramsOk.id, req)
-    trazar(req.pipe.propietarioId, req.paramsOk.id, 'video_aprobado', req.usuario.id, { recursoId: t.recursoId })
+    trazar(req.pipe.propietarioId, req.paramsOk.id, 'video_aprobado', req.usuario.id, { recursoId: t.recursoId, codigo: t.codigo })
     res.json({ ok: true })
   } catch (err) { errorServicio(res, next)(err) }
 })

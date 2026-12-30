@@ -110,17 +110,31 @@ const auditoria = (e) => (e.nivel === 2 ? 'auditoría de calidad' : 'auditoría 
 const parte = (p, cod) => (p && p !== 'recurso' && PARTES[p] ? PARTES[p].con + ' de ' + cod : cod)
 const temasUnidad = (e) => (temasDe(e.temas) || 'un tema') + deUnidad(e.unidad)
 
+// «el video de U1-T1-R2» · «3 videos» · «un video» (de antes, sin saber cuál).
+const video = (e, n = 1) => (n > 1 ? n + ' videos' : e.codigo ? 'el video de ' + e.codigo : 'un video')
+const CAMPOS = { nombre: 'el nombre', programa: 'el programa', syllabus: 'el enlace del syllabus', carpeta: 'la carpeta de Drive' }
+const MENSAJE = { correccion: 'una corrección que había pedido', corregido: 'su «Ya lo corregí»', comentario: 'un comentario', chat: 'un mensaje del chat' }
+
 // Cada tipo de paso: [tono, icono, fase, frase(e, n)]. La frase sigue al nombre de la persona. n: cuántos recursos reúne la línea (codigos los nombra aparte).
 const T = {
   curso_creado: ['hito', 'curso', 'unidades', (e) => (e.datos.montado ? 'montó el curso con lo que ya tenía' : 'creó el curso')],
+  curso_cambiado: ['trabajo', 'lapiz', 'unidades', (e) => 'cambió ' + (enumerar((e.datos.campos || []).map((c) => CAMPOS[c]).filter(Boolean)) || 'los datos') + ' del curso'],
+  bibliografia_leida: ['trabajo', 'doc', 'unidades', (e) => 'leyó la bibliografía del syllabus' + (e.datos.cuantas ? ' (' + cuantos(e.datos.cuantas, 'referencia', 'referencias') + ')' : '')],
+  unidades_pedidas: ['trabajo', 'doc', 'unidades', () => 'mandó a crear los documentos de las unidades'],
   unidades_creadas: ['trabajo', 'doc', 'unidades', (e) => (e.datos.unidades.length === 1 ? 'creó el documento de ' : 'creó los documentos de ') + unidades(e.datos.unidades)],
   unidades_aprobadas: ['aprobado', 'check', 'unidades', (e) => 'aprobó ' + unidades(e.datos.unidades)],
   unidades_reabiertas: ['trabajo', 'volver', 'unidades', (e) => 'quitó la aprobación de ' + unidades(e.datos.unidades)],
+  guiones_pedidos: ['trabajo', 'guion', 'guiones', (e) => 'mandó a generar los guiones' + deUnidad(e.unidad)],
   guiones_generados: ['trabajo', 'guion', 'guiones', (e) => (e.datos.otra_vez ? 'volvió a generar' : 'generó') + ' los guiones' + deUnidad(e.unidad)],
   guiones_aprobados: ['aprobado', 'check', 'guiones', (e) => 'aprobó ' + guionesDe(e)],
   guiones_reabiertos: ['trabajo', 'volver', 'guiones', (e) => 'quitó la aprobación de ' + guionesDe(e)],
   guion_cambiado: ['trabajo', 'guion', 'guiones', (e) => 'reemplazó ' + guionesDe(e)],
+  guion_actualizado: ['trabajo', 'guion', 'guiones', (e) => 'actualizó ' + guionesDe(e) + ' con los cambios de su documento'],
   evaluaciones_pedidas: ['trabajo', 'guion', 'guiones', (e) => 'mandó a generar las evaluaciones' + deUnidad(e.unidad)],
+  evaluaciones_listas: ['trabajo', 'guion', 'guiones', (e) => (e.datos.error ? 'no se pudieron generar' : 'quedaron listas') + ' las evaluaciones' + deUnidad(e.unidad)],
+  guia_generada: ['trabajo', 'doc', 'guiones', (e) => 'generó la guía de la asignatura' + (e.datos.drive ? ' y quedó en Drive' : '')],
+  sustento_generado: ['trabajo', 'doc', 'guiones', (e) => 'generó el sustento epistemológico de ' + unidades(e.datos.unidades)],
+  presentaciones_tema: ['trabajo', 'doc', 'diseno', (e) => (e.datos.drive ? 'guardó en Drive ' : 'descargó ') + (e.datos.cuantas === 1 ? 'una presentación de tema' : e.datos.cuantas ? e.datos.cuantas + ' presentaciones de tema' : 'las presentaciones de tema')],
   enviado_diseno: ['hito', 'enviar', 'diseno', () => 'envió el curso a diseño'],
   disenador_asignado: ['persona', 'persona', 'diseno', (e) => 'asignó a ' + (e.datos.persona || 'una persona') + ' para diseñar el curso'],
   disenador_quitado: ['persona', 'persona', 'diseno', (e) => (e.datos.eliminado ? 'eliminó la cuenta de ' + e.datos.persona + ', que diseñaba el curso' : 'quitó a ' + (e.datos.persona || 'una persona') + ' del diseño del curso')],
@@ -134,6 +148,7 @@ const T = {
     return m === 'reintentar' ? 'mandó a generar otra vez los recursos con error' : m === 'completar' ? 'mandó a completar ' + (c.length ? cuantos(c.length, 'recurso', 'recursos') : 'los recursos incompletos') : 'mandó a generar los recursos' + us
   }],
   recursos_listos: ['trabajo', 'recurso', 'diseno', (e) => (e.datos.generados === 1 ? 'se generó 1 recurso' : e.datos.generados ? 'se generaron ' + e.datos.generados + ' recursos' : 'no se generó ningún recurso') + (e.datos.errores ? ' y ' + e.datos.errores + (e.datos.errores === 1 ? ' quedó con error' : ' quedaron con error') : '')],
+  cola_quitada: ['trabajo', 'volver', 'diseno', (e) => { const c = e.datos.codigos || []; return 'quitó ' + (e.codigo || (c.length > 1 ? c.length + ' recursos' : c[0] || 'recursos')) + ' de los que esperaban para generarse' }],
   recurso_editado: ['trabajo', 'lapiz', null, (e, n) => n === 1 && String(e.datos.partes) === 'imagen' ? 'cambió la imagen de ' + (e.codigo || 'un recurso') : (e.nivel ? 'corrigió textos de ' : 'editó ') + (n > 1 ? n + ' recursos' : !e.codigo ? 'los recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
   // «Aprobar y publicar» del diseñador. No dice «aprobó»: se confundía con la aprobación de un auditor.
   recurso_aprobado: ['publicado', 'enviar', 'diseno', (e, n) => 'publicó ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
@@ -142,8 +157,17 @@ const T = {
   variantes_guiones: ['trabajo', 'recurso', 'diseno', (e) => 'aplicó las plantillas que piden los guiones' + deUnidad(e.unidad)],
   actividad_separada: ['trabajo', 'recurso', 'diseno', (e) => 'separó la actividad de ' + (e.codigo || 'un recurso')],
   actividad_unida: ['trabajo', 'recurso', 'diseno', (e) => 'unió la actividad a ' + (e.codigo || 'su recurso')],
+  voz_revisada: ['trabajo', 'recurso', 'diseno', (e, n) => 'revisó el botón de audio de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  recurso_descargado: ['trabajo', 'bajar', 'diseno', (e, n) => 'descargó ' + (n > 1 ? n + ' recursos' : !e.codigo ? 'recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
   videos_pedidos: ['trabajo', 'video', 'diseno', (e) => 'mandó a generar ' + (e.codigo ? 'el video de ' + e.codigo : e.datos.cuantos > 1 ? e.datos.cuantos + ' videos' : 'videos')],
-  video_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó ' + (n > 1 ? n + ' videos' : 'el video de ' + (e.codigo || 'un recurso'))],
+  video_listo: ['trabajo', 'video', 'diseno', (e, n) => (n > 1 ? 'quedaron listos ' : 'quedó listo ') + video(e, n)],
+  video_fallo: ['corregir', 'video', 'diseno', (e, n) => (n > 1 ? 'fallaron ' : 'falló ') + video(e, n) + (n === 1 && e.datos.motivo ? ': ' + String(e.datos.motivo).replace(/[.\s]+$/, '') : '')],
+  video_rechazado: ['corregir', 'video', 'diseno', (e, n) => 'se ' + (n > 1 ? 'rechazaron ' : 'rechazó ') + video(e, n) + ' en su revisión'],
+  video_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó ' + video(e, n)],
+  video_cancelado: ['trabajo', 'video', 'diseno', (e, n) => 'canceló ' + video(e, n)],
+  video_reintentado: ['trabajo', 'video', 'diseno', (e, n) => (e.datos.subir ? 'volvió a subir ' : 'volvió a intentar ') + video(e, n)],
+  video_editables: ['trabajo', 'video', 'diseno', (e, n) => 'pidió los archivos editables de' + (n > 1 || !e.codigo ? ' ' + video(e, n) : 'l video de ' + e.codigo)],
+  video_eliminado: ['trabajo', 'video', 'diseno', (e, n) => 'eliminó ' + video(e, n)],
   correccion_pedida: ['corregir', 'lapiz', 'diseno', (e) => 'pidió al docente una corrección en ' + (e.codigo || 'un recurso')],
   correccion_corregida: ['corregido', 'check', 'diseno', (e) => 'marcó como corregido ' + (e.codigo || 'un recurso')],
   correccion_cerrada: ['aprobado', 'check', 'diseno', (e) => 'cerró la corrección de ' + (e.codigo || 'un recurso')],
@@ -158,12 +182,17 @@ const T = {
   auditoria_aprobado: ['aprobado', 'check', null, (e, n) => (e.datos.publicado ? 'aprobó con sus cambios y publicó ' : 'aprobó ') + (n > 1 ? n + ' recursos' : e.codigo || (e.datos.veces ? cuantos(e.datos.veces, 'recurso', 'recursos') : 'un recurso')) + ' en ' + auditoria(e)],
   unidad_calidad: ['aprobado', 'sello', 'calidad', (e) => 'aprobó ' + (e.unidad == null ? 'una unidad' : 'la Unidad ' + e.unidad) + ' en auditoría de calidad'],
   curso_aprobado: ['aprobado', 'sello', 'calidad', () => 'aprobó el curso completo'],
+  capturas_atendidas: ['corregido', 'check', null, (e, n) => 'atendió las correcciones sobre capturas de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  capturas_revisadas: ['trabajo', 'lapiz', null, (e, n) => 'revisó las correcciones sobre capturas de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  mensaje_eliminado: ['trabajo', 'chat', null, (e) => 'eliminó ' + (MENSAJE[e.datos.era] || 'un mensaje') + (e.codigo ? ' en ' + e.codigo : deUnidad(e.unidad))],
   aud_correccion: ['corregir', 'lapiz', null, (e) => 'pidió corregir ' + parte(e.datos.parte, e.codigo || 'un recurso')],
   aud_corregido: ['corregido', 'check', null, (e) => 'marcó como corregido ' + (e.codigo || 'un recurso')],
   aud_comentario: ['mensaje', 'chat', null, (e) => 'comentó en ' + (e.codigo || 'un recurso')],
   aud_chat: ['mensaje', 'chat', null, (e) => 'escribió en el chat' + deUnidad(e.unidad)]
 }
 export const TIPOS = Object.keys(T)
+// Descargar no hace avanzar el curso: está en el historial, pero no cuenta como último movimiento.
+export const mueve = (e) => e.tipo !== 'recurso_descargado'
 export const faseEvento = (e) => (T[e.tipo] && T[e.tipo][2]) || (e.nivel === 2 ? 'calidad' : e.nivel === 1 ? 'pedagogica' : 'diseno')
 const aparte = (e, n) => {
   const l = []
@@ -178,12 +207,12 @@ export function textoEvento(e, n = 1) {
   const ev = { ...e, datos: e.datos || {} }, t = T[e.tipo]
   if (!t) return { tono: 'trabajo', icono: 'recurso', fase: faseEvento(e), texto: ev.actor ? 'hizo un cambio' : 'Hubo un cambio', aparte: '' }
   if (/^unidades_/.test(e.tipo) && !Array.isArray(ev.datos.unidades)) ev.datos = { ...ev.datos, unidades: [] }
-  const frase = t[3](ev, n), sola = /^(matrices_listas|recursos_listos)$/.test(e.tipo) ? mayuscula(frase) : 'Se ' + frase
+  const frase = t[3](ev, n), sola = /^(matrices_listas|recursos_listos|evaluaciones_listas|video_listo|video_fallo|video_rechazado)$/.test(e.tipo) ? mayuscula(frase) : 'Se ' + frase
   return { tono: t[0], icono: t[1], fase: faseEvento(e), texto: ev.actor ? frase : sola, aparte: aparte(ev, n) }
 }
 
 // Lo repetido va en una sola línea: la misma persona haciendo lo mismo en varios recursos seguidos, con menos de 3 horas entre uno y otro.
-const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_parte', 'auditoria_aprobado', 'video_aprobado', 'variante_cambiada'])
+const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_parte', 'auditoria_aprobado', 'variante_cambiada', 'recurso_descargado', 'voz_revisada', 'video_listo', 'video_fallo', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado'])
 // historial (del más nuevo al más viejo) → [{ dia, pausa, lineas: [{ ...evento, juntos: [eventos] }] }]. pausa: días completos sin nada antes de ese día (hacia el más viejo).
 export function porDias(historial) {
   const dias = []
@@ -200,6 +229,7 @@ export function porDias(historial) {
 // Una línea ya junta: cuántos recursos DISTINTOS reúne y, si es uno solo, cuántas veces se hizo y en qué partes → { ...textoEvento, codigos }.
 export function textoLinea(l) {
   const codigos = [...new Set(l.juntos.map((x) => x.codigo))].sort((a, b) => String(a).localeCompare(String(b), 'es', { numeric: true })), n = codigos.length
+  if (l.juntos.length === 1 && !l.codigo) return { ...textoEvento(l), codigos: ((l.datos || {}).codigos || []).length > 1 ? l.datos.codigos : [] } // un pedido de varios: cuáles
   if (n > 1 || l.juntos.length === 1) return { ...textoEvento(l, n), codigos: n > 1 ? codigos : [] }
   const d = l.juntos.map((x) => x.datos || {}), partes = [...new Set(d.flatMap((x) => x.partes || []))]
   return { ...textoEvento({ ...l, datos: { ...l.datos, veces: d.reduce((s, x) => s + (x.veces || 1), 0), ...(partes.length ? { partes } : {}) } }), codigos: [] }

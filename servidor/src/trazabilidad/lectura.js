@@ -8,6 +8,7 @@ import { exigirPermiso, exigirSesion } from '../seguridad.js'
 import { leerProyectos } from '../asignar-diseno.js'
 import { PERMISO_AUDITAR, PERMISO_GENERAL, cargarAuditoria } from '../auditoria-unidades.js'
 import { deCalidad, soloPedagogicos } from '../auditoria-dobles.js'
+import { esVideo } from '../videos/servicio.js'
 import { archivos, documentos, orden, sinMigrar } from './registro.js'
 import { FASES, fasesDe, quienLoTiene } from './fases.js'
 
@@ -73,8 +74,38 @@ export function armarConversaciones({ correcciones, mensajes, charlas }, recurso
   return [...hilos.values()].filter((h) => h.mensajes.length).sort((a, b) => fin(b) - fin(a))
 }
 
+const porCodigo = (l) => [...new Set(l)].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+// Un pedido de videos anterior a la 068 no guardaba cuáles eran: se toman de los pedidos que hizo esa persona en ese momento.
+export const conCodigosDeVideo = (eventos, videos) => eventos.map((e) => {
+  if (e.tipo !== 'videos_pedidos' || e.codigo || (e.datos && e.datos.codigos)) return e
+  const codigos = porCodigo(videos.filter((v) => v.codigo && v.pedido_por === e.actor_id && Math.abs(new Date(v.pedido_en) - new Date(e.creado_en)) < 60000).map((v) => v.codigo))
+  return codigos.length ? { ...e, ...(codigos.length === 1 ? { codigo: codigos[0] } : {}), datos: { ...e.datos, cuantos: codigos.length, codigos } } : e
+})
+
+// Quién mandó a generar un recurso → { por, en } o null. El último pedido con su código manda. Los de toda la unidad no dicen qué recursos salieron de cada uno:
+// si los hizo una sola persona es suya; si fueron varias, no se adivina (los pedidos están todos en el historial).
+export function quienGenero(r, unidad, eventos) {
+  const suyo = eventos.find((e) => (e.tipo === 'recursos_pedidos' || e.tipo === 'variante_cambiada') && (e.codigo === r.codigo || ((e.datos && e.datos.codigos) || []).includes(r.codigo)))
+  if (suyo) return { por: suyo.actor || null, en: suyo.creado_en }
+  const deTodos = eventos.filter((e) => e.tipo === 'recursos_pedidos' && !e.codigo && e.datos && !e.datos.codigos && (!e.datos.modo || e.datos.modo === 'reintentar') && (!e.datos.unidades || e.datos.unidades.includes(unidad)))
+  return deTodos.length && new Set(deTodos.map((e) => e.actor_id || e.actor)).size === 1 ? { por: deTodos[0].actor || null, ...(deTodos.length === 1 ? { en: deTodos[0].creado_en } : {}) } : null
+}
+
+// En qué va un video, quién lo generó y quién lo aprobó → { estado: sin | en_curso | revision | listo | error | cancelado | eliminado, por, en, … }.
+const VIDEO = { enviando: 'en_curso', en_cola: 'en_curso', procesando: 'en_curso', en_revision: 'revision', subido: 'listo', error: 'error', error_drive: 'error', fallo_envio: 'error', rechazada: 'error', cancelado: 'cancelado', borrada: 'sin' }
+export function estadoVideo(r, videos, eventos) {
+  const deEste = (e) => e.recurso_id === r.id || (r.codigo && (e.codigo === r.codigo || ((e.datos && e.datos.codigos) || []).includes(r.codigo)))
+  const v = videos.find((x) => x.recurso_id === r.id), ult = (tipo) => { const e = eventos.find((x) => x.tipo === tipo && deEste(x)); return e ? { por: e.actor || null, en: e.creado_en } : null }
+  const pedido = v ? { por: v.por || null, en: v.pedido_en } : ult('videos_pedidos'), quitado = ult('video_eliminado')
+  const despues = (x) => (x && pedido && new Date(x.en) >= new Date(pedido.en) ? x : null)
+  if (!v && !pedido && !quitado) return { estado: 'sin' }
+  if (!v && quitado) return { estado: 'eliminado', ...(pedido || {}), eliminado: quitado }
+  const listo = despues(ult('video_listo')), aprobado = despues(ult('video_aprobado'))
+  return { estado: v ? VIDEO[v.estado] || 'en_curso' : 'sin', ...pedido, ...(listo ? { listo_en: listo.en } : {}), ...(aprobado ? { aprobado } : {}) }
+}
+
 // Quién y cuándo aprobó cada cosa: unidad → tema → recursos. Lo que se aprobó antes de la migración 068 puede no tener persona o fecha: va en null.
-export function armarUnidades(datos, recursos, aud, eventos) {
+export function armarUnidades(datos, recursos, aud, eventos, videos = []) {
   const nombres = new Map(documentos(datos).map((d) => [Number(d.unidad), d]))
   const numeros = orden([...nombres.keys(), ...recursos.filter((r) => r.unidad != null).map((r) => r.unidad)])
   const marca = (e) => (e ? { por: e.actor || null, en: e.creado_en } : null)
@@ -97,11 +128,12 @@ export function armarUnidades(datos, recursos, aud, eventos) {
           const pedidas = a.mensajes.filter((m) => m.nivel === nivel && m.tipo === 'correccion').length
           return { estado: a.nivel > nivel ? 'aprobado' : a.cambio ? 'cambio' : ['correccion', 'corregido', 'aprobado'].includes(a.estado) ? a.estado : 'revision', correcciones: pedidas, ...((a.nivel > nivel || a.estado === 'aprobado') && ok ? ok : {}) }
         }
-        return { id: r.id, codigo: r.codigo || r.id, titulo: r.titulo, formato: r.formato, generador: r.generador, video: Boolean(r.actividadVideo), estado: r.estado, aprobado, sin_aprobar: sinAprobar,
+        return { id: r.id, codigo: r.codigo || r.id, titulo: r.titulo, formato: r.formato, generador: r.generador, video: esVideo(r) ? estadoVideo(r, videos, eventos) : null, actividad: Boolean(r.actividadVideo), generado: r.estado === 'PENDIENTE' ? null : quienGenero(r, n, eventos), estado: r.estado, aprobado, sin_aprobar: sinAprobar,
           ...(aprobado ? quien || { por: null, en: r.aprobadoEn } : {}), pedagogica: revision(1), calidad: revision(2) }
       })
       const h5p = lista.filter((r) => String(r.generador || '').toUpperCase() === 'H5P'), fin = h5p.filter((r) => r.aprobado && r.en).sort((a, b) => new Date(b.en) - new Date(a.en))[0]
-      return { tema: t, nombre: (gs[0] && (gs[0].nombre_tema || gs[0].nombre)) || '', presentacion: Boolean(at && at.presentacion), guion,
+      const vs = lista.filter((r) => r.video)
+      return { tema: t, videos: vs.length ? { total: vs.length, listos: vs.filter((r) => r.video.estado === 'listo').length } : null, nombre: (gs[0] && (gs[0].nombre_tema || gs[0].nombre)) || '', presentacion: Boolean(at && at.presentacion), guion,
         recursos: { total: h5p.length, aprobados: h5p.filter((r) => r.aprobado).length, ...(fin ? { por: fin.por, en: fin.en } : {}) },
         pedagogica: !at || !at.estado ? { estado: 'falta' } : at.estado === 'con_auditor'
           ? { estado: at.correcciones ? 'correccion' : at.corregidos ? 'corregido' : 'revision', total: at.total, aprobados: at.aprobados, correcciones: at.correcciones, por: at.enviada_por, en: at.enviada_en }
@@ -115,6 +147,10 @@ export function armarUnidades(datos, recursos, aud, eventos) {
     return { unidad: n, nombre: doc.nombre || '', documento: { estado: doc.aprobado === true ? 'aprobado' : doc.url ? 'por_aprobar' : 'falta', ...(doc.aprobado === true ? marca(ok) : {}) }, aprobada: Boolean(u && u.aprobada), temas }
   })
 }
+
+// Lo que hace un diseñador en un curso (sin las descargas).
+const HACE_DISENO = ['matrices_pedidas', 'actividades_actualizadas', 'recursos_pedidos', 'cola_quitada', 'recurso_editado', 'recurso_aprobado', 'curso_republicado', 'variante_cambiada', 'variantes_guiones', 'actividad_separada', 'actividad_unida',
+  'videos_pedidos', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado']
 
 // Quienes trabajaron en una fase y ya no están asignados: nadie desaparece del curso porque se le quite o se elimine su cuenta.
 // eventos: del más nuevo al más viejo; hizo: [id, nombre] de quienes hicieron algo en la fase. Sin asignación registrada, desde y hasta van en null. Lo de nivel 2 es el reparto de calidad, que va aparte.
@@ -132,11 +168,10 @@ export function participaron(eventos, clase, actuales, hizo = []) {
 
 // Las conversaciones de los dos auditores son separadas también aquí. Las ven todas la administración, la coordinación y quien diseña el curso; un auditor, solo la suya.
 // Devuelve los niveles que no puede leer: del historial quedan los pasos (quién pidió o corrigió algo y cuándo), sin lo que se escribió.
-// aCargo: quienes tienen asignada la segunda revisión (sql/071); null si no hay reparto. Sin el curso asignado, un auditor de calidad tampoco lee aquí esa conversación.
-export function nivelesOcultos(usuario, f, dobles, aCargo = null) {
+export function nivelesOcultos(usuario, f, dobles) {
   const tiene = (x) => usuario.permisos.has(x), esta = (l) => (l || []).some((x) => x.id === usuario.id)
   if (usuario.roles.includes('admin') || tiene('proyectos.ver_todos') || esta(f.disenadores) || !(tiene(PERMISO_AUDITAR) || tiene(PERMISO_GENERAL))) return []
-  return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id) && (!aCargo || esta(aCargo))))
+  return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id)))
 }
 
 export async function detalle(usuario, propietarioId, proyectoId, ahora = new Date()) {
@@ -147,8 +182,8 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
     soloPedagogicos(...p), leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
     tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
-  const [generales, reparto] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p, null)]), asignados = reparto || []
-  const ocultos = nivelesOcultos(usuario, f, dobles, reparto), suya = (m) => !ocultos.includes(m.nivel)
+  const [generales, asignados, videos] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p), tolerante(Q.trazaVideos, p)])
+  const ocultos = nivelesOcultos(usuario, f, dobles), suya = (m) => !ocultos.includes(m.nivel)
   const visible = { ...charla, mensajes: mensajes.filter(suya), charlas: charlas.filter(suya) }
   const pasos = { ...visible, mensajes: mensajes.filter((m) => suya(m) || m.tipo !== 'comentario').map((m) => (suya(m) ? m : { ...m, texto: '' })) }
   // De calidad: a quienes se les asignó el curso y quienes ya hicieron algo en él o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
@@ -163,7 +198,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   const trabajo = (nivel, tipos) => eventos.filter((e) => (e.nivel || null) === nivel && tipos.includes(e.tipo)).map((e) => [e.actor_id, e.actor])
   const delCurso = (l) => l.map((x) => x.id)
   personas.otros = {
-    diseno: participaron(eventos, 'disenador', [f.docente_id, ...delCurso(personas.disenadores)], trabajo(null, ['recurso_aprobado', 'recurso_editado', 'curso_republicado'])),
+    diseno: participaron(eventos, 'disenador', [f.docente_id, ...delCurso(personas.disenadores)], [...trabajo(null, HACE_DISENO), ...videos.map((v) => [v.pedido_por, v.por])]),
     pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_parte', 'auditoria_aprobado', 'recurso_editado']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
   }
   const todas = [personas.docente, ...personas.calidad, ...personas.otros.diseno, ...personas.otros.pedagogica]
@@ -171,7 +206,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   for (const x of todas) if (eliminadas.has(x.id)) x.eliminado = true
   const fases = fasesDe(f, hitosDe(hitos), ahora)
   return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
-    unidades: armarUnidades(datos, recursos, aud, eventos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(eventos, pasos, recursos), desde: (desde[0] || {}).desde || null }
+    unidades: armarUnidades(datos, recursos, aud, eventos, videos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(conCodigosDeVideo(eventos, videos), pasos, recursos), desde: (desde[0] || {}).desde || null }
 }
 
 export const rutasTrazabilidad = Router()

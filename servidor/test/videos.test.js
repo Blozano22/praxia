@@ -38,6 +38,8 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   for (const f of ['001_esquema.sql', '002_bibliografia.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '045_curso_disenadores.sql', '048_videos_trabajos.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '048_videos_trabajos.sql'), 'utf8')) // idempotente
+  const crear = /CREATE TABLE curso_eventos \([\s\S]*?\n  \);/.exec(fs.readFileSync(path.join(aqui, '..', 'sql', '068_trazabilidad.sql'), 'utf8').replace(/\r\n/g, '\n'))[0]
+  await dueno.query(crear + ' GRANT SELECT, INSERT, UPDATE ON curso_eventos TO ova_app; GRANT USAGE ON SEQUENCE curso_eventos_id_seq TO ova_app;') // solo la tabla de «Seguimiento»
   videos = http.createServer((req, res) => {
     const partes = []
     req.on('data', (c) => partes.push(c))
@@ -192,6 +194,10 @@ test('videos: lista solo los videos, pide UNO del guion con destino, revisión, 
 
   // Editables: el servicio entrega primero el video y arma el paquete después. El pedido ya está «subido» (final), pero se le sigue
   // preguntando mientras el paquete esté «preparando»; al estar listo aparece su enlace y se deja de preguntar.
+  // En «Seguimiento»: quién lo pidió y, una sola vez, que quedó listo
+  const pasos = async () => (await dueno.query("SELECT tipo, actor_id, recurso_id, codigo FROM curso_eventos WHERE proyecto_id = 'c1' AND tipo LIKE 'video%' ORDER BY id")).rows.map((x) => [x.tipo, x.actor_id === yo, x.recurso_id, x.codigo])
+  await admi('GET', '/videos/proyectos/c1')
+  assert.deepEqual(await pasos(), [['videos_pedidos', true, 'r-pod', 'U1-T1-R6'], ['video_listo', false, 'r-pod', 'U1-T1-R6']])
   const consultas = () => pedidos.filter((p) => p.ruta === 'GET /lotes/lote-abc').length
   const fuerza = () => dueno.query("UPDATE videos_trabajos SET consultado_en = now() - interval '1 minute'")
   const trabajo = async () => (await (await admi('GET', '/videos/proyectos/c1')).json()).videos.find((v) => v.id === 'r-pod').trabajo
@@ -594,6 +600,24 @@ test('producción en masa: el envío aguanta que el servicio se reinicie, no se 
   await enviado()
   assert.equal((await estado()).estado, 'en_cola')
   ESPERAS_MS.splice(0, 3, ...antesEsperas)
+})
+
+test('Seguimiento: cancelar, reintentar, pedir editables y eliminar un video quedan con su persona; si falla, con el motivo', async () => {
+  await vaciar()
+  await dueno.query('DELETE FROM curso_eventos')
+  const admi = await entrar('admi@u.co'), yo = (await dueno.query("SELECT id FROM usuarios WHERE correo = 'admi@u.co'")).rows[0].id
+  lotesPropios.set('masa-se', { trabajo: 'trab-masa-se', estado: 'error', error: 'No se pudo leer el guion' })
+  lotesPropios.set('masa-sd', { trabajo: 'trab-masa-sd', estado: 'subido', archivos_drive: LISTO('sd'), editables_estado: 'error', editables: [] })
+  const id = await enMasa('se'), listo = await enMasa('sd', { estado: 'subido' })
+  const pasos = async () => (await dueno.query('SELECT tipo, actor_id, codigo, datos FROM curso_eventos ORDER BY id')).rows
+  for (let i = 0; i < 3; i++) { await dueno.query("UPDATE videos_trabajos SET consultado_en = now() - interval '1 minute' WHERE id = $1", [id]); await admi('GET', '/videos/proyectos/masa') }
+  assert.deepEqual((await pasos()).map((x) => [x.tipo, x.actor_id, Boolean(x.codigo), x.datos.motivo]), [['video_fallo', null, true, 'No se pudo leer el guion']])
+  assert.equal((await admi('POST', '/videos/proyectos/masa/trabajos/' + id + '/reintentar')).status, 200)
+  assert.equal((await admi('POST', '/videos/proyectos/masa/trabajos/' + listo + '/editables')).status, 200)
+  const quitar = await admi('POST', '/videos/proyectos/masa/trabajos/' + listo + '/eliminar')
+  assert.ok(quitar.ok, String(quitar.status))
+  for (let i = 0; i < 40 && (await pasos()).length < 4; i++) await esperar(50)
+  assert.deepEqual((await pasos()).map((x) => [x.tipo, x.actor_id === yo]), [['video_fallo', false], ['video_reintentado', true], ['video_editables', true], ['video_eliminado', true]])
 })
 
 test('producción en masa: los editables que fallaron se vuelven a generar sin repetir el video', async () => {

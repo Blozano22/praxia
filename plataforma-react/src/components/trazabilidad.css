@@ -295,6 +295,13 @@ a.tz-fila:hover .tz-f-ir{color:var(--brand);transform:translateX(4px)}
 .tz-rec-nom{grid-column:1/span 2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding-left:16px;border-left:3px solid #d3dcec;min-width:0}
 .tz-rec-nom b{color:var(--nav);font-size:.86rem;font-variant-numeric:tabular-nums}
 .tz-rec-nom small{grid-column:1;color:var(--muted);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.tz-rec-nom b{display:flex;align-items:center;gap:7px}
+.tz-rec-nom b svg{flex:none;color:var(--brand)}
+.tz-rec-nom .tz-rec-gen{margin-top:4px;color:var(--ink)}
+.tz-rec-gen b{display:inline;font-size:inherit}
+.tz-rec-nota{grid-column:span 2;padding-top:2px;color:var(--muted);font-size:.8rem;line-height:1.4;text-wrap:pretty}
+.tz-tema-vid{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tz-tema-vid svg{flex:none;color:var(--brand)}
 .tz-rec-chat{grid-column:2;grid-row:1/span 2;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--brand);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;transition:border-color .16s,box-shadow .16s}
 .tz-rec-chat:hover{border-color:var(--brand);box-shadow:0 3px 10px rgba(var(--sombra),.1)}
 
@@ -459,6 +466,7 @@ a.tz-fila:hover .tz-f-ir{color:var(--brand);transform:translateX(4px)}
   .tz-rec{grid-template-columns:minmax(0,1fr);padding:16px 18px}
   .tz-rec .tz-celda{grid-template-columns:92px 22px minmax(0,1fr)}
   .tz-rec .tz-celda .tz-rot{grid-column:1;margin:4px 0 0}
+  .tz-rec-nota{grid-column:1;padding-top:0}
   .tz-charlas{display:block;height:auto;min-height:0}
   .tz-ch-lado{border:0}
   .tz-ch-hilo{display:none;height:min(640px,calc(100vh - 120px))}

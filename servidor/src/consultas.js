@@ -504,11 +504,12 @@ export const Q = Object.freeze({
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
   videosCrear: `
     INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, pedido_por, archivos) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING id`,
-  // Lo que se sabe del pedido en el servicio. $3 = estado; los NULL no borran lo que ya había salvo error/revisión (se fijan tal cual).
+  // Lo que se sabe del pedido en el servicio (devuelve en qué estaba, para registrar cuándo terminó). $3 = estado; los NULL no borran lo que ya había salvo error/revisión (se fijan tal cual).
   videosActualizar: `
-    UPDATE videos_trabajos SET lote_id = coalesce($4, lote_id), trabajo_id = coalesce($5, trabajo_id), estado = $3, progreso = $6, paso = $7, mensaje = $8,
-           error = $9, revision_token = $10, archivos = coalesce($11::jsonb, archivos), consultado_en = now(), actualizado_en = now()
-     WHERE id = $1 AND proyecto_id = $2`,
+    UPDATE videos_trabajos v SET lote_id = coalesce($4, v.lote_id), trabajo_id = coalesce($5, v.trabajo_id), estado = $3, progreso = $6, paso = $7, mensaje = $8,
+           error = $9, revision_token = $10, archivos = coalesce($11::jsonb, v.archivos), consultado_en = now(), actualizado_en = now()
+      FROM (SELECT id, estado FROM videos_trabajos WHERE id = $1 AND proyecto_id = $2 FOR UPDATE) a
+     WHERE v.id = a.id RETURNING a.estado AS antes, v.propietario_id, v.recurso_id, v.codigo`,
   // Quita de la lista de videos del recurso lo ya terminado (el video eliminado y sus intentos anteriores): vuelve a «Sin generar». Los que están en curso no se tocan.
   videosEliminarTerminados: `DELETE FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND estado = ANY($4::text[])`,
   videosMarcarConsulta: `UPDATE videos_trabajos SET consultado_en = now() WHERE id = $1`,
@@ -535,7 +536,7 @@ export const Q = Object.freeze({
   // Los que no se pueden retomar: $1 = los que este servidor está enviando ahora, $2 = el motivo, $3 = minutos.
   videosEnvioPerdido: `
     UPDATE videos_trabajos SET estado = 'fallo_envio', error = $2, actualizado_en = now()
-     WHERE estado = 'enviando' AND pedido_en < now() - ($3::int * interval '1 minute') AND id <> ALL($1::uuid[]) RETURNING id`,
+     WHERE estado = 'enviando' AND pedido_en < now() - ($3::int * interval '1 minute') AND id <> ALL($1::uuid[]) RETURNING id, propietario_id, proyecto_id, recurso_id, codigo`,
   // Los últimos pedidos del curso (del más nuevo al más viejo): los de sus videos y los de guiones sueltos (recurso_id «manual-…»).
   videosHistorial: `
     SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
@@ -1319,7 +1320,7 @@ export const Q = Object.freeze({
   // Lo último que pasó en cada curso: un paso o un mensaje de cualquiera de las conversaciones.
   trazaUltimos: `
     SELECT DISTINCT ON (z.propietario_id, z.proyecto_id) z.propietario_id, z.proyecto_id, z.tipo, z.nivel, z.unidad, z.temas, z.codigo, z.datos, z.creado_en, coalesce(u.nombre, z.actor_nombre) AS actor FROM (
-      (SELECT DISTINCT ON (propietario_id, proyecto_id) propietario_id, proyecto_id, tipo, nivel, unidad, temas, codigo, datos, creado_en, actor_id, actor_nombre FROM curso_eventos ORDER BY propietario_id, proyecto_id, creado_en DESC, id DESC)
+      (SELECT DISTINCT ON (propietario_id, proyecto_id) propietario_id, proyecto_id, tipo, nivel, unidad, temas, codigo, datos, creado_en, actor_id, actor_nombre FROM curso_eventos WHERE tipo <> 'recurso_descargado' ORDER BY propietario_id, proyecto_id, creado_en DESC, id DESC)
       UNION ALL
       (SELECT DISTINCT ON (m.propietario_id, m.proyecto_id) m.propietario_id, m.proyecto_id, 'aud_' || m.tipo, m.nivel, r.unidad, NULL::int[], r.codigo, '{}'::jsonb, m.creado_en, m.autor_id, NULL FROM auditoria_mensajes m
          LEFT JOIN pipeline_recursos r ON r.propietario_id = m.propietario_id AND r.proyecto_id = m.proyecto_id AND r.id = m.recurso_id ORDER BY m.propietario_id, m.proyecto_id, m.creado_en DESC)
@@ -1332,6 +1333,10 @@ export const Q = Object.freeze({
   trazaEventos: `
     SELECT e.id, e.tipo, e.nivel, e.unidad, e.temas, e.recurso_id, e.codigo, e.actor_id, coalesce(u.nombre, e.actor_nombre) AS actor, e.datos, e.creado_en
       FROM curso_eventos e LEFT JOIN usuarios u ON u.id = e.actor_id WHERE e.propietario_id = $1 AND e.proyecto_id = $2 ORDER BY e.creado_en DESC, e.id DESC LIMIT 5000`,
+  // Todos los pedidos de video del curso, del más nuevo al más viejo, con quién los pidió.
+  trazaVideos: `
+    SELECT v.recurso_id, v.codigo, v.estado, v.pedido_en, v.pedido_por, u.nombre AS por FROM videos_trabajos v LEFT JOIN usuarios u ON u.id = v.pedido_por
+     WHERE v.propietario_id = $1 AND v.proyecto_id = $2 ORDER BY v.pedido_en DESC, v.id`,
   trazaDesde: `SELECT desde FROM trazabilidad_inicio LIMIT 1`,
   trazaCharlas: `SELECT m.id, m.rol, m.texto, m.enlace, m.creado_en, m.autor_id, m.nivel, m.unidad, m.temas, m.editado_en, u.nombre AS autor FROM auditoria_chat m LEFT JOIN usuarios u ON u.id = m.autor_id WHERE m.propietario_id = $1 AND m.proyecto_id = $2 ORDER BY m.creado_en, m.id`,
   // Seguimiento: un curso ajeno con sus datos completos + docente, diseñador y estado de diseño (solo consulta).

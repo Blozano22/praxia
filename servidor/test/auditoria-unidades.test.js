@@ -332,8 +332,22 @@ test('los auditores de calidad se reparten los cursos entre ellos: todos los ven
   const c1 = { propietarioId: ids.ana, proyectoId: 'c1' }, ruta = A + '/general/asignar'
   const mias = async (n) => Object.fromEntries((await espera(pide[n]('GET', A + '/general/mias'), 200)).map((x) => [x.curso, x.auditores.map((y) => y.nombre)]))
   const avisos = async (n) => (await espera(pide[n]('GET', '/notificaciones'), 200)).lista.filter((x) => x.tipo === 'asignado' && x.nivel === 2).map((x) => x.autor)
+  // Un tema que llega (y se deja todo como estaba): a quién se le avisa.
+  const llegaTema = async () => {
+    const tablas = ['auditoria_temas', 'auditoria_recursos', 'auditoria_cursos'], antes = (await dueno.query('SELECT array_agg(id) AS l FROM notificaciones')).rows[0].l
+    const rec = (await dueno.query("SELECT id, contenido FROM pipeline_recursos WHERE proyecto_id = 'c1' AND unidad = 1 AND tema = 2")).rows
+    for (const t of tablas) await dueno.query('CREATE TEMP TABLE copia_' + t + ' AS SELECT * FROM ' + t)
+    await dueno.query(`UPDATE pipeline_recursos SET contenido = '{"a":"llega"}'::jsonb WHERE id = ANY($1)`, [rec.map((x) => x.id)])
+    assert.deepEqual((await espera(pide.dina('POST', dis('/unidades/1/enviar'), { temas: [2] }), 200)).enviados, { 1: [], 2: [2] })
+    const { rows } = await dueno.query("DELETE FROM notificaciones WHERE id <> ALL($1) RETURNING usuario_id, tipo, para, nivel", [antes])
+    for (const t of tablas) await dueno.query('DELETE FROM ' + t)
+    for (const t of tablas) { await dueno.query('INSERT INTO ' + t + ' SELECT * FROM copia_' + t); await dueno.query('DROP TABLE copia_' + t) }
+    for (const x of rec) await dueno.query('UPDATE pipeline_recursos SET contenido = $2 WHERE id = $1', [x.id, x.contenido && JSON.stringify(x.contenido)])
+    return rows.filter((x) => x.para === 'auditor' && x.nivel === 2 && x.tipo === 'temas_reenviados').map((x) => Object.keys(ids).find((k) => ids[k] === x.usuario_id)).sort()
+  }
   // llega a todos, sin nadie a cargo
   await espera(pide.gala('POST', ruta, { ...c1, quitar: [ids.gala] }), 200)
+  assert.deepEqual(await llegaTema(), ['gala', 'gina'])
   for (const n of ['gala', 'gina']) assert.deepEqual(await mias(n), { 'Curso c1': [], 'Curso c2': [] })
   // solo calidad reparte, y solo entre calidad
   for (const n of ['ana', 'dina', 'aura', 'coco']) { await espera(pide[n]('POST', ruta, { ...c1, agregar: [ids[n]] }), 403); await espera(pide[n]('GET', A + '/general/auditores'), 403) }
@@ -351,6 +365,7 @@ test('los auditores de calidad se reparten los cursos entre ellos: todos los ven
   const g = await espera(pide.gala('GET', A + '/general/auditores'), 200)
   assert.deepEqual([g.yo, g.auditores.map((x) => [x.nombre, x.carga])], [ids.gala, [['gala', 0], ['gina', 1]]])
   assert.equal((await espera(pide.aura('GET', cur()), 200)).carpeta, 'https://drive.google.com/drive/folders/carpeta1') // la carpeta del curso, solo para el pedagógico
+  assert.deepEqual(await llegaTema(), ['gina']) // ya tiene a alguien: los temas que llegan se le avisan solo a ella
   // quien ya no lo tiene deja de poder abrirlo, aunque lo haya revisado, y no recibe lo que se conversa; quien lo tiene, sí
   assert.deepEqual((await espera(pide.gala('GET', gen()), 403)).auditores, ['gina'])
   assert.ok(!JSON.stringify(await espera(pide.gina('GET', gen()), 200)).includes('carpeta1'))
@@ -359,7 +374,7 @@ test('los auditores de calidad se reparten los cursos entre ellos: todos los ven
   await espera(pide.dina('POST', dis('/unidades/1/chat').replace('?', '?nivel=2&'), { texto: 'Para quien lo tiene' }), 200)
   assert.deepEqual([await chats('gala'), await chats('gina')], [antes[0], antes[1] + 1])
   await dueno.query("DELETE FROM auditoria_chat WHERE texto = 'Para quien lo tiene'"); await dueno.query("DELETE FROM notificaciones WHERE texto = 'Para quien lo tiene'") // no cuenta en las pruebas que siguen
-  assert.deepEqual([(await espera(pide.gala('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)).reservadas, (await espera(pide.gina('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)).reservadas], [['pedagogica', 'calidad'], ['pedagogica']])
+  assert.deepEqual([(await espera(pide.gala('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)).reservadas, (await espera(pide.gina('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)).reservadas], [['pedagogica'], ['pedagogica']]) // Seguimiento lo muestra todo, lo tenga asignado o no
   // en Seguimiento: quién está a cargo y el historial
   const s = await espera(pide.admin('GET', '/trazabilidad/' + ids.ana + '/c1'), 200)
   assert.deepEqual(s.personas.calidad.map((x) => [x.nombre, Boolean(x.asignado), x.asignado_por || null, Boolean(x.reviso)]), [['gina', true, 'gala', false], ['gala', false, null, true]])
