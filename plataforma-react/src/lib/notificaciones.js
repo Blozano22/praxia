@@ -124,6 +124,10 @@ export function textoNota(n) {
     case 'corregido': return { tono: 'azul', icono: 'check', titulo: quien + ' corrigió ' + n.codigo }
     case 'comentario': return { tono: 'azul', icono: 'chat', titulo: quien + cargo + ' dejó ' + cuantos(n, 'un comentario', 'comentarios') + ' en ' + n.codigo }
     case 'chat': return { tono: 'azul', icono: 'chat', titulo: quien + cargo + ' escribió ' + cuantos(n, '', 'mensajes ') + 'en el chat de ' + unidad }
+    case 'video_enviado': return { tono: 'azul', icono: 'enviar', titulo: n.nivel === 2 ? quien + ' aprobó el video ' + n.codigo + ': falta su revisión' : quien + ' le envió el video ' + n.codigo + ' para revisar' }
+    case 'video_corregido': return { tono: 'azul', icono: 'check', titulo: quien + ' corrigió el video ' + n.codigo }
+    case 'video_correccion': return { tono: 'naranja', icono: 'lapiz', titulo: quien + cargo + ' pide cambios en el video ' + n.codigo }
+    case 'video_auditado': return { tono: 'verde', icono: 'check', titulo: quien + cargo + ' aprobó el video ' + n.codigo + (n.nivel === 2 ? ': ya puede generarlo' : '; ahora lo revisa el auditor de calidad') }
     case 'asignado': return { tono: 'verde', icono: 'curso', titulo: quien + ' le asignó un curso para auditar' }
     default: return { tono: 'azul', icono: 'chat', titulo: 'Hay una novedad en ' + unidad }
   }

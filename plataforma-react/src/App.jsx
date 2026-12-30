@@ -12,6 +12,7 @@ import PresentacionesMoodle from './components/PresentacionesMoodle.jsx'
 import SustentoEpistemologico from './components/SustentoEpistemologico.jsx'
 import GuiaAsignatura from './components/GuiaAsignatura.jsx'
 import PaginaVideos from './components/PaginaVideos.jsx'
+import CursosVideos from './components/CursosVideos.jsx'
 import GaleriaVideos from './components/GaleriaVideos.jsx'
 import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
@@ -95,6 +96,7 @@ function inicioDe(yo) {
   if (puede('proyectos.ver_propios')) return 'dashboard'
   if (puede('usuarios.gestionar')) return 'usuarios'
   if (yo.roles.includes('disenador') || puede('unidades.auditar') || puede('unidades.auditar_general')) return 'mis-cursos-diseno'
+  if (puede('videos.generar')) return 'cursos-videos'
   if (puede('plantillas.ver')) return 'plantillas'
   if (puede('plantillas.imagenes')) return 'plantillas-imagenes'
   if (puede('rubricas.generar')) return 'rubricas'
@@ -104,7 +106,7 @@ function inicioDe(yo) {
 
 // Nombre de cada pantalla para la pestaña del navegador (en un curso se usa su nombre).
 const PANTALLAS = {
-  dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'mis-cursos-diseno': 'Cursos asignados',
+  dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'mis-cursos-diseno': 'Cursos asignados', 'cursos-videos': 'Cursos con videos',
   seguimiento: 'Seguimiento', trazabilidad: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
   'matriz-aula': 'Matriz del aula', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
   bibliografia: 'Bibliografía', 'taller-plantillas': 'Taller de plantillas', plantillas: 'Plantillas HTML', 'plantillas-imagenes': 'Plantillas con imágenes',
@@ -203,9 +205,9 @@ export default function App() {
     } else if (p[0] === 'seguimiento' && (perm('cursos.trazabilidad') || perm('proyectos.ver_todos'))) {
       if (p[1] && p[2]) setSupSel({ propietario: p[1], id: p[2] })
       if (p[1] && p[2] && ['syllabus', 'docs', 'unidades', 'evaluaciones', 'matrices'].includes(p[3]) && perm('proyectos.ver_todos')) { setTab(p[3]); setUnidadSel(p[4] ? (Number(p[4]) || null) : null); setVista('seguimiento-curso') } else setVista(p[1] && p[2] ? 'trazabilidad' : 'seguimiento')
-    } else if (p[0] === 'videos' && p[1] && (perm('proyectos.ver_propios') || yo.roles.includes('disenador'))) {
+    } else if (p[0] === 'videos' && p[1] && (perm('proyectos.ver_propios') || perm('videos.generar') || yo.roles.includes('disenador'))) {
       const qs = new URLSearchParams(location.hash.split('?')[1] || '')
-      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', volver: !qs.get('p') ? 'workspace' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : 'seguimiento-curso' })
+      setVideosSel({ id: p[1], propietario: qs.get('p') || '', soloLectura: qs.get('l') === '1', abrir: qs.get('video') || '', volver: !qs.get('p') ? 'workspace' : perm('videos.generar') && !perm('proyectos.ver_todos') ? 'cursos-videos' : yo.roles.includes('disenador') ? 'mis-cursos-diseno' : 'seguimiento-curso' })
       if (qs.get('p')) setSupSel({ propietario: qs.get('p'), id: p[1] })
       else if (proy) setActualId(proy.id)
       setVista('videos')
@@ -222,6 +224,7 @@ export default function App() {
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
     else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
     else if (p[0] === 'mis-cursos-diseno' && (yo.roles.includes('disenador') || perm('unidades.auditar') || perm('unidades.auditar_general'))) setVista('mis-cursos-diseno')
+    else if (p[0] === 'cursos-videos' && perm('videos.generar')) setVista('cursos-videos')
     else if (p[0] === 'galeria-videos') setVista('galeria-videos')
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
@@ -299,7 +302,7 @@ export default function App() {
   useEffect(() => {
     const f = (e) => {
       const d = e.detail || {}
-      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: vistaRef.current === 'mis-cursos-diseno' ? 'mis-cursos-diseno' : d.propietario ? 'seguimiento-curso' : 'workspace' })
+      setVideosSel({ id: d.id, propietario: d.propietario || '', soloLectura: !!d.soloLectura, volver: ['mis-cursos-diseno', 'cursos-videos'].includes(vistaRef.current) ? vistaRef.current : d.propietario ? 'seguimiento-curso' : 'workspace' })
       setVista('videos'); window.scrollTo(0, 0)
     }
     window.addEventListener('praxia:videos', f)
@@ -398,7 +401,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { dashboard: 'proyectos.ver_propios', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { dashboard: 'proyectos.ver_propios', 'cursos-videos': 'videos.generar', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) { sinEntrada.current = true; setVista(inicioDe(yo)) }
   }, [yo, vista])
 
@@ -623,7 +626,7 @@ export default function App() {
   }, [sondea])
 
   // Campana y avisos de la auditoría de unidades: para quien diseña, audita o administra.
-  const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('unidades.auditar') || yo.permisos.includes('unidades.auditar_general'))
+  const recibeNotas = !!yo && (yo.roles.includes('disenador') || yo.roles.includes('admin') || yo.permisos.includes('videos.generar') || yo.permisos.includes('unidades.auditar') || yo.permisos.includes('unidades.auditar_general'))
   useEffect(() => {
     if (!recibeNotas) return undefined
     arrancarNotificaciones(yo.id)
@@ -632,6 +635,16 @@ export default function App() {
   const [vezNota, setVezNota] = useState(0) // cada notificación abierta vuelve a montar la pantalla, para que lea la dirección
   const abrirNota = (n) => {
     leerNotificaciones([n.id])
+    if (/^video/.test(n.tipo)) { // de un video: el auditor lo abre en su pantalla; quien lo hizo, en la página de videos del curso
+      const video = String(n.recurso_id || '').replace('video:', '')
+      navegar(() => {
+        if (n.para === 'auditor') {
+          history.pushState(null, '', '#/mis-cursos-diseno?' + new URLSearchParams({ v: n.nivel === 2 ? 'general' : 'auditar', video }))
+          setVezNota((v) => v + 1); irYa('mis-cursos-diseno')
+        } else { setVideosSel({ id: n.proyecto_id, propietario: n.propietario_id, soloLectura: false, abrir: video, vez: n.id, volver: 'cursos-videos' }); irYa('videos') }
+      })
+      return
+    }
     const q = new URLSearchParams({ ...(n.tipo === 'chat' ? { chat: n.unidad + (n.nivel === 2 ? '.2' : '') } : n.codigo ? { r: n.codigo, hilo: n.nivel || 1 } : {}) })
     // Administración puede enviar unidades sin ser diseñador del curso: lo abre desde «Seguimiento».
     const porSeguimiento = n.para === 'disenador' && !yo.roles.includes('disenador')
@@ -776,6 +789,7 @@ export default function App() {
   const verImagenes = yo.permisos.includes('plantillas.imagenes') // rol «Editor de imágenes»: ve, valida y edita las imágenes de las plantillas
   const verAsignacion = yo.permisos.includes('diseno.asignar') // coordinación y administración: asignan los cursos enviados a diseño
   const esDisenador = yo.roles.includes('disenador')
+  const haceVideos = yo.permisos.includes('videos.generar') // rol «Videos» y administración (migración 077)
   const veBibliografia = esAdmin || yo.permisos.includes('bibliografia.ver_todas') // lectura de la bibliografía de todas las personas
   const veTodos = yo.permisos.includes('proyectos.ver_todos') // coordinación: abre el contenido de cualquier curso en solo lectura
   const veTraza = yo.permisos.includes('cursos.trazabilidad') // «Seguimiento»: administración, coordinación y auditor de calidad (migración 068)
@@ -795,6 +809,7 @@ export default function App() {
   // «Generación de videos»: página completa, sin el menú ni la cabecera de Praxia. Volver regresa al curso desde el que se abrió.
   const volverDeVideos = () => {
     if (videosSel.volver === 'mis-cursos-diseno') { history.pushState(null, '', '#/mis-cursos-diseno?p=' + encodeURIComponent(videosSel.propietario) + '&c=' + encodeURIComponent(videosSel.id)); irYa('mis-cursos-diseno') }
+    else if (videosSel.volver === 'cursos-videos') irYa('cursos-videos')
     else navegar(() => { setTab('matrices'); irYa(videosSel.volver === 'seguimiento-curso' && supSel ? 'seguimiento-curso' : 'workspace') })
   }
   // «Galería»: pantalla completa, sin el menú ni la cabecera de Praxia (como «Generación de videos»). Volver regresa a donde estaba.
@@ -802,10 +817,10 @@ export default function App() {
     const atras = volverDeGaleria.current && volverDeGaleria.current !== 'galeria-videos' ? volverDeGaleria.current : inicioDe(yo)
     return <><GaleriaVideos onVolver={() => ir(atras)} />{encima}</>
   }
-  if (vista === 'videos' && videosSel && (puedeVer || esDisenador)) {
+  if (vista === 'videos' && videosSel && (puedeVer || esDisenador || haceVideos)) {
     return (
       <>
-        <PaginaVideos key={videosSel.id + (videosSel.propietario || '')} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={volverDeVideos} />
+        <PaginaVideos key={videosSel.id + (videosSel.propietario || '') + (videosSel.vez || '')} abrir={videosSel.abrir} id={videosSel.id} propietario={videosSel.propietario || undefined} soloLectura={videosSel.soloLectura} onVolver={volverDeVideos} />
         {encima}
       </>
     )
@@ -841,6 +856,7 @@ export default function App() {
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
         {(esDisenador || verAuditoria || verGeneral) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto={esDisenador || verAuditoria ? 'Cursos asignados' : 'Auditoría de calidad'} onClick={() => ir('mis-cursos-diseno')} />}
+        {haceVideos && <ItemMenu on={vista === 'cursos-videos'} icono="M4 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM10.500 7.500l4 2.500-4 2.500zM7 20h10" texto="Cursos con videos" onClick={() => ir('cursos-videos')} />}
         {veTraza && <ItemMenu on={['seguimiento', 'trazabilidad', 'seguimiento-curso'].includes(vista)} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
         {veTodos && <ItemMenu on={vista === 'plan-estudio'} icono="M4 5h16M4 12h16M4 19h10" texto="Plan de estudios" onClick={() => ir('plan-estudio')} />}
         {/* La galería de videos la ve todo el mundo */}
@@ -875,6 +891,7 @@ export default function App() {
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
       {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria || verGeneral) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} general={verGeneral} />}
+      {vista === 'cursos-videos' && haceVideos && <CursosVideos />}
       {vista === 'seguimiento' && veTraza && <Seguimiento onAbrir={abrirTraza} />}
       {vista === 'trazabilidad' && veTraza && supSel && <TrazaCurso key={supSel.propietario + supSel.id} propietario={supSel.propietario} id={supSel.id} onVolver={() => ir('seguimiento')} onContenido={veTodos ? abrirContenido : null} />}
       {vista === 'seguimiento-curso' && veTodos && supSel && (

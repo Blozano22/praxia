@@ -70,7 +70,16 @@ const correoDe = (u) => 'CASE WHEN ' + u + '.correo ' + ELIMINADA + ' THEN NULL 
 
 // Una notificación (alias n) de diseñador solo cuenta si la persona todavía diseña ese curso, o si es de administración y envió temas.
 const NOTA_VIGENTE = `(n.para <> 'disenador' OR EXISTS (SELECT 1 FROM curso_disenadores cd WHERE cd.propietario_id = n.propietario_id AND cd.proyecto_id = n.proyecto_id AND cd.disenador_id = n.usuario_id)
-       OR (EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = n.propietario_id AND te.proyecto_id = n.proyecto_id AND te.enviada_por = n.usuario_id) AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre = 'admin')))`
+       OR (EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = n.propietario_id AND te.proyecto_id = n.proyecto_id AND te.enviada_por = n.usuario_id) AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre = 'admin'))
+       OR (n.tipo LIKE 'video%' AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre IN ('admin', 'videos'))))` // la auditoría de un video le avisa a quien lo pidió
+// Los videos en auditoría (de los borradores que siguen esperando), con su curso y quién se encarga de la segunda revisión.
+const VIDEOS_EN_AUDITORIA = `
+    SELECT a.trabajo_id AS id, a.propietario_id, a.proyecto_id, a.estado, a.nivel, a.enviado_en, a.aprobado1_en, v.codigo, v.titulo, r.formato, r.unidad, r.tema, p.curso, p.programa, up.nombre AS docente, ue.nombre AS enviado_por,
+           coalesce((SELECT json_agg(json_build_object('id', u.id, 'nombre', u.nombre) ORDER BY x.asignado_en) FROM curso_auditores_calidad x JOIN usuarios u ON u.id = x.auditor_id WHERE x.propietario_id = a.propietario_id AND x.proyecto_id = a.proyecto_id), '[]'::json) AS auditores
+      FROM videos_auditoria a JOIN videos_trabajos v ON v.id = a.trabajo_id AND v.revision_token = a.revision_token AND v.estado = 'en_revision'
+      JOIN usuarios up ON up.id = a.propietario_id LEFT JOIN usuarios ue ON ue.id = a.enviado_por
+      LEFT JOIN proyectos p ON p.propietario_id = a.propietario_id AND p.id = a.proyecto_id
+      LEFT JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = v.recurso_id`
 export const Q = Object.freeze({
   // ---- sesión y acceso
   usuarioParaLogin: `
@@ -542,6 +551,52 @@ export const Q = Object.freeze({
     SELECT id, recurso_id AS "recursoId", codigo, titulo, lote_id AS "loteId", trabajo_id AS "trabajoId", estado, progreso, paso, mensaje,
            error, revision_token AS "revisionToken", archivos, pedido_en AS "pedidoEn", consultado_en AS "consultadoEn", actualizado_en AS "actualizadoEn"
       FROM videos_trabajos WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY pedido_en DESC LIMIT 60`,
+  // ---- auditoría de los videos (sql/077; videos/auditoria.js). La fila de auditoría solo cuenta si es del mismo borrador (revision_token).
+  vaudVideo: `
+    SELECT v.id, v.propietario_id, v.proyecto_id, v.recurso_id, v.codigo, v.titulo, v.estado, v.trabajo_id AS trabajo, v.revision_token AS token, v.pedido_por, r.formato, r.unidad, r.tema,
+           a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, u1.nombre AS aprobado1, u2.nombre AS aprobado2,
+           EXISTS (SELECT 1 FROM curso_diseno d WHERE d.propietario_id = v.propietario_id AND d.proyecto_id = v.proyecto_id) AS en_diseno
+      FROM videos_trabajos v
+      LEFT JOIN videos_auditoria a ON a.trabajo_id = v.id AND a.revision_token = v.revision_token
+      LEFT JOIN usuarios u1 ON u1.id = a.aprobado1_por LEFT JOIN usuarios u2 ON u2.id = a.aprobado2_por
+      LEFT JOIN pipeline_recursos r ON r.propietario_id = v.propietario_id AND r.proyecto_id = v.proyecto_id AND r.id = v.recurso_id
+     WHERE v.id = $1`,
+  vaudBloquear: `SELECT 1 FROM videos_trabajos WHERE id = $1 FOR UPDATE`,
+  vaudCurso: `
+    SELECT a.trabajo_id AS id, a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, u1.nombre AS aprobado1, u2.nombre AS aprobado2
+      FROM videos_auditoria a JOIN videos_trabajos v ON v.id = a.trabajo_id AND v.revision_token = a.revision_token AND v.estado = 'en_revision'
+      LEFT JOIN usuarios u1 ON u1.id = a.aprobado1_por LEFT JOIN usuarios u2 ON u2.id = a.aprobado2_por
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
+  vaudCrear: `INSERT INTO videos_auditoria (trabajo_id, propietario_id, proyecto_id, revision_token, enviado_por) VALUES ($1, $2, $3, $4, $5)`,
+  vaudQuitar: `DELETE FROM videos_auditoria WHERE trabajo_id = $1`,
+  vaudQuitarCapturas: `WITH i AS (DELETE FROM auditoria_capturas_img WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3) DELETE FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3`,
+  vaudEstado: `UPDATE videos_auditoria SET estado = $2, enviado_en = CASE WHEN $2 = 'con_auditor' THEN now() ELSE enviado_en END, actualizado_en = now() WHERE trabajo_id = $1`,
+  vaudAprobar1: `UPDATE videos_auditoria SET nivel = 2, aprobado1_por = $2, aprobado1_en = now(), enviado_en = now(), actualizado_en = now() WHERE trabajo_id = $1`,
+  vaudAprobar2: `UPDATE videos_auditoria SET estado = 'aprobado', aprobado2_por = $2, aprobado2_en = now(), actualizado_en = now() WHERE trabajo_id = $1`,
+  vaudNotas: `SELECT id, nivel, n, i, titulo, texto, estado, hilo, creado_en FROM videos_auditoria_notas WHERE trabajo_id = $1 ORDER BY n NULLS FIRST, i NULLS FIRST, creado_en, id`,
+  vaudNotaCrear: `INSERT INTO videos_auditoria_notas (trabajo_id, nivel, n, i, titulo, texto, autor_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nivel, n, i, titulo, texto, estado, hilo, creado_en`,
+  vaudNotaCambiar: `UPDATE videos_auditoria_notas SET texto = $2, estado = $3, hilo = $4::jsonb WHERE id = $1`,
+  vaudNotaBorrar: `DELETE FROM videos_auditoria_notas WHERE id = $1 AND trabajo_id = $2 AND nivel = $3 AND estado = 'nuevo'`,
+  vaudNotasEnviar: `UPDATE videos_auditoria_notas SET estado = 'pendiente' WHERE trabajo_id = $1 AND nivel = $2 AND estado IN ('nuevo', 'reabierto')`,
+  vaudNotasCerrar: `UPDATE videos_auditoria_notas SET estado = 'cerrado' WHERE trabajo_id = $1 AND nivel = $2 AND estado IN ('pendiente', 'hecho')`,
+  vaudConGeneral: `SELECT 1 FROM videos_auditoria a JOIN videos_trabajos v ON v.id = a.trabajo_id AND v.revision_token = a.revision_token AND v.estado = 'en_revision' WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.nivel = 2 LIMIT 1`,
+  vaudMios: `` + VIDEOS_EN_AUDITORIA + `
+     WHERE EXISTS (SELECT 1 FROM curso_auditores x WHERE x.propietario_id = a.propietario_id AND x.proyecto_id = a.proyecto_id AND x.auditor_id = $1) ORDER BY (a.estado = 'con_auditor' AND a.nivel = 1) DESC, a.enviado_en`,
+  vaudCalidad: `` + VIDEOS_EN_AUDITORIA + `
+     WHERE a.nivel = 2 ORDER BY (a.estado = 'con_auditor') DESC, a.enviado_en`,
+  vaudLimpiar: `DELETE FROM videos_auditoria a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE v.id = a.trabajo_id)`,
+  vaudLimpiarCapturas: `DELETE FROM auditoria_capturas a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.recurso_id LIKE 'video:%' AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE 'video:' || v.id::text = a.recurso_id)`,
+  vaudLimpiarImagenes: `DELETE FROM auditoria_capturas_img a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.recurso_id LIKE 'video:%' AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE 'video:' || v.id::text = a.recurso_id)`,
+  // Rol «Videos»: los cursos enviados a diseño con los recursos que pueden ser video (los que de verdad lo son los decide esVideo) y en qué va el último pedido de cada uno.
+  videosCursos: `
+    SELECT d.propietario_id, d.proyecto_id, d.enviado_en, p.curso, p.programa, up.nombre AS docente,
+           json_agg(json_build_object('codigo', r.codigo, 'formato', r.formato, 'generador', r.generador, 'unidad', r.unidad, 'tema', r.tema, 'estado', t.estado, 'aud', a.estado, 'nivel', a.nivel)) AS recursos
+      FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
+      LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
+      JOIN pipeline_recursos r ON r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND (r.generador ILIKE '%video%' OR r.formato ~* '(video|podcast|micro)')
+      LEFT JOIN LATERAL (SELECT v.id, v.estado, v.revision_token FROM videos_trabajos v WHERE v.propietario_id = d.propietario_id AND v.proyecto_id = d.proyecto_id AND v.recurso_id = r.id ORDER BY v.pedido_en DESC LIMIT 1) t ON true
+      LEFT JOIN videos_auditoria a ON a.trabajo_id = t.id AND a.revision_token = t.revision_token
+     GROUP BY d.propietario_id, d.proyecto_id, d.enviado_en, p.curso, p.programa, up.nombre ORDER BY p.curso NULLS LAST, d.proyecto_id`,
   // Galería: los videos ya generados del curso (estado «subido»), con quién los pidió y cuándo terminaron. usuarios no tiene RLS.
   videosGaleria: `
     SELECT v.id, v.recurso_id AS "recursoId", v.codigo, v.titulo, v.archivos, v.pedido_en AS "pedidoEn", v.actualizado_en AS "terminadoEn",

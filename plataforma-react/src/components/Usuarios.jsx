@@ -9,12 +9,13 @@ const DETALLE_ROL = {
   coordinador: 'Crea syllabus y ve el avance de todos',
   docente: 'Crea y edita sus propios syllabus',
   disenador: 'Trabaja los recursos H5P de los cursos que le asignan',
+  videos: 'Genera los videos de todos los cursos enviados a diseño y los manda a auditoría; no ve sus recursos H5P',
   editor_html: 'Ve la galería de plantillas HTML y sube variantes; no aprueba ni revisa',
   editor_imagenes: 'Solo ve, valida y edita las imágenes de las plantillas HTML',
   generador_rubricas: 'Solo genera la rúbrica de evaluación de una asignatura',
   auditor_guiones: 'Solo audita guiones con el Instrumento de validación',
-  auditor_unidades: 'Primera revisión de los recursos H5P, en los cursos que le asignan: aprueba o pide correcciones, sin editar',
-  auditor_general: 'Segunda revisión: ve todos los cursos que ya pasaron la primera y los aprueba o pide correcciones, sin editar',
+  auditor_unidades: 'Primera revisión de los recursos H5P y de los videos, en los cursos que le asignan: aprueba o pide correcciones, sin editar',
+  auditor_general: 'Segunda revisión: ve todos los cursos y videos que ya pasaron la primera y los aprueba o pide correcciones, sin editar',
   presentador_tema: 'Solo arma la presentación de tema para Moodle desde el documento «Temas»'
 }
 
@@ -31,6 +32,7 @@ const ICONO = {
   admin: <><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></>,
   coordinador: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20v-1a4.5 4.5 0 014.5-4.5h3A4.5 4.5 0 0115 19v1M16 5.5a3 3 0 010 5.5M21 20v-1a4 4 0 00-3-3.8" /></>,
   docente: <><path d="M2 9l10-5 10 5-10 5L2 9z" /><path d="M6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5M22 9v5" /></>,
+  videos: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 9.500l5 2.500-5 2.500z" /></>,
   editor_html: <><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" /></>,
   generador_rubricas: <><path d="M6 3h9l4 4v14H6zM14 3v5h5" /><path d="M9 13l2 2 4-4M9 18h6" /></>,
   auditor_guiones: <><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" /><path d="M14 3v5h5M9 14l2 2 4-4" /></>,

@@ -159,11 +159,16 @@ const T = {
   actividad_unida: ['trabajo', 'recurso', 'diseno', (e) => 'unió la actividad a ' + (e.codigo || 'su recurso')],
   voz_revisada: ['trabajo', 'recurso', 'diseno', (e, n) => 'revisó el botón de audio de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
   recurso_descargado: ['trabajo', 'bajar', 'diseno', (e, n) => 'descargó ' + (n > 1 ? n + ' recursos' : !e.codigo ? 'recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
-  videos_pedidos: ['trabajo', 'video', 'diseno', (e) => 'mandó a generar ' + (e.codigo ? 'el video de ' + e.codigo : e.datos.cuantos > 1 ? e.datos.cuantos + ' videos' : 'videos')],
+  videos_pedidos: ['trabajo', 'video', 'diseno', (e) => 'mandó a generar ' + (e.codigo ? 'el video de ' + e.codigo : e.datos.cuantos > 1 ? e.datos.cuantos + ' videos' : 'videos') + (e.datos.sin_revision ? ', sin revisión ni auditoría' : '')],
   video_listo: ['trabajo', 'video', 'diseno', (e, n) => (n > 1 ? 'quedaron listos ' : 'quedó listo ') + video(e, n)],
   video_fallo: ['corregir', 'video', 'diseno', (e, n) => (n > 1 ? 'fallaron ' : 'falló ') + video(e, n) + (n === 1 && e.datos.motivo ? ': ' + String(e.datos.motivo).replace(/[.\s]+$/, '') : '')],
   video_rechazado: ['corregir', 'video', 'diseno', (e, n) => 'se ' + (n > 1 ? 'rechazaron ' : 'rechazó ') + video(e, n) + ' en su revisión'],
-  video_aprobado: ['aprobado', 'check', 'diseno', (e, n) => 'aprobó ' + video(e, n)],
+  video_a_auditoria: ['hito', 'enviar', null, (e, n) => 'mandó ' + video(e, n) + ' a ' + auditoria(e)],
+  video_correccion: ['corregir', 'lapiz', null, (e, n) => 'pidió ' + (n === 1 && e.datos.cuantas ? cuantos(e.datos.cuantas, 'corrección', 'correcciones') : 'correcciones') + ' en ' + video(e, n)],
+  video_corregido: ['corregido', 'check', null, (e, n) => 'corrigió ' + video(e, n) + ' y volvió a ' + auditoria(e)],
+  video_auditado: ['aprobado', 'check', null, (e, n) => 'aprobó ' + video(e, n) + ' en ' + auditoria(e)],
+  // Los de antes de la auditoría los aprobaba quien los hacía; ahora esto es generar el que ya tiene las dos aprobaciones.
+  video_aprobado: ['aprobado', 'video', 'diseno', (e, n) => (e.datos.auditado ? 'mandó a generar ' : 'aprobó ') + video(e, n) + (e.datos.auditado ? (n > 1 ? ' ya aprobados' : ' ya aprobado') : '')],
   video_cancelado: ['trabajo', 'video', 'diseno', (e, n) => 'canceló ' + video(e, n)],
   video_reintentado: ['trabajo', 'video', 'diseno', (e, n) => (e.datos.subir ? 'volvió a subir ' : 'volvió a intentar ') + video(e, n)],
   video_editables: ['trabajo', 'video', 'diseno', (e, n) => 'pidió los archivos editables de' + (n > 1 || !e.codigo ? ' ' + video(e, n) : 'l video de ' + e.codigo)],
@@ -212,7 +217,7 @@ export function textoEvento(e, n = 1) {
 }
 
 // Lo repetido va en una sola línea: la misma persona haciendo lo mismo en varios recursos seguidos, con menos de 3 horas entre uno y otro.
-const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_parte', 'auditoria_aprobado', 'variante_cambiada', 'recurso_descargado', 'voz_revisada', 'video_listo', 'video_fallo', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado'])
+const SE_JUNTAN = new Set(['recurso_aprobado', 'recurso_editado', 'auditoria_parte', 'auditoria_aprobado', 'variante_cambiada', 'recurso_descargado', 'voz_revisada', 'video_listo', 'video_fallo', 'video_a_auditoria', 'video_correccion', 'video_corregido', 'video_auditado', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado'])
 // historial (del más nuevo al más viejo) → [{ dia, pausa, lineas: [{ ...evento, juntos: [eventos] }] }]. pausa: días completos sin nada antes de ese día (hacia el más viejo).
 export function porDias(historial) {
   const dias = []

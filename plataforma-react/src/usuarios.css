@@ -59,6 +59,7 @@
 .r-coordinador{background:var(--c-coord-bg);color:var(--c-coord)}
 .r-docente{background:var(--c-doc-bg);color:var(--c-doc)}
 .r-disenador{background:var(--c-dis-bg);color:var(--c-dis)}
+.r-videos{background:#dff1ee;color:#0a5f57}
 .r-editor_html{background:var(--c-edi-bg);color:var(--c-edi)}
 .r-editor_imagenes{background:var(--c-img-bg);color:var(--c-img)}
 .r-generador_rubricas{background:var(--c-rub-bg);color:var(--c-rub)}

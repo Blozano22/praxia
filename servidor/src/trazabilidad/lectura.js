@@ -150,7 +150,7 @@ export function armarUnidades(datos, recursos, aud, eventos, videos = []) {
 
 // Lo que hace un diseñador en un curso (sin las descargas).
 const HACE_DISENO = ['matrices_pedidas', 'actividades_actualizadas', 'recursos_pedidos', 'cola_quitada', 'recurso_editado', 'recurso_aprobado', 'curso_republicado', 'variante_cambiada', 'variantes_guiones', 'actividad_separada', 'actividad_unida',
-  'videos_pedidos', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado']
+  'videos_pedidos', 'video_a_auditoria', 'video_corregido', 'video_aprobado', 'video_cancelado', 'video_reintentado', 'video_editables', 'video_eliminado']
 
 // Quienes trabajaron en una fase y ya no están asignados: nadie desaparece del curso porque se le quite o se elimine su cuenta.
 // eventos: del más nuevo al más viejo; hizo: [id, nombre] de quienes hicieron algo en la fase. Sin asignación registrada, desde y hasta van en null. Lo de nivel 2 es el reparto de calidad, que va aparte.

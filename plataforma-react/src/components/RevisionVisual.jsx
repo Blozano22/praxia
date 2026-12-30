@@ -87,8 +87,10 @@ function Tarjeta({ c, n, activa, auditor, miTurno, rol, onActivar, cambiar, onEl
 
 // Correcciones sobre capturas, encima del editor. rol: 'auditor' | 'diseno'; turno: quién la tiene ahora; puede: si no, solo mira. pagina(parte) → HTML del recurso como está hoy, para comparar.
 // partes: las que tiene el recurso; parteInicial: de cuál es una captura recién pegada. guardando: hay algo sin guardar todavía.
+// video: es de un video (una sola parte, y las palabras cambian); otras: correcciones que van en el mismo envío y no son de capturas.
 // impide: por qué diseño todavía no lo puede devolver (sin publicar, etc.).
-export default function RevisionVisual({ codigo, titulo, rol, turno, puede, aprobado, partes, parteInicial, capturas, setCapturas, pagina, impide, guardando, enviando, error, onEnviar, onAprobar, onVolver, onOtraPestana }) {
+export default function RevisionVisual({ codigo, titulo, rol, turno, puede, aprobado, partes, parteInicial, capturas, setCapturas, pagina, impide, guardando, enviando, error, onEnviar, onAprobar, onVolver, onOtraPestana, video = false, otras = 0 }) {
+  const cosa = video ? 'video' : 'recurso'
   const auditor = rol === 'auditor', miTurno = turno === rol && puede, edita = auditor && miTurno
   const [capId, setCapId] = useState(capturas[0]?.id || '')
   const [herr, setHerr] = useState('mano')
@@ -161,10 +163,10 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
     if (c.id === captura?.id) { const r = capturas.filter((x) => x.id !== c.id); irA((r[i] || r[i - 1] || {}).id || '') }
   }
   const enviar = async () => {
-    const n = auditor ? cuantos(capturas, 'nuevo', 'reabierto') : listas
+    const n = (auditor ? cuantos(capturas, 'nuevo', 'reabierto') : listas) + otras
     const ok = await confirmar(auditor
       ? { titulo: n === 1 ? '¿Devolver a diseño con 1 corrección?' : '¿Devolver a diseño con ' + n + ' correcciones?', texto: 'Le llegan todas juntas, con las capturas marcadas. Mientras corrige, usted las puede ver pero no cambiar.', textoConfirmar: 'Devolver a diseño' }
-      : { titulo: '¿Entregar al auditor?', texto: 'Verá cada captura al lado del recurso como está ahora.', textoConfirmar: 'Entregar' })
+      : { titulo: '¿Entregar al auditor?', texto: video ? 'Verá cada captura con lo que usted respondió.' : 'Verá cada captura al lado del recurso como está ahora.', textoConfirmar: 'Entregar' })
     if (ok) onEnviar()
   }
 
@@ -192,7 +194,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
     <div ref={caja} className="capv-todo" role="dialog" aria-modal="true" aria-label={'Capturas de ' + codigo} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()} onDragOver={(e) => { if (edita && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setEncima(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEncima(false) }} onDrop={(e) => { if (!edita) return; e.preventDefault(); setEncima(false); if (e.dataTransfer.files.length) agregar(e.dataTransfer.files) }}>
       {elegir}
       <header className="er-cab">
-        <button type="button" className="er-volver" onClick={onVolver} title="Volver al recurso"><Ico d={D.volver} /><span>Volver</span></button>
+        <button type="button" className="er-volver" onClick={onVolver} title={'Volver al ' + cosa}><Ico d={D.volver} /><span>Volver</span></button>
         <div className="er-tt capv-tt"><b>{codigo}</b><span title={titulo}>{titulo}</span></div>
         <span className={'aud-chip ' + estado[0]}>{estado[1]}</span>
         {miTurno && capturas.length > 0 && <span className="capv-guardado" role="status">{guardando ? 'Guardando…' : 'Guardado'}</span>}
@@ -213,7 +215,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
             <div key={c.id} className={'capv-mini' + (c.id === captura?.id ? ' on' : '')}>
               <button type="button" className="capv-mini-b" aria-current={c.id === captura?.id} aria-label={'Captura ' + (i + 1) + ', ' + PARTES[c.parte].nombre} onClick={() => { irA(c.id); setActivo(null) }}>
                 <span className="capv-mini-img"><img src={c.src} alt="" /><Marcas captura={c} /></span>
-                <span className="capv-mini-pie"><b>{i + 1}</b>{PARTES[c.parte].boton}<i>{c.comentarios.length}</i></span>
+                <span className="capv-mini-pie"><b>{i + 1}</b>{video ? 'Captura' : PARTES[c.parte].boton}<i>{c.comentarios.length}</i></span>
               </button>
               {edita && c.comentarios.every((x) => x.estado === 'nuevo') && <button type="button" className="capv-mini-x" title="Quitar esta captura" aria-label={'Quitar la captura ' + (i + 1)} onClick={() => quitarCaptura(c, i)}><Ico d={D.x} t={14} /></button>}
             </div>
@@ -259,7 +261,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
             <div className="capv-vacio">
               <span><Ico d={D.imagen} t={34} /></span>
               <h2>{edita ? 'Muestre qué hay que cambiar' : 'Todavía no hay capturas'}</h2>
-              {edita && <><p>Tome una captura del recurso con <kbd>Windows</kbd> + <kbd>Mayús</kbd> + <kbd>S</kbd> y péguela aquí con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p><button type="button" className="er-b pri" onClick={() => archivo.current.click()}><Ico d={D.mas} />Subir una imagen</button></>}
+              {edita && <><p>Tome una captura del {cosa} con <kbd>Windows</kbd> + <kbd>Mayús</kbd> + <kbd>S</kbd> y péguela aquí con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p><button type="button" className="er-b pri" onClick={() => archivo.current.click()}><Ico d={D.mas} />Subir una imagen</button></>}
             </div>
           )}
         </main>
@@ -275,18 +277,18 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
             {nota && captura && (
               <div className="capv-tarjeta e-nuevo on">
                 <header><span className="capv-num">+</span><span className="capv-quien"><b>Nueva corrección</b><small>{nota.x === null ? 'Sobre toda la captura' : 'En el punto marcado'}</small></span></header>
-                <Escribir key={nota.x + '-' + nota.y} etiqueta="Diga qué hay que cambiar" boton="Agregar" rapidos={RAPIDOS[captura.parte]} onCancelar={() => setNota(null)} onListo={guardarNota} />
+                <Escribir key={nota.x + '-' + nota.y} etiqueta="Diga qué hay que cambiar" boton="Agregar" rapidos={RAPIDOS[video ? 'video' : captura.parte]} onCancelar={() => setNota(null)} onListo={guardarNota} />
               </div>
             )}
             {edita && captura && !nota && (
               <div className="capv-esta">
-                <label>La captura es de<select value={captura.parte} onChange={(e) => setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, parte: e.target.value } : c)))}>{Object.entries(PARTES).filter(([k]) => partes.includes(k) || k === captura.parte).map(([k, p]) => <option key={k} value={k}>{p.con}</option>)}</select></label>
+                {!video && <label>La captura es de<select value={captura.parte} onChange={(e) => setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, parte: e.target.value } : c)))}>{Object.entries(PARTES).filter(([k]) => partes.includes(k) || k === captura.parte).map(([k, p]) => <option key={k} value={k}>{p.con}</option>)}</select></label>}
                 <button type="button" className="er-b er-b-s" onClick={() => abrirNota(null, null)}><Ico d={D.mas} t={15} />Comentar toda la captura</button>
               </div>
             )}
             {capturas.map((c, i) => c.comentarios.length > 0 && (
               <section key={c.id} className="capv-de">
-                <h3>Captura {i + 1} · {PARTES[c.parte].boton}</h3>
+                <h3>Captura {i + 1}{!video && ' · ' + PARTES[c.parte].boton}</h3>
                 {c.comentarios.map((x) => <Tarjeta key={x.id} c={x} n={numeros.get(x.id)} activa={activo === x.id} auditor={auditor} miTurno={miTurno} rol={rol} onActivar={activar} cambiar={cambiar} onEliminar={eliminarNota} />)}
               </section>
             ))}

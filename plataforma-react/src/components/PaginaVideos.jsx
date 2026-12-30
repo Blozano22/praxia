@@ -6,6 +6,9 @@ import { createPortal } from 'react-dom'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { useFocoDialogo } from '../lib/foco.js'
+import { chipVideo } from '../lib/auditoria-videos.js'
+import { useAlNotificar } from '../lib/notificaciones.js'
+import { Aprobaciones, RevisarVideo } from './RevisionVideo.jsx'
 import { LEMA, Praxia } from './Marca.jsx'
 import './pagina-videos.css'
 
@@ -14,6 +17,8 @@ const ETIQUETA = {
   error: 'Error', error_drive: 'Listo, falló la subida', cancelado: 'Cancelado', rechazada: 'No se pudo leer', borrada: 'Ya no está en el servidor', fallo_envio: 'No se pudo enviar',
 }
 const FORMATOS = { microlearning: 'Microlearning', podcast: 'Podcast', academico: 'Video académico' }
+// Un borrador dice en qué va su auditoría → [clase, texto].
+const enQueVa = (t) => (t.estado === 'en_revision' ? ['en_revision ' + chipVideo(t.auditoria)[0], chipVideo(t.auditoria)[1]] : [t.estado, ETIQUETA[t.estado] || t.estado])
 const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado', 'educacion-continua': 'Educación continua' }
 const FORMATO_ARCHIVO = [['webm', 'WebM', 'Recomendada'], ['mp4', 'MP4']] // el tercer valor es una nota pequeña al costado de la opción
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
@@ -354,7 +359,7 @@ function Avance({ t, nombre, sesgo }) {
   const pausa = t.estado === 'en_revision' // esperando aprobación: la barra queda donde empieza la voz
   const diseno = pausa || (enCola && d.aprobado)
   const pct = pausa ? 34 : Math.max(0, Math.min(100, t.progreso || 0))
-  const fases = pausa ? [...FASES.slice(0, 2), ['aprobacion', 'Aprobación'], ...FASES.slice(2)] : FASES
+  const fases = pausa ? [...FASES.slice(0, 2), ['aprobacion', 'Auditoría'], ...FASES.slice(2)] : FASES
   const activa = diseno ? 2 : Math.max(0, fases.findIndex((f) => f[0] === PASO_A_FASE[t.paso]))
   const clase = (i) => (enCola && !diseno ? '' : i < activa ? 'hecha' : i === activa ? (pausa ? 'pendiente' : enCola ? '' : 'activa') : '')
   const msg = sinPrefijo(t.mensaje)
@@ -376,12 +381,13 @@ function Avance({ t, nombre, sesgo }) {
       </ol>
       <div className={'pv-vivo' + (enCola ? ' espera' : '') + (pausa ? ' pausa' : '')} role="status" title={historia}>
         <span className="orbe" aria-hidden="true" />
-        <span className="txt">{pausa ? 'Diseño listo: falta su aprobación para grabar la voz y generar el video' : t.estado === 'enviando' ? msg || 'Enviando el pedido al servicio de videos' : enCola ? textoEnCola(d, msg) : msg || 'Preparando'}</span>
+        <span className="txt">{pausa ? TEXTO_PAUSA(t.auditoria) : t.estado === 'enviando' ? msg || 'Enviando el pedido al servicio de videos' : enCola ? textoEnCola(d, msg) : msg || 'Preparando'}</span>
       </div>
     </div>
   )
 }
 
+const TEXTO_PAUSA = (a) => (!a ? 'Diapositivas listas: falta revisarlas y mandarlas a auditoría' : a.estado === 'aprobado' ? 'Tiene las dos aprobaciones: falta generar el video' : a.estado === 'correccion' ? 'Le pidieron cambios en las diapositivas' : 'Lo está revisando el auditor ' + (a.nivel === 2 ? 'de calidad' : 'pedagógico'))
 // ---------- Un pedido en «Avance» ----------
 function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const d = t.detalle || {}
@@ -393,7 +399,7 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const nombre = (v && (v.codigo || v.id)) || t.codigo || t.titulo || ''
   const titulo = (v && v.titulo) || t.titulo || t.codigo || 'Guion'
   const avisos = t.estado === 'subido' || t.estado === 'error_drive' ? (d.avisos || []) : []
-  const pill = avisos.length && t.estado === 'subido' ? ['con_avisos', 'Listo con avisos'] : [t.estado, ETIQUETA[t.estado] || t.estado]
+  const pill = avisos.length && t.estado === 'subido' ? ['con_avisos', 'Listo con avisos'] : enQueVa(t)
   const total = d.tiempo_s || (d.inicio && d.fin ? (Date.parse(d.fin) - Date.parse(d.inicio)) / 1000 : 0)
   return (
     <li className="pv-fila" data-t={t.id} data-e={t.estado}>
@@ -414,11 +420,12 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
       {avisos.length > 0 && <div className="pv-avisos"><b>Revise el video antes de usarlo:</b><ul>{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
       <div className="pv-archivos">
         {t.estado === 'en_revision' && t.revisionUrl && (
-          <div className="pv-arch"><span>Revise las diapositivas antes de generar el video, o apruébelo directamente.</span>
+          <div className="pv-arch pv-aud">{puede && t.auditoria ? <Aprobaciones a={t.auditoria} /> : <span>{puede ? 'Revise las diapositivas y la locución, y mándelo a auditoría. Se genera cuando lo aprueben los dos auditores.' : 'Las diapositivas de este video están en revisión.'}</span>}
             <span className="acc">
-              {puede && <button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'aprobar')}>Aprobar y generar</button>}
-              <button type="button" className="pv-boton sec chico" onClick={() => revisar(t, titulo)}>Revisar diapositivas</button>
-              <a className="pv-boton sec chico" href={t.revisionUrl} target="_blank" rel="noopener noreferrer">Abrir aparte ↗</a>
+              {puede && t.auditoria && t.auditoria.estado === 'aprobado' && <button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'aprobar')}>Generar video</button>}
+              {puede && (!t.auditoria || t.auditoria.estado === 'correccion')
+                ? <button type="button" className="pv-boton chico" onClick={() => revisar(t, titulo)}>{t.auditoria ? 'Corregir' : 'Revisar y mandar a auditoría'}</button>
+                : <button type="button" className="pv-boton sec chico" onClick={() => revisar(t, titulo)}>Ver diapositivas</button>}
             </span></div>
         )}
         {(archivo && archivo.enlace) || video ? (
@@ -543,16 +550,6 @@ function ReproductorVoz({ voces, voz, onUsar }) {
   )
 }
 
-// ---------- Ventana de la revisión previa (la página del servicio, en un marco) ----------
-function VentanaRevision({ titulo, cerrar, children }) {
-  const caja = useRef(null)
-  useFocoDialogo(caja)
-  return createPortal(
-    <div ref={caja} className="pv-rev" role="dialog" aria-modal="true" aria-label={'Revisión de ' + titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cerrar() } }}>{children}</div>,
-    document.body,
-  )
-}
-
 // ---------- Selector propio (como el del servicio) ----------
 function Selector({ valor, opciones, onCambio, etiqueta }) {
   const [abierto, setAbierto] = useState(false)
@@ -575,7 +572,7 @@ function Selector({ valor, opciones, onCambio, etiqueta }) {
   )
 }
 
-export default function PaginaVideos({ id, propietario, soloLectura = false, onVolver }) {
+export default function PaginaVideos({ id, propietario, soloLectura = false, abrir = '', onVolver }) {
   const api = useCallback((metodo, ruta, cuerpo) => apiBase(metodo, conPropietario(ruta, propietario), cuerpo), [propietario])
   const ruta = '/videos/proyectos/' + encodeURIComponent(id)
   const [confirmar, dialogo] = useConfirmar()
@@ -590,7 +587,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const [voz, setVoz] = useState('automatica')
   const [conRevision, setConRevision] = useState(true)
   const [conEditables, setConEditables] = useState(true) // paquete para editar el video en Premiere, DaVinci o similar (tarda más y pesa más): va activo y cada quien lo apaga si no lo quiere
-  const [revisando, setRevisando] = useState(null) // { url, titulo, t }
+  const [revisando, setRevisando] = useState(abrir ? { id: abrir, titulo: '' } : null) // el pedido abierto: { id, titulo }
   const [viendo, setViendo] = useState(null) // { titulo, paginaUrl, videoUrl, drive }
   useEffect(() => {
     const f = (e) => setViendo(e.detail)
@@ -614,6 +611,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     } catch (e) { if (montado.current) setError(e.message || 'No se pudieron cargar los videos.') }
   }, [api, ruta])
   useEffect(() => { cargar() }, [cargar])
+  useAlNotificar((n) => { if (/^video/.test(n.tipo) && n.proyecto_id === id) cargar() }) // el auditor lo aprobó o pidió cambios
   // Un video ya entregado puede tener aún su paquete de edición «preparando» (el servicio lo arma después): se sigue consultando
   const preparaEditables = (p) => (p.archivos || []).some((a) => a.tipo === 'editables' && a.estado === 'preparando')
   const hayActivos = !!(d && d.pedidos.some((p) => !p.final || preparaEditables(p)))
@@ -660,7 +658,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     requestAnimationFrame(() => { const m = document.querySelector('.pv-main'); if (m && window.scrollY > m.offsetTop) window.scrollTo({ top: Math.max(0, m.offsetTop - 70), behavior: 'smooth' }) })
   }
 
-  const puede = !soloLectura && !!(d && d.configurado)
+  const puede = !soloLectura && !!(d && d.configurado && d.puede) // genera quien hace los videos (rol «Videos») y la administración; los demás los ven
   const videos = d ? d.videos : []
   const unidades = useMemo(() => [...new Set(videos.map((v) => v.unidad ?? 0))].sort((a, b) => a - b), [videos])
   const nombreUnidad = (n) => (n ? 'Unidad ' + n : 'Sin unidad')
@@ -683,8 +681,8 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     if (!total || !puede) { setAviso({ tipo: 'mal', texto: 'Marque los videos del curso que quiera generar.' }); return }
     const ok = await confirmar({
       titulo: total === 1 ? '¿Generar este video?' : '¿Generar ' + total + ' videos?',
-      texto: 'Cada video tarda ' + DURACION + (conRevision ? ', y pasa por la revisión previa antes de terminarse' : '') + '. ' + (total > 1 ? 'Se hacen en fila: puede cerrar la página y volver después. ' : '') + (conEditables ? 'Los editables llegan después del video.' : ''),
-      textoConfirmar: total === 1 ? 'Generar' : 'Generar ' + total + ' videos', tono: 'aviso',
+      texto: 'Cada video tarda ' + DURACION + (conRevision ? '. Antes de generarse, usted lo revisa y lo aprueban los dos auditores' : '. Sale sin revisión y sin pasar por los auditores') + '. ' + (total > 1 ? 'Se hacen en fila: puede cerrar la página y volver después. ' : '') + (conEditables ? 'Los editables llegan después del video.' : ''),
+      textoConfirmar: total === 1 ? 'Generar' : 'Generar ' + total + ' videos', tono: conRevision ? 'aviso' : 'peligro',
     })
     if (!ok) return
     setEnviando(true); setAviso(null)
@@ -694,7 +692,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       const malos = (r.pedidos || []).filter((x) => !x.ok && !x.yaListo)
       const listos = (r.pedidos || []).filter((x) => x.yaListo) // no es un fallo: otra persona ya lo generó
       const enviados = total - malos.length - listos.length
-      setSel(new Set())
+      setSel(new Set()); setConRevision(true) // apagarla vale solo para el pedido de la emergencia
       setAviso({ tipo: malos.length ? 'mal' : 'ok', texto: [
         enviados > 0 ? 'Pedido enviado: ' + enviados + ' video' + (enviados > 1 ? 's' : '') + '.' : '',
         listos.length ? 'Ya estaba listo y no se volvió a pedir: ' + listos.map((x) => nombreVideo(x.recursoId)).join(', ') + '.' : '',
@@ -704,7 +702,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   }
   const accion = async (t, cual) => {
     if (cual === 'cancelar' && !(await confirmar({ titulo: '¿Cancelar este video?', texto: 'El servicio de videos lo detiene. Se puede volver a generar después.', textoConfirmar: 'Cancelar el video', tono: 'aviso' }))) return
-    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Aprobar y generar sin revisar más?', texto: 'Se graba la voz y se genera el video con las diapositivas tal como están y con la locución corregida en la revisión, si la hay.', textoConfirmar: 'Aprobar y generar', tono: 'aviso' }))) return
+    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Generar este video?', texto: 'Ya lo aprobaron los dos auditores. Se graba la voz y se arma el video tal como lo aprobaron.', textoConfirmar: 'Generar video', tono: 'aviso' }))) return
     setOcupado(true); setAviso(null)
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/' + cual); if (cual === 'aprobar') setRevisando(null) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo.' }) } finally { setOcupado(false); cargar() }
   }
@@ -712,13 +710,14 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const regenerar = async (v) => {
     if (!puede) return
     const ok = await confirmar({
-      titulo: '¿Regenerar este video?', texto: 'Se genera de nuevo (' + DURACION + (conRevision ? '; con revisión previa' : '') + ') y reemplaza al actual: el enlace de la página en Drive es el mismo.',
+      titulo: '¿Regenerar este video?', texto: 'Se genera de nuevo (' + DURACION + (conRevision ? '; con revisión y auditoría' : '; sin revisión ni auditoría') + ') y reemplaza al actual: el enlace de la página en Drive es el mismo.',
       textoConfirmar: 'Regenerar', tono: 'aviso',
     })
     if (!ok) return
     setEnviando(true); setAviso(null)
     try {
       const r = await api('POST', ruta + '/generar', { recursos: [v.id], repetir: true, formato_video: formato, voz: voz === 'automatica' ? '' : voz, revision: conRevision, editables: conEditables })
+      setConRevision(true)
       const mal = (r.pedidos || []).find((x) => !x.ok)
       setAviso(mal ? { tipo: 'mal', texto: 'No se pidió: ' + mal.error } : { tipo: 'ok', texto: 'Pedido enviado: se está regenerando ' + (v.codigo || v.titulo) + '.' })
     } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo pedir.' }) } finally { setEnviando(false); cargar() }
@@ -734,16 +733,22 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
     setOcupado(true); setAviso(null)
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/eliminar'); setAviso({ tipo: 'ok', texto: 'Video eliminado: ' + (v.codigo || v.titulo) + ' quedó pendiente.' }) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo eliminar.' }) } finally { setOcupado(false); cargar() }
   }
+  // La revisión previa solo se apaga en una emergencia: sin ella el video sale sin que nadie lo revise.
+  const cambiarRevision = async () => {
+    if (!conRevision) return setConRevision(true)
+    if (await confirmar({ titulo: '¿Apagar la revisión previa?', texto: 'Úselo solo en una emergencia: los videos que pida ahora se generan de una vez, sin revisión y sin la aprobación de los dos auditores.\nQueda registrado en el Seguimiento del curso, y la revisión se vuelve a encender después de este pedido.', textoConfirmar: 'Apagar la revisión', textoCancelar: 'Dejarla encendida', tono: 'peligro', enfocarCancelar: true })) setConRevision(false)
+  }
   const alternar = (v) => setSel((s) => { const n = new Set(s); if (n.has(v.id)) n.delete(v.id); else n.add(v.id); return n })
   const marcarPendientes = (u) => setSel((s) => { const n = new Set(s); videos.filter((v) => (v.unidad ?? 0) === u && esPendiente(v)).forEach((v) => n.add(v.id)); return n })
 
   // ---------- revisión dentro de Praxia ----------
-  const abrirRevision = (t, titulo) => setRevisando({ url: t.revisionUrl, titulo, t })
-  // Si otra persona lo aprueba mientras se revisa, la ventana NO se cierra sola: se perdería lo escrito. Se avisa y se deja copiar.
-  const pedidoRevisado = revisando && d && d.pedidos.find((p) => p.id === revisando.t.id)
-  const yaNoEnRevision = !!pedidoRevisado && pedidoRevisado.estado !== 'en_revision'
-  // La página de la revisión guarda sola la locución que se corrige; al cerrar solo se pierde un cambio escrito y sin aplicar. Ya aprobado o cancelado, cierra sin preguntar.
-  const salirRevision = async () => { if (yaNoEnRevision || await confirmar({ titulo: '¿Cerrar la revisión?', texto: 'La locución corregida queda guardada. Solo se pierde el cambio que haya escrito y no haya aplicado.', textoConfirmar: 'Cerrar la revisión', textoCancelar: 'Seguir revisando', tono: 'aviso' })) setRevisando(null) }
+  const abrirRevision = (t, titulo) => setRevisando({ id: t.id, titulo })
+  // Si otra persona lo genera o lo cancela mientras se revisa, la ventana NO se cierra sola: se perdería lo escrito. Se avisa y se deja copiar.
+  const visto = useRef(null) // el último borrador abierto que se vio en revisión: un aviso viejo de uno que ya se generó no abre nada
+  const enLista = revisando && d && d.pedidos.find((p) => p.id === revisando.id)
+  if (enLista && enLista.estado === 'en_revision') visto.current = enLista
+  const pedidoRevisado = revisando && (enLista && (enLista.estado === 'en_revision' || (visto.current && visto.current.id === enLista.id)) ? enLista : null)
+  const videoRevisado = pedidoRevisado && videoDe.get(pedidoRevisado.recursoId)
 
   if (!d && !error) return <div className="pv pv-pagina"><p className="pv-cargando" style={{ padding: 28 }}><span className="pv-giro" />Cargando…</p></div>
   const ahora = Date.now()
@@ -756,7 +761,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
   const nListos = videos.filter((v) => v.trabajo && v.trabajo.estado === 'subido').length
   const nProceso = activos.filter((p) => p.estado !== 'en_revision').length
   const nRevisar = activos.filter((p) => p.estado === 'en_revision').length
-  const estadisticas = [[videos.length, 'Videos del curso', ''], [nListos, 'Listos', ''], [nProceso, 'En proceso', nProceso ? 'vivo' : ''], [nRevisar, 'Por revisar', nRevisar ? 'vivo' : '']]
+  const estadisticas = [[videos.length, 'Videos del curso', ''], [nListos, 'Listos', ''], [nProceso, 'En proceso', nProceso ? 'vivo' : ''], [nRevisar, 'En revisión', nRevisar ? 'vivo' : '']]
   const volver = <button type="button" className="pv-volver" title={(d && d.curso) || undefined} onClick={onVolver}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg><span>{(d && d.curso) || 'Volver al curso'}</span></button>
 
   return (
@@ -825,7 +830,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                                       <span className="pv-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span></span>
                                     <b className="pv-v-cod">{v.codigo || v.id}</b>
                                     <span className="pv-v-ti">{v.titulo}</span>
-                                    <span className="pv-v-pie">{t ? <span className={'pv-pill ' + t.estado}>{ETIQUETA[t.estado] || t.estado}</span> : <span className="pv-pill">Sin generar</span>}</span>
+                                    <span className="pv-v-pie">{t ? <span className={'pv-pill ' + enQueVa(t)[0]}>{enQueVa(t)[1]}</span> : <span className="pv-pill">Sin generar</span>}</span>
                                     {v.noSePuede && <span className="pv-alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17v.01" /><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg><span>{v.noSePuede}</span></span>}
                                   </span>
                                 </label>
@@ -862,6 +867,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
           </div>
 
           <aside className="pv-lateral">
+            {!puede && !soloLectura && d.configurado && <section className="pv-paso pv-accion"><h2>Solo para ver</h2><div className="pv-texto">Los videos los genera el equipo de videos. Aquí puede ver en qué va cada uno y descargar los que ya están listos.</div></section>}
             {puede && (
               <section className="pv-paso pv-accion">
                 <h2><span className="n">▶</span>Generar</h2>
@@ -869,14 +875,15 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
                 <div className="pv-texto">{total
                   ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''} y se guardarán en la carpeta del curso (Audiovisuales).</>
                   : 'Marque los videos del curso que quiera generar.'}</div>
-                <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={() => setConRevision(!conRevision)} title="Los editores ven las diapositivas y aprueban antes de generar la voz y el video"><span className="caja" />Revisar antes de generar</button>
+                <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={cambiarRevision} title="Usted revisa las diapositivas y las aprueban los dos auditores antes de grabar la voz y generar el video"><span className="caja" />Revisar antes de generar</button>
+                {!conRevision && <div className="pv-aviso-gen mal" role="alert">Revisión apagada: estos videos salen sin que nadie los revise ni los aprueben los auditores.</div>}
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conEditables} onClick={() => setConEditables(!conEditables)} title="Además del video, un paquete .zip para editarlo en Premiere, DaVinci Resolve o similar: clips por escena sin subtítulos, voz y música por separado, subtítulos y la secuencia armada. Se guarda junto al video, en la carpeta Editables"><span className="caja" />Incluir editables para edición de video</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>
                 {d.voces.length > 0 && <div className="pv-formato">Voz<Selector valor={voz} onCambio={setVoz} etiqueta="Voz" opciones={[['automatica', 'Automática (según el guion)'], ...d.voces.map((v) => [v.id, v.nombre + (v.genero === 'F' ? ' · mujer' : v.genero === 'M' ? ' · hombre' : '')])]} /></div>}
                 {d.voces.some((v) => v.muestra) && <ReproductorVoz voces={d.voces} voz={voz} onUsar={setVoz} />}
                 {d.voces.length > 0 && <div className="pv-nota-voz">{voz !== 'automatica' ? 'Todos los videos de este pedido usarán esta voz (en un podcast, la del primer hablante; la del segundo se elige según el guion).' : conRevision ? 'Cada video usa la voz que pide su guion (género, región) o la que se infiere de lo que dice. En la revisión puede verla, escucharla y cambiarla.' : 'Cada video usa la voz que pide su guion (género, región) o la que se infiere de lo que dice. Sin revisión previa no podrá cambiarla después.'}</div>}
                 <button type="button" className={'pv-boton pv-gen' + (!total ? ' inactivo' : '')} disabled={enviando} onClick={generar}>{enviando ? 'Enviando…' : <>Generar videos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></>}</button>
-                {aviso && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
+                {aviso && !revisando && <div className={'pv-aviso-gen' + (aviso.tipo === 'mal' ? ' mal' : '')} role="status">{aviso.texto}</div>}
               </section>
             )}
           </aside>
@@ -884,16 +891,9 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, onV
       )}
       </main>
       {viendo && <VerVideo d={viendo} cerrar={() => setViendo(null)} />}
-      {revisando && (
-        <VentanaRevision titulo={revisando.titulo} cerrar={salirRevision}>
-          <div className="pv-rev-cab">
-            <b>Revisión previa · {revisando.titulo}</b>
-            <button type="button" className="pv-boton sec chico" onClick={salirRevision}>Cerrar</button>
-          </div>
-          {yaNoEnRevision && <div className="msg warn pv-rev-msg" role="alert">Este video ya no está en revisión: se aprobó o se canceló. Si lo hizo otra persona y le faltó algo por aplicar, cópielo antes de cerrar.</div>}
-          {aviso && aviso.tipo === 'mal' && <div className="msg bad pv-rev-msg" role="alert">{aviso.texto}</div>}
-          <iframe className="pv-rev-marco" title="Revisión previa del servicio de videos" src={revisando.url} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" />
-        </VentanaRevision>
+      {pedidoRevisado && (
+        <RevisarVideo key={pedidoRevisado.id} t={pedidoRevisado} titulo={revisando.titulo || (videoRevisado && videoRevisado.titulo) || pedidoRevisado.titulo || pedidoRevisado.codigo} codigo={(videoRevisado && videoRevisado.codigo) || pedidoRevisado.codigo} ruta={ruta} propietario={propietario} puede={puede}
+          accion={accion} ocupado={ocupado} error={aviso && aviso.tipo === 'mal' ? aviso.texto : ''} onCambio={cargar} onCerrar={() => { setRevisando(null); setAviso(null) }} />
       )}
     </div>
   )

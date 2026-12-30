@@ -33,10 +33,10 @@ export default function VideosCurso({ s, propietario, soloLectura = false }) {
           <span className="vc-chip"><b>{d.videos.length}</b> en el curso</span>
           <span className="vc-chip ok"><b>{listos}</b> listos</span>
           {enProceso > 0 && <span className="vc-chip vivo"><b>{enProceso}</b> generándose</span>}
-          {porRevisar > 0 && <span className="vc-chip rev"><b>{porRevisar}</b> por revisar</span>}
+          {porRevisar > 0 && <span className="vc-chip rev"><b>{porRevisar}</b> en revisión</span>}
         </span>
       </span>
-      <span className="vc-cta">{soloLectura ? 'Ver videos' : 'Generar videos'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+      <span className="vc-cta">{soloLectura || !d.puede ? 'Ver videos' : 'Generar videos'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
     </button>
   )
 }

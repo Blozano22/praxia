@@ -13,6 +13,7 @@ import { yaEnviado } from '../lib/partes-auditoria.js'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import Silenciar, { claseSilencio, useSilencios } from './Silenciar.jsx'
+import VideosPorRevisar from './VideosPorRevisar.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
@@ -75,6 +76,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
         <p className="lead">{tx.lead}</p>
       </Titulo>
       {pestanas}
+      <VideosPorRevisar nivel={nivel} onAsignado={cargar} />
       {error && <div className="msg err" role="alert">{error}</div>}
       {(filas === null || (filas.length > 0 && !reparto.listo)) && !error && <p className="aud-cargando" role="status">Cargando…</p>}
       {filas && filas.length === 0 && <Vacio titulo={tx.vacio}>{tx.vacioTx}</Vacio>}

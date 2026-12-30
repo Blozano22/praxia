@@ -36,7 +36,7 @@ before(async () => {
   dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '045_curso_disenadores.sql', '048_videos_trabajos.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '045_curso_disenadores.sql', '048_videos_trabajos.sql', '077_auditoria_de_videos.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '048_videos_trabajos.sql'), 'utf8')) // idempotente
   const crear = /CREATE TABLE curso_eventos \([\s\S]*?\n  \);/.exec(fs.readFileSync(path.join(aqui, '..', 'sql', '068_trazabilidad.sql'), 'utf8').replace(/\r\n/g, '\n'))[0]
   await dueno.query(crear + ' GRANT SELECT, INSERT, UPDATE ON curso_eventos TO ova_app; GRANT USAGE ON SEQUENCE curso_eventos_id_seq TO ova_app;') // solo la tabla de «Seguimiento»
@@ -333,7 +333,11 @@ test('página de videos: carpeta del curso, voces, historial; sin guiones suelto
   // Aprobar desde Praxia: solo si el video espera aprobación; el token del servicio no sale al navegador
   const fila = (await dueno.query(`INSERT INTO videos_trabajos (propietario_id, proyecto_id, recurso_id, codigo, titulo, estado, lote_id, trabajo_id, revision_token)
     VALUES ($1, 'c1', 'r-ap', 'U1-T1-R6', 'Podcast', 'en_revision', 'lote-abc', 'trab-1', 'tok123') RETURNING id`, [yo])).rows[0].id
+  assert.equal((await admi('POST', '/videos/proyectos/c1/trabajos/' + fila + '/aprobar')).status, 409, 'sin las dos aprobaciones de auditoría no se genera')
+  await dueno.query("INSERT INTO curso_diseno (propietario_id, proyecto_id, estado, enviado_por) VALUES ($1, 'c1', 'asignado', $1)", [yo])
+  await dueno.query("INSERT INTO videos_auditoria (trabajo_id, propietario_id, proyecto_id, revision_token, nivel, estado, aprobado1_en, aprobado2_en) VALUES ($1, $2, 'c1', 'tok123', 2, 'aprobado', now(), now())", [fila, yo])
   const rev = await admi('POST', '/videos/proyectos/c1/trabajos/' + fila + '/aprobar')
+  await dueno.query("DELETE FROM curso_diseno WHERE propietario_id = $1 AND proyecto_id = 'c1'", [yo])
   assert.equal(rev.status, 200)
   const ap = pedidos.filter((p) => p.ruta === 'POST /revision/trab-1/tok123/aprobar').pop()
   assert.ok(ap, 'se aprobó en el servicio')

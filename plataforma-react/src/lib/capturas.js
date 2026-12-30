@@ -9,19 +9,20 @@ const PAUSA = 'No se pudo guardar lo último que hizo. Se sigue intentando: no c
 const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('praxia-capturas')
 
 // ruta(sub) → dirección en la API; clave: distinta por curso, recurso y auditor (fija mientras viva el componente); auditor: guarda sus marcas, si no, lo que marcó y respondió diseño.
+// activo: en falso no se piden (todavía no hay a quién); al encenderlo, llamar a recargar().
 // alCambiarOtra: se llama cuando desde otra pestaña se envió o se devolvió.
 // → { capturas (null mientras carga o si no se pueden usar), poner, guardar() → versión (falla si no se pudo), recargar(), avisar(), pendiente, error }
-export function useCapturas({ ruta, clave, auditor, alCambiarOtra }) {
+export function useCapturas({ ruta, clave, auditor, alCambiarOtra, activo = true }) {
   const [v, setV] = useState({ capturas: null, pendiente: false, error: '' })
   const r = useRef(null), props = useRef(null)
-  props.current = { ruta, auditor, alCambiarOtra }
+  props.current = { ruta, auditor, alCambiarOtra, activo }
   if (!r.current) r.current = { lista: null, base: [], version: 0, sucio: false, curso: null, reloj: 0, vivo: true }
 
   const pintar = useCallback((mas = {}) => { if (r.current.vivo) setV((a) => ({ ...a, capturas: r.current.lista, pendiente: r.current.sucio || !!r.current.curso, ...mas })) }, [])
   const recibir = useCallback((d) => { const x = r.current; x.base = d.capturas; x.version = d.version }, [])
   const recargar = useCallback(async () => {
     const x = r.current
-    if (x.sucio || x.curso) return // lo mío primero: si otra persona cambió algo, se junta al guardar
+    if (!props.current.activo || x.sucio || x.curso) return // lo mío primero: si otra persona cambió algo, se junta al guardar
     try {
       const d = await api('GET', props.current.ruta('capturas'))
       if (x.sucio || x.curso) return

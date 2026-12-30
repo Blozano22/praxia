@@ -56,13 +56,24 @@ export function delDisenador(guardadas, comentarios) {
 
 // ---- base de datos. p: [dueño, curso, recurso, nivel]
 const deTema = async (p, c) => { const q = c ? (...x) => c.query(...x) : sinUsuario; const t = (await q(Q.audTemaDeRecurso, p.slice(0, 3))).rows[0]; return t && { ...t, nivel: t.estado === 'con_auditor' ? 1 : 2 } }
-const veto = (t, nivel) => (!t || t.nivel < nivel ? falla(404, NO_ENVIADO) : null)
+// A qué pertenecen las capturas. Por defecto, a un recurso de un tema enviado; los videos traen el suyo (videos/auditoria.js).
+//   de(p, c) → { nivel, … } o nada · bloquear(c, p, t) · estado(c, p, t) → el de la revisión · tieneDiseno(estado, capturas) · cerrado(t): ya no las cambia nadie
+const DE_RECURSO = {
+  de: (p, c) => deTema(p, c),
+  bloquear: (c, p, t) => c.query(Q.audTemaBloquear, [p[0], p[1], t.unidad, t.tema]),
+  estado: async (c, p) => ((await c.query(Q.audRecursoBloquear, p.slice(0, 3))).rows[0] || {}).estado,
+  tieneDiseno: (estado, capturas) => enDiseno(estado, capturas),
+  cerrado: () => false,
+  noEsta: NO_ENVIADO,
+  yaPaso: YA_PASO
+}
+const veto = (t, nivel, en = DE_RECURSO) => (!t || t.nivel < nivel ? falla(404, en.noEsta) : null)
 // Bloquea la fila (la crea si no estaba) y la devuelve.
 export async function bloquear(c, p) { await c.query(Q.capCrear, p); return (await c.query(Q.capBloquear, p)).rows[0] }
 export const poner = async (c, p, usuarioId, capturas) => (await c.query(Q.capGuardar, [...p, JSON.stringify(capturas), usuarioId])).rows[0].version
 
-export async function leerCapturas(p, rol) {
-  const no = veto(await deTema(p), p[3])
+export async function leerCapturas(p, rol, en = DE_RECURSO) {
+  const no = veto(await en.de(p), p[3], en)
   if (no) return no
   const f = (await sinUsuario(Q.capLeer, p)).rows[0] || VACIA
   return { codigo: 200, cuerpo: { version: f.version, capturas: rol === 'auditor' ? f.capturas : paraDiseno(f.capturas) } }
@@ -70,15 +81,15 @@ export async function leerCapturas(p, rol) {
 
 // ¿Cambió algo de lo ya enviado (estado o respuestas)? Lo que el auditor todavía no envía es solo suyo y no se registra.
 const atendio = (antes, ahora) => { const m = new Map(todos(antes).filter((x) => x.estado !== 'nuevo').map((x) => [x.id, x])); return todos(ahora).some((x) => { const a = m.get(x.id); return a && (a.estado !== x.estado || a.hilo.length !== x.hilo.length) }) }
-export async function guardarCapturas(usuario, p, rol, cuerpo) {
+export async function guardarCapturas(usuario, p, rol, cuerpo, en = DE_RECURSO) {
   let cambio = false
   const r = await conTransaccion(async (c) => {
-    let t = await deTema(p, c)
-    if (t) { await c.query(Q.audTemaBloquear, [p[0], p[1], t.unidad, t.tema]); t = await deTema(p, c) } // no se cruza con un envío ni con una aprobación
-    const no = veto(t, p[3])
+    let t = await en.de(p, c)
+    if (t) { await en.bloquear(c, p, t); t = await en.de(p, c) } // no se cruza con un envío ni con una aprobación
+    const no = veto(t, p[3], en)
     if (no) return no
-    if (t.nivel !== p[3]) return falla(409, YA_PASO)
-    const f = await bloquear(c, p), fila = (await c.query(Q.audRecursoBloquear, p.slice(0, 3))).rows[0], turno = enDiseno(fila && fila.estado, f.capturas)
+    if (t.nivel !== p[3] || en.cerrado(t)) return falla(409, en.yaPaso)
+    const f = await bloquear(c, p), turno = en.tieneDiseno(await en.estado(c, p, t), f.capturas)
     if (rol === 'disenador') {
       if (!turno) return falla(409, 'Estas correcciones ya no las tiene usted: las está revisando el auditor.')
       const l = delDisenador(f.capturas, cuerpo.comentarios)
@@ -95,14 +106,14 @@ export async function guardarCapturas(usuario, p, rol, cuerpo) {
     await c.query(Q.capImagenesSobran, [...p, imgs]) // las que quitó hace más de un día
     return { codigo: 200, cuerpo: { version: await poner(c, p, usuario.id, l) } }
   })
-  if (r.codigo === 200 && cambio) await trazar(p[0], p[1], rol === 'disenador' ? 'capturas_atendidas' : 'capturas_revisadas', usuario.id, { nivel: p[3], recursoId: p[2], unir: 2 })
+  if (r.codigo === 200 && cambio && en === DE_RECURSO) await trazar(p[0], p[1], rol === 'disenador' ? 'capturas_atendidas' : 'capturas_revisadas', usuario.id, { nivel: p[3], recursoId: p[2], unir: 2 })
   return r
 }
 
-export async function subirImagen(usuario, p, src) {
-  const t = await deTema(p), no = veto(t, p[3])
+export async function subirImagen(usuario, p, src, en = DE_RECURSO) {
+  const t = await en.de(p), no = veto(t, p[3], en)
   if (no) return no
-  if (t.nivel !== p[3]) return falla(409, YA_PASO)
+  if (t.nivel !== p[3] || en.cerrado(t)) return falla(409, en.yaPaso)
   const datos = Buffer.from(src.slice(src.indexOf(',') + 1), 'base64')
   if (datos.length > MAX_PESO) return falla(413, 'Esa captura pesa demasiado.')
   if (datos[0] !== 0xff || datos[1] !== 0xd8 || datos[2] !== 0xff) return falla(400, 'Eso no es una imagen.')
@@ -110,8 +121,8 @@ export async function subirImagen(usuario, p, src) {
   return id ? { codigo: 200, cuerpo: { id: id.id } } : falla(409, 'Este recurso ya tiene muchas capturas. Quite las que no use.')
 }
 // La imagen (Buffer) o null. El diseñador solo ve las de lo que ya le enviaron.
-export async function leerImagen(p, rol, id) {
-  if (veto(await deTema(p), p[3])) return null
+export async function leerImagen(p, rol, id, en = DE_RECURSO) {
+  if (veto(await en.de(p), p[3], en)) return null
   if (rol !== 'auditor') { const f = (await sinUsuario(Q.capLeer, p)).rows[0]; if (!f || !paraDiseno(f.capturas).some((x) => x.img === id)) return null }
   const r = (await sinUsuario(Q.capImagenLeer, [...p, id])).rows[0]
   return r ? r.imagen : null

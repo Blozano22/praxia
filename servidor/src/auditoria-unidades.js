@@ -52,7 +52,7 @@ const generalesDe = async (propietarioId, proyectoId) => {
 // A cargo de la segunda revisión (sql/071): ids, o null si falta la migración.
 const aCargo = async (p) => { try { return (await sinUsuario(Q.audCalidadAsignados, p)).rows.map((x) => x.id) } catch (e) { if (sinMigrar(e)) return null; throw e } }
 // soloACargo: en el nivel 2, quienes tienen el curso asignado. Mientras nadie lo tenga, todos los de calidad.
-const personas = async (para, nivel, propietarioId, proyectoId, unidad, soloACargo = false) => {
+export const personas = async (para, nivel, propietarioId, proyectoId, unidad, soloACargo = false) => {
   const p = [propietarioId, String(proyectoId)]
   if (para === 'auditor' && nivel === 2) {
     const todos = (await generalesDe(...p)).map((x) => x.id), suyos = soloACargo ? (await aCargo(p)) || [] : [], quedan = todos.filter((id) => suyos.includes(id))
@@ -191,15 +191,17 @@ const conTema = (p, unidad, tema, nivel, trabajo) => conTransaccion(async (c) =>
 
 // ---- quién puede auditar
 const SIN_PERMISO = 'No tiene permiso para esto'
-const SIN_ASIGNAR = 'Este curso no está asignado a usted. Asígneselo para poder abrirlo y revisarlo.'
+export const SIN_ASIGNAR = 'Este curso no está asignado a usted. Asígneselo para poder abrirlo y revisarlo.'
 // null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: el curso asignado y con algo en la segunda revisión, menos aquel donde solo hace la pedagógica.
 // paraAsignar: en el nivel 2, si puede repartirlo o asignárselo (no hace falta tenerlo). Sin la migración 071 no hay reparto y se abre como antes.
-async function vetoAuditor(usuario, propietarioId, proyectoId, nivel, paraAsignar = false) {
+// ¿Tiene el curso algún video en la segunda revisión? (sql/077)
+const conVideosEnCalidad = async (p) => { try { return (await sinUsuario(Q.vaudConGeneral, p)).rowCount > 0 } catch (e) { if (sinMigrar(e)) return false; throw e } }
+export async function vetoAuditor(usuario, propietarioId, proyectoId, nivel, paraAsignar = false) {
   if (!usuario.permisos.has(nivel === 2 ? PERMISO_GENERAL : PERMISO_AUDITAR)) return SIN_PERMISO
   const p = [propietarioId, String(proyectoId)]
   try {
     if (nivel !== 2) return (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id) ? null : SIN_PERMISO
-    if (!(await sinUsuario(Q.audConGeneral, p)).rowCount || (await soloPedagogicos(...p, usuario.id)).length) return SIN_PERMISO
+    if (!((await sinUsuario(Q.audConGeneral, p)).rowCount || (await conVideosEnCalidad(p))) || (await soloPedagogicos(...p, usuario.id)).length) return SIN_PERMISO
     const suyos = paraAsignar ? null : await aCargo(p)
     return !suyos || suyos.includes(usuario.id) ? null : SIN_ASIGNAR
   } catch (e) { if (sinMigrar(e)) return SIN_PERMISO; throw e }
