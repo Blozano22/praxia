@@ -28,13 +28,21 @@
 .asd-est .pill.fin{background:#ece4f8;color:#563189}
 @media(max-width:900px){.asd-resumen.aud-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Unidades de un curso */
+/* Unidades de un curso: resumen (solo los temas) o detallada (con sus recursos) */
+.aud-vista{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:26px}
+.aud-vista p{margin:0;color:#4a5672;font-size:.93rem;font-weight:600}
+.aud-vista>div{display:flex;gap:4px;padding:4px;border-radius:14px;background:#dfe6ef}
+.aud-vista button{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:0;padding:0 16px;border:0;border-radius:10px;background:none;color:#4a5672;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:background-color .15s,color .15s}
+.aud-vista button:hover{color:var(--nav)}
+.aud-vista button[aria-pressed=true]{background:#fff;color:var(--nav);box-shadow:0 1px 4px rgba(var(--sombra),.16)}
+.aud-vista+.aud-unidades{margin-top:16px}
 .aud-unidades{display:flex;flex-direction:column;gap:22px;margin-top:22px}
 .aud-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(var(--sombra),.06);padding:24px 28px 26px;transition:border-color .2s ease,box-shadow .2s ease}
 /* Toda la tarjeta abre la unidad: el botón la cubre y lo demás que se pulsa queda por encima */
 .aud-abrir::after{content:"";position:absolute;inset:0;border-radius:18px}
 .aud-card :is(.aud-card-acc>:not(.aud-abrir),.aud-tema .btn){position:relative;z-index:1}
-.aud-card:has(.aud-abrir:hover){border-color:#a9b8d3;box-shadow:0 12px 30px rgba(var(--sombra),.12)}
+.aud-card.det .aud-abrir::after{content:none}
+.aud-card:not(.det):has(.aud-abrir:hover){border-color:#a9b8d3;box-shadow:0 12px 30px rgba(var(--sombra),.12)}
 .aud-card .aud-abrir svg{transition:transform .2s ease}
 .aud-abrir:hover svg{transform:translateX(3px)}
 .aud-card-cab{display:flex;align-items:center;gap:16px}
@@ -94,8 +102,45 @@
 .aud-tema div span{display:block;margin-top:2px;color:var(--et);font-size:.84rem;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}
 .aud-tema .btn{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:40px;margin:0;padding:0 14px;white-space:nowrap}
 .aud-ic{display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:var(--e);color:#fff}
-:is(.aud-tema,.aud-paso).sin .aud-ic{border:2px solid var(--e);background:#fff}
-:is(.aud-tema,.aud-paso):is(.correccion,.cambio) .aud-ic{background:var(--ef);color:var(--et)}
+:is(.aud-tema,.aud-rec,.aud-paso).sin .aud-ic{border:2px solid var(--e);background:#fff}
+:is(.aud-tema,.aud-rec,.aud-paso):is(.correccion,.cambio) .aud-ic{background:var(--ef);color:var(--et)}
+/* Vista detallada: cifras que filtran y los recursos de cada tema */
+.aud-card .modificando{--e:#6b7894;--ef:#e8edf5;--et:#33415f}
+.aud-rec.modificando .aud-ic{background:var(--ef);color:var(--et)}
+.aud-card.det .aud-avance{margin:22px 0 4px;padding:20px 22px;border-radius:14px;background:#f5f7fb}
+.aud-card.det .aud-barra{height:12px}
+.aud-cifras{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.aud-cifras button{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:0;padding:0 14px;border:1px solid #d5dce8;border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer;transition:border-color .15s,background-color .15s}
+.aud-cifras button i{width:10px;height:10px;border-radius:50%;background:var(--e)}
+.aud-cifras button b{font-variant-numeric:tabular-nums}
+.aud-cifras button:hover:not(:disabled){border-color:var(--e,var(--nav))}
+.aud-cifras button[aria-pressed=true]{border-color:var(--e);background:var(--ef);color:var(--et);font-weight:700}
+.aud-cifras button:disabled{background:none;color:var(--muted);cursor:default}
+.aud-cifras .todos{border-color:transparent;background:none;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.aud-td{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.aud-avance+.aud-td{border-top:0;padding-top:0}
+.aud-td-cab{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-height:44px}
+.aud-td-cab h3{margin:0;font-size:1.02rem;font-weight:700;color:var(--nav)}
+.aud-td-cab .btn{min-height:42px;margin:0 0 0 auto}
+.aud-td-cab .btn{display:inline-flex;align-items:center;gap:9px}
+.aud-td h4{margin:14px 14px 4px;font-size:.84rem;font-weight:700;color:#4a5672}
+.aud-td h4 small{margin-left:6px;font-weight:500;color:var(--muted);font-size:.82rem}
+.aud-td ul+h4{margin-top:20px}
+.aud-td ul{list-style:none;margin:0;padding:0}
+.aud-td li+li{border-top:1px solid #e8ecf3}
+.aud-rec{display:grid;grid-template-columns:30px minmax(0,1fr) auto 18px;align-items:center;gap:16px;width:100%;min-height:64px;margin:0;padding:12px 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.aud-rec:hover:not(:disabled){background:#f1f5fa}
+.aud-rec.corregido{background:#eff6ff}
+.aud-rec.corregido:hover:not(:disabled){background:#e1eefd}
+.aud-rec:disabled{cursor:default}
+:is(.aud-rec,.aud-cifras button,.aud-vista button):focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:1px}
+.aud-rt{min-width:0;overflow-wrap:anywhere}
+.aud-rt b{display:block;font-size:.95rem;font-weight:600;line-height:1.4}
+.aud-rt small{display:block;margin-top:3px;color:var(--muted);font-size:.82rem}
+.aud-est{max-width:300px;color:var(--et);font-size:.84rem;font-weight:700;line-height:1.4;text-align:right}
+.aud-ir{grid-column:4;color:#8593ad;transition:transform .15s}
+.aud-rec:hover:not(:disabled) .aud-ir{transform:translateX(3px);color:var(--nav)}
+.aud-rec:disabled .aud-ir{visibility:hidden}
 
 /* Auditoría en la tarjeta de la unidad (diseñador): una fila por tema */
 .aud-unidad{margin:18px 20px 20px;padding:20px 22px 10px;border:1px solid #d9e0eb;border-radius:16px;background:#f7f9fc}
@@ -150,12 +195,22 @@
   .aud-curso .btn{flex:1 1 100%;min-height:44px;justify-content:center;margin:0}
   .aud-tema,.aud-tema.lista{flex:1 1 100%;max-width:100%;flex-wrap:wrap}
   .aud-tema .btn{flex:1 1 100%;min-height:44px;justify-content:center}
+  .aud-vista{flex-wrap:wrap}
+  .aud-vista>div{flex:1 1 100%}
+  .aud-vista button{flex:1;justify-content:center;min-height:44px}
+  .aud-td-cab .btn{flex:1 1 100%;min-height:44px;justify-content:center;margin:0}
+  .aud-td h4{margin-left:8px}
+  .aud-card.det .aud-avance{padding:18px 16px}
+  .aud-cifras button{min-height:44px}
+  .aud-rec{grid-template-columns:28px minmax(0,1fr) 18px;gap:4px 12px;padding:14px 8px}
+  .aud-est{grid-column:2;grid-row:2;max-width:none;text-align:left}
+  .aud-ir{grid-column:3;grid-row:1}
   .aud-card-acc{flex:1 1 100%;flex-direction:column;align-items:stretch}
   .aud-card-acc>*{justify-content:center}
   .aud-unidad{margin:16px 14px 18px;padding:18px 16px 8px}
   .aud-unidad-tx{flex:1 1 200px}
 }
-@media(prefers-reduced-motion:reduce){.aud-barra i,.aud-card,.aud-card .aud-abrir svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.aud-ir,.aud-barra i,.aud-card,.aud-card .aud-abrir svg{transition:none}}
 /* En las pestañas del editor: la parte que se mandó a corregir */
 .er-partes button:has(.er-parte-aud){display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 10px}
 .er-parte-aud{padding:2px 7px;border-radius:99px;background:#ffe3c2;color:#7d3f00;font-style:normal;font-size:.75rem;font-weight:700;white-space:nowrap}
