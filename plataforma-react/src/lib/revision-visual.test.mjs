@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mover, numerar, paraDiseno, puedeAprobar, recto, resumenPorParte, seVe, siguienteNumero, sumarPunto } from './revision-visual.js'
+import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mezclar, mover, numerar, paraDiseno, puedeAprobar, recto, resumenPorParte, seVe, siguienteNumero, sumarPunto } from './revision-visual.js'
 
 const cap = (id, ...estados) => ({ id, comentarios: estados.map((estado, i) => ({ id: id + i, estado, hilo: [] })) })
 
@@ -49,4 +49,15 @@ test('diseño no ve lo que el auditor aún no envía, y el mensaje lleva cada co
   const d = paraDiseno(l)
   assert.equal(d.length, 1); assert.deepEqual(d[0].comentarios.map((x) => x.estado), ['pendiente', 'hecho']); assert.equal(d[0].comentarios[1].hilo.length, 1)
   assert.deepEqual(resumenPorParte(l).map((x) => [x.parte, x.mensaje.split('\n').slice(1).join('|')]), [['recurso', '2. falta la coma'], ['actividad', '3. tres']])
+})
+test('dos personas a la vez: se conserva lo de las dos, sin números repetidos', () => {
+  const c = (id, comentarios, formas = []) => ({ id, parte: 'recurso', formas, comentarios }), x = (id, n, texto = '') => ({ id, n, texto, estado: 'nuevo' })
+  const base = [c('a', [x('1', 1)]), c('b', []), c('z', [])]
+  const mias = [c('a', [x('1', 1, 'mío'), x('2', 2)], [{ id: 'f' }]), c('b', []), c('m', [])] // quité z, agregué m
+  const suyas = [c('a', [x('1', 1), x('3', 2)], [{ id: 'g' }]), c('z', []), c('s', [])] // quitó b, agregó s
+  const r = mezclar(base, mias, suyas)
+  assert.deepEqual(r.map((y) => y.id), ['a', 's', 'm'])
+  assert.deepEqual(r[0].comentarios.map((y) => [y.id, y.n, y.texto]), [['1', 1, 'mío'], ['3', 2, ''], ['2', 3, '']])
+  assert.deepEqual(r[0].formas.map((y) => y.id), ['g', 'f'])
+  assert.deepEqual(mezclar(base, base, suyas), suyas); assert.deepEqual(mezclar(base, mias, base).map((y) => y.id), ['a', 'b', 'm'])
 })

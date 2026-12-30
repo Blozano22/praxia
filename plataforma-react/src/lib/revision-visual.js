@@ -101,6 +101,19 @@ export function faltaParaEntregar(capturas) {
 }
 export const puedeAprobar = (capturas) => todos(capturas).every((x) => x.estado === 'cerrado')
 export const cambiarComentario = (capturas, id, f) => capturas.map((c) => (c.comentarios.some((x) => x.id === id) ? { ...c, comentarios: c.comentarios.map((x) => (x.id === id ? { ...x, ...(typeof f === 'function' ? f(x) : f) } : x)) } : c))
+// Dos personas (o dos pestañas) cambiaron a la vez: a lo guardado por la otra (suyas) se le suma lo que cambié yo desde lo último que vi (base).
+const orden = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v) // la base de datos devuelve los campos en otro orden
+const igual = (a, b) => JSON.stringify(a, orden) === JSON.stringify(b, orden)
+function unir(base, mias, suyas, juntar) {
+  const b = new Map(base.map((x) => [x.id, x])), m = new Map(mias.map((x) => [x.id, x])), s = new Set(suyas.map((x) => x.id))
+  return [...suyas.flatMap((x) => { const mia = m.get(x.id), era = b.get(x.id); return mia ? [igual(mia, era) ? x : igual(x, era) ? mia : juntar(era || x, mia, x)] : era && igual(era, x) ? [] : [x] }), ...mias.filter((x) => !s.has(x.id) && (!b.has(x.id) || !igual(b.get(x.id), x)))]
+}
+export function mezclar(base, mias, suyas) {
+  const l = unir(base, mias, suyas, (era, mia, suya) => ({ ...suya, parte: mia.parte === era.parte ? suya.parte : mia.parte, formas: unir(era.formas, mia.formas, suya.formas, (_, f) => f), comentarios: unir(era.comentarios, mia.comentarios, suya.comentarios, (_, c) => c) }))
+  const suyos = new Set(todos(suyas).map((x) => x.id)), usados = new Set(todos(l).filter((x) => suyos.has(x.id)).map((x) => x.n))
+  let n = Math.max(0, ...todos(l).map((x) => x.n || 0)) // si los dos usaron el mismo número, el mío pasa al siguiente
+  return l.map((c) => ({ ...c, comentarios: c.comentarios.map((x) => (suyos.has(x.id) || !usados.has(x.n) ? x : { ...x, n: ++n })) }))
+}
 // Lo que ve diseño: nada de lo que el auditor todavía no ha enviado.
 export const paraDiseno = (capturas) => capturas.map((c) => ({ ...c, comentarios: c.comentarios.filter((x) => x.estado !== 'nuevo').map((x) => (x.estado === 'reabierto' ? { ...x, estado: 'hecho', hilo: x.hilo.slice(0, -1) } : x)) })).filter((c) => c.comentarios.length)
 // El mensaje con que se pide la corrección de cada parte → [{ parte, mensaje }]. Queda también en la conversación.

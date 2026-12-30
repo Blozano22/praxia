@@ -463,7 +463,7 @@ test('la corrección dice qué parte es, se pueden pedir varias y cada una se re
 test('se aprueba parte por parte: cada una por su lado, y el recurso queda aprobado con la última', async () => {
   const id = 'U4-T1-R1'
   await recurso(id, 4, 1, 'GENERADO')
-  await pool.query("UPDATE pipeline_recursos SET actividad = '{\"p\":1}'::jsonb, bibliografia = '{\"b\":1}'::jsonb, aprobado_en = now() + interval '1 second', actualizado_en = now() + interval '2 seconds' WHERE id = $1", [id])
+  await pool.query("UPDATE pipeline_recursos SET actividad = '{\"p\":1}'::jsonb, bibliografia = '{\"b\":1}'::jsonb, aprobado_en = now() + interval '1 minute', actualizado_en = now() + interval '2 minutes' WHERE id = $1", [id])
   await espera(pide.dina('POST', dis('/unidades/4/enviar'), { temas: [1] }), 200)
   const tema = async (n) => (await verCurso(n)).unidades.find((u) => u.unidad === 4).temas[0]
   const cambia = (col, v) => pool.query('UPDATE pipeline_recursos SET ' + col + ' = $2::jsonb WHERE id = $1', [id, v])

@@ -86,8 +86,9 @@ function Tarjeta({ c, n, activa, auditor, miTurno, rol, onActivar, cambiar, onEl
 }
 
 // Correcciones sobre capturas, encima del editor. rol: 'auditor' | 'diseno'; turno: quién la tiene ahora; puede: si no, solo mira. pagina(parte) → HTML del recurso como está hoy, para comparar.
+// partes: las que tiene el recurso; parteInicial: de cuál es una captura recién pegada. guardando: hay algo sin guardar todavía.
 // impide: por qué diseño todavía no lo puede devolver (sin publicar, etc.).
-export default function RevisionVisual({ codigo, titulo, rol, turno, puede, aprobado, capturas, setCapturas, pagina, impide, enviando, error, onEnviar, onAprobar, onVolver, onOtraPestana }) {
+export default function RevisionVisual({ codigo, titulo, rol, turno, puede, aprobado, partes, parteInicial, capturas, setCapturas, pagina, impide, guardando, enviando, error, onEnviar, onAprobar, onVolver, onOtraPestana }) {
   const auditor = rol === 'auditor', miTurno = turno === rol && puede, edita = auditor && miTurno
   const [capId, setCapId] = useState(capturas[0]?.id || '')
   const [herr, setHerr] = useState('mano')
@@ -137,12 +138,12 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
     const imgs = [...archivos].filter((f) => f.type.startsWith('image/'))
     if (!imgs.length) return setAviso('Eso no es una imagen. Pegue o suba una captura.')
     try {
-      const nuevas = (await Promise.all(imgs.map(leerCaptura))).map((c) => ({ ...c, id: nuevoId('c'), parte: 'recurso', en: Date.now(), formas: [], comentarios: [] }))
+      const nuevas = (await Promise.all(imgs.map(leerCaptura))).map((c) => ({ ...c, id: nuevoId('c'), parte: parteInicial, en: Date.now(), formas: [], comentarios: [] }))
       setCapturas((l) => [...l, ...nuevas])
       setCapId(nuevas[0].id); setSel(null); setNota(null); setActivo(null); setZoom(1); setComparar(false)
       setAviso(nuevas.length > 1 ? nuevas.length + ' capturas agregadas.' : 'Captura agregada. Marque y comente lo que hay que cambiar.')
     } catch { setAviso('No se pudo leer esa imagen. Pruebe con otra.') }
-  }, [setCapturas])
+  }, [setCapturas, parteInicial])
 
   const abrirNota = (x, y) => { setNota({ x, y }); setActivo(null); setSel(null); setHerr('mano'); panel.current?.scrollTo({ top: 0 }) }
   const guardarNota = (texto) => {
@@ -194,6 +195,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
         <button type="button" className="er-volver" onClick={onVolver} title="Volver al recurso"><Ico d={D.volver} /><span>Volver</span></button>
         <div className="er-tt capv-tt"><b>{codigo}</b><span title={titulo}>{titulo}</span></div>
         <span className={'aud-chip ' + estado[0]}>{estado[1]}</span>
+        {miTurno && capturas.length > 0 && <span className="capv-guardado" role="status">{guardando ? 'Guardando…' : 'Guardado'}</span>}
         <div className="er-cab-acc">
           {onOtraPestana && <button type="button" className="er-b" title="Sigue en una pestaña aparte y aquí vuelve al recurso" onClick={onOtraPestana}><Ico d="M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5" t={16} />Abrir en otra pestaña</button>}
           {captura && pagina && <button type="button" className={'er-b' + (comparar ? ' on' : '')} aria-pressed={comparar} title="Ver la captura al lado del recurso como está ahora" onClick={() => setComparar(!comparar)}><Ico d={D.dividir} t={16} />Comparar con el actual</button>}
@@ -278,7 +280,7 @@ export default function RevisionVisual({ codigo, titulo, rol, turno, puede, apro
             )}
             {edita && captura && !nota && (
               <div className="capv-esta">
-                <label>La captura es de<select value={captura.parte} onChange={(e) => setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, parte: e.target.value } : c)))}>{Object.entries(PARTES).map(([k, p]) => <option key={k} value={k}>{p.con}</option>)}</select></label>
+                <label>La captura es de<select value={captura.parte} onChange={(e) => setCapturas((l) => l.map((c) => (c.id === captura.id ? { ...c, parte: e.target.value } : c)))}>{Object.entries(PARTES).filter(([k]) => partes.includes(k) || k === captura.parte).map(([k, p]) => <option key={k} value={k}>{p.con}</option>)}</select></label>
                 <button type="button" className="er-b er-b-s" onClick={() => abrirNota(null, null)}><Ico d={D.mas} t={15} />Comentar toda la captura</button>
               </div>
             )}

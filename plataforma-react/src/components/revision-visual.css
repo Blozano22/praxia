@@ -140,3 +140,5 @@
   .capv-vacio{min-height:50vh}.capv-panel{border-left:0;border-top:1px solid var(--line)}.capv-lista{overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){.capv-todo *{transition:none!important}}
+.capv-guardado{flex:none;color:#56618a;font-size:.8rem}
+@media (max-width:1100px){.capv-guardado{display:none}}

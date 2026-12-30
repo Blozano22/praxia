@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, conPropietario } from '../lib/api.js'
 import { useBorrador } from '../lib/borrador.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -7,7 +7,7 @@ import { PARTES, RAPIDOS, conArticulo, falta, nombres, partesDe, partesPedidas, 
 import { CajonLateral } from './PanelCorreccion.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { BotonChat, Burbujas, ENVIAR } from './Conversacion.jsx'
-import CapturasAuditoria, { Capturas } from './CapturasAuditoria.jsx'
+import CapturasAuditoria from './CapturasAuditoria.jsx'
 import './auditoria-unidades.css'
 
 // Auditoría de unidades (servidor/src/auditoria-unidades.js): lo que comparten las pantallas de los auditores, «Matrices y H5P» y el editor.
@@ -65,6 +65,7 @@ export function PartesAud({ r, vista }) {
 const HECHO = {
   aprobar: (n, r, c, x) => (x && x.faltan ? { tono: 'verde', titulo: ': ' + PARTES[c.parte].nombre + ' aprobad' + PARTES[c.parte].o, texto: falta(x.faltan) } : { tono: 'verde', titulo: ' aprobado', texto: x && x.publicado ? 'Quedó aprobado con sus cambios. Se está publicando la versión nueva.' : 'Quedó aprobado completo: ' + nombres(partesDe(r)) + '.' }),
   corregir: (n, r, c) => ({ tono: 'naranja', icono: 'lapiz', titulo: ': corrección enviada', texto: 'El diseñador ya recibió el aviso para corregir ' + (c.parte ? PARTES[c.parte].con : 'el recurso') + '.' }),
+  'capturas/enviar': () => ({ tono: 'naranja', icono: 'lapiz', titulo: ': correcciones enviadas', texto: 'El diseñador ya recibió el aviso, con las capturas marcadas.' }),
   corregida: (n, r, c, x) => ({ tono: 'azul', titulo: ' devuelto al ' + REVISOR[n], texto: x && x.publicado ? 'Se está publicando la versión corregida. Ya recibió el aviso para revisarla.' : 'Ya recibió el aviso para revisarlo.' })
 }
 export const avisarDevuelto = (r, x) => { const h = HECHO.corregida(r.auditoria.nivel, r, {}, x); avisar({ ...h, titulo: (r.codigo || r.id) + h.titulo }) }
@@ -79,7 +80,7 @@ export function preguntaDevolver(r) {
 // Franja del editor: estado, último mensaje y lo que puede hacer cada uno. rol: 'auditor' (con su nivel) | 'disenador' | '' (solo mira). parte: la pestaña abierta, que es la que se aprueba y la que se propone corregir. disponibles: las que se pueden abrir; onParte(p) abre otra. pendiente: hay cambios sin guardar; guardarAntes() los guarda antes de aprobar o de devolver.
 // Cada revisión tiene su conversación: el auditor ve la suya; el diseñador, las dos, y escribe en la de quien tiene el tema.
 export default function PanelAuditoria({ proyecto, propietario, recurso, parte = 'recurso', disponibles, onParte, rol, nivel = 0, listo = true, onCambio, siguiente, onSiguiente, pendiente = false, guardarAntes, pagina }) {
-  const a = recurso.auditoria, usarCapturas = useContext(Capturas)
+  const a = recurso.auditoria, sinEnviar = useRef(null)
   const [texto, setTexto, limpiar] = useBorrador('auditoria:' + (propietario || '') + ':' + proyecto + ':' + recurso.id, '')
   // «hilo=1» o «hilo=2» en la dirección (se llega desde una notificación): se abre esa conversación.
   const [abierto, setAbierto] = useState(() => !!leerHash('hilo'))
@@ -153,10 +154,11 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
   const enParte = revisa && a.partes && pend.length > 0 && pend.length < partes.length
   const ultima = !a.partes || pend.every((p) => p === porAprobar)
   const preguntaAprobar = (cual) => {
-    const cod = recurso.codigo || recurso.id, retira = a.partes ? a.partes[cual] === 'correccion' : a.estado === 'correccion', otras = pend.filter((p) => p !== cual)
-    return { titulo: '¿Aprobar ' + (!a.partes || partes.length < 2 ? cod : cual === 'recurso' ? 'el recurso ' + cod : PARTES[cual].con + ' de ' + cod) + '?', icono: ico(CHECK, 26), tono: retira ? 'aviso' : 'normal', textoConfirmar: 'Aprobar' + (a.partes && partes.length > 1 ? ' ' + PARTES[cual].nombre : ''),
+    const cod = recurso.codigo || recurso.id, retira = a.partes ? a.partes[cual] === 'correccion' : a.estado === 'correccion', otras = pend.filter((p) => p !== cual), cuantas = sinEnviar.current ? sinEnviar.current(cual) : 0
+    return { titulo: '¿Aprobar ' + (!a.partes || partes.length < 2 ? cod : cual === 'recurso' ? 'el recurso ' + cod : PARTES[cual].con + ' de ' + cod) + '?', icono: ico(CHECK, 26), tono: retira || cuantas ? 'aviso' : 'normal', textoConfirmar: 'Aprobar' + (a.partes && partes.length > 1 ? ' ' + PARTES[cual].nombre : ''),
       texto: [retira && 'Tiene una corrección pedida: al aprobar se retira y el diseñador ya no tendrá que atenderla.',
         otras.length ? 'Se aprueba solo esta parte. ' + falta(otras) : partes.length > 1 ? 'Queda aprobado completo: ' + nombres(partes) + '.' : 'Queda como revisado y correcto.',
+        cuantas > 0 && (cuantas === 1 ? 'Tiene 1 corrección marcada en las capturas que no ha enviado: el diseñador no la verá.' : 'Tiene ' + cuantas + ' correcciones marcadas en las capturas que no ha enviado: el diseñador no las verá.'),
         conCambios && !otras.length && 'Los textos que corrigió se publican ahora.', 'Si después ve algo, puede pedir una corrección.'].filter(Boolean).join('\n') }
   }
   const pedidas = a.estado === 'correccion' ? msgs.filter((m) => (a.ronda || []).includes(m.id)) : []
@@ -177,8 +179,8 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
         <ChipAud a={a} vista={nivel} />
         <span className="er-corr-res" title={ultimo && !mira && !conCambios ? ultimo.texto : undefined}>{mira ? 'Usted ya aprobó este tema y lo envió. Aquí puede consultarlo.' : esAuditor && loModifica(a) ? 'Podrá revisarlo cuando el diseñador termine y lo apruebe.' : conCambios ? (ultima ? 'Al aprobar se publican sus cambios.' : 'Sus cambios se publican al aprobar la última parte. ' + falta(pend)) : enParte && a.estado !== 'correccion' ? 'Ya aprobó ' + conArticulo(partes.filter((p) => !pend.includes(p))) + '. ' + falta(pend) : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Apruebe cada parte por separado: ' + nombres(partes) + '.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? (a.estado === 'correccion' ? 'Pedir otra corrección' : 'Pedir corrección o comentar') : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
-        {usarCapturas && <CapturasAuditoria usar={usarCapturas} clave={[propietario, proyecto, recurso.id, esAuditor ? nivel : a.nivel].join(':')} key={recurso.id} a={a} rol={rol} recurso={recurso} puedeCorregir={puedeCorregir} impide={puedeDevolver && impide} ocupado={ocupado} error={error} pagina={pagina} onCambio={onCambio}
-          enviarCorreccion={(p, mensaje) => hacer('corregir', { mensaje, parte: p }, true)} devolver={(mensaje) => devolver({ mensaje })} />}
+        {rol && <CapturasAuditoria ruta={(x) => ruta(x) + (esAuditor ? '' : (propietario ? '&' : '?') + 'nivel=' + a.nivel)} clave={[propietario, proyecto, recurso.id, esAuditor ? nivel : a.nivel].join(':')} key={recurso.id + ':' + a.nivel} sinEnviar={sinEnviar} partes={partes} parte={abierta} a={a} rol={rol} recurso={recurso} puedeCorregir={puedeCorregir} impide={puedeDevolver && impide} ocupado={ocupado} error={error} pagina={pagina} onCambio={onCambio}
+          enviarCorreccion={(version) => hacer('capturas/enviar', { version })} devolver={(mensaje) => devolver({ mensaje })} />}
         {porAprobar && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} title={listo ? undefined : 'Espere a que el recurso termine de abrirse'} onClick={() => aprobar(porAprobar)}>{ico(CHECK)}{ocupado === 'aprobar' ? 'Aprobando…' : 'Aprobar ' + (a.partes ? PARTES[porAprobar].nombre : nombres(partes))}</button>}
         {pasaA && <button type="button" className="er-b er-b-s ok" disabled={!!ocupado || !listo} onClick={() => onParte(pasaA)}>Revisar {PARTES[pasaA].nombre}{ico(<path d="M9 6l6 6-6 6" />)}</button>}
         {esAuditor && !porAprobar && !pasaA && siguiente && <button type="button" className="er-b er-b-s ok" title={'Abre ' + (siguiente.codigo || siguiente.id)} onClick={() => onSiguiente(siguiente)}>Siguiente por revisar{ico(<path d="M9 6l6 6-6 6" />)}</button>}

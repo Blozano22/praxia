@@ -8,6 +8,7 @@
 //     Entre ellos se reparten los cursos (migración 071): GET /general/auditores · POST /general/asignar { propietarioId, proyectoId, agregar, quitar }. Solo organiza: todos ven y pueden revisar todos.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
+//   Correcciones sobre capturas (migración 074, auditoria-capturas.js): GET y PUT …/recursos/:recurso/capturas, POST y GET …/capturas/imagenes, y POST …/capturas/enviar (el auditor las manda todas juntas, con un solo aviso).
 //   Todos: GET y POST …/unidades/:unidad/chat (uno por unidad y por auditor; el diseñador elige con ?nivel=), y PATCH y DELETE de lo que escribió cada uno.
 // Las conversaciones de los dos auditores son separadas: ninguno ve la del otro, ni siquiera quien tiene los dos roles (auditoria-dobles.js). El contenido de un recurso lo leen por la ruta de siempre, con lecturaAuditor.
 // Cada auditor puede además corregir TEXTOS del recurso que tiene en sus manos (escrituraAuditor, migración 067), y nada más. Al aprobarlo, ese cambio se publica como cuando aprueba el diseñador.
@@ -25,6 +26,8 @@ import { trazar } from './trazabilidad/registro.js'
 import { conActividadesDeVideo } from './pipeline/actividad-video.js'
 import { actividadSeparada, cargarEntregables } from './pipeline/entregables.js'
 import { lanzarPublicar } from './pipeline/lanzar.js'
+import { DelAuditor, DelDisenador, Imagen, bloquear, cerrarCapturas, enDiseno, guardarCapturas, leerCapturas, leerImagen, poner, subirImagen } from './auditoria-capturas.js'
+import { devolver, faltaParaDevolver, resumenPorParte } from '../../plataforma-react/src/lib/revision-visual.js'
 
 export const PERMISO_AUDITAR = 'unidades.auditar'
 export const PERMISO_GENERAL = 'unidades.auditar_general'
@@ -413,6 +416,7 @@ export async function eliminarChat(usuario, propietarioId, proyectoId, unidad, n
 
 // ---- auditores
 // parte: qué se manda a corregir (recurso, actividad o bibliografía). Se pueden pedir varias mientras el diseñador no haya empezado.
+const noTiene = (parte) => falla(400, 'Este recurso no tiene ' + (parte === 'recurso' ? 'esa parte' : PARTES[parte].toLowerCase()) + '.')
 export async function pedirCorreccion(usuario, propietarioId, proyectoId, recursoId, nivel, mensaje, parte = null) {
   if (!mensaje) return falla(400, 'Escriba qué debe corregir el diseñador.')
   const { recursos, aud } = await cargar(propietarioId, proyectoId)
@@ -420,21 +424,49 @@ export async function pedirCorreccion(usuario, propietarioId, proyectoId, recurs
   if (no) return no
   if (a.estado === 'correccion' && a.mensajes.some((m) => a.ronda.includes(m.id) && m.parte === parte && m.texto === mensaje)) return falla(409, 'Ya se pidió esa misma corrección.')
   if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
-  const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
-  if (parte && !tieneParte(rec, parte)) return falla(400, 'Este recurso no tiene ' + (parte === 'recurso' ? 'esa parte' : PARTES[parte].toLowerCase()) + '.')
+  const rec = recursos.find((x) => x.id === recursoId)
+  if (parte && !tieneParte(rec, parte)) return noTiene(parte)
+  return pedir(usuario, propietarioId, proyectoId, rec, nivel, aud, a, async () => [{ parte, mensaje }])
+}
+// Pide una o varias correcciones de una vez, con un solo aviso. leer(cliente) → [{ parte, mensaje }], o la falla que lo impide; va dentro de la misma operación.
+async function pedir(usuario, propietarioId, proyectoId, rec, nivel, aud, a, leer) {
+  const p = [propietarioId, String(proyectoId)], recursoId = rec.id
+  let l
   const r = await conTema(p, rec.unidad, a.tema, nivel, async (c, estado) => {
+    l = await leer(c)
+    if (l.codigo) return l
+    const partes = l.map((x) => x.parte)
     await c.query(Q.audRecursoPedir, [...p, recursoId])
-    await c.query(Q.audCorreccionCrear, [...p, recursoId, usuario.id, mensaje, parte, nivel])
+    for (const x of l) await c.query(Q.audCorreccionCrear, [...p, recursoId, usuario.id, x.mensaje, x.parte, nivel])
     if (aud.conPartes) { // la parte que se manda a corregir deja de estar aprobada; las demás siguen (las de un recurso aprobado completo antes de la 072 se anotan ahora)
-      const siguen = parte ? Object.keys(a.partes).filter((x) => x !== parte && a.partes[x] === 'aprobada') : []
+      const siguen = partes.every(Boolean) ? Object.keys(a.partes).filter((x) => !partes.includes(x) && a.partes[x] === 'aprobada') : []
       if (siguen.length) await c.query(Q.audPartesAprobar, [...p, recursoId, siguen, a.huella])
-      await c.query(Q.audPartesQuitar, [...p, recursoId, parte])
+      for (const x of partes) await c.query(Q.audPartesQuitar, [...p, recursoId, x])
     }
     if (estado === 'aprobado') { await c.query(Q.audTemaReabrir, [...p, rec.unidad, a.tema]); await c.query(Q.audCursoReabrir, p) } // la unidad y el curso dejan de estar aprobados
     return bien({ estado: 'correccion' })
   })
-  if (r.codigo === 200) await avisar('disenador', nivel, usuario, propietarioId, proyectoId, rec.unidad, 'correccion', { ...delRec(rec), texto: conParte(parte, mensaje) })
+  if (r.codigo === 200) await avisar('disenador', nivel, usuario, propietarioId, proyectoId, rec.unidad, 'correccion', { ...delRec(rec), texto: l.map((x) => conParte(x.parte, x.mensaje)).join('\n') })
   return r
+}
+// El auditor manda a diseño lo que marcó en las capturas: todo junto, con una corrección por parte en la conversación. version: la que tiene en pantalla.
+export async function enviarCapturas(usuario, propietarioId, proyectoId, recursoId, nivel, version) {
+  const { recursos, aud } = await cargar(propietarioId, proyectoId)
+  const a = aud && aud.porRecurso.get(recursoId), no = alcance(a, nivel)
+  if (no) return no
+  if (!a.listo) return falla(409, 'El diseñador está trabajando en este recurso: ' + a.motivo + '.')
+  const rec = recursos.find((x) => x.id === recursoId)
+  return pedir(usuario, propietarioId, proyectoId, rec, nivel, aud, a, async (c) => {
+    const p = [propietarioId, String(proyectoId), recursoId, nivel], f = await bloquear(c, p), fila = (await c.query(Q.audRecursoBloquear, p.slice(0, 3))).rows[0]
+    if (enDiseno(fila && fila.estado, f.capturas)) return falla(409, 'Ya se enviaron a diseño.')
+    if (f.version !== version) return falla(409, 'Las capturas cambiaron desde que las abrió: revíselas y envíelas otra vez.', { cambio: true })
+    const falta = faltaParaDevolver(f.capturas)
+    if (falta) return falla(409, falta)
+    const l = resumenPorParte(f.capturas), mal = l.find((x) => !tieneParte(rec, x.parte))
+    if (mal) return noTiene(mal.parte)
+    await poner(c, p, usuario.id, devolver(f.capturas))
+    return l
+  })
 }
 
 // huella: la del contenido que el auditor tenía en pantalla. Si el recurso cambió entretanto, no se aprueba a ciegas.
@@ -465,6 +497,7 @@ export async function aprobarRecurso(usuario, propietarioId, proyectoId, recurso
   const fin = await enTema(async (c) => {
     await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', final])
     if (aud.conPartes) await c.query(Q.audPartesAprobar, [...p, recursoId, partes, final])
+    await cerrarCapturas(c, [...p, recursoId, nivel], usuario.id, partes)
     return bien({ estado: 'aprobado', publicado: a.editado })
   })
   if (fin.codigo === 200) await trazar(propietarioId, proyectoId, 'auditoria_aprobado', usuario.id, { nivel, recursoId, ...(a.editado ? { datos: { publicado: true } } : {}) })
@@ -475,6 +508,7 @@ export async function aprobarRecurso(usuario, propietarioId, proyectoId, recurso
 async function aprobarParte(usuario, p, recursoId, nivel, a, parte, partes, enTema) {
   const r = await enTema(async (c) => {
     if (!(await c.query(Q.audPartesAprobar, [...p, recursoId, [parte], a.huella])).rowCount) return falla(409, 'El recurso cambió desde que lo abrió: revíselo de nuevo antes de aprobarlo.', { cambio: true })
+    await cerrarCapturas(c, [...p, recursoId, nivel], usuario.id, [parte])
     const ok = await aprobadasDe([...p, recursoId], c), faltan = partes.filter((x) => !ok.has(x))
     // Otra persona aprobó el resto en este momento: ya está completo.
     if (!faltan.length && !a.editado) { await c.query(Q.audRecursoGuardar, [...p, recursoId, 'aprobado', a.huella]); return bien({ estado: 'aprobado', publicado: false }) }
@@ -641,6 +675,18 @@ function rutasDeConversacion(base, Curso, permiso, quien, nivelChat) {
     hacer('auditoria.mensaje_editar', (req) => editarMensaje(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, quien(req).nivel, req.paramsOk.mensaje, req.bodyOk.mensaje)))
   rutasAuditoriaUnidades.delete(...en('/recursos/:recurso/mensajes/:mensaje', { ...DeRecurso, ...UnMensaje }),
     hacer('auditoria.mensaje_eliminar', (req) => eliminarMensaje(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, quien(req).nivel, req.paramsOk.mensaje)))
+  // Capturas: cada auditor, las suyas; el diseñador, las del que tiene el tema (o ?nivel=).
+  const cap = (req) => [quien(req).dueno, req.paramsOk.id, req.paramsOk.recurso, nivelChat(req)]
+  rutasAuditoriaUnidades.get(...en('/recursos/:recurso/capturas', DeRecurso), hacer(null, (req) => leerCapturas(cap(req), quien(req).rol)))
+  rutasAuditoriaUnidades.put(...en('/recursos/:recurso/capturas', DeRecurso), (req, res, next) => validar(quien(req).rol === 'auditor' ? DelAuditor : DelDisenador, 'body')(req, res, next),
+    hacer(null, (req) => guardarCapturas(req.usuario, cap(req), quien(req).rol, req.bodyOk)))
+  rutasAuditoriaUnidades.get(...en('/recursos/:recurso/capturas/imagenes/:imagen', { ...DeRecurso, imagen: Uuid }), async (req, res, next) => {
+    try {
+      const img = await leerImagen(cap(req), quien(req).rol, req.paramsOk.imagen)
+      if (!img) return res.status(404).json({ error: 'No encontrado' })
+      res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }).send(img)
+    } catch (e) { next(e) }
+  })
   rutasAuditoriaUnidades.get(...en('/unidades/:unidad/chat', DeUnidad), hacer(null, (req) => leerChat(quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, nivelChat(req))))
   rutasAuditoriaUnidades.post(...en('/unidades/:unidad/chat', DeUnidad), validar(Nota, 'body'),
     hacer('auditoria.chat', (req) => escribirChat(req.usuario, quien(req).dueno, req.paramsOk.id, req.paramsOk.unidad, quien(req).rol, nivelChat(req), req.bodyOk)))
@@ -666,6 +712,9 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
     hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella, req.bodyOk.parte)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Correccion, 'body'),
     hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/imagenes', ...delRecurso, validar(Imagen, 'body'), hacer(null, (req) => subirImagen(req.usuario, [...p(req), req.paramsOk.recurso, nivel], req.bodyOk.src)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/enviar', ...delRecurso, validar(z.object({ version: z.number().int().min(0) }).strict(), 'body'),
+    hacer('auditoria.capturas_enviar', (req) => enviarCapturas(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.version)))
   if (nivel === 1) {
     rutasAuditoriaUnidades.post(base + '/unidades/:unidad/enviar', ...deUnidad, validar(Envio, 'body'),
       hacer('auditoria.temas_al_general', (req) => enviarAlGeneral(req.usuario, ...p(req), req.paramsOk.unidad, req.bodyOk.temas, req.bodyOk)))

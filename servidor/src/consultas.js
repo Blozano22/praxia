@@ -377,6 +377,18 @@ export const Q = Object.freeze({
   audPartesLimpiar: `
     DELETE FROM auditoria_partes a USING pipeline_recursos r
      WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id AND r.unidad = $3 AND ` + TEMA_DE + ` = ANY($4::int[])`,
+  // Correcciones sobre capturas (sql/074). $1-$4: dueño, curso, recurso y nivel.
+  capActiva: `SELECT to_regclass('auditoria_capturas') IS NOT NULL AS hay`,
+  capLeer: `SELECT version, capturas FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4`,
+  capCrear: `INSERT INTO auditoria_capturas (propietario_id, proyecto_id, recurso_id, nivel) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+  capBloquear: `SELECT version, capturas FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 FOR UPDATE`,
+  capGuardar: `UPDATE auditoria_capturas SET capturas = $5::jsonb, version = version + 1, cambiado_por = $6, cambiado_en = now() WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 RETURNING version`,
+  capImagenCrear: `
+    INSERT INTO auditoria_capturas_img (propietario_id, proyecto_id, recurso_id, nivel, imagen, subida_por) SELECT $1::uuid, $2::text, $3::text, $4::int, $5::bytea, $6::uuid
+     WHERE (SELECT count(*) FROM auditoria_capturas_img WHERE propietario_id = $1::uuid AND proyecto_id = $2::text AND recurso_id = $3::text AND nivel = $4::int) < $7::int RETURNING id`,
+  capImagenLeer: `SELECT imagen FROM auditoria_capturas_img WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND id = $5`,
+  capImagenesHay: `SELECT count(*)::int AS n FROM auditoria_capturas_img WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND id = ANY($5::uuid[])`,
+  capImagenesSobran: `DELETE FROM auditoria_capturas_img WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3 AND nivel = $4 AND NOT (id = ANY($5::uuid[])) AND subida_en < now() - interval '1 day'`,
   // Los recursos cuya última edición la hizo un auditor (sql/067).
   audEdiciones: `SELECT id FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND auditor_editado_en >= greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en, actividad_cambiada_en)`,
   audHuella: `SELECT ` + HUELLA_AUDITADA + ` AS huella, ` + CAMBIOS_SIN_APROBAR + ` AS cambios FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3`,
