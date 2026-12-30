@@ -158,7 +158,7 @@ const T = {
   actividad_separada: ['trabajo', 'recurso', 'diseno', (e) => 'separó la actividad de ' + (e.codigo || 'un recurso')],
   actividad_unida: ['trabajo', 'recurso', 'diseno', (e) => 'unió la actividad a ' + (e.codigo || 'su recurso')],
   voz_revisada: ['trabajo', 'recurso', 'diseno', (e, n) => 'revisó el botón de audio de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
-  recurso_descargado: ['trabajo', 'bajar', 'diseno', (e, n) => 'descargó ' + (n > 1 ? n + ' recursos' : !e.codigo ? 'recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
+  recurso_descargado: ['trabajo', 'bajar', null, (e, n) => 'descargó ' + (n > 1 ? n + ' recursos' : !e.codigo ? 'recursos' : (e.datos.partes || []).length === 1 ? parte(e.datos.partes[0], e.codigo) : e.codigo)],
   videos_pedidos: ['trabajo', 'video', 'diseno', (e) => 'mandó a generar ' + (e.codigo ? 'el video de ' + e.codigo : e.datos.cuantos > 1 ? e.datos.cuantos + ' videos' : 'videos') + (e.datos.sin_revision ? ', sin revisión ni auditoría' : '')],
   video_listo: ['trabajo', 'video', 'diseno', (e, n) => (n > 1 ? 'quedaron listos ' : 'quedó listo ') + video(e, n)],
   video_fallo: ['corregir', 'video', 'diseno', (e, n) => (n > 1 ? 'fallaron ' : 'falló ') + video(e, n) + (n === 1 && e.datos.motivo ? ': ' + String(e.datos.motivo).replace(/[.\s]+$/, '') : '')],

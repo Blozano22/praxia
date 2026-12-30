@@ -364,6 +364,11 @@ test('los auditores de calidad se reparten los cursos entre ellos: todos los ven
   assert.deepEqual([await avisos('gala'), await avisos('gina')], [[], ['gala']])
   const g = await espera(pide.gala('GET', A + '/general/auditores'), 200)
   assert.deepEqual([g.yo, g.auditores.map((x) => [x.nombre, x.carga])], [ids.gala, [['gala', 0], ['gina', 1]]])
+  // descargar todo en un HTML: lo arma el navegador y aquí queda anotado, cada auditor en su revisión
+  for (const [n, raiz] of [['aura', cur()], ['gina', gen()]]) await espera(pide[n]('POST', raiz + '/recursos/U1-T1-R1/descargado', { partes: ['recurso', 'actividad'] }), 200)
+  assert.deepEqual((await dueno.query("SELECT nivel, datos -> 'partes' AS partes FROM curso_eventos WHERE tipo = 'recurso_descargado' ORDER BY nivel")).rows, [1, 2].map((nivel) => ({ nivel, partes: ['recurso', 'actividad'] })))
+  for (const [n, ruta, cuerpo, codigo] of [['gala', cur(), ['recurso'], 403], ['aura', gen(), ['recurso'], 403], ['dina', cur(), ['recurso'], 403], ['aura', cur(), [], 400], ['aura', cur(), ['h5p'], 400]]) await espera(pide[n]('POST', ruta + '/recursos/U1-T1-R1/descargado', { partes: cuerpo }), codigo)
+  await espera(pide.aura('POST', cur() + '/recursos/NO-EXISTE/descargado', { partes: ['recurso'] }), 404)
   assert.equal((await espera(pide.aura('GET', cur()), 200)).carpeta, 'https://drive.google.com/drive/folders/carpeta1') // la carpeta del curso, solo para el pedagógico
   assert.deepEqual(await llegaTema(), ['gina']) // ya tiene a alguien: los temas que llegan se le avisan solo a ella
   // quien ya no lo tiene deja de poder abrirlo, aunque lo haya revisado, y no recibe lo que se conversa; quien lo tiene, sí

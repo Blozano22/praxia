@@ -23,6 +23,7 @@ import { rutaDeImagen, rutaLegible, mismaUrl } from '../lib/ruta-imagen.js'
 import { llevaFoto, modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { antesDelCierre } from '../lib/cierre-pagina.js'
+import { nombreDescarga, unirPartes } from '../lib/descarga-unida.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
 import { textosCambiados, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
@@ -129,7 +130,7 @@ function editorMarcas() {
   }
   return moduloEditor
 }
-// marcado: { rutas } → página para el iframe oculto (contenido ya marcado); calcula el mapa ruta → posición en el DOM y lo envía al padre.
+// marcado: { rutas } → página para el iframe oculto (contenido ya marcado); calcula el mapa ruta → posición en el DOM y lo envía al padre. { suelta } → la página para descargar, sin el editor.
 function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl, marcado, token, restaurar) {
   const marca = NIVEL[formacion] ? '<script>window.__NIVEL=' + JSON.stringify(NIVEL[formacion]) + '</script>' : ''
   // Plantilla con imágenes propias: como en el .h5p, la principal no rellena los campos vacíos (salen «Imagen pendiente»); si es mixta, solo va en las figuras que la usan.
@@ -151,7 +152,7 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
     const sonda = '<script>(' + SONDA_DIBUJO + ')(' + json(original || '') + ',' + json(MARCA_DIBUJO) + ',' + marcado.sonda + ',' + json(token) + ')</script>'
     return antesDelCierre(h, sonda)
   }
-  if (marcado) {
+  if (marcado && !marcado.suelta) {
     const err = '<script>window.__praxiaErr=0;window.addEventListener("error",function(){window.__praxiaErr++});window.addEventListener("unhandledrejection",function(){window.__praxiaErr++})</script>'
     h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + err) : err + h
     const mapeo = '<script>' + codigoEditor + '</script><script>PraxiaEditor.mapear({ rutas: ' + json(marcado.rutas) + ', token: ' + json(token || '') + ' })</script>'
@@ -161,6 +162,7 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   // Los textos de la plantilla que se cambiaron en este recurso, con el mismo código que lleva lo publicado.
   const cambios = '<script>' + codigoTextos + '\nwindow.__praxiaTextos=praxiaTextos(' + json((contenido && contenido[TEXTOS_PLANTILLA]) || {}) + ')</script>'
   h = /<head(?:\s[^>]*)?>/i.test(h) ? h.replace(/<head(?:\s[^>]*)?>/i, (m) => m + cambios) : cambios + h
+  if (marcado) return antesDelCierre(h, '<script>' + SCRIPT_ENFOQUE + '</script>')
   const suyos = textosDePlantilla(esqueleto)
   const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', fuente: ' + json(suyos.fuente) + ', sueltos: ' + json(suyos.sueltos) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ', restaurar: ' + json(restaurar || null) + ' })</script>'
   return antesDelCierre(h, editor)
@@ -789,7 +791,7 @@ export function EditorUnidad({ auditor, unidad, unidades, onUnidad, revisa, onRe
   )
 }
 
-// `auditor`: lo abre un auditor (1 = pedagógico, 2 = de calidad). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones, descargas ni modo «Editar» del guion; aprueba o pide correcciones en la franja de PanelAuditoria.
+// `auditor`: lo abre un auditor (1 = pedagógico, 2 = de calidad). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones ni modo «Editar» del guion; descarga todo en un solo HTML (nunca .h5p); aprueba o pide correcciones en la franja de PanelAuditoria.
 // Un auditor abre una unidad a la vez: `unidad` es la abierta; `unidades`, las que tiene; onUnidad(n) pasa a otra, y `revisa` y onRevisar(tema, abrir) son los temas ya enviados que volvió a abrir.
 export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
@@ -1413,6 +1415,22 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
     finally { setOcupado('') }
   }
 
+  // Auditores: el recurso, su actividad y su bibliografía en un solo HTML (lib/descarga-unida.js). Se arma aquí con lo que se está viendo; el servidor solo lo anota en Seguimiento.
+  const descargarUnido = async () => {
+    confirmarBorradores()
+    if (hayPendiente() && !(await guardar())) return
+    try {
+      const r = ref.current, claves = ['recurso', 'actividad', 'bibliografia'].filter((k) => r.partes[k])
+      const faltan = [actual.conContenido && 'recurso', actual.tieneActividad && 'actividad', actual.tieneBibliografia && 'bibliografia'].filter((k) => k && !r.partes[k])
+      const partes = claves.map((k) => { const p = r.partes[k]; return { clave: k, nombre: NOMBRE_PARTE[k], html: armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, false, imagenVista(k, p, imgUrlRef.current), { suelta: true }) } })
+      const url = URL.createObjectURL(new Blob([unirPartes({ codigo: recurso.codigo || recurso.id, titulo: recurso.titulo, partes })], { type: 'text/html;charset=utf-8' })), a = document.createElement('a')
+      a.href = url; a.download = nombreDescarga(recurso)
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+      setMsg(faltan.length ? { tipo: 'warn', texto: 'HTML descargado sin ' + nombres(faltan) + ': no se encontró su plantilla.' } : { tipo: 'ok', texto: 'HTML descargado' + (claves.length > 1 ? ' con ' + nombres(claves) : '') + '.' })
+      api('POST', '/auditoria-unidades/' + (auditor === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto) + '/recursos/' + encodeURIComponent(recurso.id) + '/descargado', { partes: claves }).catch(() => { /* el archivo ya se descargó */ })
+    } catch { setMsg({ tipo: 'bad', texto: 'No se pudo armar el HTML. Inténtelo de nuevo.' }) }
+  }
+
   // Aprobar y publicar: guarda lo editado, pide la publicación (el componente de arriba confirma si hay que reemplazar un archivo ya publicado) y cierra.
   const [senalCorr, setSenalCorr] = useState(0)
   const [alertaVer, setAlertaVer] = useState(null) // id del recurso cuya alerta de actividad se muestra completa
@@ -1852,6 +1870,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
             <div className="er-cab-acc">
               {!soloLectura && (sucio || borrador) && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
               {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title={actVideo ? 'Aprobar la actividad: se arma su ' + formatoDe(actual) + ' y se sube a Drive. El video no se toca.' : 'Aprobar este contenido: se arma el H5P y se sube a Drive'}>{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
+              {auditor && <button type="button" className="er-b" onClick={descargarUnido} disabled={!!ocupado || partesCargando.length > 0} title={partesDisp.length > 1 ? 'Descarga ' + nombres(partesDisp) + ' en un solo archivo HTML' : 'Descarga lo que está viendo como un archivo HTML'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16" /></svg>Descargar HTML</button>}
               <MenuAcciones items={auditor ? [] : [
                 puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },

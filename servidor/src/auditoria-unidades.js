@@ -358,6 +358,14 @@ export async function comentar(usuario, propietarioId, proyectoId, recursoId, { 
   return bien()
 }
 
+// El HTML con todas las partes lo arma el navegador del auditor: aquí solo queda anotado en Seguimiento.
+async function descargado(usuario, propietarioId, proyectoId, recursoId, nivel, partes) {
+  const { aud } = await cargar(propietarioId, proyectoId), a = aud && aud.porRecurso.get(recursoId)
+  if (!a || a.nivel < nivel) return falla(404, NO_ENVIADO)
+  await trazar(propietarioId, proyectoId, 'recurso_descargado', usuario.id, { nivel, recursoId, datos: { partes }, unir: 2 })
+  return bien()
+}
+
 // Chat general de la unidad con cada auditor: existe desde que se le envía el primer tema. El enlace (p. ej. un documento con las correcciones) es opcional.
 const hayChat = async (propietarioId, proyectoId, unidad, nivel) => (await sinUsuario(Q.audUnidadEnviada, [propietarioId, String(proyectoId), unidad, nivel])).rowCount > 0
 const SIN_CHAT = 'Esa unidad todavía no tiene temas enviados.'
@@ -733,6 +741,8 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
     hacer('auditoria.recurso_aprobar', (req) => aprobarRecurso(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.huella, req.bodyOk.parte)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/corregir', ...delRecurso, validar(Correccion, 'body'),
     hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
+  rutasAuditoriaUnidades.post(base + '/recursos/:recurso/descargado', ...delRecurso, validar(z.object({ partes: z.array(z.enum(Object.keys(PARTES))).min(1).max(3) }).strict(), 'body'),
+    hacer('auditoria.recurso_descargar', (req) => descargado(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.partes)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/imagenes', ...delRecurso, validar(Imagen, 'body'), hacer(null, (req) => subirImagen(req.usuario, [...p(req), req.paramsOk.recurso, nivel], req.bodyOk.src)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/enviar', ...delRecurso, validar(z.object({ version: z.number().int().min(0) }).strict(), 'body'),
     hacer('auditoria.capturas_enviar', (req) => enviarCapturas(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.version)))
