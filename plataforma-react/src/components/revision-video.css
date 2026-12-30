@@ -82,7 +82,19 @@
 .vpr>h2 span{min-width:26px;padding:2px 9px;box-sizing:border-box;border-radius:99px;background:var(--nav);color:#fff;font-size:.8rem;text-align:center}
 .vpr-otros{margin-top:14px}
 .asd-fila.vpr-fila{grid-template-columns:minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,1fr) auto;padding:16px 20px}
-.vpr-fila.pend{--c:#2c6cb8}
+.vpr-fila.pend,.vpr-grupo.pend{--c:#2c6cb8}
+.asd-fila.vpr-grupo{width:100%;margin:0;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;padding:16px 20px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.vpr-grupo:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.vpr-gtx,.vpr-gn{min-width:0;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.vpr-gtx b{display:block;color:var(--nav);font-size:1rem}
+.vpr-gn{font-weight:700}
+.vpr-gtx small,.vpr-gn small{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
+.vpr-gver{display:inline-flex;align-items:center;gap:7px;min-height:42px;color:var(--brand);font-size:.9rem;font-weight:700;white-space:nowrap}
+.vpr-punta{transition:transform .16s}.vpr-grupo[aria-expanded=true] .vpr-punta{transform:rotate(180deg)}
+.vpr-dentro{display:grid;gap:14px;margin:14px 0 6px 28px}
+.vpr-dentro .vpr-fila>.vpr-dato:nth-child(2){display:none}
+.vpr-dentro .asd-fila.vpr-fila{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) auto}
+@media (prefers-reduced-motion:reduce){.vpr-punta{transition:none}}
 .vpr-dato{min-width:0;font-size:.88rem;line-height:1.45;overflow-wrap:anywhere}
 .vpr-dato small{display:block;color:var(--muted)}
 .vpr-fila .btn,.cvi-fila .btn{display:inline-flex;align-items:center;gap:7px;min-height:42px;margin:0;justify-content:center;white-space:nowrap}
@@ -96,4 +108,4 @@
 .cvi-av i::after{content:'';display:block;width:var(--p);height:100%;border-radius:99px;background:#1f7a4d}
 .cvi-tabs{margin:0 0 18px;width:fit-content;max-width:100%}
 @media (max-width:1000px){.asd-fila.vpr-fila,.asd-fila.cvi-fila{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.asd-fila.cvi-fila.asd-cab{display:none}}
-@media (max-width:640px){.asd-fila.vpr-fila,.asd-fila.cvi-fila{grid-template-columns:minmax(0,1fr)}.vpr-acc .btn,.cvi-fila .btn{flex:1;justify-content:center;width:100%;min-height:44px}}
+@media (max-width:640px){.vpr-dentro{margin-left:12px}.asd-fila.vpr-fila,.vpr-dentro .asd-fila.vpr-fila,.asd-fila.vpr-grupo,.asd-fila.cvi-fila{grid-template-columns:minmax(0,1fr)}.vpr-acc .btn,.cvi-fila .btn{flex:1;justify-content:center;width:100%;min-height:44px}}
