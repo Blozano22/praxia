@@ -12,6 +12,9 @@ test('en qué va un video: para quien lo hace y para cada auditor', () => {
   assert.equal(chipVideo({ estado: 'aprobado', nivel: 2 })[1], 'Aprobado: falta generarlo')
   assert.equal(chipVideo({ estado: 'correccion', nivel: 2 }, 1)[1], 'Lo aprobó', 'al pedagógico no se le dice en qué va con calidad')
   assert.equal(chipVideo({ estado: 'correccion', nivel: 1 }, 1)[1], 'Lo están corrigiendo')
+  assert.equal(chipVideo({ estado: 'voz', nivel: 2 })[1], 'Grabando la voz')
+  assert.deepEqual(chipVideo({ estado: 'voz', nivel: 2, vozError: 'x' }), ['correccion', 'No se pudo grabar la voz'])
+  assert.equal(chipVideo({ estado: 'voz', nivel: 2 }, 1)[1], 'Lo aprobó')
 })
 test('notas sin enviar y por revisar', () => {
   assert.deepEqual(cuentaNotas(['nuevo', 'reabierto', 'hecho', 'cerrado', 'pendiente'].map((estado) => ({ estado }))), { nuevas: 2, porRevisar: 2 })

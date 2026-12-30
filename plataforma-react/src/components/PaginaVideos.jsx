@@ -387,7 +387,7 @@ function Avance({ t, nombre, sesgo }) {
   )
 }
 
-const TEXTO_PAUSA = (a) => (!a ? 'Diapositivas listas: falta revisarlas y mandarlas a auditoría' : a.estado === 'aprobado' ? 'Tiene las dos aprobaciones: falta generar el video' : a.estado === 'correccion' ? 'Le pidieron cambios en las diapositivas' : 'Lo está revisando el auditor ' + (a.nivel === 2 ? 'de calidad' : 'pedagógico'))
+const TEXTO_PAUSA = (a) => (!a ? 'Diapositivas listas: falta revisarlas y mandarlas a auditoría' : a.estado === 'aprobado' ? 'Tiene las dos aprobaciones: falta generar el video' : a.estado === 'voz' ? (a.vozError ? 'No se pudo grabar la voz: vuelva a pedirla' : 'Grabando la voz para el auditor de calidad') : a.estado === 'correccion' ? 'Le pidieron cambios en el video' : 'Lo está revisando el auditor ' + (a.nivel === 2 ? 'de calidad' : 'pedagógico'))
 // ---------- Un pedido en «Avance» ----------
 function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
   const d = t.detalle || {}
@@ -423,7 +423,7 @@ function Pedido({ t, v, puede, ocupado, accion, revisar, sesgo }) {
           <div className="pv-arch pv-aud">{puede && t.auditoria ? <Aprobaciones a={t.auditoria} /> : <span>{puede ? 'Revise las diapositivas y la locución, y mándelo a auditoría. Se genera cuando lo aprueben los dos auditores.' : 'Las diapositivas de este video están en revisión.'}</span>}
             <span className="acc">
               {puede && t.auditoria && t.auditoria.estado === 'aprobado' && <button type="button" className="pv-boton chico" disabled={ocupado} onClick={() => accion(t, 'aprobar')}>Generar video</button>}
-              {puede && (!t.auditoria || t.auditoria.estado === 'correccion')
+              {puede && (!t.auditoria || t.auditoria.estado === 'correccion' || t.auditoria.vozError)
                 ? <button type="button" className="pv-boton chico" onClick={() => revisar(t, titulo)}>{t.auditoria ? 'Corregir' : 'Revisar y mandar a auditoría'}</button>
                 : <button type="button" className="pv-boton sec chico" onClick={() => revisar(t, titulo)}>Ver diapositivas</button>}
             </span></div>
@@ -702,7 +702,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, abr
   }
   const accion = async (t, cual) => {
     if (cual === 'cancelar' && !(await confirmar({ titulo: '¿Cancelar este video?', texto: 'El servicio de videos lo detiene. Se puede volver a generar después.', textoConfirmar: 'Cancelar el video', tono: 'aviso' }))) return
-    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Generar este video?', texto: 'Ya lo aprobaron los dos auditores. Se graba la voz y se arma el video tal como lo aprobaron.', textoConfirmar: 'Generar video', tono: 'aviso' }))) return
+    if (cual === 'aprobar' && !(await confirmar({ titulo: '¿Generar este video?', texto: 'Ya lo aprobaron los dos auditores. Se arma con las diapositivas y la voz que aprobaron.', textoConfirmar: 'Generar video', tono: 'aviso' }))) return
     setOcupado(true); setAviso(null)
     try { await api('POST', ruta + '/trabajos/' + encodeURIComponent(t.id) + '/' + cual); if (cual === 'aprobar') setRevisando(null) } catch (e) { setAviso({ tipo: 'mal', texto: e.message || 'No se pudo.' }) } finally { setOcupado(false); cargar() }
   }
@@ -875,7 +875,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, abr
                 <div className="pv-texto">{total
                   ? <>Se generarán <b>{total}</b> video{total > 1 ? 's' : ''} y se guardarán en la carpeta del curso (Audiovisuales).</>
                   : 'Marque los videos del curso que quiera generar.'}</div>
-                <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={cambiarRevision} title="Usted revisa las diapositivas y las aprueban los dos auditores antes de grabar la voz y generar el video"><span className="caja" />Revisar antes de generar</button>
+                <button type="button" className="pv-interruptor" role="switch" aria-checked={conRevision} onClick={cambiarRevision} title="Usted revisa las diapositivas y las aprueban los dos auditores antes de generar el video; el de calidad también oye la voz"><span className="caja" />Revisar antes de generar</button>
                 {!conRevision && <div className="pv-aviso-gen mal" role="alert">Revisión apagada: estos videos salen sin que nadie los revise ni los aprueben los auditores.</div>}
                 <button type="button" className="pv-interruptor" role="switch" aria-checked={conEditables} onClick={() => setConEditables(!conEditables)} title="Además del video, un paquete .zip para editarlo en Premiere, DaVinci Resolve o similar: clips por escena sin subtítulos, voz y música por separado, subtítulos y la secuencia armada. Se guarda junto al video, en la carpeta Editables"><span className="caja" />Incluir editables para edición de video</button>
                 <div className="pv-formato">Formato del video<Selector valor={formato} opciones={FORMATO_ARCHIVO} onCambio={setFormato} etiqueta="Formato del video" /></div>

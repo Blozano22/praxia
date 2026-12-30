@@ -558,7 +558,7 @@ export const Q = Object.freeze({
   // ---- auditoría de los videos (sql/077; videos/auditoria.js). La fila de auditoría solo cuenta si es del mismo borrador (revision_token).
   vaudVideo: `
     SELECT v.id, v.propietario_id, v.proyecto_id, v.recurso_id, v.codigo, v.titulo, v.estado, v.trabajo_id AS trabajo, v.revision_token AS token, v.pedido_por, r.formato, r.unidad, r.tema,
-           a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, u1.nombre AS aprobado1, u2.nombre AS aprobado2,
+           a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, a.voz_version, a.voz_error, a.voz_vuelve, a.voz_por, u1.nombre AS aprobado1, u2.nombre AS aprobado2,
            EXISTS (SELECT 1 FROM curso_diseno d WHERE d.propietario_id = v.propietario_id AND d.proyecto_id = v.proyecto_id) AS en_diseno
       FROM videos_trabajos v
       LEFT JOIN videos_auditoria a ON a.trabajo_id = v.id AND a.revision_token = v.revision_token
@@ -567,7 +567,7 @@ export const Q = Object.freeze({
      WHERE v.id = $1`,
   vaudBloquear: `SELECT 1 FROM videos_trabajos WHERE id = $1 FOR UPDATE`,
   vaudCurso: `
-    SELECT a.trabajo_id AS id, a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, u1.nombre AS aprobado1, u2.nombre AS aprobado2
+    SELECT a.trabajo_id AS id, a.estado AS aud, a.nivel, a.enviado_en, a.aprobado1_en, a.aprobado2_en, a.voz_error, u1.nombre AS aprobado1, u2.nombre AS aprobado2
       FROM videos_auditoria a JOIN videos_trabajos v ON v.id = a.trabajo_id AND v.revision_token = a.revision_token AND v.estado = 'en_revision'
       LEFT JOIN usuarios u1 ON u1.id = a.aprobado1_por LEFT JOIN usuarios u2 ON u2.id = a.aprobado2_por
      WHERE a.propietario_id = $1 AND a.proyecto_id = $2`,
@@ -575,7 +575,10 @@ export const Q = Object.freeze({
   vaudQuitar: `DELETE FROM videos_auditoria WHERE trabajo_id = $1`,
   vaudQuitarCapturas: `WITH i AS (DELETE FROM auditoria_capturas_img WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3) DELETE FROM auditoria_capturas WHERE propietario_id = $1 AND proyecto_id = $2 AND recurso_id = $3`,
   vaudEstado: `UPDATE videos_auditoria SET estado = $2, enviado_en = CASE WHEN $2 = 'con_auditor' THEN now() ELSE enviado_en END, actualizado_en = now() WHERE trabajo_id = $1`,
-  vaudAprobar1: `UPDATE videos_auditoria SET nivel = 2, aprobado1_por = $2, aprobado1_en = now(), enviado_en = now(), actualizado_en = now() WHERE trabajo_id = $1`,
+  vaudAprobar1: `UPDATE videos_auditoria SET nivel = 2, aprobado1_por = $2, aprobado1_en = now(), actualizado_en = now() WHERE trabajo_id = $1`,
+  // Se pidió la voz (la grabación $2); $3 = calidad ya lo había revisado; $4 = quien lo aprobó o lo corrigió
+  vaudVoz: `UPDATE videos_auditoria SET estado = 'voz', voz_version = $2, voz_vuelve = $3, voz_por = $4, voz_error = NULL, actualizado_en = now() WHERE trabajo_id = $1`,
+  vaudVozFallo: `UPDATE videos_auditoria SET voz_error = $2, actualizado_en = now() WHERE trabajo_id = $1`,
   vaudAprobar2: `UPDATE videos_auditoria SET estado = 'aprobado', aprobado2_por = $2, aprobado2_en = now(), actualizado_en = now() WHERE trabajo_id = $1`,
   vaudNotas: `SELECT id, nivel, n, i, titulo, texto, estado, hilo, creado_en FROM videos_auditoria_notas WHERE trabajo_id = $1 ORDER BY n NULLS FIRST, i NULLS FIRST, creado_en, id`,
   vaudNotaCrear: `INSERT INTO videos_auditoria_notas (trabajo_id, nivel, n, i, titulo, texto, autor_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nivel, n, i, titulo, texto, estado, hilo, creado_en`,
@@ -587,14 +590,14 @@ export const Q = Object.freeze({
   vaudMios: `` + VIDEOS_EN_AUDITORIA + `
      WHERE EXISTS (SELECT 1 FROM curso_auditores x WHERE x.propietario_id = a.propietario_id AND x.proyecto_id = a.proyecto_id AND x.auditor_id = $1) ORDER BY (a.estado = 'con_auditor' AND a.nivel = 1) DESC, a.enviado_en`,
   vaudCalidad: `` + VIDEOS_EN_AUDITORIA + `
-     WHERE a.nivel = 2 ORDER BY (a.estado = 'con_auditor') DESC, a.enviado_en`,
+     WHERE a.nivel = 2 AND (a.estado <> 'voz' OR a.voz_vuelve) ORDER BY (a.estado = 'con_auditor') DESC, a.enviado_en`,
   vaudLimpiar: `DELETE FROM videos_auditoria a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE v.id = a.trabajo_id)`,
   vaudLimpiarCapturas: `DELETE FROM auditoria_capturas a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.recurso_id LIKE 'video:%' AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE 'video:' || v.id::text = a.recurso_id)`,
   vaudLimpiarImagenes: `DELETE FROM auditoria_capturas_img a WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.recurso_id LIKE 'video:%' AND NOT EXISTS (SELECT 1 FROM videos_trabajos v WHERE 'video:' || v.id::text = a.recurso_id)`,
   // Rol «Videos»: los cursos enviados a diseño con los recursos que pueden ser video (los que de verdad lo son los decide esVideo) y en qué va el último pedido de cada uno.
   videosCursos: `
     SELECT d.propietario_id, d.proyecto_id, d.enviado_en, p.curso, p.programa, up.nombre AS docente,
-           json_agg(json_build_object('codigo', r.codigo, 'formato', r.formato, 'generador', r.generador, 'unidad', r.unidad, 'tema', r.tema, 'estado', t.estado, 'aud', a.estado, 'nivel', a.nivel)) AS recursos
+           json_agg(json_build_object('codigo', r.codigo, 'formato', r.formato, 'generador', r.generador, 'unidad', r.unidad, 'tema', r.tema, 'estado', t.estado, 'aud', a.estado, 'nivel', a.nivel, 'vozError', a.voz_error IS NOT NULL)) AS recursos
       FROM curso_diseno d JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       JOIN pipeline_recursos r ON r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND (r.generador ILIKE '%video%' OR r.formato ~* '(video|podcast|micro)')

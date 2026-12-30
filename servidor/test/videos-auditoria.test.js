@@ -1,4 +1,4 @@
-// Auditoría de los videos y rol «Videos» (sql/077): el borrador pasa por el auditor pedagógico y después por el de calidad; sin las dos aprobaciones no se genera.
+// Auditoría de los videos y rol «Videos» (sql/077 y 078): el borrador pasa por el auditor pedagógico, se graba la voz y después lo oye el de calidad; sin las dos aprobaciones no se genera.
 // El servicio de videos se simula con un servidor HTTP local que guarda si el borrador está bloqueado.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,8 +18,8 @@ const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', pa
 const CLAVE = 'ClaveSegura123', TOKEN = 'llave-de-edicion'
 const GUION = 'https://docs.google.com/document/d/guionT1abcdefghijklmnopq/edit'
 const ids = {}, pide = {}, ordenes = []
-const lote = { estado: 'en_revision', token: TOKEN, bloqueado: false, falla: 0 }
-let servidor, base, pool, dueno, videos, t, otro
+const lote = { estado: 'en_revision', token: TOKEN, bloqueado: false, falla: 0, voz: null }
+let servidor, base, pool, dueno, videos, t, otro, grabaciones = 0, seguir
 
 before(async () => {
   await servidorPg.initialise()
@@ -30,23 +30,24 @@ before(async () => {
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
   const sql = path.join(aqui, '..', 'sql')
   for (const f of fs.readdirSync(sql).filter((x) => /^\d{3}_.*\.sql$/.test(x)).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
-  await dueno.query(fs.readFileSync(path.join(sql, '077_auditoria_de_videos.sql'), 'utf8')) // idempotente
+  for (const f of ['077_auditoria_de_videos.sql', '078_voz_antes_de_calidad.sql']) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8')) // idempotentes
   videos = http.createServer((req, res) => {
     const partes = []
     req.on('data', (c) => partes.push(c))
     req.on('end', () => {
       const json = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
-      const m = /^\/revision\/trab-1\/([^/]+)\/(bloquear|aprobar)$/.exec(req.url)
+      const m = /^\/revision\/trab-1\/([^/]+)\/(bloquear|aprobar|voz)$/.exec(req.url)
       if (m) {
         ordenes.push(m[2])
         if (lote.falla) return json(lote.falla, { detail: 'Aún se está haciendo un dibujo: espera a que termine para enviarlo' })
         if (m[1] !== TOKEN) return json(404, { detail: 'Este borrador ya no está disponible' })
+        if (m[2] === 'voz') { lote.bloqueado = true; lote.voz = { estado: 'grabando', version: 'v' + ++grabaciones, error: null }; return json(202, { ok: true, version: lote.voz.version }) }
         if (m[2] === 'bloquear') lote.bloqueado = JSON.parse(Buffer.concat(partes).toString()).bloqueado
         else lote.estado = 'en_cola'
         return json(200, { ok: true })
       }
       if (req.url === '/salud') return json(200, { ok: true, voces: [] })
-      if (req.url === '/lotes/lote-1') return json(200, { id: 'lote-1', plantillas: [{ trabajo: 'trab-1', estado: lote.estado, progreso: 40, revision: lote.estado === 'en_revision' ? { token: lote.token } : undefined }] })
+      if (req.url === '/lotes/lote-1') return json(200, { id: 'lote-1', plantillas: [{ trabajo: 'trab-1', estado: lote.estado, progreso: 40, revision: lote.estado === 'en_revision' ? { token: lote.token, voz: lote.voz } : undefined }] })
       json(404, { detail: 'No existe' })
     })
   }).listen(0)
@@ -56,6 +57,7 @@ before(async () => {
   const { hashClave } = await import('../src/seguridad.js')
   const { Q } = await import('../src/consultas.js')
   pool = (await import('../src/db.js')).pool
+  seguir = (await import('../src/videos/rutas.js')).seguirPedidos
   const clave = await hashClave(CLAVE)
   for (const [n, roles] of [['ana', ['docente']], ['admi', ['admin']], ['dina', ['disenador']], ['vera', ['videos']], ['vico', ['videos']], ['aura', ['auditor_unidades']], ['ajeno', ['auditor_unidades']], ['gala', ['auditor_general']], ['gema', ['auditor_general']], ['coco', ['coordinador']]]) ids[n] = (await pool.query(Q.usuarioCrear, [n, n + '@u.co', clave, roles])).rows[0].id
   servidor = crearApp().listen(0)
@@ -96,6 +98,8 @@ const dis = (resto = '', id = t) => '/videos/proyectos/c1/trabajos/' + id + rest
 const aud = (nivel, resto = '', id = t) => '/videos/auditoria/' + nivel + '/' + id + resto
 const generar = (q) => pide[q]('POST', dis('/aprobar'))
 const avisos = async (q) => (await espera(pide[q]('GET', '/notificaciones'), 200)).lista.filter((x) => !/^asignado/.test(x.tipo)).map((x) => x.tipo + ':' + x.nivel)
+// El servicio termina de grabar y Praxia se entera en su vuelta de cada minuto
+const voz = async (estado, error = null) => { Object.assign(lote.voz, { estado, error }); await dueno.query('UPDATE videos_trabajos SET consultado_en = NULL WHERE id = $1', [t]); await seguir() }
 const pasos = async () => (await dueno.query("SELECT tipo, nivel FROM curso_eventos WHERE tipo LIKE 'video\\_%' ORDER BY id")).rows.map((x) => x.tipo + ':' + x.nivel)
 
 test('rol «Videos»: ve solos los cursos enviados a diseño que tienen videos y entra sin que se los asignen; nada más de esos cursos', async () => {
@@ -212,13 +216,37 @@ test('corregido: hay que marcarlo todo, y vuelve al mismo auditor, que lo da por
   await espera(pide.vera('POST', dis('/auditoria/enviar')), 200)
 })
 
-test('la aprobación del pedagógico lo pasa al de calidad; con una sola aprobación no se genera; el de calidad debe tener el curso', async () => {
-  await espera(pide.aura('POST', aud(1, '/aprobar')), 200)
+test('al aprobar el pedagógico se graba la voz; a calidad le llega cuando está lista, y con una sola aprobación no se genera', async () => {
+  lote.falla = 503
+  assert.notEqual((await pide.aura('POST', aud(1, '/aprobar'))).estado, 200)
+  assert.equal((await espera(pide.aura('GET', aud(1)), 200)).turno, true, 'si el servicio no puede, no queda aprobado')
+  lote.falla = 0
+  assert.equal((await espera(pide.aura('POST', aud(1, '/aprobar')), 200)).estado, 'voz')
   await espera(pide.aura('POST', aud(1, '/aprobar')), 409)
+  assert.deepEqual([(await avisos('gala')).length, (await espera(pide.gala('GET', '/videos/auditoria/2/mias'), 200)).videos], [0, []], 'sin la voz todavía no le llega')
+  await espera(pide.gala('GET', aud(2)), 404)
+  assert.match((await espera(pide.vera('POST', dis('/auditoria/enviar')), 409)).error, /grabando la voz/)
+  assert.equal((await espera(pide.vera('GET', '/videos/cursos'), 200))[0].videos.marcha, 1)
+  await voz('grabando')
+  assert.equal((await espera(pide.vera('GET', dis('/auditoria')), 200)).estado, 'voz')
+  // No se pudo: lo sabe quien hace el video, que la vuelve a pedir
+  await voz('error', 'ElevenLabs no responde')
+  assert.equal((await avisos('vera'))[0], 'video_sin_voz:2')
+  assert.match((await espera(pide.vera('GET', dis('/auditoria')), 200)).vozError, /no responde/)
+  assert.equal((await espera(pide.vera('GET', '/videos/cursos'), 200))[0].videos.correccion, 1)
+  await espera(pide.vera('POST', dis('/auditoria/enviar')), 200)
+  assert.deepEqual([grabaciones, (await espera(pide.vera('GET', dis('/auditoria')), 200)).vozError], [2, ''])
+  const vieja = lote.voz.version
+  lote.voz.version = 'v1'
+  await voz('lista')
+  assert.equal((await espera(pide.vera('GET', dis('/auditoria')), 200)).estado, 'voz', 'la respuesta de otra grabación no cuenta')
+  lote.voz.version = vieja
+  await voz('lista')
+  await voz('lista')
   assert.equal(lote.bloqueado, true)
   await espera(generar('admi'), 409)
   assert.deepEqual([await avisos('gala'), await avisos('gema')], [['video_enviado:2'], ['video_enviado:2']], 'sin nadie asignado, a todos los de calidad')
-  assert.equal((await avisos('vera'))[0], 'video_auditado:1')
+  assert.ok((await avisos('vera')).includes('video_auditado:1'))
   const [v] = (await espera(pide.gala('GET', '/videos/auditoria/2/mias'), 200)).videos
   assert.deepEqual([v.id, v.mio, v.auditores], [t, false, []])
   assert.equal((await espera(pide.gala('GET', aud(2)), 403)).sinAsignar, true)
@@ -234,7 +262,15 @@ test('si el de calidad pide cambios, corregido vuelve a él y no al pedagógico;
   await espera(pide.gala('POST', aud(2, '/corregir')), 200)
   await espera(pide.vera('PATCH', dis('/auditoria/notas/' + nota.id), { estado: 'pendiente' }), 404) // las del pedagógico ya están cerradas
   await espera(pide.vera('PATCH', dis('/auditoria/notas/' + x.id), { estado: 'hecho' }), 200)
-  assert.equal((await espera(pide.vera('POST', dis('/auditoria/enviar')), 200)).nivel, 2)
+  const llegaron = (await avisos('gala')).length
+  assert.deepEqual(await espera(pide.vera('POST', dis('/auditoria/enviar')), 200), { ok: true, estado: 'voz', nivel: 2 })
+  const [suyo] = (await espera(pide.gala('GET', '/videos/auditoria/2/mias'), 200)).videos
+  assert.deepEqual([suyo.estado, suyo.turno, (await avisos('gala')).length], ['voz', false, llegaron], 'lo sigue viendo, pero no es su turno hasta que esté la voz')
+  await espera(pide.gala('POST', aud(2, '/aprobar')), 409)
+  await espera(pide.gala('PUT', aud(2, '/capturas'), { version: 0, capturas: [] }), 409)
+  await espera(generar('admi'), 409)
+  await voz('lista')
+  assert.equal((await avisos('gala'))[0], 'video_corregido:2')
   const antes = (await avisos('aura')).length
   await espera(pide.gala('POST', aud(2, '/aprobar')), 200)
   assert.equal((await avisos('aura')).length, antes, 'al pedagógico no le vuelve')

@@ -130,7 +130,7 @@ export function estadoDeLote(lote) {
     paso: p.paso ? String(p.paso).slice(0, 200) : null, mensaje: p.mensaje ? String(p.mensaje).slice(0, 500) : null,
     error: p.error ? String(p.error).slice(0, 600) : null,
     revisionToken: p.estado === 'en_revision' && p.revision && p.revision.token ? String(p.revision.token) : null,
-    titulo: p.titulo || null, archivos, detalle: detalleDe(lote, p),
+    titulo: p.titulo || null, archivos, detalle: detalleDe(lote, p), voz: p.estado === 'en_revision' && p.revision && p.revision.voz ? p.revision.voz : null,
   }
 }
 

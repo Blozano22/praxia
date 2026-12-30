@@ -22,7 +22,7 @@ import { auditar } from '../rutas.js'
 import { trazar } from '../trazabilidad/registro.js'
 import { carpetaCurso, carpetaRecurso } from '../carpetas-s3.js'
 import { leerProyectos } from '../asignar-diseno.js'
-import { aprobado, auditoriasDelCurso, limpiarAuditoria, montarAuditoria, urlVer } from './auditoria.js'
+import { aprobado, auditoriasDelCurso, limpiarAuditoria, montarAuditoria, urlVer, vozTerminada } from './auditoria.js'
 import { ENVIO, ESTADOS_FINALES, activo, conPaciencia, configurado, destinoDe, enPausa, esVideo, estadoDeLote, formularioLote, llamar, opcionesDe, resumenGuardado, seReintenta,
   soloArchivos, tienePreparando, ubicarVideo, unir, urlRevision } from './servicio.js'
 
@@ -100,8 +100,10 @@ async function consultar(t, proyecto) {
       if (!e || !e.noExiste) throw e
       s = { estado: 'borrada', mensaje: 'Ya no está en el servicio de videos.' } // lo quitaron allí: si no, se quedaría «Generando» para siempre
     }
-    s = unir(t, s)
+    const { voz, ...leido } = s
+    s = unir(t, leido)
     await actualizar(t.id, proyecto, s)
+    if (voz) await vozTerminada(t.id, voz)
     const { titulo, ...resto } = s
     const ahora = new Date().toISOString()
     Object.assign(t, resto, titulo ? { titulo } : {}, { consultadoEn: ahora, actualizadoEn: ahora })
@@ -458,7 +460,7 @@ rutasVideos.post('/proyectos/:id/trabajos/:t/eliminar', exigirSesion, cursoDeVid
 
 // Rol «Videos»: todos los cursos enviados a diseño que tienen videos, con cuántos van en cada paso.
 const PASO = { subido: 'listos', error: 'error', error_drive: 'error', fallo_envio: 'error', rechazada: 'error', cancelado: 'sin', borrada: 'sin' }
-const pasoDe = (r) => (!r.estado ? 'sin' : r.estado !== 'en_revision' ? PASO[r.estado] || 'marcha' : !r.aud ? 'borrador' : r.aud === 'con_auditor' ? 'auditoria' : r.aud === 'correccion' ? 'correccion' : 'aprobados')
+const pasoDe = (r) => (!r.estado ? 'sin' : r.estado !== 'en_revision' ? PASO[r.estado] || 'marcha' : !r.aud ? 'borrador' : r.aud === 'voz' ? (r.vozError ? 'correccion' : 'marcha') : r.aud === 'con_auditor' ? 'auditoria' : r.aud === 'correccion' ? 'correccion' : 'aprobados')
 rutasVideos.get('/cursos', exigirSesion, async (req, res, next) => {
   try {
     if (!haceVideos(req.usuario)) return res.status(403).json({ error: 'No tiene permiso para esto' })

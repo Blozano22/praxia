@@ -6,9 +6,12 @@ export function chipVideo(a, vista = 0) {
   if (!a) return ['sin', 'Falta mandarlo a auditoría']
   if (vista && a.nivel > vista) return ['aprobado', 'Lo aprobó']
   if (a.estado === 'aprobado') return ['aprobado', vista ? 'Lo aprobó' : 'Aprobado: falta generarlo']
+  if (a.estado === 'voz') return a.vozError ? ['correccion', 'No se pudo grabar la voz'] : ['general', 'Grabando la voz']
   if (a.estado === 'correccion') return ['correccion', vista ? 'Lo están corrigiendo' : 'Por corregir']
   return ['corregido', a.nivel === 2 ? 'Con el auditor de calidad' : 'Con el auditor pedagógico']
 }
+// Lo que más se le corrige a la voz: solo calidad la oye.
+export const RAPIDOS_VOZ = ['Pronuncia mal una palabra', 'La voz se traba', 'La voz va muy rápido', 'Falta una pausa']
 // Notas del auditor que tiene el video: las que no ha enviado y las que ya le corrigieron y falta revisar.
 export const cuentaNotas = (notas) => ({ nuevas: notas.filter((x) => ['nuevo', 'reabierto'].includes(x.estado)).length, porRevisar: notas.filter((x) => ['hecho', 'pendiente'].includes(x.estado)).length })
 

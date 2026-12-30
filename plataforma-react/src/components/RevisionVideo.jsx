@@ -9,7 +9,7 @@ import { useFocoDialogo } from '../lib/foco.js'
 import { avisar, useAlNotificar } from '../lib/notificaciones.js'
 import { RAPIDOS } from '../lib/partes-auditoria.js'
 import { cuantos, paraDiseno } from '../lib/revision-visual.js'
-import { AUDITOR, chipVideo, cuentaNotas } from '../lib/auditoria-videos.js'
+import { AUDITOR, RAPIDOS_VOZ, chipVideo, cuentaNotas } from '../lib/auditoria-videos.js'
 import { useConfirmar } from './Confirmar.jsx'
 import RevisionVisual from './RevisionVisual.jsx'
 import './editor-recurso.css'
@@ -83,7 +83,7 @@ function Nota({ x, rol, miTurno, aqui, onIr, cambiar, borrar, ocupado }) {
 const PESO = { auditor: { hecho: 0, pendiente: 0, nuevo: 1, reabierto: 1, cerrado: 2 }, diseno: { pendiente: 0, hecho: 1, cerrado: 2 } }
 const ordenar = (notas, rol) => [...notas].sort((a, b) => (PESO[rol][a.estado] ?? 1) - (PESO[rol][b.estado] ?? 1))
 
-function NotaNueva({ donde, crear, ocupado }) {
+function NotaNueva({ donde, crear, ocupado, conVoz }) {
   const [texto, setTexto] = useState('')
   const [todo, setTodo] = useState(false)
   const [fija, setFija] = useState(null) // la diapositiva en que empezó a escribir: pasar a otra no cambia de cuál habla
@@ -98,7 +98,7 @@ function NotaNueva({ donde, crear, ocupado }) {
         <button type="button" aria-pressed={general} onClick={() => setTodo(true)}>Todo el video</button>
       </div>
       <textarea value={texto} rows={3} maxLength={2000} placeholder="Escriba qué hay que cambiar" aria-label={'Nota sobre ' + (general ? 'todo el video' : lugar(sobre))} onChange={(e) => escribir(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); listo() } }} />
-      <div className="rvv-rapidos" role="group" aria-label="Textos rápidos">{RAPIDOS.video.map((r) => <button key={r} type="button" onClick={() => escribir((texto.trim() ? texto.trimEnd() + '. ' : '') + r)}>{r}</button>)}</div>
+      <div className="rvv-rapidos" role="group" aria-label="Textos rápidos">{[...(conVoz ? RAPIDOS_VOZ : []), ...RAPIDOS.video].map((r) => <button key={r} type="button" onClick={() => escribir((texto.trim() ? texto.trimEnd() + '. ' : '') + r)}>{r}</button>)}</div>
       <button type="submit" className="er-b er-b-s pri" disabled={!texto.trim() || ocupado}><Ico d={D.mas} t={14} />Agregar la nota</button>
     </form>
   )
@@ -118,7 +118,7 @@ function Ventana({ etiqueta, codigo, titulo, chip, acciones, avisos, url, versio
       </header>
       {avisos}
       <div className={'rvv-cuerpo' + (panel ? '' : ' solo')}>
-        {url ? <iframe key={version} ref={marco} className="rvv-marco" title="Diapositivas del video" src={url} onLoad={alCargar} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" /> : <p className="rvv-nada">Este borrador ya no está disponible.</p>}
+        {url ? <iframe key={version} ref={marco} className="rvv-marco" title="Diapositivas del video" src={url} onLoad={alCargar} allow="autoplay" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" /> : <p className="rvv-nada">Este borrador ya no está disponible.</p>}
         {panel}
       </div>
     </div>, document.body)
@@ -164,8 +164,8 @@ export function AuditarVideo({ nivel, id, onVolver }) {
     if (await hacer(async () => { await cap.guardar(); await api('POST', base + '/corregir'); await cap.recargar() })) { setConCapturas(false); avisar({ tono: 'naranja', titulo: 'Video devuelto', texto: 'Ya se le avisó a quien lo hizo. Le avisaremos cuando lo corrija.' }) }
   }
   const aprobar = async () => {
-    if (!(await confirmar({ titulo: '¿Aprobar este video?', texto: (faltan ? 'Las correcciones que ya hicieron quedan dadas por buenas. ' : '') + (nivel === 1 ? 'Pasa al auditor de calidad.' : 'Con su aprobación ya se puede generar: se graba la voz y se arma el video tal como está aquí.'), textoConfirmar: 'Aprobar el video' }))) return
-    if (await hacer(async () => { await cap.guardar(); await api('POST', base + '/aprobar') })) { avisar({ tono: 'verde', titulo: 'Video aprobado', texto: nivel === 1 ? 'Ya le llegó al auditor de calidad.' : 'Ya se le avisó a quien lo hizo para que lo genere.' }); onVolver() }
+    if (!(await confirmar({ titulo: '¿Aprobar este video?', texto: (faltan ? 'Las correcciones que ya hicieron quedan dadas por buenas. ' : '') + (nivel === 1 ? 'Se graba la voz con su música y pasa al auditor de calidad.' : 'Con su aprobación ya se puede generar: el video se arma con esta misma voz y estas diapositivas.'), textoConfirmar: 'Aprobar el video' }))) return
+    if (await hacer(async () => { await cap.guardar(); await api('POST', base + '/aprobar') })) { avisar({ tono: 'verde', titulo: 'Video aprobado', texto: nivel === 1 ? 'Se está grabando la voz. Al terminar le llega al auditor de calidad.' : 'Ya se le avisó a quien lo hizo para que lo genere.' }); onVolver() }
   }
   const porQueNo = faltan ? (faltan === 1 ? 'Falta revisar 1 corrección que ya hicieron' : 'Falta revisar ' + faltan + ' correcciones que ya hicieron') : !van ? 'Agregue una nota o una captura con lo que hay que cambiar' : ''
   const chip = v.turno ? ['sin', 'Por revisar'] : chipVideo(v, nivel)
@@ -180,8 +180,9 @@ export function AuditarVideo({ nivel, id, onVolver }) {
         panel={
           <aside className="rvv-panel" aria-label="Correcciones">
             <div className="rvv-donde"><small>{[v.curso, v.formato].filter(Boolean).join(' · ')}</small><b>{donde ? 'Diapositiva ' + (donde.i + 1) + ' de ' + donde.total : 'Diapositivas'}</b>{donde && donde.titulo && <span>{donde.titulo}</span>}</div>
-            {!v.turno && <p className="rvv-info"><Ico d={D.reloj} />{v.estado === 'correccion' && v.nivel === nivel ? 'Lo están corrigiendo. Le avisaremos cuando vuelva.' : 'Ya no lo tiene usted: solo puede consultarlo.'}</p>}
-            {v.turno && <NotaNueva donde={donde} ocupado={ocupado} crear={(x) => hacer(() => api('POST', base + '/notas', x))} />}
+            {!v.turno && <p className="rvv-info"><Ico d={D.reloj} />{v.estado === 'correccion' && v.nivel === nivel ? 'Lo están corrigiendo. Le avisaremos cuando vuelva.' : v.estado === 'voz' && nivel === 2 ? 'Ya lo corrigieron: se está grabando la voz de lo que cambió. Le avisaremos cuando esté.' : 'Ya no lo tiene usted: solo puede consultarlo.'}</p>}
+            {v.turno && nivel === 2 && v.notas.length === 0 && <p className="rvv-info"><Ico d={D.play} />Ya tiene la voz y la música. Encienda «Pasar automáticamente» para oírlo completo.</p>}
+            {v.turno && <NotaNueva donde={donde} ocupado={ocupado} conVoz={nivel === 2} crear={(x) => hacer(() => api('POST', base + '/notas', x))} />}
             {cap.capturas && (v.turno || cap.lista.length > 0) && <button type="button" className="rvv-cap" onClick={() => setConCapturas(true)}><Ico d={D.imagen} t={18} /><span>{cap.lista.length ? 'Capturas marcadas (' + cap.lista.length + ')' : 'Marcar en una captura'}<small>{cap.lista.length ? 'Ver o agregar dibujos y comentarios' : 'Pegue una imagen y dibuje encima'}</small></span></button>}
             <h2>Notas {v.notas.length > 0 && <span>{v.notas.length}</span>}</h2>
             {v.turno && faltan > 0 && <p className="rvv-info">Revise lo que ya corrigieron: «Quedó bien» o «Todavía no».</p>}
@@ -210,6 +211,7 @@ export function RevisarVideo({ t, titulo, codigo, ruta, propietario, puede, acci
   const cap = useCapturasDe({ ruta: (sub) => conPropietario(base + '/' + sub + '?nivel=' + nivel, propietario), clave: 'video:' + t.id + ':' + nivel, auditor: false, activo: !!con })
   const cargar = useCallback(async () => { try { setD(await pedir('GET')) } catch (e) { setFalla(e.message || 'No se pudieron cargar las correcciones.') } }, [pedir])
   useEffect(() => { if (estado) { cargar(); cap.recargar() } else setD(null) }, [estado, nivel, cargar]) // eslint-disable-line react-hooks/exhaustive-deps
+  const corrige = estado === 'correccion', sinVoz = estado === 'voz' && !!con.vozError // no se pudo grabar: lo puede corregir y volver a pedirla
   const url = useRef('') // si deja de estar en revisión, la página abierta no se cierra: se perdería lo escrito
   if (t.revisionUrl) url.current = t.revisionUrl
   const hacer = async (trabajo) => {
@@ -218,23 +220,24 @@ export function RevisarVideo({ t, titulo, codigo, ruta, propietario, puede, acci
   }
   const notas = d ? d.notas.filter((x) => x.nivel === nivel) : [], faltan = notas.filter((x) => x.estado === 'pendiente').length + cuantos(cap.lista, 'pendiente')
   const enviar = async (sinPreguntar) => {
-    const vuelve = estado === 'correccion'
-    if (!sinPreguntar && !(await confirmar({ titulo: vuelve ? '¿Devolver el video a ' + AUDITOR[nivel] + '?' : '¿Mandar el video a auditoría?', texto: (vuelve ? 'Revisará lo que corrigió.' : 'Primero lo revisa el auditor pedagógico y después el de calidad.') + ' Mientras lo tenga el auditor, usted lo puede ver pero no cambiar. Antes de enviarlo, aplique cualquier cambio que tenga escrito en la página.', textoConfirmar: vuelve ? 'Devolver al auditor' : 'Mandar a auditoría' }))) return
+    if (sinVoz) { if (await hacer(async () => { await pedir('POST', '/enviar'); await onCambio() })) avisar({ tono: 'verde', titulo: 'Se está grabando la voz', texto: 'Al terminar le llega al auditor de calidad.' }); return }
+    const vuelve = estado === 'correccion', voz = vuelve && nivel === 2
+    if (!sinPreguntar && !(await confirmar({ titulo: vuelve ? '¿Devolver el video a ' + AUDITOR[nivel] + '?' : '¿Mandar el video a auditoría?', texto: (voz ? 'Se graba de nuevo la voz de las diapositivas que cambiaron y le llega al terminar.' : vuelve ? 'Revisará lo que corrigió.' : 'Primero lo revisa el auditor pedagógico y después el de calidad.') + ' Mientras lo tenga el auditor, usted lo puede ver pero no cambiar. Antes de enviarlo, aplique cualquier cambio que tenga escrito en la página.', textoConfirmar: vuelve ? 'Devolver al auditor' : 'Mandar a auditoría' }))) return
     if (await hacer(async () => { await cap.guardar(); await pedir('POST', '/enviar'); await onCambio() })) { setConCapturas(false); avisar({ tono: 'verde', titulo: vuelve ? 'Video devuelto al auditor' : 'Video enviado a auditoría', texto: 'Le avisaremos cuando lo apruebe o pida cambios.' }) }
   }
   const cerrar = async () => {
-    const edita = puede && enRevision && (!con || estado === 'correccion')
+    const edita = puede && enRevision && (!con || corrige || sinVoz)
     if (edita && !(await confirmar({ titulo: '¿Cerrar la revisión?', texto: 'La locución corregida queda guardada. Solo se pierde el cambio que haya escrito y no haya aplicado.', textoConfirmar: 'Cerrar la revisión', textoCancelar: 'Seguir revisando', tono: 'aviso' }))) return
     cap.guardar().catch(nada).finally(onCerrar)
   }
   const trabaja = ocupado || afuera, porQueNo = faltan ? (faltan === 1 ? 'Falta 1 corrección por marcar como hecha' : 'Faltan ' + faltan + ' correcciones por marcar como hechas') : ''
-  const corrige = estado === 'correccion'
   return (
     <>
-      <Ventana etiqueta={'Revisión de ' + titulo} codigo={codigo} titulo={titulo} chip={enRevision ? chipVideo(a) : null} volver="Cerrar" onCerrar={cerrar} url={url.current} version={url.current + (estado === 'con_auditor' || estado === 'aprobado' ? '|ver' : '')} marco={marco} alCargar={preguntar}
+      <Ventana etiqueta={'Revisión de ' + titulo} codigo={codigo} titulo={titulo} chip={enRevision ? chipVideo(a) : null} volver="Cerrar" onCerrar={cerrar} url={url.current} version={url.current + (estado && !corrige && !sinVoz ? '|ver' : '')} marco={marco} alCargar={preguntar}
         acciones={puede && enRevision && <>
           {!con && <button type="button" className="er-b ok" disabled={trabaja} onClick={() => enviar()}><Ico d={D.enviar} />Mandar a auditoría</button>}
           {corrige && <button type="button" className="er-b ok" disabled={trabaja || !!porQueNo || !d} title={porQueNo || undefined} onClick={() => enviar()}><Ico d={D.enviar} />Devolver al auditor</button>}
+          {sinVoz && <button type="button" className="er-b ok" disabled={trabaja} onClick={() => enviar()}><Ico d={D.regresar} />Volver a grabar la voz</button>}
           {estado === 'aprobado' && <button type="button" className="er-b ok" disabled={trabaja} onClick={() => accion(t, 'aprobar')}><Ico d={D.play} />Generar video</button>}
         </>}
         avisos={<>
@@ -245,6 +248,8 @@ export function RevisarVideo({ t, titulo, codigo, ruta, propietario, puede, acci
           <aside className="rvv-panel" aria-label="Auditoría">
             <Aprobaciones a={con} />
             {estado === 'con_auditor' && <p className="rvv-info"><Ico d={D.reloj} />Lo está revisando {AUDITOR[nivel]}. Mientras tanto puede verlo, pero no cambiarlo.</p>}
+            {estado === 'voz' && !sinVoz && <p className="rvv-info"><Ico d={D.reloj} />Se está grabando la voz con su música: tarda cerca de un minuto. Al terminar le llega al auditor de calidad.</p>}
+            {sinVoz && <p className="rvv-info mal"><Ico d={D.editar} />No se pudo grabar la voz. {con.vozError} Si hace falta, corrija la diapositiva, y vuelva a grabarla.</p>}
             {estado === 'aprobado' && <p className="rvv-info bien"><Ico d={D.check} />Tiene las dos aprobaciones: ya puede generarlo.</p>}
             {corrige && <p className="rvv-info mal"><Ico d={D.editar} />{AUDITOR[nivel].replace(/^e/, 'E')} pide cambios. Corrija en las diapositivas, marque cada nota y devuélvalo.</p>}
             {cap.lista.length > 0 && <button type="button" className="rvv-cap" onClick={() => setConCapturas(true)}><Ico d={D.imagen} t={18} /><span>Capturas marcadas ({cap.lista.length})<small>{cuantos(cap.lista, 'pendiente') ? 'Con correcciones por hacer' : 'Ver lo que marcó el auditor'}</small></span></button>}
@@ -263,7 +268,7 @@ export function Aprobaciones({ a }) {
     <ol className="rvv-pasos" aria-label="Aprobaciones">
       {[1, 2].map((k) => {
         const ap = a.aprobaciones.find((x) => x.nivel === k), aqui = !ap && a.nivel === k
-        return <li key={k} className={ap ? 'hecho' : aqui ? 'aqui' : ''}><i aria-hidden="true">{ap ? <Ico d={D.check} t={13} /> : k}</i><span><b>{k === 1 ? 'Auditor pedagógico' : 'Auditor de calidad'}</b><small>{ap ? 'Aprobado' + (ap.por ? ' por ' + ap.por : '') : !aqui ? 'Después del pedagógico' : a.estado === 'correccion' ? 'Pidió cambios' : 'Revisándolo'}</small></span></li>
+        return <li key={k} className={ap ? 'hecho' : aqui ? 'aqui' : ''}><i aria-hidden="true">{ap ? <Ico d={D.check} t={13} /> : k}</i><span><b>{k === 1 ? 'Auditor pedagógico' : 'Auditor de calidad'}</b><small>{ap ? 'Aprobado' + (ap.por ? ' por ' + ap.por : '') : !aqui ? 'Lo oye después del pedagógico' : a.estado === 'voz' ? (a.vozError ? 'No se pudo grabar la voz' : 'Se está grabando la voz') : a.estado === 'correccion' ? 'Pidió cambios' : k === 2 ? 'Oyéndolo y revisándolo' : 'Revisándolo'}</small></span></li>
       })}
     </ol>
   )

@@ -1,6 +1,8 @@
-// Auditoría de los videos (migración 077): el borrador de un video con revisión previa pasa por el auditor pedagógico (nivel 1) y después por el de calidad (nivel 2).
+// Auditoría de los videos (migraciones 077 y 078): el borrador de un video con revisión previa pasa por el auditor pedagógico (nivel 1) y después por el de calidad (nivel 2).
 // Sin las dos aprobaciones no se genera, ni siquiera la administración (lo comprueba POST …/aprobar en rutas.js con `aprobado`).
-//   enviar → con_auditor(1) → aprobado por él → con_auditor(2) → aprobado. Cualquiera de los dos puede devolverlo (correccion); corregido, vuelve a quien lo devolvió.
+//   enviar → con_auditor(1) → aprobado por él → voz → con_auditor(2) → aprobado. Cualquiera de los dos puede devolverlo (correccion); corregido, vuelve a quien lo devolvió.
+// «voz»: el servicio graba la voz con su música, para que calidad la oiga; al terminar pasa solo a calidad (vozTerminada). Corregido lo de calidad, se graba solo lo que cambió. Si
+// no se puede grabar (voz_error) lo tiene quien hace el video, que la vuelve a pedir con «enviar». El video se arma después con esa misma voz.
 // Mientras no esté en corrección, el servicio de videos tiene el borrador bloqueado: quien lo hizo lo ve, pero no lo cambia. Los auditores lo ven con un enlace de solo ver.
 // API bajo /api/videos:
 //   Auditores: GET /auditoria/:nivel/mias · GET /auditoria/:nivel/:t · POST …/notas · PATCH y DELETE …/notas/:nota · POST …/corregir · POST …/aprobar · GET y PUT …/capturas · POST y GET …/capturas/imagenes
@@ -44,7 +46,7 @@ const aprobaciones = (v) => [1, 2].filter((k) => v['aprobado' + k + '_en']).map(
 export async function auditoriasDelCurso(propietarioId, proyectoId) {
   try {
     const { rows } = await sinUsuario(Q.vaudCurso, [propietarioId, proyectoId])
-    return new Map(rows.map((x) => [x.id, { estado: x.aud, nivel: x.nivel, enviadoEn: x.enviado_en, aprobaciones: aprobaciones(x) }]))
+    return new Map(rows.map((x) => [x.id, { estado: x.aud, nivel: x.nivel, enviadoEn: x.enviado_en, aprobaciones: aprobaciones(x), vozError: x.voz_error || '' }]))
   } catch (e) { if (sinMigrar(e)) return new Map(); throw e }
 }
 // ¿Tiene las dos aprobaciones ese borrador? Sin la migración no las tiene: nada se genera sin ellas.
@@ -61,7 +63,7 @@ const CAPTURAS = {
   bloquear: (c, p) => c.query(Q.vaudBloquear, [pedidoDe(p)]),
   estado: async (c, p, t) => t.aud,
   tieneDiseno: (estado) => estado === 'correccion',
-  cerrado: (t) => t.aud === 'aprobado', // ya aprobado no las cambia nadie
+  cerrado: (t) => ['aprobado', 'voz'].includes(t.aud), // ya aprobado, o mientras se graba la voz, no las cambia nadie
   noEsta: NO_ESTA,
   yaPaso: OTRO_TURNO
 }
@@ -88,8 +90,35 @@ async function candado(v, bloqueado) {
   } catch (e) { if (!e || !e.status) throw e; return falla(e.status, e.message) }
 }
 
+// Pide la voz del borrador (que queda bloqueado) y lo deja en «voz». vuelve: calidad ya lo había revisado. Devuelve lo que falló, o null.
+async function pedirVoz(c, v, usuario, vuelve) {
+  try {
+    const { version } = await llamar('POST', '/revision/' + encodeURIComponent(v.trabajo) + '/' + encodeURIComponent(v.token) + '/voz', undefined, { tiempoMs: 15000, json: {} })
+    await c.query(Q.vaudVoz, [v.id, String(version), vuelve, usuario.id])
+    return null
+  } catch (e) { if (!e || !e.status) throw e; return falla(e.status, e.message) }
+}
+// El servicio dice cómo va la voz de un pedido (rutas.js lo consulta): { estado: grabando | lista | error, version, error }. Al estar lista le llega a calidad.
+export async function vozTerminada(id, voz) {
+  if (!['lista', 'error'].includes(voz.estado)) return
+  try {
+    const espera = (v) => v && v.aud === 'voz' && !v.voz_error && v.voz_version === voz.version
+    if (!espera(await leerVideo(id))) return
+    let v = null
+    await conVideo(id, async (c, x) => {
+      if (!espera(x)) return bien()
+      v = x
+      await (voz.estado === 'lista' ? c.query(Q.vaudEstado, [id, 'con_auditor']) : c.query(Q.vaudVozFallo, [id, String(voz.error || 'No se pudo grabar la voz.').slice(0, 600)]))
+      return bien()
+    })
+    if (!v) return
+    if (voz.estado === 'lista') await avisar('auditor', 2, { id: v.voz_por }, v, v.voz_vuelve ? 'video_corregido' : 'video_enviado')
+    else await avisar('disenador', 2, { id: null }, v, 'video_sin_voz', String(voz.error || ''))
+  } catch (e) { if (!sinMigrar(e)) throw e }
+}
+
 // ---- quien hace los videos
-// Lo manda a auditoría: la primera vez, al pedagógico; corregido, a quien lo devolvió.
+// Lo manda a auditoría: la primera vez, al pedagógico; corregido, a quien lo devolvió (a calidad, con la voz de lo que cambió). Si la voz falló, la vuelve a pedir.
 export async function enviar(usuario, id) {
   let v, nivel = 1, vuelve = false
   const r = await conVideo(id, async (c, x) => {
@@ -97,6 +126,10 @@ export async function enviar(usuario, id) {
     if (v.aud === 'con_auditor') return falla(409, 'Este video ya está con ' + QUIEN[v.nivel] + '.')
     if (v.aud === 'aprobado') return falla(409, 'Este video ya tiene las dos aprobaciones: puede generarlo.')
     if (!v.en_diseno) return falla(409, 'El curso no se ha enviado a diseño: sin eso no tiene auditores.')
+    if (v.aud === 'voz') {
+      if (!v.voz_error) return falla(409, 'Se está grabando la voz de este video. Al terminar le llega solo al auditor de calidad.')
+      return (await pedirVoz(c, v, usuario, v.voz_vuelve)) || bien({ estado: 'voz', nivel: 2, otraVez: true })
+    }
     vuelve = v.aud === 'correccion'
     if (vuelve) {
       nivel = v.nivel
@@ -104,8 +137,9 @@ export async function enviar(usuario, id) {
       const faltan = cuentan((await leerNotas(id, c)).filter((y) => y.nivel === nivel), 'pendiente') + (cap ? cuantos(cap.capturas, 'pendiente') : 0)
       if (faltan) return falla(409, faltan === 1 ? 'Falta 1 corrección por marcar como hecha.' : 'Faltan ' + faltan + ' correcciones por marcar como hechas.')
     } else if (!(await personas('auditor', 1, v.propietario_id, v.proyecto_id, null)).length) return falla(409, 'El curso no tiene auditor pedagógico: pida a coordinación que lo asigne.')
-    const no = await candado(v, true)
+    const no = vuelve && nivel === 2 ? await pedirVoz(c, v, usuario, true) : await candado(v, true)
     if (no) return no
+    if (vuelve && nivel === 2) return bien({ estado: 'voz', nivel })
     if (vuelve) await c.query(Q.vaudEstado, [id, 'con_auditor'])
     else { // si había algo de un borrador anterior, empieza de cero
       await c.query(Q.vaudQuitar, [id])
@@ -114,14 +148,14 @@ export async function enviar(usuario, id) {
     }
     return bien({ estado: 'con_auditor', nivel })
   })
-  if (r.codigo !== 200) return r
+  if (r.codigo !== 200 || r.cuerpo.otraVez) return r
   await registrar(usuario, v, vuelve ? 'video_corregido' : 'video_a_auditoria', nivel)
-  await avisar('auditor', nivel, usuario, v, vuelve ? 'video_corregido' : 'video_enviado')
+  if (r.cuerpo.estado !== 'voz') await avisar('auditor', nivel, usuario, v, vuelve ? 'video_corregido' : 'video_enviado') // a calidad se le avisa con la voz lista
   return r
 }
 export async function detalleDiseno(v) {
   if (!enRevision(v) || !v.aud) return { codigo: 200, cuerpo: { estado: null, notas: [] } }
-  return { codigo: 200, cuerpo: { estado: v.aud, nivel: v.nivel, enviadoEn: v.enviado_en, aprobaciones: aprobaciones(v), notas: notasParaDiseno(await leerNotas(v.id)) } }
+  return { codigo: 200, cuerpo: { estado: v.aud, nivel: v.nivel, enviadoEn: v.enviado_en, aprobaciones: aprobaciones(v), vozError: v.voz_error || '', notas: notasParaDiseno(await leerNotas(v.id)) } }
 }
 const ahora = () => new Date().toISOString()
 export const atenderNota = (id, nota, { estado, respuesta }) => conVideo(id, async (c, v) => {
@@ -142,7 +176,7 @@ export async function misVideos(usuario, nivel) {
 // → { v } o { no }. El pedagógico sigue viendo lo que ya aprobó; el de calidad, solo lo que le llegó.
 async function delAuditor(usuario, id, nivel) {
   const v = await leerVideo(id)
-  if (!enRevision(v) || !v.aud || v.nivel < nivel) return { no: falla(404, NO_ESTA) }
+  if (!enRevision(v) || !v.aud || v.nivel < nivel || (nivel === 2 && v.aud === 'voz' && !v.voz_vuelve)) return { no: falla(404, NO_ESTA) }
   const veto = await vetoAuditor(usuario, v.propietario_id, v.proyecto_id, nivel)
   return veto ? { no: falla(403, veto, veto === SIN_ASIGNAR ? { sinAsignar: true } : {}) } : { v }
 }
@@ -210,7 +244,7 @@ export async function aprobar(usuario, id, nivel) {
     const p = claveCap(v, nivel), notas = (await leerNotas(id, c)).filter((y) => y.nivel === nivel), cap = await capturasDe(v, nivel, c)
     const sinEnviar = cuentan(notas, 'nuevo', 'reabierto') + (cap ? cuantos(cap.capturas, 'nuevo', 'reabierto') : 0)
     if (sinEnviar) return falla(409, (sinEnviar === 1 ? 'Tiene 1 corrección sin enviar: envíela o quítela' : 'Tiene ' + sinEnviar + ' correcciones sin enviar: envíelas o quítelas') + ' antes de aprobar.')
-    const no = await candado(v, true) // sigue bloqueado: se genera lo mismo que se aprobó
+    const no = nivel === 1 ? await pedirVoz(c, v, usuario, false) : await candado(v, true) // sigue bloqueado: se genera lo mismo que se aprobó
     if (no) return no
     await c.query(Q.vaudNotasCerrar, [id, nivel])
     if (cap && cuantos(cap.capturas, 'pendiente', 'hecho')) {
@@ -218,11 +252,10 @@ export async function aprobar(usuario, id, nivel) {
       await poner(c, p, usuario.id, cap.capturas.map((y) => ({ ...y, comentarios: y.comentarios.map((k) => (['pendiente', 'hecho'].includes(k.estado) ? { ...k, estado: 'cerrado' } : k)) })))
     }
     await c.query(nivel === 1 ? Q.vaudAprobar1 : Q.vaudAprobar2, [id, usuario.id])
-    return bien({ estado: nivel === 1 ? 'con_auditor' : 'aprobado', nivel: 2 })
+    return bien({ estado: nivel === 1 ? 'voz' : 'aprobado', nivel: 2 })
   })
   if (r.codigo !== 200) return r
   await registrar(usuario, v, 'video_auditado', nivel)
-  if (nivel === 1) await avisar('auditor', 2, usuario, v, 'video_enviado')
   await avisar('disenador', nivel, usuario, v, 'video_auditado')
   return r
 }

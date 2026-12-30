@@ -479,15 +479,16 @@ Paso posterior al diseño, con **dos revisiones** y envíos **por tema**: diseñ
 
 - Matriz del aula: se arma leyendo los documentos de unidad (Google Docs compartidos con enlace, `syllabus.documentos[].url`), no los guiones; ver `src/matriz-aula/documento-unidad.js`.
 
-### Auditoría de los videos y rol «Videos» (migración 077, módulo `src/videos/auditoria.js`)
+### Auditoría de los videos y rol «Videos» (migraciones 077 y 078, módulo `src/videos/auditoria.js`)
 
-Un video con «Revisar antes de generar» no se genera hasta tener **las dos aprobaciones**: quien lo hace lo manda → auditor pedagógico (el que tiene asignado el curso) → auditor de calidad → «Generar video». El bloqueo está en el servidor (`POST …/trabajos/:t/aprobar` responde 409 sin ellas) y vale también para la administración. Si calidad pide cambios, el pedagógico no vuelve a aprobar.
+Un video con «Revisar antes de generar» no se genera hasta tener **las dos aprobaciones**: quien lo hace lo manda → auditor pedagógico (el que tiene asignado el curso) → el servicio graba la voz con su música → auditor de calidad, que la oye → «Generar video», que arma el video con esa misma voz. El bloqueo está en el servidor (`POST …/trabajos/:t/aprobar` responde 409 sin ellas) y vale también para la administración. Si calidad pide cambios, el pedagógico no vuelve a aprobar.
 
 - **Rol `videos`** (permiso `videos.generar`, también el admin): ve sin asignación todos los cursos enviados a diseño que tienen videos (`GET /api/videos/cursos`) y es quien los genera. No ve los H5P ni las actividades. Diseñadores, docentes y coordinación ven la página de videos sin generar y con el enlace de solo ver.
-- **Tablas:** `videos_auditoria` (una por borrador: `estado` `con_auditor` | `correccion` | `aprobado`, `nivel` 1 | 2, quién aprobó) y `videos_auditoria_notas` (por diapositiva, o del video completo si `n` e `i` van vacíos). Solo cuentan mientras `revision_token` sea el del borrador: si se rehace, empieza de nuevo. Las capturas marcadas usan las tablas de los recursos con `recurso_id = 'video:<trabajo>'`.
+- **Tablas:** `videos_auditoria` (una por borrador: `estado` `con_auditor` | `voz` | `correccion` | `aprobado`, `nivel` 1 | 2, quién aprobó) y `videos_auditoria_notas` (por diapositiva, o del video completo si `n` e `i` van vacíos). Solo cuentan mientras `revision_token` sea el del borrador: si se rehace, empieza de nuevo. Las capturas marcadas usan las tablas de los recursos con `recurso_id = 'video:<trabajo>'`.
+- **La voz** (estado `voz`): al aprobar el pedagógico, Praxia la pide (`POST /revision/:id/:token/voz`) y el servicio la graba sin armar el video; `consultar` se entera de que está lista y ahí le llega a calidad, con el aviso. Corregido lo que pidió calidad, se graba solo la voz de las diapositivas que cambiaron y vuelve a calidad. Si no se puede grabar queda `voz_error`: lo ve quien hace el video y la vuelve a pedir. Necesita el servicio de videos con esa ruta: se despliega primero.
 - **Mientras lo tiene el auditor** el borrador queda bloqueado en el servicio de videos (`POST /revision/:id/:token/bloquear`); si se devuelve, se desbloquea. El auditor recibe el enlace de **solo ver**, calculado del token: nunca el de edición.
 - **Rutas:** `/api/videos/auditoria/:nivel/…` (auditores) y `/api/videos/proyectos/:id/trabajos/:t/auditoria…` (quien hace los videos).
-- **Avisos:** `video_enviado` y `video_corregido` (auditor), `video_correccion` y `video_auditado` (quien pidió el video).
+- **Avisos:** `video_enviado` y `video_corregido` (auditor), `video_correccion`, `video_auditado` y `video_sin_voz` (quien pidió el video).
 - **Emergencia:** «Revisar antes de generar» se puede apagar, con advertencia; vale para un solo pedido y queda en el Seguimiento.
 
 ## Arreglos de la auditoría (dic-2026)

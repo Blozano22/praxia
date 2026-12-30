@@ -36,7 +36,7 @@ before(async () => {
   dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
   await dueno.connect()
   await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
-  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '045_curso_disenadores.sql', '048_videos_trabajos.sql', '077_auditoria_de_videos.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
+  for (const f of ['001_esquema.sql', '002_bibliografia.sql', '024_curso_diseno.sql', '025_asignar_diseno.sql', '026_correcciones.sql', '045_curso_disenadores.sql', '048_videos_trabajos.sql', '077_auditoria_de_videos.sql', '078_voz_antes_de_calidad.sql']) await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', f), 'utf8'))
   await dueno.query(fs.readFileSync(path.join(aqui, '..', 'sql', '048_videos_trabajos.sql'), 'utf8')) // idempotente
   const crear = /CREATE TABLE curso_eventos \([\s\S]*?\n  \);/.exec(fs.readFileSync(path.join(aqui, '..', 'sql', '068_trazabilidad.sql'), 'utf8').replace(/\r\n/g, '\n'))[0]
   await dueno.query(crear + ' GRANT SELECT, INSERT, UPDATE ON curso_eventos TO ova_app; GRANT USAGE ON SEQUENCE curso_eventos_id_seq TO ova_app;') // solo la tabla de «Seguimiento»
