@@ -112,6 +112,7 @@ test('historial: los videos dicen cuáles son y quién hizo qué con ellos', () 
   assert.equal(textoEvento(e('video_eliminado', { codigo: 'U1-T1-R2' })).texto, 'eliminó el video de U1-T1-R2')
   assert.equal(textoEvento(e('video_editables', { codigo: 'U1-T1-R2' })).texto, 'pidió los archivos editables del video de U1-T1-R2')
   assert.equal(textoEvento(e('curso_cambiado', { datos: { campos: ['nombre', 'carpeta'] } })).texto, 'cambió el nombre y la carpeta de Drive del curso')
+  assert.match(textoEvento({ tipo: 'recurso_descargado', actor: 'a', nivel: 1, datos: { unidad: 2, cuantos: 12 } }).texto, /^descargó los HTML de la Unidad 2 \(12 recursos\)$/)
   assert.deepEqual([mueve(e('recurso_descargado')), mueve(e('video_listo'))], [false, true])
 })
 

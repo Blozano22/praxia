@@ -367,6 +367,13 @@ async function descargado(usuario, propietarioId, proyectoId, recursoId, nivel, 
   return bien()
 }
 
+async function unidadDescargada(usuario, propietarioId, proyectoId, unidad, nivel, cuantos) {
+  const { recursos, aud } = await cargar(propietarioId, proyectoId)
+  if (!recursos.some((r) => r.unidad === unidad && aud && (aud.porRecurso.get(r.id) || {}).nivel >= nivel)) return falla(404, 'Esa unidad todavía no tiene temas enviados.')
+  await trazar(propietarioId, proyectoId, 'recurso_descargado', usuario.id, { nivel, unidad, datos: { unidad, cuantos } })
+  return bien()
+}
+
 // Chat general de la unidad con cada auditor: existe desde que se le envía el primer tema. El enlace (p. ej. un documento con las correcciones) es opcional.
 const hayChat = async (propietarioId, proyectoId, unidad, nivel) => (await sinUsuario(Q.audUnidadEnviada, [propietarioId, String(proyectoId), unidad, nivel])).rowCount > 0
 const SIN_CHAT = 'Esa unidad todavía no tiene temas enviados.'
@@ -585,7 +592,7 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
 
 // Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los demás de Drive y sin la conversación del otro auditor.
 // El pedagógico recibe además la carpeta del curso; el de calidad no. auditoria.sinEnviar: correcciones que marcó en las capturas y todavía no manda a diseño.
-const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta']
+const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta', 'imagenUrl']
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')
@@ -747,6 +754,8 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
     hacer('auditoria.recurso_corregir', (req) => pedirCorreccion(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.mensaje, req.bodyOk.parte)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/descargado', ...delRecurso, validar(z.object({ partes: z.array(z.enum(Object.keys(PARTES))).min(1).max(3) }).strict(), 'body'),
     hacer('auditoria.recurso_descargar', (req) => descargado(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.partes)))
+  rutasAuditoriaUnidades.post(base + '/unidades/:unidad/descargada', ...deUnidad, validar(z.object({ cuantos: z.number().int().min(1).max(500) }).strict(), 'body'),
+    hacer('auditoria.unidad_descargar', (req) => unidadDescargada(req.usuario, ...p(req), req.paramsOk.unidad, nivel, req.bodyOk.cuantos)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/imagenes', ...delRecurso, validar(Imagen, 'body'), hacer(null, (req) => subirImagen(req.usuario, [...p(req), req.paramsOk.recurso, nivel], req.bodyOk.src)))
   rutasAuditoriaUnidades.post(base + '/recursos/:recurso/capturas/enviar', ...delRecurso, validar(z.object({ version: z.number().int().min(0) }).strict(), 'body'),
     hacer('auditoria.capturas_enviar', (req) => enviarCapturas(req.usuario, ...p(req), req.paramsOk.recurso, nivel, req.bodyOk.version)))

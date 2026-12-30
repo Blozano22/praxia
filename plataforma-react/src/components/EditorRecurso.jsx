@@ -10,7 +10,7 @@ import { avisoActividad, noRegenerado } from '../lib/avisos-h5p.js'
 import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib/listas-contenido.js'
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import { conArticulo, nombres, partesPedidas, porPartes, yaEnviado } from '../lib/partes-auditoria.js'
-import { listaTemas } from '../lib/notificaciones.js'
+import { avisar, listaTemas } from '../lib/notificaciones.js'
 import { devueltos, etiquetaAuditoria } from '../lib/estado-diseno.js'
 import PanelAuditoria, { DEVOLVER, PartesAud, estadoAud, loModifica, MODIFICA, porDevolver, preguntaDevolver, siguientePorRevisar, sinMandar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
@@ -24,7 +24,8 @@ import { rutaDeImagen, rutaLegible, mismaUrl } from '../lib/ruta-imagen.js'
 import { llevaFoto, modoPlantilla, camposVacios, pidePrincipal, GUARDIA_ROTULO, camposQueFaltan, conCampos, contenidosDePrueba, conHueco, MARCA_DIBUJO, SONDA_DIBUJO } from '../lib/imagenes-h5p.js'
 import { leerEnfoque, quitarEnfoque, ponerEnfoque, SCRIPT_ENFOQUE } from '../lib/enfoque-imagen.js'
 import { antesDelCierre } from '../lib/cierre-pagina.js'
-import { nombreDescarga, unirPartes } from '../lib/descarga-unida.js'
+import { bajarArchivo, carpetaUnidad, nombreDescarga, rutaEnZip, unirPartes } from '../lib/descarga-unida.js'
+import { crearZip } from '../lib/zip.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
 import { textosCambiados, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
@@ -167,6 +168,38 @@ function armarPagina(esqueleto, contenido, titulo, formacion, activo, imagenUrl,
   const suyos = textosDePlantilla(esqueleto)
   const editor = '<script>' + SCRIPT_ENFOQUE + '</script><script>' + codigoEditor + '</script><script>PraxiaEditor.iniciar({ contenido: ' + json(contenido) + ', fuente: ' + json(suyos.fuente) + ', sueltos: ' + json(suyos.sueltos) + ', activo: ' + (activo ? 'true' : 'false') + ', imagenes: ' + json(imagenes) + ', imagenNueva: ' + json(usar) + ', imagenOriginal: ' + json(original || '') + ', token: ' + json(token || '') + ', restaurar: ' + json(restaurar || null) + ' })</script>'
   return antesDelCierre(h, editor)
+}
+
+// Auditores: todos los HTML de una unidad en un .zip, por carpetas de tema. Cada archivo es el mismo de «Descargar HTML», con lo que está guardado en el servidor.
+// recursos: los de la unidad que le enviaron. Los que se están cambiando o fallan no detienen la descarga: se dice cuáles faltaron. antes(): guarda lo pendiente; false = no seguir.
+const rutaPlantillas = () => RUTA_API.replace(/\/api$/, '') + '/plantillas-html/'
+async function htmlGuardado(proyecto, propietario, r, plantilla) {
+  const c = await apiBase('GET', conPropietario('/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido', propietario))
+  const fuentes = [...(c.actividadVideo ? [] : [['recurso', c, c.imagenUrl]]), ...['actividad', 'bibliografia'].filter((k) => c[k] && c[k].plantilla && c[k].contenido).map((k) => [k, c[k], c[k].imagen_url || c[k].contenido.imagen_url])]
+  const partes = await Promise.all(fuentes.map(async ([k, x, imagen]) => ({ clave: k, nombre: NOMBRE_PARTE[k], html: armarPagina(await plantilla(x.plantilla), x.contenido, x.contenido.titulo || c.titulo, c.formacion || null, false, imagen || '', { suelta: true }) })))
+  return unirPartes({ codigo: r.codigo || r.id, titulo: r.titulo, partes })
+}
+export function DescargarUnidad({ nivel, proyecto, propietario, curso, unidad, recursos, antes, texto, className }) {
+  const [van, setVan] = useState(null)
+  const conHtml = recursos.filter((r) => (r.actividadVideo ? r.tieneActividad : r.conContenido)), listos = conHtml.filter((r) => !r.auditoria || r.auditoria.listo)
+  const bajar = async () => {
+    setVan(0)
+    try {
+      if (antes && (await antes()) === false) return
+      const plantillas = new Map(), carpeta = carpetaUnidad(curso, unidad), hechos = new Map(), cola = [...listos]
+      const plantilla = (n) => { if (!plantillas.has(n)) plantillas.set(n, fetch(rutaPlantillas() + encodeURIComponent(n) + '.html').then((x) => { if (!x.ok) throw new Error('plantilla'); return x.text() })); return plantillas.get(n) }
+      let sesion = null
+      const turno = async () => { for (let r = cola.shift(); r && !sesion; r = cola.shift()) { try { hechos.set(r.id, { ruta: rutaEnZip(carpeta, r), texto: await htmlGuardado(proyecto, propietario, r, plantilla) }) } catch (e) { if (e && e.estado === 401) sesion = e } setVan((n) => n + 1) } }
+      await Promise.all([turno(), turno(), turno()])
+      if (sesion || !hechos.size) return avisar({ tono: 'naranja', titulo: 'No se descargó la Unidad ' + unidad, texto: sesion ? 'Su sesión se venció: vuelva a iniciar sesión.' : 'No se pudo armar ningún HTML. Inténtelo de nuevo.' })
+      bajarArchivo(await crearZip(listos.filter((r) => hechos.has(r.id)).map((r) => hechos.get(r.id))), carpeta + '.zip')
+      const faltan = conHtml.filter((r) => !hechos.has(r.id)).map((r) => r.codigo || r.id)
+      avisar({ tono: faltan.length ? 'naranja' : 'verde', titulo: 'Unidad ' + unidad + ' descargada', texto: (hechos.size === 1 ? '1 recurso' : hechos.size + ' recursos') + (faltan.length ? '. ' + (faltan.length === 1 ? 'Faltó 1' : 'Faltaron ' + faltan.length) + ' (en cambios o con error): ' + faltan.join(', ') + '.' : ', por carpetas de tema.') })
+      apiBase('POST', '/auditoria-unidades/' + (nivel === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto) + '/unidades/' + unidad + '/descargada', { cuantos: hechos.size }).catch(() => { /* el archivo ya se descargó */ })
+    } catch { avisar({ tono: 'naranja', titulo: 'No se descargó la Unidad ' + unidad, texto: 'No se pudo armar el .zip. Inténtelo de nuevo.' }) } finally { setVan(null) }
+  }
+  if (!conHtml.length) return null
+  return <button type="button" className={className} disabled={van !== null || !listos.length} aria-busy={van !== null} title={'Descarga los HTML de la Unidad ' + unidad + ' en un .zip, por carpetas de tema'} onClick={bajar}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16" /></svg>{van === null ? texto : 'Preparando ' + Math.min(van + 1, listos.length) + ' de ' + listos.length + '…'}</button>
 }
 
 // Lista de recursos del curso (lado izquierdo del editor): los generados, los que se están generando y los que esperan revisión, agrupados por unidad,
@@ -795,7 +828,7 @@ export function EditorUnidad({ auditor, formacion, unidad, unidades, onUnidad, r
 
 // `auditor`: lo abre un auditor (1 = pedagógico, 2 = de calidad). La misma vista, con el guion al lado, pero solo puede corregir textos (con `soloLectura`, ni eso): sin imágenes, listas, menú de acciones ni modo «Editar» del guion; descarga todo en un solo HTML (nunca .h5p); aprueba o pide correcciones en la franja de PanelAuditoria.
 // Un auditor abre una unidad a la vez: `unidad` es la abierta; `unidades`, las que tiene; onUnidad(n) pasa a otra, y `revisa` y onRevisar(tema, abrir) son los temas ya enviados que volvió a abrir.
-export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, formacion = null, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
+export default function EditorRecurso({ curso = '', unidad = null, unidades = [], onUnidad, revisa, onRevisar, auditor = false, formacion = null, respondeAuditor = false, conAuditoria = false, filtroInicial = '', proyecto, propietario, soloLectura = false, recurso, recursos = [], puedePublicar, onAprobar, onRegenerar, onRegenerarVarios, onQuitarCola, parteInicial = '', onParte, onElegir, onCerrar, onActualizar }) {
   const [confirmarBase, dialogo] = useConfirmar()
   const preguntando = useRef(false) // no se abre una segunda confirmación encima de otra: dejaría la primera sin respuesta
   const confirmar = useCallback(async (opciones) => {
@@ -1425,9 +1458,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
       const r = ref.current, claves = ['recurso', 'actividad', 'bibliografia'].filter((k) => r.partes[k])
       const faltan = [actual.conContenido && 'recurso', actual.tieneActividad && 'actividad', actual.tieneBibliografia && 'bibliografia'].filter((k) => k && !r.partes[k])
       const partes = claves.map((k) => { const p = r.partes[k]; return { clave: k, nombre: NOMBRE_PARTE[k], html: armarPagina(p.esqueleto, p.contenido, p.titulo, r.formacion, false, imagenVista(k, p, imgUrlRef.current), { suelta: true }) } })
-      const url = URL.createObjectURL(new Blob([unirPartes({ codigo: recurso.codigo || recurso.id, titulo: recurso.titulo, partes })], { type: 'text/html;charset=utf-8' })), a = document.createElement('a')
-      a.href = url; a.download = nombreDescarga(recurso)
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+      bajarArchivo(new Blob([unirPartes({ codigo: recurso.codigo || recurso.id, titulo: recurso.titulo, partes })], { type: 'text/html;charset=utf-8' }), nombreDescarga(recurso))
       setMsg(faltan.length ? { tipo: 'warn', texto: 'HTML descargado sin ' + nombres(faltan) + ': no se encontró su plantilla.' } : { tipo: 'ok', texto: 'HTML descargado' + (claves.length > 1 ? ' con ' + nombres(claves) : '') + '.' })
       api('POST', '/auditoria-unidades/' + (auditor === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto) + '/recursos/' + encodeURIComponent(recurso.id) + '/descargado', { partes: claves }).catch(() => { /* el archivo ya se descargó */ })
     } catch { setMsg({ tipo: 'bad', texto: 'No se pudo armar el HTML. Inténtelo de nuevo.' }) }
@@ -1874,6 +1905,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
               {!soloLectura && (sucio || borrador) && <button type="button" className="er-b pri" onClick={guardar} disabled={!!ocupado || bloqueado} title={bloqueado ? 'No se puede guardar mientras el recurso se regenera, espera en la cola o se publica' : undefined}>{ocupado === 'guardar' ? <><i className="er-gira" aria-hidden="true" />Guardando…</> : 'Guardar cambios'}</button>}
               {puedePublicar && onAprobar && !actual.correccion && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) && <button type="button" className="er-b ok" onClick={aprobarYPublicar} disabled={!!ocupado || publicandoAhora} title={actVideo ? 'Aprobar la actividad: se arma su ' + formatoDe(actual) + ' y se sube a Drive. El video no se toca.' : 'Aprobar este contenido: se arma el H5P y se sube a Drive'}>{ocupado === 'aprobar' ? 'Enviando…' : publicandoAhora ? 'Publicando…' : actual.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
               {auditor && <button type="button" className="er-b" onClick={descargarUnido} disabled={!!ocupado || partesCargando.length > 0} title={partesDisp.length > 1 ? 'Descarga ' + nombres(partesDisp) + ' en un solo archivo HTML' : 'Descarga lo que está viendo como un archivo HTML'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16" /></svg>Descargar HTML</button>}
+              {auditor && unidad && <DescargarUnidad nivel={auditor} proyecto={proyecto} propietario={propietario} curso={curso} unidad={unidad.unidad} recursos={recursos} texto="Toda la unidad (.zip)" className="er-b" antes={async () => { confirmarBorradores(); return !hayPendiente() || guardar() }} />}
               <MenuAcciones items={auditor ? [] : [
                 puedePublicar && puedeGenerar && onRegenerar && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'reg', texto: ocupado === 'regenerar' ? 'Regenerando…' : actual.enColaRegenerar ? 'En cola para regenerar' : 'Regenerar', icono: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', onClick: regenerarEste, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Crear de nuevo con la misma plantilla' },
                 puedePublicar && puedeGenerar && onRegenerar && faltantes.length > 0 && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(actual.estado) || actual.sinRespuesta) && { k: 'falta', texto: textoFalta, icono: 'M12 5v14M5 12h14', onClick: generarFalta, deshab: !!ocupado || publicandoAhora || !!actual.enColaRegenerar || (actual.correccion && actual.correccion.estado === 'abierta'), titulo: 'Genera solo lo que le falta a este recurso, sin abrir el popup' },

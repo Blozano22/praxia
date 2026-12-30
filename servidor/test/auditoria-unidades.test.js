@@ -382,6 +382,11 @@ test('los auditores de calidad se reparten los cursos entre ellos: todos los ven
   assert.deepEqual((await dueno.query("SELECT nivel, datos -> 'partes' AS partes FROM curso_eventos WHERE tipo = 'recurso_descargado' ORDER BY nivel")).rows, [1, 2].map((nivel) => ({ nivel, partes: ['recurso', 'actividad'] })))
   for (const [n, ruta, cuerpo, codigo] of [['gala', cur(), ['recurso'], 403], ['aura', gen(), ['recurso'], 403], ['dina', cur(), ['recurso'], 403], ['aura', cur(), [], 400], ['aura', cur(), ['h5p'], 400]]) await espera(pide[n]('POST', ruta + '/recursos/U1-T1-R1/descargado', { partes: cuerpo }), codigo)
   await espera(pide.aura('POST', cur() + '/recursos/NO-EXISTE/descargado', { partes: ['recurso'] }), 404)
+  // y la unidad completa, en una sola línea
+  for (const [n, raiz] of [['aura', cur()], ['gina', gen()]]) await espera(pide[n]('POST', raiz + '/unidades/1/descargada', { cuantos: 3 }), 200)
+  assert.deepEqual((await dueno.query("SELECT nivel, unidad, datos FROM curso_eventos WHERE tipo = 'recurso_descargado' AND recurso_id IS NULL ORDER BY nivel")).rows, [1, 2].map((nivel) => ({ nivel, unidad: 1, datos: { unidad: 1, cuantos: 3 } })))
+  for (const [n, ruta, cuerpo, codigo] of [['dina', cur(), { cuantos: 1 }, 403], ['aura', gen(), { cuantos: 1 }, 403], ['aura', cur(), {}, 400]]) await espera(pide[n]('POST', ruta + '/unidades/1/descargada', cuerpo), codigo)
+  await espera(pide.aura('POST', cur() + '/unidades/99/descargada', { cuantos: 1 }), 404)
   assert.equal((await espera(pide.aura('GET', cur()), 200)).carpeta, 'https://drive.google.com/drive/folders/carpeta1') // la carpeta del curso, solo para el pedagógico
   assert.deepEqual(await llegaTema(), ['gina']) // ya tiene a alguien: los temas que llegan se le avisan solo a ella
   // quien ya no lo tiene deja de poder abrirlo, aunque lo haya revisado, y no recibe lo que se conversa; quien lo tiene, sí

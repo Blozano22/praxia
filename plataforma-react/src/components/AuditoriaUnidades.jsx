@@ -4,7 +4,7 @@ import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { useSondeo } from '../lib/sondeo.js'
 import Titulo from './Titulo.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
-import EditorRecurso, { EditorUnidad } from './EditorRecurso.jsx'
+import EditorRecurso, { DescargarUnidad, EditorUnidad } from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import AsignarCalidad, { Asignarmelo, FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
@@ -169,7 +169,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const nombre = (c && (c.curso || c.id)) || (ajeno && ajeno.curso) || 'Curso'
   // Puede corregir textos mientras el tema esté con él y el diseñador no lo esté cambiando.
   const { auditoria: av } = (viendo && abierta && abierta.recursos.find((r) => r.id === viendo.id)) || viendo || {}
-  const editor = { auditor: nivel, formacion: c ? c.formacion : null, unidad: abierta, unidades: c ? c.unidades.map((u) => ({ unidad: u.unidad, nombre: nombreDe(u), hecha: unidadHecha(u, nivel) })) : [], onUnidad: cambiar, revisa, onRevisar: (tema, abrir) => setRevisa((x) => ({ ...x, [tema]: abrir })), onElegir: (r, p) => { setParte(p || 'recurso'); setViendo(r) }, onCerrar: () => { setUnidad(null); setViendo(null); cargar() } }
+  const editor = { auditor: nivel, curso: nombre, formacion: c ? c.formacion : null, unidad: abierta, unidades: c ? c.unidades.map((u) => ({ unidad: u.unidad, nombre: nombreDe(u), hecha: unidadHecha(u, nivel) })) : [], onUnidad: cambiar, revisa, onRevisar: (tema, abrir) => setRevisa((x) => ({ ...x, [tema]: abrir })), onElegir: (r, p) => { setParte(p || 'recurso'); setViendo(r) }, onCerrar: () => { setUnidad(null); setViendo(null); cargar() } }
   const faltan = c ? c.unidadesPorAprobar : []
   return (
     <div className="wrapx fade">
@@ -209,7 +209,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
         </div>
       )}
       <div className="aud-unidades">
-        {c && c.unidades.map((u) => <UnidadAuditor key={u.unidad} u={u} nivel={nivel} detalle={vista === 'detalle'} onRecurso={(r) => abrirRecurso(u, r)} cual={cual(u.unidad)} ocupada={ocupada} onChat={() => setChat(u.unidad)} onAbrir={() => cambiar(u.unidad)} onAprobar={() => aprobarUnidad(u)} onEnviar={(t) => setEnvio({ unidad: u.unidad, tema: t.tema, nivel: 2, opciones: u.temas.filter((x) => x.estado === 'con_auditor' && temaCompleto(x)) })} />)}
+        {c && c.unidades.map((u) => <UnidadAuditor key={u.unidad} u={u} nivel={nivel} descarga={<DescargarUnidad nivel={nivel} proyecto={proyecto} propietario={propietario} curso={nombre} unidad={u.unidad} recursos={u.recursos} texto="Descargar HTML (.zip)" className="btn sm sec" />} detalle={vista === 'detalle'} onRecurso={(r) => abrirRecurso(u, r)} cual={cual(u.unidad)} ocupada={ocupada} onChat={() => setChat(u.unidad)} onAbrir={() => cambiar(u.unidad)} onAprobar={() => aprobarUnidad(u)} onEnviar={(t) => setEnvio({ unidad: u.unidad, tema: t.tema, nivel: 2, opciones: u.temas.filter((x) => x.estado === 'con_auditor' && temaCompleto(x)) })} />)}
       </div>
       {envio && <EnviarTemas envio={envio} desde="auditor" revisores={c ? c.generales : []} enviar={async (cuerpo) => { await api('POST', base + '/unidades/' + envio.unidad + '/enviar', cuerpo); cargar() }} onCerrar={() => setEnvio(null)} />}
       {chat != null && c && !abierta && c.unidades.some((u) => u.unidad === chat) && <ChatUnidad key={chat} cual={cual(chat)} pedir={(m, cuerpo, id) => api(m, base + '/unidades/' + chat + '/chat' + (id ? '/' + id : ''), cuerpo)} onCerrar={() => { setChat(null); cargar() }} />}
@@ -281,7 +281,7 @@ function TemaDetalle({ t, nivel, recursos, filtrado, ocupada, onAbrir, onEnviar 
   )
 }
 // La tarjeta de una unidad: cómo va, sus temas y el botón que la abre en el editor (en el resumen toda la tarjeta lo pulsa; en la detallada se pulsa cada recurso).
-function UnidadAuditor({ u, nivel, detalle, onRecurso, cual, ocupada, onChat, onAbrir, onAprobar, onEnviar }) {
+function UnidadAuditor({ u, nivel, descarga, detalle, onRecurso, cual, ocupada, onChat, onAbrir, onAprobar, onEnviar }) {
   const total = u.recursos.length, nombre = nombreDe(u)
   const cuenta = Object.fromEntries(ESTADOS_AUD.map((e) => [e.id, u.recursos.filter((r) => grupoAud(r.auditoria, nivel) === e.id).length]))
   const [filtro, setFiltro] = useState('') // en la detallada, las cifras filtran los recursos
@@ -302,6 +302,7 @@ function UnidadAuditor({ u, nivel, detalle, onRecurso, cual, ocupada, onChat, on
         <div className="aud-card-tit"><h2>{nombre || 'Unidad ' + u.unidad}</h2><small>{[nombre && 'Unidad ' + u.unidad, (toca || lista || espera[1] !== falta) && falta].filter(Boolean).join(' · ')}</small></div>
         <div className="aud-card-acc">
           {!toca && !lista && <span className={'aud-chip ' + espera[0]}>{espera[1]}</span>}
+          {descarga}
           <BotonChat cual={cual} total={u.chat} onClick={onChat} />
           {lista && <button type="button" className="btn sm" disabled={!!ocupada} onClick={onAprobar}>{ocupada === 'u' + u.unidad ? 'Aprobando…' : 'Aprobar la unidad'}</button>}
           <button type="button" className={'btn sm aud-abrir' + (toca ? '' : ' sec')} aria-label={(toca ? (empezo ? 'Seguir revisando' : 'Empezar a revisar') : 'Abrir') + ' la Unidad ' + u.unidad} onClick={onAbrir}>{toca ? (empezo ? 'Seguir revisando' : 'Empezar a revisar') : lista ? 'Abrir' : 'Abrir la unidad'}{FLECHA}</button>

@@ -70,3 +70,12 @@ export function nombreDescarga({ codigo, id, titulo }) {
   const t = String(titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
   return [cod, t].filter(Boolean).join('-') + '.html'
 }
+
+// El .zip de una unidad: «Curso - Unidad 1/Tema 1/U1-T1-R1-Titulo.html»; lo que no es de un tema, en «Presentacion».
+export const carpetaUnidad = (curso, unidad) => [String(curso || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, ' ').trim().slice(0, 60).trim(), 'Unidad ' + unidad].filter(Boolean).join(' - ')
+export const rutaEnZip = (carpeta, r) => carpeta + '/' + (r.tema ? 'Tema ' + r.tema : 'Presentacion') + '/' + nombreDescarga(r)
+export function bajarArchivo(blob, nombre) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a')
+  a.href = url; a.download = nombre
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
