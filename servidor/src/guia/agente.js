@@ -1,4 +1,4 @@
-// «Guía de la asignatura»: Claude Haiku LEE los documentos (sin web) y devuelve los datos de la guía en JSON.
+// «Guía de la asignatura»: OpenAI LEE los documentos (sin web) y devuelve los datos de la guía en JSON.
 // Casi todo sale del SYLLABUS (datos generales, presentación, contenidos con horas, metodología); de los documentos de unidad
 // («estructura») solo se le pasa la tabla de EVALUACIONES. Nada se inventa: lo que no esté en los documentos queda vacío.
 import { config } from '../config.js'
@@ -24,9 +24,10 @@ Devuelve SOLO un objeto JSON (sin texto extra ni bloque de código) con esta for
 Reglas:
 - Copia el texto TAL COMO está en el documento (puedes quitar viñetas y saltos de línea). No resumas, no redactes, no inventes. Si un dato no aparece, deja "" o [].
 - objetivo_general: el «Objetivo general» de la asignatura; si el syllabus no lo trae, copia el «Objetivo del programa».
-- creditos: el número de créditos (y las horas si el syllabus las da). horas_ad = horas de acompañamiento docente; horas_ei = horas de estudio independiente del subtema (solo el número).
+- creditos: el número de créditos seguido de TODAS las horas que dé el syllabus, con esta forma: «N (Horas: T; Trabajo Directo: D; Horas de Trabajo Independiente: I)». Sin horas en el syllabus, solo el número. horas_ad = horas de acompañamiento docente; horas_ei = horas de estudio independiente del subtema (solo el número).
 - competencias: las competencias del programa (o de la asignatura si no hay del programa). resultados: los resultados de aprendizaje de la asignatura, uno por elemento.
 - metodologia: SOLO las «Metodología Activa de Aprendizaje» (ABC, ABP, ABPr…), una vez cada una aunque se repita por unidad. nombre = el nombre con su sigla, sin el rótulo «Metodología Activa de Aprendizaje:» (p. ej. «Aprendizaje Basado en Problemas (ABP)»); descripcion = su texto. NO incluyas recursos ni estrategias didácticas (lecturas, multimedia, audiovisuales, organización visual…).
+- Si una tabla dice que un porcentaje es compartido entre varias unidades, repártelo en partes iguales entre ellas.
 - Los subtemas van sin su numeración.
 - evaluacion: SOLO de las tablas de EVALUACIONES de cada unidad (no del syllabus). Una actividad por fila de la tabla, en su orden, con el porcentaje como número.
   Nombra las actividades así: «Evaluación Formativa 1», «Evaluación Formativa 2»… (numeradas en orden dentro de la unidad), «Evaluación Sumativa» (numerada si hay varias) y «Actividad de Autoaprendizaje».
@@ -37,19 +38,20 @@ ${String(syllabus).slice(0, MAX_SYLLABUS)}
 ${evaluaciones.map((e) => `=== EVALUACIONES · UNIDAD ${e.n} ===\n${e.texto || '(el documento de esta unidad no se pudo leer o no tiene tabla de evaluaciones)'}`).join('\n\n')}`
 }
 
-// Claude Haiku sin herramientas: un solo pedido.
-export async function leerConHaiku(prompt, { fetchFn = fetch } = {}) {
-  const r = await fetchFn('https://api.anthropic.com/v1/messages', {
+// OpenAI sin herramientas (sin web): un solo pedido que responde en JSON.
+export async function leerConOpenAI(prompt, { fetchFn = fetch } = {}) {
+  const r = await fetchFn('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': config.anthropicApiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: config.anthropicModeloHaiku, max_tokens: 16000, messages: [{ role: 'user', content: prompt }] }),
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + config.openaiApiKey },
+    body: JSON.stringify({ model: config.openaiModelo, temperature: 0, max_completion_tokens: 16000, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
     signal: AbortSignal.timeout(240000)
   })
   const d = await r.json().catch(() => null)
-  if (!r.ok) throw new Error(`Claude Haiku ${r.status}: ${(d && d.error && d.error.message) || 'sin detalle'}`)
-  if (d.stop_reason === 'max_tokens') throw new Error('Claude Haiku cortó la respuesta (syllabus demasiado largo)')
-  const json = extraerJson((d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''), '{')
-  if (!json) throw new Error('Claude Haiku no devolvió JSON')
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(d && d.error && d.error.message) || 'sin detalle'}`)
+  const c = (d.choices && d.choices[0]) || {}
+  if (c.finish_reason === 'length') throw new Error('OpenAI cortó la respuesta (syllabus demasiado largo)')
+  const json = extraerJson((c.message && c.message.content) || '', '{')
+  if (!json) throw new Error('OpenAI no devolvió JSON')
   return json
 }
 
@@ -57,7 +59,7 @@ const txt = (x) => String(x ?? '').trim()
 const lista = (x) => (Array.isArray(x) ? x : [])
 const num = (x) => { const n = Number(String(x ?? '').replace(',', '.').replace('%', '')); return Number.isFinite(n) ? n : null }
 
-// JSON de Haiku → datos limpios de la guía + avisos (sumas, unidades sin evaluación). Los totales los calcula el script, no el modelo.
+// JSON del lector → datos limpios de la guía + avisos (sumas, unidades sin evaluación). Los totales los calcula el script, no el modelo.
 export function normalizar(j, { curso = '' } = {}) {
   const avisos = []
   const unidades = lista(j.unidades).map((u, k) => ({
@@ -88,5 +90,5 @@ export function normalizar(j, { curso = '' } = {}) {
 
 // syllabus: texto del syllabus; evaluaciones: [{ n, texto }] (sección EVALUACIONES de cada documento de unidad).
 export async function generarGuia({ curso, syllabus, evaluaciones }, { fetchFn = fetch } = {}) {
-  return normalizar(await leerConHaiku(promptGuia({ syllabus, evaluaciones }), { fetchFn }), { curso })
+  return normalizar(await leerConOpenAI(promptGuia({ syllabus, evaluaciones }), { fetchFn }), { curso })
 }

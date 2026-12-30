@@ -61,7 +61,7 @@ before(async () => {
   }
   principal.closeAllConnections(); principal.close()
   const { config } = await import('../src/config.js')
-  config.anthropicApiKey = 'clave-falsa'
+  config.openaiApiKey = 'clave-falsa'
   drive = await import('../src/guia/drive.js')
   const { crearRutasGuia } = await import('../src/guia/rutas.js')
   const e = express()
