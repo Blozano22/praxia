@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { useSinGuardar } from '../lib/sin-guardar.js'
+import { avisar } from '../lib/notificaciones.js'
 import { PanelDisenadores, colorAv, iniciales } from './AsignacionDiseno.jsx'
 
-// Reparto de los cursos entre los auditores de calidad, con el mismo selector de «Asignación a diseño». Solo organiza: todos siguen viendo y pudiendo revisar todos los cursos.
+// Reparto de los cursos entre los auditores de calidad, con el mismo selector de «Asignación a diseño». Todos ven la lista completa, pero solo abre y revisa un curso quien lo tiene asignado (lo exige también el servidor).
 const TEXTOS = { buscar: 'Buscar auditor de calidad', lista: 'Auditores de calidad' }
 export const FILTROS_CALIDAD = [['todos', 'Todos', 'cal-t-todos'], ['mios', 'Asignados a mí', 'asd-t-asignados'], ['sin', 'Sin asignar', 'asd-t-sin'], ['otros', 'De otros auditores', 'asd-t-revision']]
 const X = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -41,11 +42,19 @@ export function useCalidad(activo, filas, recargar, dentro) {
     try {
       await api('POST', '/auditoria-unidades/general/asignar', { propietarioId: f.propietario_id, proyectoId: f.proyecto_id, ...c })
       cambiar(f, null)
+      if (c.agregar.includes(yo)) avisar({ tono: 'verde', titulo: (f.curso || f.proyecto_id) + ': asignado a usted', texto: 'Ya puede abrirlo y revisarlo. Queda en «Asignados a mí».' })
       await Promise.all([recargar(), cargarGente()])
     } catch (e) { setError((f.curso || f.proyecto_id) + ': ' + (e.message || 'No se pudo asignar.')) }
     setOcupado('')
   }
-  return { listo: !activo || (d ? Boolean(elegido || inicial) : fallo), gente: d && d.auditores, yo, filtro, setFiltro, pasa, cambios, cambiar, guardar, ocupado, error }
+  const mio = (f) => !d || (f.auditores || []).some((x) => x.id === yo) // sin reparto activo, todos se abren
+  return { mio, listo: !activo || (d ? Boolean(elegido || inicial) : fallo), gente: d && d.auditores, yo, filtro, setFiltro, pasa, cambios, cambiar, guardar, ocupado, error }
+}
+
+// Va en el lugar de «Abrir» mientras el curso no sea suyo.
+export function Asignarmelo({ f, nombre, reparto, pendiente }) {
+  const k = clave(f), eligiendo = Boolean(reparto.cambios[k])
+  return <button type="button" className={'btn sm' + (pendiente ? '' : ' sec')} disabled={!!reparto.ocupado || eligiendo} title={eligiendo ? 'Primero guarde o descarte los auditores que eligió' : 'Para abrirlo y revisarlo primero debe asignárselo'} aria-label={'Asignarme ' + nombre} onClick={() => reparto.guardar(f, { agregar: [reparto.yo], quitar: [] })}>{reparto.ocupado === k ? 'Guardando…' : 'Asignármelo'}</button>
 }
 
 export default function AsignarCalidad({ f, nombre, reparto }) {
@@ -80,7 +89,6 @@ export default function AsignarCalidad({ f, nombre, reparto }) {
         <button type="button" className="btn sm sec asd-agregar" ref={boton} aria-haspopup="dialog" aria-expanded={abierto} aria-controls={idPanel} onClick={() => setAbierto(!abierto)}>{ids.length ? '+ Agregar' : 'Elegir auditores'}</button>
       </div>
       <div className="asd-botones">
-        {!hay && !ya.includes(yo) && <button type="button" className="btn sm sec" disabled={!!ocupado} aria-label={'Asignarme ' + nombre} onClick={() => guardar(f, { agregar: [yo], quitar: [] })}>{ocupado === k ? 'Guardando…' : 'Asignármelo'}</button>}
         {hay && <button type="button" className="btn sm" disabled={!!ocupado} onClick={() => guardar(f, c)}>{ocupado === k ? 'Guardando…' : texto}</button>}
         {hay && <button type="button" className="btn sm sec" disabled={!!ocupado} onClick={() => cambiar(f, null)}>Descartar</button>}
       </div>

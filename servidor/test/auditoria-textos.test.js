@@ -169,6 +169,8 @@ test('el auditor general hace lo mismo cuando el tema es suyo, y el primero ya n
   const id = 'U1-T1-R1'
   await espera(pide.aura('POST', raiz(1) + '/unidades/1/enviar', { temas: [1] }), 200)
   await espera(pide.aura('PUT', contenido(id, 1), { contenido: C }), 409)
+  await espera(pide.gala('PUT', contenido(id, 2), { contenido: { ...C, titulo: 'De Gala' } }), 403) // sin asignárselo no puede
+  await espera(pide.gala('POST', A + '/general/asignar', { propietarioId: ids.ana, proyectoId: 'c1', agregar: [ids.gala] }), 200)
   const r = await espera(pide.gala('PUT', contenido(id, 2), { contenido: { ...C, titulo: 'De Gala' } }), 200)
   ordenes.length = 0
   await espera(aprobar(id, 2, r.huella), 200)

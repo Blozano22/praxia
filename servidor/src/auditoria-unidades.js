@@ -1,11 +1,11 @@
 // «Auditoría de unidades» (migraciones 062 y 065): API bajo /api/auditoria-unidades (montada en app.js con exigirCabecera). Todo se envía POR TEMA y pasa por dos revisiones:
-//   diseñador → auditor pedagógico (nivel 1, el asignado al curso) → auditor de calidad (nivel 2, ve todos los cursos con temas que ya aprobó el primero).
+//   diseñador → auditor pedagógico (nivel 1, el asignado al curso) → auditor de calidad (nivel 2: en la lista ve todos los cursos con temas que ya aprobó el primero, pero solo abre y revisa los que tiene asignados).
 //   Cada auditor aprueba o manda a corregir recurso por recurso, y dentro de cada uno parte por parte (recurso, actividad y bibliografía, migración 072): con todas aprobadas queda aprobado el recurso; el diseñador le responde al que tiene el tema en ese momento. El de calidad aprueba después la unidad y al final el curso.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
 //   Auditor pedagógico (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
 //     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad)
 //   Auditor de calidad (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
-//     Entre ellos se reparten los cursos (migración 071): GET /general/auditores · POST /general/asignar { propietarioId, proyectoId, agregar, quitar }. Solo organiza: todos ven y pueden revisar todos.
+//     Entre ellos se reparten los cursos (migración 071): GET /general/auditores · POST /general/asignar { propietarioId, proyectoId, agregar, quitar }. Sin asignárselo, el curso responde 403 con sinAsignar.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
 //     POST /proyectos/:id/unidades/:unidad/enviar { temas, texto?, enlace? } · POST /proyectos/:id/recursos/:recurso/{corregida|comentar}
 //   Correcciones sobre capturas (migración 074, auditoria-capturas.js): GET y PUT …/recursos/:recurso/capturas, POST y GET …/capturas/imagenes, y POST …/capturas/enviar (el auditor las manda todas juntas, con un solo aviso).
@@ -49,14 +49,21 @@ const generalesDe = async (propietarioId, proyectoId) => {
   const [g, dobles] = await Promise.all([sinUsuario(Q.audGenerales, []), soloPedagogicos(propietarioId, proyectoId)])
   return deCalidad(g.rows, dobles, propietarioId, proyectoId)
 }
-const personas = async (para, nivel, propietarioId, proyectoId, unidad) => {
+// A cargo de la segunda revisión (sql/071): ids, o null si falta la migración.
+const aCargo = async (p) => { try { return (await sinUsuario(Q.audCalidadAsignados, p)).rows.map((x) => x.id) } catch (e) { if (sinMigrar(e)) return null; throw e } }
+// soloACargo: en el nivel 2, quienes tienen el curso asignado (si nadie lo tiene, todos los de calidad, para que no se pierda).
+const personas = async (para, nivel, propietarioId, proyectoId, unidad, soloACargo = false) => {
   const p = [propietarioId, String(proyectoId)]
-  if (para === 'auditor' && nivel === 2) return (await generalesDe(...p)).map((x) => x.id)
+  if (para === 'auditor' && nivel === 2) {
+    const todos = (await generalesDe(...p)).map((x) => x.id), suyos = soloACargo ? (await aCargo(p)) || [] : [], quedan = todos.filter((id) => suyos.includes(id))
+    return quedan.length ? quedan : todos
+  }
   const { rows } = para === 'disenador' ? await sinUsuario(Q.audDisenadores, [...p, unidad]) : await sinUsuario(Q.audActuales, p)
   return rows.map((x) => x.id)
 }
 async function avisar(para, nivel, usuario, propietarioId, proyectoId, unidad, tipo, mas = {}) {
-  await notificar({ usuarios: await personas(para, nivel, propietarioId, proyectoId, unidad), autorId: usuario.id, para, nivel, tipo, propietarioId, proyectoId, unidad, ...mas })
+  // Lo que llega para revisar les llega a todos los de calidad (se lo reparten ellos); la conversación, solo a quien tiene el curso.
+  await notificar({ usuarios: await personas(para, nivel, propietarioId, proyectoId, unidad, !/^temas_/.test(tipo)), autorId: usuario.id, para, nivel, tipo, propietarioId, proyectoId, unidad, ...mas })
 }
 // Un mensaje editado o eliminado: se corrige en las notificaciones y en las pantallas abiertas de los demás de esa conversación.
 async function avisarCambio(usuario, propietarioId, proyectoId, unidad, tipo, m, nuevo, recursoId = null) {
@@ -185,13 +192,17 @@ const conTema = (p, unidad, tema, nivel, trabajo) => conTransaccion(async (c) =>
 
 // ---- quién puede auditar
 const SIN_PERMISO = 'No tiene permiso para esto'
-// null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: cualquier curso que ya tenga algo en la segunda revisión, menos aquel donde hace la pedagógica.
-async function vetoAuditor(usuario, propietarioId, proyectoId, nivel) {
+const SIN_ASIGNAR = 'Este curso no está asignado a usted. Asígneselo para poder abrirlo y revisarlo.'
+// null si puede; si no, el mensaje. Nivel 1: el curso asignado. Nivel 2: el curso asignado y con algo en la segunda revisión, menos aquel donde solo hace la pedagógica.
+// paraAsignar: en el nivel 2, si puede repartirlo o asignárselo (no hace falta tenerlo). Sin la migración 071 no hay reparto y se abre como antes.
+async function vetoAuditor(usuario, propietarioId, proyectoId, nivel, paraAsignar = false) {
   if (!usuario.permisos.has(nivel === 2 ? PERMISO_GENERAL : PERMISO_AUDITAR)) return SIN_PERMISO
   const p = [propietarioId, String(proyectoId)]
   try {
-    const puede = nivel === 2 ? (await sinUsuario(Q.audConGeneral, p)).rowCount > 0 && !(await soloPedagogicos(...p, usuario.id)).length : (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id)
-    return puede ? null : SIN_PERMISO
+    if (nivel !== 2) return (await sinUsuario(Q.audActuales, p)).rows.some((x) => x.id === usuario.id) ? null : SIN_PERMISO
+    if (!(await sinUsuario(Q.audConGeneral, p)).rowCount || (await soloPedagogicos(...p, usuario.id)).length) return SIN_PERMISO
+    const suyos = paraAsignar ? null : await aCargo(p)
+    return !suyos || suyos.includes(usuario.id) ? null : SIN_ASIGNAR
   } catch (e) { if (sinMigrar(e)) return SIN_PERMISO; throw e }
 }
 // ¿Ya puede leer el curso por otro lado (docente dueño, diseñador asignado, coordinación o administración)? Entonces no se le aplican los límites del auditor.
@@ -596,7 +607,7 @@ export async function asignarAuditores(usuario, { propietarioId, proyectoId, aud
 
 // ---- los auditores de calidad se reparten los cursos entre ellos. Se envía solo lo que cambia: si dos personas asignan a la vez, ninguna borra lo de la otra.
 export async function asignarCalidad(usuario, { propietarioId, proyectoId, agregar, quitar }) {
-  const p = [propietarioId, proyectoId], veto = await vetoAuditor(usuario, propietarioId, proyectoId, 2)
+  const p = [propietarioId, proyectoId], veto = await vetoAuditor(usuario, propietarioId, proyectoId, 2, true)
   if (veto) return falla(403, veto)
   const gente = new Map((await sinUsuario(Q.audCalidadGente, [])).rows.map((x) => [x.id, x.nombre]))
   if (agregar.some((id) => !gente.has(id))) return falla(400, 'La persona elegida no es un auditor de calidad activo.')
@@ -704,7 +715,10 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
   const soloAuditor = async (req, res, next) => {
     try {
       const veto = await vetoAuditor(req.usuario, req.paramsOk.propietario, req.paramsOk.id, nivel)
-      return veto ? res.status(403).json({ error: veto }) : next()
+      if (veto !== SIN_ASIGNAR) return veto ? res.status(403).json({ error: veto }) : next()
+      // La pantalla ofrece asignárselo: qué curso es y quién lo tiene (lo mismo que ya ve en la lista).
+      const p = [req.paramsOk.propietario, req.paramsOk.id], [curso, gente] = await Promise.all([leerCurso(req.usuario, ...p), sinUsuario(Q.audCalidadAsignados, p)])
+      res.status(403).json({ error: veto, sinAsignar: true, yo: req.usuario.id, curso: (curso && curso.curso) || '', auditores: gente.rows.map((x) => x.nombre) })
     } catch (e) { next(e) }
   }
   const delRecurso = [validar(Curso.extend({ recurso: Recurso }), 'params'), soloAuditor], deUnidad = [validar(Curso.extend({ unidad: Unidad }), 'params'), soloAuditor]

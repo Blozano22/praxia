@@ -17,7 +17,7 @@ const clave = (x) => x.propietario_id + '/' + x.proyecto_id
 const porCurso = (filas) => { const m = new Map(); for (const f of filas) m.set(clave(f), [...(m.get(clave(f)) || []), f]); return m }
 // Las fechas de los pasos que marcan las fases: { tipo: { min, max } }.
 const hitosDe = (filas) => Object.fromEntries((filas || []).map((h) => [h.tipo, { min: h.min, max: h.max }]))
-async function tolerante(consulta, valores) { try { return (await sinUsuario(consulta, valores)).rows } catch (e) { if (sinMigrar(e)) return []; throw e } }
+async function tolerante(consulta, valores, falta = []) { try { return (await sinUsuario(consulta, valores)).rows } catch (e) { if (sinMigrar(e)) return falta; throw e } }
 
 const curso = (f) => ({ propietario_id: f.propietario_id, id: f.id, curso: f.curso, programa: f.programa, nivel: f.nivel || null, creado_en: f.creado_en })
 const personasDe = (f, calidad) => ({ docente: { id: f.docente_id, nombre: f.docente, correo: f.docente_correo }, disenadores: f.disenadores || [], auditores: f.auditores || [], calidad })
@@ -117,10 +117,10 @@ export function armarUnidades(datos, recursos, aud, eventos) {
 }
 
 // Quienes trabajaron en una fase y ya no están asignados: nadie desaparece del curso porque se le quite o se elimine su cuenta.
-// eventos: del más nuevo al más viejo; hizo: [id, nombre] de quienes hicieron algo en la fase. Sin asignación registrada, desde y hasta van en null.
+// eventos: del más nuevo al más viejo; hizo: [id, nombre] de quienes hicieron algo en la fase. Sin asignación registrada, desde y hasta van en null. Lo de nivel 2 es el reparto de calidad, que va aparte.
 export function participaron(eventos, clase, actuales, hizo = []) {
   const fuera = new Map(), estan = new Set(actuales)
-  for (const e of eventos.filter((x) => x.tipo === clase + '_quitado' || x.tipo === clase + '_asignado').reverse()) {
+  for (const e of eventos.filter((x) => (x.tipo === clase + '_quitado' || x.tipo === clase + '_asignado') && x.nivel !== 2).reverse()) {
     const id = e.datos && e.datos.persona_id
     if (!id || estan.has(id)) continue
     const p = fuera.get(id) || { id, desde: null, asignado_por: null }
@@ -132,10 +132,11 @@ export function participaron(eventos, clase, actuales, hizo = []) {
 
 // Las conversaciones de los dos auditores son separadas también aquí. Las ven todas la administración, la coordinación y quien diseña el curso; un auditor, solo la suya.
 // Devuelve los niveles que no puede leer: del historial quedan los pasos (quién pidió o corrigió algo y cuándo), sin lo que se escribió.
-export function nivelesOcultos(usuario, f, dobles) {
+// aCargo: quienes tienen asignada la segunda revisión (sql/071); null si no hay reparto. Sin el curso asignado, un auditor de calidad tampoco lee aquí esa conversación.
+export function nivelesOcultos(usuario, f, dobles, aCargo = null) {
   const tiene = (x) => usuario.permisos.has(x), esta = (l) => (l || []).some((x) => x.id === usuario.id)
   if (usuario.roles.includes('admin') || tiene('proyectos.ver_todos') || esta(f.disenadores) || !(tiene(PERMISO_AUDITAR) || tiene(PERMISO_GENERAL))) return []
-  return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id)))
+  return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id) && (!aCargo || esta(aCargo))))
 }
 
 export async function detalle(usuario, propietarioId, proyectoId, ahora = new Date()) {
@@ -146,12 +147,12 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
     soloPedagogicos(...p), leerProyectos(usuario, Q.pipeProyectoDatos, p).then((l) => (l[0] || {}).datos || {}), cargarAuditoria(...p), tolerante(Q.trazaEventos, p), tolerante(Q.trazaHitos, p),
     tolerante(Q.corrLista, [...p, true]), tolerante(Q.audMensajes, p), tolerante(Q.trazaCharlas, p), tolerante(Q.trazaDesde, [])])
   const charla = { correcciones: correcciones.map((c) => ({ ...c, mensajes: c.mensajes || [] })), mensajes, charlas }
-  const ocultos = nivelesOcultos(usuario, f, dobles), suya = (m) => !ocultos.includes(m.nivel)
+  const [generales, reparto] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p, null)]), asignados = reparto || []
+  const ocultos = nivelesOcultos(usuario, f, dobles, reparto), suya = (m) => !ocultos.includes(m.nivel)
   const visible = { ...charla, mensajes: mensajes.filter(suya), charlas: charlas.filter(suya) }
   const pasos = { ...visible, mensajes: mensajes.filter((m) => suya(m) || m.tipo !== 'comentario').map((m) => (suya(m) ? m : { ...m, texto: '' })) }
   // De calidad: a quienes se les asignó el curso y quienes ya hicieron algo en él o, si nadie, todos los que tienen el rol. Un mensaje con temas es la nota con que el pedagógico se los envió.
   const hizo = new Map([...eventos.filter((e) => e.nivel === 2 && /^(auditoria_parte|auditoria_aprobado|unidad_calidad|curso_aprobado)$/.test(e.tipo)).map((e) => [e.actor_id, e.actor]), ...[...mensajes, ...charlas].filter((m) => m.nivel === 2 && m.rol === 'auditor' && !m.temas).map((m) => [m.autor_id, m.autor])].filter(([id]) => id))
-  const [generales, asignados] = await Promise.all([tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, p)])
   const suyos = asignados.map((x) => ({ id: x.id, nombre: x.nombre, correo: x.correo, desde: x.desde, asignado: true, ...(hizo.has(x.id) ? { reviso: true } : {}) }))
   for (const x of suyos) hizo.delete(x.id)
   const personas = personasDe(f, suyos.length + hizo.size ? [...suyos, ...[...hizo].map(([id, nombre]) => ({ id, nombre, reviso: true }))] : deCalidad(generales, dobles, ...p).map(({ id, nombre }) => ({ id, nombre })))

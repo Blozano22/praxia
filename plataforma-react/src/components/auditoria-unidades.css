@@ -97,6 +97,10 @@
 .aud-curso-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e8edf5;color:#33415f}
 .aud-curso.lista .aud-curso-ic{background:#d8f2e3;color:#1a6039}
 .aud-curso.aprobado .aud-curso-ic{background:#1f7a4d;color:#fff}
+.aud-ajeno{margin-top:22px;padding:44px 24px 48px}
+.aud-ajeno>span:not(.aud-curso-ic){max-width:52ch;line-height:1.55;text-wrap:pretty}
+.aud-ajeno>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:14px}
+.aud-ajeno .btn{min-height:44px;margin:0}
 .aud-curso>div{flex:1;min-width:0}
 .aud-curso b{display:block;color:var(--nav)}
 .aud-curso div span{display:block;margin-top:4px;color:var(--ink);font-size:.9rem;line-height:1.5}

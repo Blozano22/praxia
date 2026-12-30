@@ -6,7 +6,7 @@ import Titulo from './Titulo.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import EditorRecurso, { EditorUnidad } from './EditorRecurso.jsx'
 import { useConfirmar } from './Confirmar.jsx'
-import AsignarCalidad, { FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
+import AsignarCalidad, { Asignarmelo, FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, siguientePorRevisar, temaCompleto } from './PanelAuditoria.jsx'
 import { yaEnviado } from '../lib/partes-auditoria.js'
@@ -16,7 +16,7 @@ import Silenciar, { claseSilencio, useSilencios } from './Silenciar.jsx'
 import './asignacion-diseno.css'
 import './auditoria-unidades.css'
 
-// Pantalla de los auditores. nivel 1: el auditor pedagógico (los cursos que le asignan); nivel 2: el auditor de calidad (todos los que pasaron la primera revisión).
+// Pantalla de los auditores. nivel 1: el auditor pedagógico (los cursos que le asignan); nivel 2: el auditor de calidad (en la lista, todos los que pasaron la primera revisión; abre los que tiene asignados).
 const FLECHA = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="asd-lbl">{rol}</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(nombre)} aria-hidden="true">{iniciales(nombre)}</span><span>{nombre}</span></span></div>
 // Con más de dos personas, las dos primeras y cuántas más: la fila no crece por los nombres (al pasar el cursor se ven todas).
@@ -43,7 +43,7 @@ function AvanceTemas({ f, nivel, listos, suyos, corregidos, cambiando }) {
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 const TEXTOS = {
   1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: apruebe cada recurso, su actividad y su bibliografía y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Todavía no tiene cursos por revisar', vacioTx: 'Un curso asignado aparece aquí cuando el diseñador le envía el primer tema.' },
-  2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Repártanselos entre ustedes, apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
+  2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Asígnese un curso para abrirlo y revisarlo: apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
 }
 
 // Cómo ve cada auditor las unidades de un curso: «resumen» (una tarjeta con sus temas) o «detalle» (con todos los recursos). Lo recuerda el navegador.
@@ -102,7 +102,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                   <span className="asd-lbl">Temas</span>
                   <AvanceTemas f={f} nivel={nivel} listos={listos} suyos={suyos} corregidos={corregidos} cambiando={cambiando} />
                 </div>
-                <div className="aud-acc"><button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button></div>
+                <div className="aud-acc">{reparto.mio(f) ? <button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button> : <Asignarmelo f={f} nombre={nombre} reparto={reparto} pendiente={suyos > 0} />}</div>
                 {reparto.gente && <AsignarCalidad f={f} nombre={nombre} reparto={reparto} />}
                 <Silenciar f={f} silencios={silencios} />
               </div>
@@ -117,6 +117,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
 function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const [c, setC] = useState(null)
   const [error, setError] = useState('')
+  const [ajeno, setAjeno] = useState(null) // calidad: el curso no está asignado a esta persona → { yo, curso, auditores }
   const [falla, setFalla] = useState('') // al aprobar una unidad o el curso
   const [ocupada, setOcupada] = useState('')
   const [unidad, setUnidad] = useState(null) // la unidad abierta en el editor: una a la vez
@@ -128,7 +129,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const [parte, setParte] = useState(() => leerHash('parte'))
   const [confirmar, dialogo] = useConfirmar()
   const base = '/auditoria-unidades/' + (nivel === 2 ? 'general/' : 'cursos/') + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto)
-  const cargar = useCallback(async () => { try { setC(await api('GET', base)); setError('') } catch (e) { setError(e.message || 'No se pudo cargar el curso.'); if (e.estado === 403) { setC(null); setUnidad(null); setViendo(null) } } }, [base])
+  const cargar = useCallback(async () => { try { setC(await api('GET', base)); setError(''); setAjeno(null) } catch (e) { const no = e.estado === 403 && e.datos && e.datos.sinAsignar ? e.datos : null; setAjeno(no); setError(no ? '' : e.message || 'No se pudo cargar el curso.'); if (e.estado === 403) { setC(null); setUnidad(null); setViendo(null) } } }, [base])
   // Se mantiene al día solo: pueden enviarle temas o devolverle correcciones mientras tiene la pantalla abierta.
   useSondeo(cargar, { activo: base, cada: 20000 })
   useAlNotificar((n) => { if (n.para === 'auditor' && n.propietario_id === propietario && n.proyecto_id === proyecto) cargar() })
@@ -157,7 +158,12 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   }
   const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
   const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor pedagógico. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
-  const nombre = (c && (c.curso || c.id)) || 'Curso'
+  const asignarmelo = async () => {
+    setOcupada('asignar'); setFalla('')
+    try { await api('POST', '/auditoria-unidades/general/asignar', { propietarioId: propietario, proyectoId: proyecto, agregar: [ajeno.yo], quitar: [] }); await cargar() } catch (e) { setFalla(e.message || 'No se pudo asignar.') }
+    setOcupada('')
+  }
+  const nombre = (c && (c.curso || c.id)) || (ajeno && ajeno.curso) || 'Curso'
   // Puede corregir textos mientras el tema esté con él y el diseñador no lo esté cambiando.
   const { auditoria: av } = (viendo && abierta && abierta.recursos.find((r) => r.id === viendo.id)) || viendo || {}
   const editor = { auditor: nivel, unidad: abierta, unidades: c ? c.unidades.map((u) => ({ unidad: u.unidad, nombre: nombreDe(u), hecha: unidadHecha(u, nivel) })) : [], onUnidad: cambiar, revisa, onRevisar: (tema, abrir) => setRevisa((x) => ({ ...x, [tema]: abrir })), onElegir: (r, p) => { setParte(p || 'recurso'); setViendo(r) }, onCerrar: () => { setUnidad(null); setViendo(null); cargar() } }
@@ -169,11 +175,19 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
       <div className="aud-cab">
         <Titulo icono="inicio">
           <h1>{nombre}</h1>
-          <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error ? '' : 'Cargando…'}</p>
+          <p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error || ajeno ? '' : 'Cargando…'}</p>
         </Titulo>
         {c && c.carpeta && <a className="btn sec" href={c.carpeta} target="_blank" rel="noreferrer" title="Se abre en otra pestaña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>Carpeta de Drive</a>}
       </div>
       {(error || falla) && <div className="msg err" role="alert">{error || falla}</div>}
+      {ajeno && (
+        <div className="asd-vacio aud-ajeno">
+          <span className="aud-curso-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
+          <b>Este curso no está asignado a usted</b>
+          <span>{ajeno.auditores.length ? 'Está a cargo de ' + ajeno.auditores.join(', ') + '. Si también lo va a revisar, asígneselo.' : 'Nadie lo tiene a cargo. Asígneselo para abrirlo y revisarlo.'}</span>
+          <div><button type="button" className="btn sm" disabled={!!ocupada} onClick={asignarmelo}>{ocupada === 'asignar' ? 'Asignando…' : 'Asignármelo'}</button><button type="button" className="btn sm sec" onClick={onVolver}>Volver a los cursos</button></div>
+        </div>
+      )}
       {c && c.unidades.length === 0 && <Vacio titulo={nivel === 2 ? 'Este curso no tiene temas en la segunda revisión' : 'El diseñador todavía no ha enviado temas'}>{nivel === 2 ? 'Aparecerán cuando el auditor pedagógico se los envíe.' : 'Cuando termine uno y lo envíe, aparecerá aquí con todos sus recursos.'}</Vacio>}
       {c && c.unidades.length > 0 && (c.aprobado || nivel === 2) && (
         <div className={'aud-curso' + (c.aprobado ? ' aprobado' : faltan.length ? '' : ' lista')}>

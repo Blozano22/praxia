@@ -179,6 +179,8 @@ test('una captura de una parte que el recurso no tiene no se envía ni queda com
 test('al pasar a calidad, cada auditor tiene las suyas y el pedagógico solo consulta', async () => {
   await espera(pide.gala('GET', raiz(2) + R1 + '/capturas'), 403)
   await espera(pide.aura('POST', raiz(1) + '/unidades/1/enviar', { temas: [1] }), 200)
+  await espera(pide.gala('GET', raiz(2) + R1 + '/capturas'), 403) // aún no se lo asigna
+  await espera(pide.gala('POST', A + '/general/asignar', { propietarioId: ids.ana, proyectoId: 'c1', agregar: [ids.gala] }), 200)
   assert.deepEqual(await ver('gala', raiz(2) + R1 + '/capturas'), { version: 0, capturas: [] })
   await espera(pide.gala('GET', raiz(2) + R1 + '/capturas/imagenes/' + img), 404)
   const g = await ver('aura', AU())

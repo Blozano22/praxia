@@ -219,6 +219,7 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   await espera(pide.dina('POST', dis('/unidades/1/enviar'), { temas: [2] }), 200)
   assert.equal(fase(await ver('c1'), 'diseno').estado, 'hecha')
   for (const [u, t, id] of [[1, 2, 'U1-T2-R1']]) { await aprobar(cur, 'aura', id); await espera(pide.aura('POST', cur + '/unidades/' + u + '/enviar', { temas: [t] }), 200) }
+  await espera(pide.gala('POST', A + '/general/asignar', { propietarioId: ids.ana, proyectoId: 'c1', agregar: [ids.gala] }), 200)
   for (const id of ['U1-T1-R1', 'U1-T2-R1', 'U2-T1-R1']) await aprobar(gen, 'gala', id)
   for (const u of [1, 2]) await espera(pide.gala('POST', gen + '/unidades/' + u + '/aprobar'), 200)
   d = await ver('c1')
