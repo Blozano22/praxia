@@ -99,7 +99,7 @@ test('asignar auditores: solo coordinación o administración; también puede se
   assert.deepEqual([a.cursos[0].unidades, a.cursos[0].temas, a.cursos[0].con_auditor, a.cursos[0].curso_aprobado], [2, 3, 0, false]) // el video no suma un tema aparte
   // Dario diseña y audita el mismo curso: tiene las dos listas y, como diseñador, sigue abriendo los recursos que aún no se enviaron.
   assert.deepEqual((await espera(pide.dario('GET', cur()), 200)).unidades, [])
-  assert.equal((await espera(pide.dario('GET', A + '/mias'), 200)).length, 1)
+  for (const n of ['dario', 'aura']) assert.deepEqual(await espera(pide[n]('GET', A + '/mias'), 200), []) // asignado, pero sin temas enviados: todavía no aparece
   assert.equal((await espera(pide.dario('GET', '/diseno/mios'), 200)).length, 1)
   await espera(pide.dario('GET', contenido('U1-T2-R1')), 200)
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)

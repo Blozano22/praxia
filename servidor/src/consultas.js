@@ -333,6 +333,7 @@ export const Q = Object.freeze({
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
      ORDER BY p.curso NULLS LAST, d.proyecto_id`,
+  // Un curso asignado aparece desde que el diseñador le envía el primer tema: antes no hay nada que revisar.
   audMias: `
     SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,
            (SELECT string_agg(ux.nombre, ', ' ORDER BY y.asignado_en, ux.nombre) FROM curso_disenadores y JOIN usuarios ux ON ux.id = y.disenador_id WHERE y.propietario_id = d.propietario_id AND y.proyecto_id = d.proyecto_id) AS disenador,
@@ -341,7 +342,7 @@ export const Q = Object.freeze({
       JOIN usuarios up ON up.id = d.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = d.propietario_id AND p.id = d.proyecto_id
       ` + JUNTA_AUDITORIA + `
-     WHERE x.auditor_id = $1 ORDER BY av.con_auditor DESC, p.curso NULLS LAST, d.proyecto_id`,
+     WHERE x.auditor_id = $1 AND EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = d.propietario_id AND te.proyecto_id = d.proyecto_id) ORDER BY av.con_auditor DESC, p.curso NULLS LAST, d.proyecto_id`,
   // El auditor de calidad ve todos los cursos que ya tienen algún tema en la segunda revisión, los tenga asignados o no.
   audGeneralMias: `
     SELECT d.propietario_id, d.proyecto_id, p.curso, p.programa, up.nombre AS docente,

@@ -10,11 +10,22 @@
 
 /* Listas de cursos */
 .asd-buscar.aud-buscar{margin:0 0 20px}
-.asd-fila.aud-fila{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 200px 110px;padding:18px 20px}
+.asd-fila.aud-fila{grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr) minmax(0,1.1fr) 270px 110px;padding:18px 20px}
 .asd-fila.aud-fila.asd-cab{padding-top:10px;padding-bottom:10px}
 .asd-fila.aud-fila.pend{--c:#2c6cb8}
 .asd-fila.aud-fila.hecha{--c:#1f7a4d}
 .aud-cuentas{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.aud-varios{min-width:0}
+.aud-av{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;width:100%;margin:0;color:var(--ink);font-size:.88rem;line-height:1.4}
+.aud-av b{color:var(--nav)}
+.aud-av .suyos{color:#14498c;font-weight:700}
+.aud-av-barra{display:flex;gap:2px;width:100%;height:8px;overflow:hidden;border-radius:99px;background:#e3e8f1}
+.aud-av-barra i{flex:0 1 0;min-width:0}
+.aud-av-barra .listos{background:#1f7a4d}
+.aud-av-barra .suyos{background:#2c6cb8}
+.aud-av-notas{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;color:#4a5672;font-size:.82rem;line-height:1.4}
+.aud-av-notas .corregido{color:#14498c;font-weight:700}
+.aud-av-notas .cambio{color:#7d3f00;font-weight:700}
 .aud-cuentas .aud-chip{max-width:100%;box-sizing:border-box;border-radius:13px;white-space:normal}
 .aud-acc{display:flex;justify-content:flex-end}
 .aud-acc .btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;margin:0;white-space:nowrap}
@@ -173,7 +184,7 @@
 
 
 @media(max-width:1180px){
-  .asd-fila.aud-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 190px}
+  .asd-fila.aud-fila{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 250px}
   .aud-fila .aud-acc{grid-column:1/-1;padding-top:12px;border-top:1px dashed var(--line)}
   .aud-fila.asd-cab>span:last-child{display:none}
 }

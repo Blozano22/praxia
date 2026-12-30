@@ -19,9 +19,30 @@ import './auditoria-unidades.css'
 // Pantalla de los auditores. nivel 1: el auditor pedagógico (los cursos que le asignan); nivel 2: el auditor de calidad (todos los que pasaron la primera revisión).
 const FLECHA = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="asd-lbl">{rol}</span><span className="asd-doc-in"><span className="asd-av" style={colorAv(nombre)} aria-hidden="true">{iniciales(nombre)}</span><span>{nombre}</span></span></div>
+// Con más de dos personas, las dos primeras y cuántas más: la fila no crece por los nombres (al pasar el cursor se ven todas).
+const Varios = ({ rol, nombres }) => { const l = nombres.split(', '); return <div className="aud-varios" title={l.length > 2 ? nombres : undefined}><Persona rol={rol} nombre={l.length > 2 ? l.slice(0, 2).join(', ') + ' y ' + (l.length - 2) + ' más' : nombres} /></div> }
+// En qué va el curso para quien lo audita, en dos renglones: cuántos temas lleva aprobados y, debajo, solo lo que hay que mirar.
+function AvanceTemas({ f, nivel, listos, suyos, corregidos, cambiando }) {
+  const cambiados = nivel === 2 ? f.cambiados || 0 : 0
+  return (
+    <>
+      {f.curso_aprobado ? <span className="aud-chip aprobado">Curso aprobado</span> : <>
+        <p className="aud-av"><span><b>{listos} de {f.temas}</b> aprobados</span>{suyos > 0 && <span className="suyos">{suyos} {nivel === 2 ? 'por revisar' : 'con usted'}</span>}</p>
+        <div className="aud-av-barra" aria-hidden="true"><i className="listos" style={{ flexGrow: listos }} /><i className="suyos" style={{ flexGrow: suyos }} /><i style={{ flexGrow: Math.max(0, f.temas - listos - suyos) }} /></div>
+      </>}
+      {corregidos + cambiando + cambiados > 0 && (
+        <p className="aud-av-notas">
+          {corregidos > 0 && <span className="corregido" title="El diseñador ya los corrigió: puede revisarlos">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
+          {cambiados > 0 && <span className="cambio" title={cambiados === 1 ? 'Un tema cambió después de aprobado' : cambiados + ' temas cambiaron después de aprobados'}>{cambiados} {cambiados === 1 ? 'tema cambió' : 'temas cambiaron'}</span>}
+          {cambiando > 0 && <span title={'El diseñador está modificando ' + cambiando + (cambiando === 1 ? ' recurso' : ' recursos')}>{cambiando} modificándose</span>}
+        </p>
+      )}
+    </>
+  )
+}
 const Vacio = ({ titulo, children }) => <div className="asd-vacio"><b>{titulo}</b><span>{children}</span></div>
 const TEXTOS = {
-  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: apruebe cada recurso, su actividad y su bibliografía y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Aún no tiene cursos asignados', vacioTx: 'Cuando la coordinación le asigne un curso, aparecerá aquí.' },
+  1: { titulo: 'Cursos asignados a mí', lead: 'Cursos que la coordinación le asignó para auditar. Le llegan tema por tema: apruebe cada recurso, su actividad y su bibliografía y, con el tema aprobado, envíeselo al auditor de calidad.', vacio: 'Todavía no tiene cursos por revisar', vacioTx: 'Un curso asignado aparece aquí cuando el diseñador le envía el primer tema.' },
   2: { titulo: 'Auditoría de calidad', lead: 'Todos los cursos con temas que ya pasaron la primera revisión. Repártanselos entre ustedes, apruebe los recursos, después cada unidad y al final el curso completo.', vacio: 'Todavía no hay cursos por revisar', vacioTx: 'Aparecerán cuando un auditor pedagógico apruebe un tema y se lo envíe.' }
 }
 
@@ -76,16 +97,10 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
               <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : listos > 0 ? ' hecha' : '') + claseSilencio(silencios, f)} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
                 <div className="asd-nom"><b>{nombre}</b>{f.programa && <small>{f.programa}</small>}</div>
                 <Persona rol="Docente" nombre={f.docente} />
-                {f.disenador ? <Persona rol="Diseñador" nombre={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
+                {f.disenador ? <Varios rol="Diseñador" nombres={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
                 <div className="aud-cuentas">
                   <span className="asd-lbl">Temas</span>
-                  {f.curso_aprobado && <span className="aud-chip aprobado">Curso aprobado</span>}
-                  {suyos > 0 && <span className="aud-chip sin">{suyos} {suyos === 1 ? 'tema' : 'temas'} {nivel === 2 ? 'por revisar' : 'con usted'}</span>}
-                  {corregidos > 0 && <span className="aud-chip corregido">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
-                  {!f.curso_aprobado && listos > 0 && <span className="aud-chip aprobado">{listos} de {f.temas} aprobados</span>}
-                  {cambiando > 0 && <span className="aud-chip espera">El diseñador está modificando {cambiando} {cambiando === 1 ? 'recurso' : 'recursos'}</span>}
-                  {nivel === 2 && f.cambiados > 0 && <span className="aud-chip correccion">{f.cambiados === 1 ? '1 cambió después de aprobado' : f.cambiados + ' cambiaron después de aprobados'}</span>}
-                  {f.con_auditor + f.con_general + f.aprobados + (f.cambiados || 0) === 0 && <span className="aud-nada">Ninguno enviado todavía</span>}
+                  <AvanceTemas f={f} nivel={nivel} listos={listos} suyos={suyos} corregidos={corregidos} cambiando={cambiando} />
                 </div>
                 <div className="aud-acc"><button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button></div>
                 {reparto.gente && <AsignarCalidad f={f} nombre={nombre} reparto={reparto} />}
