@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mezclar, mover, numerar, paraDiseno, puedeAprobar, recto, resumenPorParte, seVe, siguienteNumero, sumarPunto } from './revision-visual.js'
+import { ajustar, cajaDe, camino, cuantos, devolver, faltaParaDevolver, faltaParaEntregar, mezclar, mover, numerar, paraDiseno, puedeAprobar, recto, resumenPorParte, seVe, siguienteNumero, sumarPunto, ubicar } from './revision-visual.js'
 
 const cap = (id, ...estados) => ({ id, comentarios: estados.map((estado, i) => ({ id: id + i, estado, hilo: [] })) })
 
@@ -27,6 +27,13 @@ test('trazos: sin puntos repetidos y un clic suelto no deja nada', () => {
   assert.equal(sumarPunto([[0, 0]], [1, 0], 3).length, 1); assert.equal(sumarPunto([[0, 0]], [5, 0], 3).length, 2)
   assert.ok(!/NaN/.test(camino([[0, 0], [5, 5], [9, 1], [12, 4]])))
   assert.equal(seVe({ tipo: 'rect', w: 1, h: 1 }, 4), false); assert.equal(seVe({ tipo: 'texto', texto: ' ' }, 4), false); assert.equal(seVe({ x1: 0, y1: 0, x2: 30, y2: 0 }, 4), true)
+})
+test('todo comentario tiene su número sobre la imagen, también los de toda la captura', () => {
+  const raya = { tipo: 'linea', g: 4, x1: 100, y1: 300, x2: 400, y2: 300 }, c = (...comentarios) => ({ w: 1000, h: 500, formas: [raya], comentarios }), todo = (id) => ({ id, x: null, y: null })
+  const [junto] = ubicar(c(todo('a')), 1); assert.deepEqual([junto.x, junto.y], [406, 294])
+  const varios = ubicar(c({ id: 'p', x: 7, y: 9 }, todo('a'), todo('b')), 0.5); assert.deepEqual(varios.map((x) => [x.x, x.y]), [[7, 9], [24, 88], [108, 88]])
+  const orilla = ubicar({ ...c(todo('a')), formas: [{ ...raya, x2: 999, y1: 2, y2: 2 }] }, 1)[0]; assert.deepEqual([orilla.x, orilla.y], [966, 34])
+  assert.ok(ubicar({ ...c(todo('a'), todo('b'), todo('d')), w: 100 }, 1).every((x) => x.x + 32 <= 100))
 })
 test('los números corren por toda la revisión', () => assert.deepEqual([...numerar([cap('a', 'nuevo', 'nuevo'), cap('b', 'nuevo')]).values()], [1, 2, 3]))
 test('el auditor no puede devolver con capturas sin comentario ni con correcciones sin revisar', () => {

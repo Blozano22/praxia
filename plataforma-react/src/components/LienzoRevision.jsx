@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ajustar, altoTexto, cajaDe, camino, flecha, lineas, mover, nuevoId, recto, seVe, sumarPunto, unidad } from '../lib/revision-visual.js'
+import { ajustar, altoTexto, cajaDe, camino, flecha, lineas, mover, nuevoId, recto, seVe, sumarPunto, ubicar, unidad } from '../lib/revision-visual.js'
 
 const LETRA = 'Montserrat,"Segoe UI",system-ui,sans-serif'
 let lienzoMedir = null
@@ -55,8 +55,8 @@ export default function LienzoRevision({ captura, soloLectura, herr, setHerr, co
     return () => el.removeEventListener('wheel', rueda)
   }, [setZoom])
   useEffect(() => { // al elegir un comentario, su número queda a la vista
-    const c = captura.comentarios.find((x) => x.id === activo), el = marco.current
-    if (!c || c.x === null || !el) return
+    const c = ubicar(captura, esc, medir).find((x) => x.id === activo), el = marco.current
+    if (!c || !el) return
     el.scrollTo({ left: 24 + c.x * esc - el.clientWidth / 2, top: 24 + c.y * esc - el.clientHeight / 2, behavior: 'smooth' })
   }, [activo, captura.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -117,7 +117,7 @@ export default function LienzoRevision({ captura, soloLectura, herr, setHerr, co
   }
 
   const caja = elegida && !trazo ? cajaDe(elegida, medir) : null, pad = caja ? (elegida.g || 0) / 2 + 5 / esc : 0
-  const notas = [...captura.comentarios.filter((c) => c.x !== null), ...(provisional && provisional.x !== null ? [{ ...provisional, id: 'provisional', estado: 'nuevo' }] : [])]
+  const notas = [...ubicar(captura, esc, medir), ...(provisional && provisional.x !== null ? [{ ...provisional, id: 'provisional', estado: 'nuevo' }] : [])]
   const moverPin = (c) => soloLectura || !['nuevo', 'reabierto'].includes(c.estado) || c.id === 'provisional' ? {} : {
     onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); setPin({ id: c.id, cx: e.clientX, cy: e.clientY, x: c.x, y: c.y, movido: false }) },
     onPointerMove: (e) => { if (!pin || pin.id !== c.id) return; const m = pin.movido || Math.hypot(e.clientX - pin.cx, e.clientY - pin.cy) > 4; if (m) { const [x, y] = punto(e); setPin({ ...pin, x, y, movido: true }) } },

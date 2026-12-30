@@ -86,6 +86,19 @@ export const siguienteNumero = (capturas) => Math.max(0, ...numerar(capturas).va
 export const todos = (capturas) => capturas.flatMap((c) => c.comentarios.map((x) => ({ ...x, captura: c.id })))
 export const cuantos = (capturas, ...estados) => todos(capturas).filter((x) => estados.includes(x.estado)).length
 
+// Dónde va el número de cada comentario sobre la imagen. Los de toda la captura no tienen punto: si es el único comentario y hay dibujos, va junto al primero; si no, en la esquina, uno al lado del otro.
+// esc: píxeles de pantalla por píxel de la captura (el número siempre mide 32 en pantalla).
+export function ubicar(captura, esc, medir) {
+  const cs = captura.comentarios, fila = Math.max(1, Math.floor((captura.w * esc - 12) / 42)), f = cs.length === 1 && captura.formas[0]
+  let i = 0
+  return cs.map((c) => {
+    if (c.x !== null) return c
+    if (f) { const b = cajaDe(f, medir), aire = (f.g || 0) / 2 + 4 / esc; return { ...c, x: Math.max(0, Math.min(b.x + b.w + aire, captura.w - 34 / esc)), y: Math.min(captura.h, Math.max(b.y - aire, 34 / esc)) } }
+    const n = i++
+    return { ...c, x: (12 + (n % fila) * 42) / esc, y: (44 + Math.floor(n / fila) * 42) / esc }
+  })
+}
+
 // Por qué todavía no se puede enviar ('' = ya se puede).
 export function faltaParaDevolver(capturas) {
   const i = capturas.findIndex((c) => !c.comentarios.length)
