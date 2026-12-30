@@ -244,6 +244,10 @@ El índice público `GET /plantillas-html/plantillas.json` (sin sesión) conserv
 
 En «Plantillas HTML → Categorías para n8n», quien revisa plantillas puede **subir** un HTML (`POST /api/plantillas/subidas {nombre, html, categoria?}`, `PUT` para reemplazar, `DELETE` para quitar; solo las subidas, nunca las del sistema). Se arma y valida con las mismas reglas que el build (estilos y código comunes incrustados, tema DIEPO, **una** marca `{{TITULO}}` y **una** `/*CONTENIDO*/`, hasta 1,5 MB), se guarda en la tabla `plantilla_subidas` y queda publicada en `/plantillas-html/<nombre>.html` y en el índice (`subida: true`), sin compilar ni desplegar. Como la sube una persona y se sirve desde el mismo dominio, se entrega **aislada** (`Content-Security-Policy: sandbox allow-scripts…`, sin `allow-same-origin`): sus scripts corren, pero no pueden usar la sesión de Praxia.
 
+**Fotos en las plantillas:** entre variantes de una categoría los espacios de foto (`…imagen…_url`, `img`, `foto`, `figura`, y su descripción sin `_url`) pueden cambiar (`compararVariantes`). Las fotos del curso escritas en el código (banco `Banco-Imagenes-DIEPO/` o carpeta `Cursos/`) se rechazan con 400 y `fotosFijas` al subir, en la vista previa y al reemplazar; si la versión guardada ya las traía, solo se avisa (`avisos`). El `PUT` y el reemplazo en masa devuelven también `uso {cursos, recursos}`.
+
+**Publicar por turnos** (`src/pipeline/turno-publicar.js`): cada orden de publicación sale 4 s después de la anterior (`PUBLICAR_PAUSA_MS`), venga de la pantalla, de los auditores o de «Volver a publicar». La petición espera su turno hasta 24 s; si la fila es más larga responde **429** con `espere` (segundos) sin tocar el recurso, y basta repetirla pasado ese tiempo (la pantalla lo hace sola).
+
 Convención de nombre: n8n deduce la variante del nombre del archivo (`lineatiempo` = 1, `lineatiempo-2` = 2…); la pantalla propone sola el siguiente nombre de la categoría. Que una variante nueva **genere** depende además de que el servicio de H5P la tenga en su librería.
 
 #### Recurso o actividad

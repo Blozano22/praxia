@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, RUTA_API } from '../lib/api.js'
 import { verNombre } from '../lib/nombres.js'
-import { cambioDe, fechaHora } from './CategoriasPlantillas.jsx'
+import { cambioDe, fechaHora, textoUso } from './CategoriasPlantillas.jsx'
 import { useConfirmar } from './Confirmar.jsx'
 import { useFocoDialogo } from '../lib/foco.js'
 import { useSinGuardar } from '../lib/sin-guardar.js'
@@ -171,6 +171,8 @@ export default function ReemplazoMasivo({ categoria, formacion = '', cats, puede
                       {r && (r.ok
                         ? <span className="rm-chip ok">Correcto</span>
                         : <span className="rm-chip mal">{r.error || 'No cumple'}{r.faltan && r.faltan.length ? ' · faltan: ' + resumen(r.faltan) : ''}{r.sobran && r.sobran.length ? ' · sobran: ' + resumen(r.sobran) : ''}{r.referencia ? ' (contra ' + r.referencia + ')' : ''}</span>)}
+                      {!hecho && r && r.ok && r.uso && r.uso.cursos + r.uso.recursos > 0 && <p className="rm-uso">{textoUso(r.uso)}</p>}
+                      {!hecho && r && r.ok && (r.avisos || []).map((a) => <p key={a} className="rm-uso aviso">{a}</p>)}
                     </div>
                     <div className="rm-minis">
                       {i.variante

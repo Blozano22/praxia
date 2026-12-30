@@ -611,6 +611,7 @@
 .rm-sel{display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:800;color:var(--nav);max-width:100%}
 .rm-sel select{max-width:100%;min-height:38px}
 .rm-chip{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.78rem;font-weight:700;overflow-wrap:anywhere}
+.rm-uso{margin:0;font-size:.82rem;line-height:1.5;color:#44506b;text-wrap:pretty}.rm-uso.aviso{color:#6b4a00}
 .rm-chip.ok{background:#e4f5ec;color:#14662d}.rm-chip.mal{background:#fdecea;color:#a63a32}
 .rm-minis{display:flex;align-items:center;gap:10px}
 .rm-fig{margin:0;display:flex;flex-direction:column;gap:4px}

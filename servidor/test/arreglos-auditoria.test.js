@@ -329,7 +329,7 @@ test('plantillas: conflicto, versiones, aprobación, uso y taller', async () => 
   assert.equal(await asignables(p1), true)
 
   await dormir(20)
-  assert.deepEqual(await ok(await edi('PUT', '/plantillas/subidas/' + p1, { html: V(1), vista })), { ok: true, porRevisar: true })
+  assert.deepEqual(await ok(await edi('PUT', '/plantillas/subidas/' + p1, { html: V(1), vista })), { ok: true, porRevisar: true, avisos: [], uso: { cursos: 0, recursos: 0 } })
   assert.equal(await estado(p1), 'en_revision'); assert.equal(await asignables(p1), false, 'deja de asignarse')
   const historial = await ok(await admin('GET', '/plantillas/revisiones'))
   assert.ok(historial.some((h) => h.plantilla === 'pub-' + p1 && h.estado === 'corregida' && h.observacion === 'Se reemplazó el archivo: hay que revisarlo de nuevo.'))
@@ -339,7 +339,7 @@ test('plantillas: conflicto, versiones, aprobación, uso y taller', async () => 
   assert.equal(c.conflicto, true); assert.equal(c.por, 'Edi'); assert.ok(c.en && c.error)
   await aprobar(p1)
   await ok(await edi('PUT', '/plantillas/subidas/' + p1, { html: V(2), mantenerAprobada: true }), 403)
-  assert.deepEqual(await ok(await admin('PUT', '/plantillas/subidas/' + p1, { html: V(2), vista, forzar: true, mantenerAprobada: true })), { ok: true, porRevisar: false })
+  assert.deepEqual(await ok(await admin('PUT', '/plantillas/subidas/' + p1, { html: V(2), vista, forzar: true, mantenerAprobada: true })), { ok: true, porRevisar: false, avisos: [], uso: { cursos: 0, recursos: 0 } })
   assert.equal(await estado(p1), 'aprobada')
 
   // versiones

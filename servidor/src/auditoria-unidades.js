@@ -332,7 +332,7 @@ export async function marcarCorregida(usuario, propietarioId, proyectoId, recurs
   const rec = recursos.find((x) => x.id === recursoId), p = [propietarioId, String(proyectoId)]
   if (publica) {
     const x = await lanzarPublicar({ usuario: comoDueno(propietarioId), proyectoId: p[1], recursoId, regenerarVoz: true })
-    if (x.codigo !== 202) return falla(x.codigo, 'No se devolvió al auditor porque no se pudo publicar. ' + x.cuerpo.error)
+    if (x.codigo !== 202) return falla(x.codigo, 'No se devolvió al auditor porque no se pudo publicar. ' + x.cuerpo.error, x.cuerpo.espere ? { espere: x.cuerpo.espere } : {})
     await trazar(propietarioId, proyectoId, 'recurso_aprobado', usuario.id, { recursoId })
   }
   const r = await conTema(p, rec.unidad, a.tema, a.nivel, async (c) => {

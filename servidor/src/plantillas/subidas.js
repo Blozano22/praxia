@@ -118,6 +118,25 @@ export function sobranSinImagenes(sobran, esquemaPlantilla) {
   return sobran.filter((x) => !esImagen(x) && !(e.has(x) && /:texto$/.test(x) && esImagen(x.replace(/:texto$/, '_url:texto'))))
 }
 
+// Entre variantes de una categoría, los espacios de foto SÍ pueden cambiar (una lleva foto en la portada y otra no): el campo «…_url» y su descripción al lado no cuentan.
+// Antes se rechazaban, y para ponerle una foto a un diseño había que escribirla fija en el código: salía igual en todos los cursos y no se podía cambiar desde el editor.
+// «fotos» dice cuáles difieren (rutas sin tipo), para avisar.
+export function compararVariantes(referencia, nuevo) {
+  const c = compararEsquemas(referencia, nuevo)
+  const faltan = sobranSinImagenes(c.faltan, referencia), sobran = sobranSinImagenes(c.sobran, nuevo)
+  const fotos = (todas, resto) => todas.filter((x) => RE_CAMPO_IMAGEN.test(x) && !resto.includes(x)).map((x) => x.slice(0, x.lastIndexOf(':')))
+  return { coincide: !faltan.length && !sobran.length, faltan, sobran, fotos: { faltan: fotos(c.faltan, faltan), sobran: fotos(c.sobran, sobran) } }
+}
+
+// Fotos de un curso escritas en el código de la plantilla (fuera del contenido de ejemplo y de los comentarios): las del banco y las de la carpeta de un curso.
+// También cuenta la dirección a medias («…/Banco-Imagenes-DIEPO/IMG-» + número). IMAGEN_EJEMPLO no cuenta: ahí el sistema pone la imagen principal del recurso.
+const RE_FOTO_CURSO = /[^\s"'`(),;<>]*(?:Banco(?:-|%20| )Imagenes(?:-|%20| )DIEPO|digitaloceanspaces\.com\/(?:[^\s"'`(),;<>]*\/)?Cursos)\/[^\s"'`(),;<>]*/gi
+export function fotosFijas(crudo) {
+  const t = String(crudo || '').replace(RE_EJEMPLO, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\\\//g, '/')
+    .replace(/(?:var|let|const)\s+IMAGEN_EJEMPLO\s*=\s*(?:'[^'\n]*'|"[^"\n]*")/g, '')
+  return [...new Set(t.match(RE_FOTO_CURSO) || [])]
+}
+
 // Cabeceras con las que se entrega una plantilla subida: aislada del resto de la plataforma.
 export const CABECERAS_AISLADAS = {
   'Content-Type': 'text/html; charset=utf-8',

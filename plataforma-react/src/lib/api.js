@@ -25,7 +25,18 @@ function falla(ruta, estado, datos) {
   return new ErrorApi(estado, mensaje, datos)
 }
 
-export async function api(metodo, ruta, cuerpo, { espera } = {}) {
+// Si el servidor dice que hay fila (429 con «espere», en segundos: publicar va por turnos y no se hizo nada), espera ese tiempo y lo intenta de nuevo sin molestar a la persona.
+const INTENTOS_FILA = 6
+export async function api(metodo, ruta, cuerpo, opciones = {}) {
+  for (let i = 1; ; i++) {
+    try { return await pedir(metodo, ruta, cuerpo, opciones) } catch (e) {
+      const s = e.estado === 429 && e.datos && e.datos.espere
+      if (typeof s !== 'number' || i >= INTENTOS_FILA) throw e
+      await new Promise((ok) => setTimeout(ok, Math.min(s, 60) * 1000))
+    }
+  }
+}
+async function pedir(metodo, ruta, cuerpo, { espera } = {}) {
   const escribe = metodo !== 'GET'
   let r, texto
   try {

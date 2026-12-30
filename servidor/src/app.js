@@ -8,7 +8,7 @@ import path from 'node:path'
 import { config } from './config.js'
 import { exigirCabecera } from './seguridad.js'
 import { rutas } from './rutas.js'
-import { CABECERAS_AISLADAS, compararEsquemas, esquemaEstructurado, armarSubida, ejemploDe } from './plantillas/subidas.js'
+import { CABECERAS_AISLADAS, compararVariantes, esquemaEstructurado, armarSubida, ejemploDe } from './plantillas/subidas.js'
 import { rutasBibliografia } from './bibliografia/rutas.js'
 import { rutasGuiones } from './guiones/rutas.js'
 import { rutasUnidades } from './unidades/rutas.js'
@@ -138,7 +138,7 @@ const app = express()
       const refDe = {}
       for (const x of [...ua].sort((p, q) => new Date(p.creado) - new Date(q.creado) || p.nombre.localeCompare(q.nombre))) { const k = claveRef(x.nombre); if (x.esquema && k && !refDe[k]) refDe[k] = x.esquema }
       const esqDe = Object.fromEntries(ua.map((x) => [x.nombre, x.esquema]))
-      const esquemaOk = (n) => { const k = claveRef(n); return esqDe[n] && k && refDe[k] ? compararEsquemas(refDe[k], esqDe[n]).coincide : null }
+      const esquemaOk = (n) => { const k = claveRef(n); return esqDe[n] && k && refDe[k] ? compararVariantes(refDe[k], esqDe[n]).coincide : null }
       const plantillas = todas.map((p) => ({ ...p, id_catalogo: de[p.nombre] || null, tipo: tipoDe[de[p.nombre]] || null, ...estadoDe(p.nombre), esquema_ok: esquemaOk(p.nombre), formacion: formDe[p.nombre] || null, calificable: calDe[p.nombre] ?? null, esquema: esquemaEstructurado(esqDe[p.nombre]) }))
       const ORDEN_FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado', 'educacion-continua']
       const formacionesDe = (id) => fo.rows.filter((x) => x.categoria === id).map((x) => ({ formacion: x.formacion, prioridad: x.prioridad })).sort((p, q) => ORDEN_FORMACIONES.indexOf(p.formacion) - ORDEN_FORMACIONES.indexOf(q.formacion)) // para qué formaciones sirve la categoría (P prioritaria, C complementaria)

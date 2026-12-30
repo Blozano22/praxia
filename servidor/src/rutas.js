@@ -8,7 +8,7 @@ import { conUsuario, conTransaccion, sinUsuario } from './db.js'
 import { Q, QGuardarAuditor } from './consultas.js'
 import { config } from './config.js'
 import { extraerEnlaces } from './enlaces.js'
-import { armarSubida, compararEsquemas, esquemaDe, sobranSinImagenes, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
+import { armarSubida, compararEsquemas, compararVariantes, esquemaDe, fotosFijas, sobranSinImagenes, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
 import { crearZip, sanear } from './plantillas/zip.js'
 import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
 import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
@@ -451,7 +451,7 @@ rutas.post('/proyectos/:id/pipeline/republicar', exigirSesion, pipelineCurso('pr
             try {
               // Mientras esperaba su turno pudo editarse, regenerarse o recibir una corrección: se comprueba justo antes de enviarlo.
               if (!(await sinUsuario(Q.pipeSePuedeEnviar, [usuario.id, proyectoId, f.id])).rows[0]?.sePuede || await correcciones.bloqueaAprobar(usuario.id, proyectoId, f.id)) { cola.delete(f.id); continue }
-              const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id })
+              const r = await lanzarPublicar({ usuario, proyectoId, recursoId: f.id, enFondo: true })
               if (r.codigo !== 202) console.warn('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ': ' + (r.cuerpo && r.cuerpo.error))
             } catch (e) { console.error('[republicar] ' + proyectoId + ' ' + (f.codigo || f.id) + ':', e && e.message) }
             cola.delete(f.id)
@@ -1194,7 +1194,25 @@ export const compararConCategoria = async (categoria, excluir, esquema, formacio
   if (!categoria || !esquema) return null
   const ref = (await sinUsuario(Q.esquemaReferencia, [categoria, excluir || '', formacion || null, typeof calificable === 'boolean' ? calificable : null])).rows[0]
   if (!ref || !ref.esquema) return null
-  return { ...compararEsquemas(ref.esquema, esquema), referencia: ref.nombre }
+  return { ...compararVariantes(ref.esquema, esquema), referencia: ref.nombre }
+}
+// Una plantilla no puede traer fotos de un curso escritas en el código: saldrían iguales en todos los que la usan y nadie podría cambiarlas desde el editor.
+// Al reemplazar («nombre»), si la que está guardada ya las traía no se impide —se podría estar corrigiendo otra cosa—, solo se avisa.
+// Devuelve { error } (el cuerpo de la respuesta), { aviso } o {}.
+const COMO_FOTO = 'Ponga cada foto en un campo del contenido terminado en «_url» (por ejemplo «imagen_url», con su descripción en «imagen») y que la plantilla la lea de ahí: así se cambia desde el editor. Un campo de foto nuevo no impide subir la plantilla aunque las demás de la categoría no lo tengan.'
+export const revisarFotosFijas = async (html, nombre = null) => {
+  const fotos = fotosFijas(html)
+  if (!fotos.length) return {}
+  const cuales = fotos.slice(0, 3).map((x) => x.split('/').slice(-2).join('/')).join(', ') + (fotos.length > 3 ? ' y ' + (fotos.length - 3) + ' más' : '')
+  const previa = nombre ? (await sinUsuario(Q.subidaCrudo, [nombre])).rows[0] : null
+  if (previa && fotosFijas(previa.html_crudo).length) return { aviso: 'Tiene fotos fijas en el código (' + cuales + '): salen iguales en todos los recursos que la usan y no se pueden cambiar desde el editor. ' + COMO_FOTO }
+  return { error: { error: 'La plantilla trae fotos fijas en el código (' + cuales + '). ' + COMO_FOTO, fotosFijas: fotos.slice(0, 20) } }
+}
+// Espacios de foto que tenía la versión guardada y la nueva ya no: los recursos que la usan dejarían de mostrar esas fotos.
+const avisoFotosPerdidas = (antes, ahora) => {
+  if (!Array.isArray(antes) || !Array.isArray(ahora)) return null
+  const l = compararVariantes(antes, ahora).fotos.faltan
+  return l.length ? 'La versión actual tiene espacio para foto en ' + l.slice(0, 4).join(', ') + (l.length > 4 ? ' y ' + (l.length - 4) + ' más' : '') + ' y esta no: esas fotos dejarán de verse en los recursos que la usan.' : null
 }
 const resumenCampos = (l) => l.slice(0, 4).map((p) => p.split(':')[0]).join(', ') + (l.length > 4 ? ' y ' + (l.length - 4) + ' más' : '')
 // Formación de una variante y con qué se compara. «pedida» es la elegida en la pantalla o, si no, la de la ficha.
@@ -1224,6 +1242,8 @@ rutas.post('/plantillas/subidas', exigirSesion, exigirAlguno('plantillas.revisar
     if (nombre && (NOMBRES_RESERVADOS.includes(nombre) || nombresPlantillasPublicadas().includes(nombre))) return res.status(409).json({ error: 'Ese nombre ya lo usa una plantilla del sistema. Elija otro.' })
     const armada = armarSubida(html)
     if (!armada.ok) return res.status(400).json({ error: armada.error })
+    const fijas = await revisarFotosFijas(html)
+    if (fijas.error) return res.status(400).json(fijas.error)
     const categoria = req.bodyOk.categoria || armada.ficha.categoria || null // si no se eligió categoría, se usa la que dice la ficha de la plantilla
     if (!nombre && !categoria) return res.status(400).json({ error: 'Elija la categoría de la plantilla: el nombre sale de su ID.' })
     if (categoria && !(await sinUsuario(Q.categoriasListar)).rows.some((c) => c.id === categoria)) return res.status(404).json({ error: 'No existe la categoría ' + categoria + (req.bodyOk.categoria ? '.' : ' (la dice la ficha de la plantilla).') })
@@ -1262,6 +1282,8 @@ rutas.post('/plantillas/subidas/previa', exigirSesion, exigirAlguno('plantillas.
     const { html } = req.bodyOk
     const armada = armarSubida(html)
     if (!armada.ok) return res.status(400).json({ error: armada.error })
+    const fijas = await revisarFotosFijas(html, req.bodyOk.reemplaza)
+    if (fijas.error) return res.status(400).json(fijas.error)
     const categoria = req.bodyOk.categoria || armada.ficha.categoria || null // sin categoría elegida, la de la ficha
     // Formación: la elegida o, si no, la de la ficha. En una categoría compartida hace falta una (requiereFormacion) y la comparación de campos es solo con esa formación.
     const fo = await formacionDeSubida(categoria, req.bodyOk.formacion || armada.ficha.formacion || null)
@@ -1288,6 +1310,11 @@ rutas.post('/plantillas/subidas/previa', exigirSesion, exigirAlguno('plantillas.
     }
     const vacia = armada.html.replace('{{TITULO}}', () => 'Vista previa').replace('/*CONTENIDO*/', () => '{}')
     const avisos = []
+    if (fijas.aviso) avisos.push(fijas.aviso)
+    if (req.bodyOk.reemplaza) {
+      const perdidas = avisoFotosPerdidas(((await sinUsuario(Q.subidaEsquema, [req.bodyOk.reemplaza])).rows[0] || {}).esquema, armada.esquema)
+      if (perdidas) avisos.push(perdidas)
+    }
     if (req.bodyOk.categoria && armada.ficha.categoria && armada.ficha.categoria !== req.bodyOk.categoria) avisos.push('La ficha dice que es de ' + armada.ficha.categoria + ' y usted la va a subir a ' + req.bodyOk.categoria + '.')
     if (armada.ficha.formacion && categoria) {
       if (fo.formaciones.length && !fo.formaciones.includes(armada.ficha.formacion)) avisos.push('La ficha dice formación ' + armada.ficha.formacion + ', pero ' + categoria + ' no está marcada para esa formación.')
@@ -1342,7 +1369,10 @@ export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   }
   const act = await contextoActividad(enCat && enCat.categoria, typeof tipoFijo === 'boolean' ? tipoFijo : pedido.calificable, typeof tipoFijo === 'boolean' ? null : armada.ficha.calificable, null)
   if (act.falta) return { status: 400, body: errorTipo(enCat.categoria) }
-  return { armada, fo, act, categoria: enCat ? enCat.categoria : null }
+  const fijas = pedido.restaurar ? {} : await revisarFotosFijas(html, nombre) // volver a una versión anterior no se impide
+  if (fijas.error) return { status: 400, body: fijas.error }
+  const avisos = [fijas.aviso, avisoFotosPerdidas(actual && actual.esquema, armada.esquema)].filter(Boolean)
+  return { armada, fo, act, categoria: enCat ? enCat.categoria : null, avisos }
 }
 export const paramsReemplazo = (nombre, html, usuario, p) => [nombre, html, p.armada.html, usuario.id, usuario.nombre, p.armada.esquema ? JSON.stringify(p.armada.esquema) : null, p.fo.formacion, p.act.calificable]
 // Lo que no es imprescindible para reemplazar va en un punto de guardado: si faltan sus permisos (migración 059 pendiente) no aborta lo demás.
@@ -1384,11 +1414,12 @@ rutas.put('/plantillas/subidas/:nombre', exigirSesion, exigirAlguno('plantillas.
     if (p.status) return res.status(p.status).json(p.body)
     const cmp = await compararConCategoria(p.categoria, req.paramsOk.nombre, p.armada.esquema, p.fo.comparar, p.act.calificable)
     if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(p.categoria, cmp))
+    const uso = (await sinUsuario(Q.subidaUso, [req.paramsOk.nombre])).rows[0] || null // a cuántos cursos y recursos les cambia
     const r = await conTransaccion((c) => reemplazarPlantilla(c, { nombre: req.paramsOk.nombre, html: b.html, preparado: p, usuario: req.usuario, desde: fechaVista(b.vista), forzar: b.forzar, mantener: b.mantenerAprobada }))
     if (r.falta) return res.status(404).json({ error: NO_SUBIDA })
     if (r.conflicto) return res.status(409).json(cuerpoConflicto(r.conflicto))
     await auditar(req.usuario.id, 'plantilla_reemplazar', 'plantilla', req.paramsOk.nombre, req)
-    res.json({ ok: true, porRevisar: r.porRevisar })
+    res.json({ ok: true, porRevisar: r.porRevisar, avisos: p.avisos, uso })
   } catch (e) { next(e) }
 })
 // Versiones anteriores de una variante (las guarda cada reemplazo; quedan las 10 últimas): verlas y volver a una. Mismo permiso que reemplazar.
@@ -1405,7 +1436,7 @@ rutas.post('/plantillas/subidas/:nombre/versiones/:id/restaurar', ...deQuienReem
       if (b.mantenerAprobada && !req.usuario.permisos.has('plantillas.revisar')) return res.status(403).json({ error: SOLO_REVISA })
       const v = (await sinUsuario(Q.versionLeer, [nombre, id])).rows[0]
       if (!v) return res.status(404).json({ error: 'No existe esa versión de la plantilla.' })
-      const p = await prepararReemplazo(nombre, v.html_crudo, {})
+      const p = await prepararReemplazo(nombre, v.html_crudo, { restaurar: true })
       if (p.status) return res.status(p.status).json(p.body)
       const cmp = await compararConCategoria(p.categoria, nombre, p.armada.esquema, p.fo.comparar, p.act.calificable)
       if (cmp && !cmp.coincide) return res.status(409).json(errorEsquema(p.categoria, cmp))
@@ -1448,7 +1479,7 @@ rutas.post('/plantillas/subidas/reemplazo-masivo', exigirSesion, exigirAlguno('p
       const p = await prepararReemplazo(a.nombre, a.html, { archivo: a.archivo })
       if (p.status) { detalle[a.nombre] = { ok: false, error: p.body.error }; continue }
       listos.push({ nombre: a.nombre, html: a.html, vista: fechaVista(a.vista), ...p })
-      detalle[a.nombre] = { ok: true, faltan: [], sobran: [], referencia: null }
+      detalle[a.nombre] = { ok: true, faltan: [], sobran: [], referencia: null, avisos: p.avisos, uso: (await sinUsuario(Q.subidaUso, [a.nombre])).rows[0] || null }
     }
     // Si otra persona reemplazó alguna mientras tanto, no se toca ninguna y se dice cuáles.
     const respuestaConflicto = (lista) => ({ ...cuerpoConflicto(lista[0]), error: 'No se reemplazó ninguna variante: otra persona reemplazó ' + lista.map((x) => x.nombre + (x.por ? ' (' + x.por + ')' : '')).join(', ') + ' después de que usted la abrió.', conflictos: lista })
@@ -1473,9 +1504,9 @@ rutas.post('/plantillas/subidas/reemplazo-masivo', exigirSesion, exigirAlguno('p
     }
     for (const g of grupos.values()) {
       const ref = g[0]
-      for (const l of g.slice(1)) { const c = compararEsquemas(ref.armada.esquema, l.armada.esquema); if (!c.coincide) marca(l, c, ref.nombre) }
+      for (const l of g.slice(1)) { const c = compararVariantes(ref.armada.esquema, l.armada.esquema); if (!c.coincide) marca(l, c, ref.nombre) }
       const fuera = (await sinUsuario(Q.esquemaReferenciaFuera, [ref.categoria, g.map((x) => x.nombre), ref.fo.comparar || null, typeof ref.act.calificable === 'boolean' ? ref.act.calificable : null])).rows[0]
-      if (fuera && fuera.esquema) for (const l of g) { if (!detalle[l.nombre].ok) continue; const c = compararEsquemas(fuera.esquema, l.armada.esquema); if (!c.coincide) marca(l, c, fuera.nombre) }
+      if (fuera && fuera.esquema) for (const l of g) { if (!detalle[l.nombre].ok) continue; const c = compararVariantes(fuera.esquema, l.armada.esquema); if (!c.coincide) marca(l, c, fuera.nombre) }
     }
     const resultados = archivos.map((a) => ({ nombre: a.nombre, ...detalle[a.nombre] }))
     if (resultados.some((r) => !r.ok)) return res.status(409).json({ error: 'No se reemplazó ninguna variante: ' + resultados.filter((r) => !r.ok).length + ' de ' + resultados.length + ' no cumplen. Se reemplazan todas a la vez o ninguna.', resultados })

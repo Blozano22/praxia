@@ -63,7 +63,7 @@ const indice = async () => (await fetch(base + '/plantillas-html/plantillas.json
 
 const html = (datos) => '<!doctype html><html lang="es"><head><meta charset="utf-8"><!-- Formación: tecnologico --><title>{{TITULO}}</title><style>/*CSS*/</style></head><body><div id="app"></div><script>const D=/*CONTENIDO*/' + JSON.stringify(datos) + '/*FIN-CONTENIDO*/;</script></body></html>'
 const BASE = { titulo: 'T', datos: [{ texto: 'a' }] }
-const NUEVO = { titulo: 'T', imagen_url: 'x', datos: [{ texto: 'a', imagen_url: 'x' }] }
+const NUEVO = { titulo: 'T', resumen: 'r', imagen_url: 'x', datos: [{ texto: 'a', imagen_url: 'x' }] }
 const esquemaDe = async (n) => (await pool.query('SELECT esquema FROM plantilla_subidas WHERE nombre = $1', [n])).rows[0].esquema
 
 test('reemplazo en masa: de punta a punta, validaciones, atomicidad y permisos', async () => {
@@ -77,7 +77,8 @@ test('reemplazo en masa: de punta a punta, validaciones, atomicidad y permisos',
   // una sola de las tres con campos nuevos: no coincide con las que no se reemplazan
   let r = await masivo(dani, [{ nombre: v1, html: html(NUEVO) }])
   assert.equal(r.status, 409)
-  let j = await r.json(); assert.equal(j.resultados[0].ok, false); assert.ok(j.resultados[0].sobran.some((p) => p.startsWith('imagen_url')))
+  let j = await r.json(); assert.equal(j.resultados[0].ok, false); assert.ok(j.resultados[0].sobran.some((p) => p.startsWith('resumen')))
+  assert.ok(!j.resultados[0].sobran.some((p) => p.includes('imagen_url'))) // los espacios de foto no cuentan
   assert.deepEqual(await esquemaDe(v1), viejo)
   // las nuevas entre sí con campos distintos
   r = await masivo(dani, [{ nombre: v1, html: html(NUEVO) }, { nombre: v2, html: html(BASE) }, { nombre: v3, html: html(NUEVO) }])
@@ -153,4 +154,41 @@ test('reemplazar nunca cambia la formación: en masa con 3 formaciones y archivo
   assert.match(j.resultados[1].error, /formación profesional/)
   assert.equal((await masivo(malos)).status, 409)
   assert.deepEqual(await Promise.all(nombres.map(formacionDe)), formas)
+})
+
+test('una variante puede tener fotos que las demás no tienen; las fotos fijas en el código no se aceptan', async () => {
+  const dani = await entrar('dani@u.co')
+  const FOTO = 'https://diepo.sfo3.digitaloceanspaces.com/Banco-Imagenes-DIEPO/IMG-0428.jpg'
+  const conFoto = { ...BASE, imagen: 'Una foto', imagen_url: FOTO }
+  const fija = (datos) => html(datos).replace('<div id="app">', '<div id="app"><img src="' + FOTO + '">')
+  const subir = (h) => dani('POST', '/plantillas/subidas', { html: h, categoria: 'G-07' })
+  const v1 = (await (await subir(html(BASE))).json()).nombre
+  let r = await subir(html(conFoto)); assert.equal(r.status, 201, 'un campo de foto de más no impide subirla')
+  const v2 = (await r.json()).nombre
+  // foto fija: ni al subir, ni en la vista previa, ni al reemplazar, y nada se guarda
+  r = await subir(fija(BASE)); assert.equal(r.status, 400)
+  let j = await r.json(); assert.match(j.error, /fotos fijas/); assert.deepEqual(j.fotosFijas, [FOTO])
+  assert.equal((await dani('POST', '/plantillas/subidas/previa', { html: fija(BASE), categoria: 'G-07' })).status, 400)
+  assert.equal((await dani('PUT', '/plantillas/subidas/' + v1, { html: fija(BASE) })).status, 400)
+  r = await dani('POST', '/plantillas/subidas/reemplazo-masivo', { archivos: [{ nombre: v1, html: fija(BASE) }] })
+  assert.equal(r.status, 409); assert.match((await r.json()).resultados[0].error, /fotos fijas/)
+  // la que ya las traía se puede corregir: solo se avisa
+  await pool.query('UPDATE plantilla_subidas SET html_crudo = $2 WHERE nombre = $1', [v1, fija(BASE)])
+  r = await dani('PUT', '/plantillas/subidas/' + v1, { html: fija(BASE) }); assert.equal(r.status, 200)
+  j = await r.json(); assert.match(j.avisos[0], /fotos fijas/); assert.deepEqual(j.uso, { cursos: 0, recursos: 0 })
+  // quitar un espacio de foto que la variante tenía: se avisa
+  r = await dani('POST', '/plantillas/subidas/previa', { html: html(BASE), categoria: 'G-07', reemplaza: v2 })
+  j = await r.json(); assert.equal(j.esquema.coincide, true); assert.match(j.avisos[0], /imagen_url/)
+  // el índice que lee n8n no la da por distinta
+  const cat = (await indice()).categorias.find((c) => c.id === 'G-07')
+  assert.deepEqual(cat.variantes.map((v) => v.esquema_ok), [true, true])
+})
+
+test('fotosFijas: qué cuenta y qué no', async () => {
+  const { fotosFijas } = await import('../src/plantillas/subidas.js')
+  const B = 'https://diepo.sfo3.digitaloceanspaces.com/Banco-Imagenes-DIEPO/'
+  assert.equal(fotosFijas("var B = '" + B + "IMG-'; x.src = B + n").length, 1)
+  assert.equal(fotosFijas('a{background:url(https://diepo.sfo3.cdn.digitaloceanspaces.com/Cursos/A/f.jpg)}').length, 1)
+  assert.equal(fotosFijas('{"f":"https:\\/\\/diepo.sfo3.digitaloceanspaces.com\\/Cursos\\/A\\/f.jpg"}').length, 1)
+  assert.deepEqual(fotosFijas("const IMAGEN_EJEMPLO = '" + B + "IMG-1.jpg'; /* " + B + "IMG-2.jpg */ <!-- " + B + "IMG-3.jpg --> /*CONTENIDO*/{\"a\":\"" + B + "IMG-4.jpg\"}/*FIN-CONTENIDO*/ https://diepo.sfo3.digitaloceanspaces.com/logos/a.png"), [])
 })

@@ -72,7 +72,7 @@ export default function PlantillaPropia({ nombre, info, cats, categoriaActual, f
     let vigente = true
     setPrev({ estado: 'revisando' })
     api('POST', '/plantillas/subidas/previa', { html: archivo.html, ...(categoriaActual ? { categoria: categoriaActual, reemplaza: nombre } : {}), ...(formRUsada ? { formacion: formRUsada } : {}) })
-      .then((r) => { if (vigente) setPrev({ estado: 'ok', conEjemplo: !!r.conEjemplo, html: r.html || '', esquema: r.esquema || null }) })
+      .then((r) => { if (vigente) setPrev({ estado: 'ok', conEjemplo: !!r.conEjemplo, html: r.html || '', esquema: r.esquema || null, avisos: Array.isArray(r.avisos) ? r.avisos : [] }) })
       .catch((e) => { if (vigente) setPrev({ estado: 'error', mensaje: e.message || 'No se pudo revisar el archivo.' }) })
     return () => { vigente = false }
   }, [archivo, categoriaActual, nombre, formRUsada])
@@ -97,7 +97,7 @@ export default function PlantillaPropia({ nombre, info, cats, categoriaActual, f
     return () => { vigente = false }
   }, [modo, ruta, turno])
   useEffect(() => {
-    if (modo !== 'eliminar') return undefined
+    if (modo !== 'eliminar' && modo !== 'reemplazar') return undefined
     let vigente = true
     setUso(null)
     api('GET', ruta + '/uso').then((u) => { if (vigente) setUso(u || false) }).catch(() => { if (vigente) setUso(false) })
@@ -230,6 +230,8 @@ export default function PlantillaPropia({ nombre, info, cats, categoriaActual, f
               </div>
             </div>
           )}
+          {prev.estado === 'ok' && (prev.avisos || []).map((a) => <p key={a} className="pg-aviso">{a}</p>)}
+          {!(uso && !uso.cursos && !uso.recursos) && <p className="pg-aviso" role="status">{textoUso(uso)}{uso ? ' Se verán con el archivo nuevo; lo ya publicado cambia cuando se vuelva a publicar.' : ''}</p>}
           {aprobada && !mantener && <div className="msg warn">Esta plantilla está aprobada: al reemplazarla quedará por revisar de nuevo.</div>}
           {aprobada && puedeRevisar && (
             <label className="pg-mantener"><input type="checkbox" checked={mantener} disabled={ocupado} onChange={(e) => setMantener(e.target.checked)} /> Ya revisé este archivo: dejarla aprobada</label>

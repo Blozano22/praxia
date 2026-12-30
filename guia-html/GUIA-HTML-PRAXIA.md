@@ -141,6 +141,30 @@ De esa forma el agente solo toca el JSON, nunca el HTML, y la plantilla sigue fu
 
 Todas las variantes de una categoría (por ejemplo G-12, línea de tiempo) usan **los mismos campos de contenido**: la categoría define los campos y la variante solo cambia el diseño. Praxia lo comprueba al subir con el contenido de ejemplo: si los campos (nombres, listas y tipos) no coinciden con los de las demás variantes de la categoría, la subida se rechaza y dice qué campos faltan o sobran. En las categorías que sirven a varias formaciones (las generales, `G-xx`), cada formación tiene sus propios campos: la comparación es solo con las variantes de **la misma formación**, y por eso la ficha debe decir `Formación:` (tecnologico, profesional, especializacion o doctorado). Si vas a hacer un diseño con campos distintos dentro de la misma formación, es una categoría distinta. El campo `nivel` (formación) no cuenta.
 
+**Excepción: los espacios de foto.** Una variante puede tener más o menos fotos que las demás. El campo de foto termina en `_url` y lleva `imagen`, `img`, `foto` o `figura` en el nombre (`imagen_url`, `foto_portada_url`); su descripción va al lado con el mismo nombre sin `_url` (`imagen`, `foto_portada`). Esos dos campos no cuentan en la comparación.
+
+### 5.1 ter Fotos: siempre en el contenido, nunca fijas en el código
+
+Las fotos del curso **no se escriben en el HTML, el CSS ni el JavaScript** de la plantilla. Una foto fija sale igual en todos los cursos que la usan y nadie puede cambiarla desde el editor. **Praxia rechaza la subida** si encuentra en el código una dirección del banco de fotos (`Banco-Imagenes-DIEPO/…`) o de la carpeta de un curso (`Cursos/…`), también si se arma por partes (`base + 'IMG-' + numero`).
+
+Mal:
+
+```js
+var FOTOS = { portada: 'https://…/Banco-Imagenes-DIEPO/IMG-0428.jpg' };
+```
+
+Bien: el campo va en el contenido (y en el ejemplo, donde sí puede ir una foto del banco) y la plantilla lo lee:
+
+```json
+{ "apartados": [ { "titulo": "…", "imagen": "Qué muestra la foto", "imagen_url": "https://…/IMG-0428.jpg" } ] }
+```
+
+```js
+if (a.imagen_url) { img.src = a.imagen_url; img.alt = a.imagen || ''; } // sin foto, el espacio no se muestra o queda como «Imagen pendiente»
+```
+
+Para poner una foto donde la plantilla no la tiene: agrega el campo al ejemplo, haz que la plantilla lo lea, súbela y escribe la foto **en el contenido del recurso**, no en la plantilla. Íconos, logos y adornos del diseño sí pueden ir fijos.
+
 ### 5.2 Respeta los límites del recurso
 
 La parte de límites de la formación (al final de este documento) indica, por sección, las **palabras mínimas y máximas** y la **cantidad de elementos** (por ejemplo «3–4 ideas principales», «títulos de 3–8 palabras»). La plantilla debe:
@@ -306,6 +330,7 @@ La IA debe comprobar y **responder cada punto** al entregar el archivo:
 - [ ] Ningún texto del curso está escrito fijo en el HTML; los textos ajustables están en `CFG.textos` con valor por defecto.
 - [ ] Cada sección y cada elemento del recurso (según los límites de la formación) tiene su lugar, en orden.
 - [ ] Con el máximo de palabras nada se desborda ni se corta; con el mínimo o con menos elementos no se rompe.
+- [ ] Ninguna foto está escrita en el código: todas salen de campos `…_url` del contenido (apartado 5.1 ter).
 - [ ] Los colores usan solo `var(--…)` (excepto acierto/error y neutros) y la plantilla trae `NIVELES` y lee `meta.nivel` (apartado 6.2).
 - [ ] Funciona con teclado, tiene foco visible, `lang="es"` y `alt` en imágenes.
 - [ ] Sin librerías externas, sin `localStorage`, sin `fetch`, sin `alert()`.
@@ -329,6 +354,7 @@ Mensajes de rechazo frecuentes:
 | «Debe tener exactamente una marca /\*CONTENIDO\*/ y tiene …» | Pon la marca una sola vez, en el `<script id="contenido">` |
 | «El contenido de ejemplo … no es un JSON válido» | Revisa comas, comillas dobles y llaves del JSON de ejemplo |
 | «Quedó sin reemplazar …» (con `/*CSS*/`, `/*LIB*/`, `/*TEMA*/` o `/*TEMAJS*/`) | Esa marca está repetida: deja `/*TEMA*/` una sola vez y no uses las otras tres |
+| «La plantilla trae fotos fijas en el código» | Pasa cada foto a un campo `…_url` del contenido (apartado 5.1 ter) |
 | «No parece una página HTML completa» | Falta la etiqueta `<html>` |
 | «El archivo pesa más de 1,5 MB» | Reduce imágenes o código |
 

@@ -19,6 +19,7 @@ import { ordenarAntesDePublicar } from '../orden-s3.js'
 import { guardarHtmlS3 } from './html-s3.js'
 import { esVideo } from '../videos/servicio.js'
 import { actividadesDeVideo, conActividadDeVideo, estadoActividad, itemDeVideo, ordenDeVideo, porGenerarDeVideo, rotuloActividad, soloActividad } from './actividad-video.js'
+import { esperarTurno } from './turno-publicar.js'
 
 const RE_CARPETA = /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+/
 const RE_CODIGO = /^U\d{1,3}-(?:T\d{1,3}-R\d{1,3}|PRES)$/
@@ -424,12 +425,16 @@ export function cuerpoServicioH5p(f) {
 
 // Etapa 2 del H5P: la persona aprobó el contenido de un recurso y n8n debe armar el .h5p y publicarlo en Drive (si ya había un archivo, reemplaza el contenido del mismo archivo).
 // Devuelve { codigo, cuerpo }. El resultado llega después por un aviso h5p_recurso (GENERADO con el enlace, o ERROR); mientras tanto «aprobado_en» marca que se está publicando.
+// enFondo: true = tarea sin nadie esperando la respuesta («Volver a publicar lo aprobado»): espera su turno lo que haga falta.
 // regenerarVoz: true = si el texto de la indicación cambió, se pide una voz nueva a ElevenLabs; false = se publica con la voz anterior (la que falta sí se genera).
-export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarFn = publicar, regenerarVoz = false }) {
+export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarFn = publicar, regenerarVoz = false, enFondo = false }) {
   const url = await urlPublicar()
   if (!url) return falla(503, 'La publicación de recursos H5P no está configurada en el servidor.')
   const curso = await leerCurso(usuario, proyectoId)
   if (curso.codigo) return curso
+  // Su turno, antes de leer el recurso: así se comprueba y se publica como esté en ese momento (ver turno-publicar.js).
+  const espere = await esperarTurno({ sinLimite: enFondo })
+  if (espere) return falla(429, 'Hay muchas publicaciones en fila. Este recurso no se publicó todavía: inténtelo de nuevo en ' + espere + (espere === 1 ? ' segundo.' : ' segundos.'), { espere })
   const previo = (await sinUsuario(Q.pipeLeerContenido, [usuario.id, proyectoId, recursoId])).rows[0]
   if (!previo) return falla(404, 'No hay un recurso con ese identificador en este curso.')
   const deVideo = esVideo(previo) // la fila es la actividad de un video (actividad-video.js): se publica solo ella, como archivo aparte
@@ -499,6 +504,7 @@ export async function lanzarPublicar({ usuario, proyectoId, recursoId, publicarF
   } catch (e) { await revertir(); throw e }
   if (r.codigo !== 202) { await revertir(); return r }
   alS3(rutaCurso, entregable)
+  if (entregable) await esperarTurno({ sinLimite: true }) // es otra orden: también espera la pausa
   const entregableEnviado = entregable ? (await enviarActividad()).codigo === 202 : false
   return { codigo: 202, cuerpo: { trabajo_id: trabajoId, id: marcado.id, reemplazar, ...(entregable ? { entregable: entregableEnviado } : {}) } }
 }
