@@ -22,6 +22,8 @@ Archivos: `plataforma-react/src/components/EditorRecurso.jsx` (comportamiento) y
 - Los enlaces internos (`#ancla`) de la plantilla solo desplazan la vista, nunca navegan.
 - «Guardar y reemplazar» (sobre una versión nueva) manda los textos de la persona, pero las imágenes que ella no cambió son las de la versión nueva, también las que estaban vacías y ya se generaron (las anteriores ya se borraron del servidor).
 - Al repintar la vista se conserva la posición (scroll y pestañas o acordeones abiertos); no se repinta debajo de una caja abierta.
+- Un texto que la plantilla repite (la lista y el detalle) queda igual en todos los lugares: si tras el cambio sigue o reaparece el viejo, el módulo manda `repintar` y la vista se arma otra vez en la misma posición. Caso real: «Secuencias de fases» (pos-12), donde el título del detalle quedaba viejo y sin poderse editar.
+- Un trozo de un texto (una frase, un resumen con «…», un párrafo con palabras resaltadas) abre el campo entero, si solo un campo lo contiene (`resolverTrozo`).
 - La distribución (modo, orientación, lado, proporción y panel flotante) se recuerda en el navegador.
 - Textos largos (`largo`) van en `textarea`; los demás en `input`.
 - Solo se cambian textos: no mostrar controles para iconos, encabezado, tipo ni estructura. El servidor rechaza cambios de estructura.

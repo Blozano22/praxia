@@ -28,6 +28,7 @@
  * ignora los que no son del pintado vigente (un srcdoc anterior puede seguir enviando mensajes un instante).
  *   { tipo: 'edicion', abierta, ruta, valor, cambio }                  al abrir el cuadro y en cada tecla (cambio: difiere de lo que tenía al abrirse); al cerrarlo solo { abierta: false }
  *   { tipo: 'posicion', puntos: [{ camino, x, y }], clics: [camino] }  hasta dónde bajó (camino null = el documento) y qué controles pulsó la persona
+ *   { tipo: 'repintar' }                                               tras un cambio, la plantilla sigue mostrando en otro lugar el texto viejo: hay que volver a pintar
  *   { tipo: 'deshacer' }                                               Ctrl/Cmd+Z en la vista con el cuadro cerrado
  * Mensajes del padre al iframe (event.source debe ser window.parent):
  *   { fuente: 'praxia-editor', tipo: 'modo', activo: true|false }
@@ -127,7 +128,7 @@
     });
   }
   var est = { fuente: '', sueltos: [], fijos: {}, mapa: [], imagenes: [], contenido: {}, hojas: [], activo: false, elemento: null, hoja: null, resalte: null, caja: null, listo: false, token: '',
-    inicial: '', lapiz: null, lapizRes: null, imgCursor: null, puntos: [], clics: [], muchos: false, restaurando: false, ultimoLabel: null };
+    inicial: '', lapiz: null, lapizRes: null, imgCursor: null, puntos: [], clics: [], muchos: false, restaurando: false, ultimoLabel: null, viejos: [], vigia: null, tViejo: 0 };
   var PROPIO = '#praxia-editor-caja,#praxia-editor-lapiz';
   var CONTROLES = 'button,summary,select,input,textarea,option,label,[role="tab"],[role="button"],[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-expanded],[aria-controls],[onclick]';
   // Controles que no se repiten al restaurar: harían sonar, descargar o imprimir algo sin que nadie lo pida.
@@ -361,7 +362,19 @@
       }
       if (r) return { elemento: a, hoja: r.hoja, tipo: r.tipo, ambiguo: r.ambiguo };
     }
-    return resolverPartes(el) || resolverComienzo(el);
+    return resolverPartes(el) || resolverComienzo(el) || resolverTrozo(el);
+  }
+  // Un trozo de un texto más largo (una frase suelta, un resumen con «…», un párrafo con palabras resaltadas): vale si solo un campo lo contiene, y se edita el campo entero.
+  function resolverTrozo(el) {
+    var nodos = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.nodeValue; }).sort(function (a, b) { return b.length - a.length; });
+    if (!nodos.length || !norm(nodos.join(''))) return null;
+    var l = [textoPropio(el), el.textContent].concat(nodos);
+    for (var i = 0; i < l.length; i++) {
+      var p = plano(l[i]); if (p.length < 20) continue;
+      var h = est.hojas.filter(function (x) { return x.plano.indexOf(p) >= 0; });
+      if (h.length) return h.length === 1 ? { elemento: el, hoja: h[0], tipo: 'trozo', ambiguo: false } : null;
+    }
+    return null;
   }
   // La plantilla muestra solo el comienzo del campo (una referencia sin su enlace, un título recortado): vale si un único campo empieza así.
   function resolverComienzo(el) {
@@ -506,8 +519,32 @@
     if (!parchado && elemento) mostrarProvisional(elemento, anterior, valor);
     var tag = document.getElementById('contenido'); if (tag) { try { tag.textContent = JSON.stringify(est.contenido); } catch (e) { /* sin etiqueta de contenido */ } }
     indexar();
+    if (parchado) vigilarViejo(anterior, valor);
     emitir({ tipo: 'campo', ruta: ruta, valor: valor, anterior: anterior, parchado: parchado, ambiguo: !!ambiguo, origen: elemento ? 'caja' : 'panel' });
     return true;
+  }
+  // Una plantilla que muestra el mismo texto en otro lugar (la lista y el detalle) lo dibuja con los datos con que abrió: saldría el viejo, que ya no es de ningún campo y no se
+  // dejaría editar. Tras un cambio hecho en pantalla se vigila: si el texto viejo sigue o reaparece, se le pide a Praxia volver a pintar (conserva la posición).
+  function vigilarViejo(viejo, nuevo) {
+    var v = plano(viejo), n = plano(nuevo);
+    est.viejos = est.viejos.filter(function (x) { return x !== n && x !== v; });
+    if (v.length >= 4 && v !== n) est.viejos.push(v);
+    if (!est.viejos.length) return;
+    if (!est.vigia && global.MutationObserver) {
+      est.vigia = new MutationObserver(function () { if (est.viejos.length) pedirRevision(); });
+      est.vigia.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+    pedirRevision();
+  }
+  function pedirRevision() { if (!est.tViejo) est.tViejo = setTimeout(function () { est.tViejo = 0; if (quedaViejo()) { est.viejos = []; emitir({ tipo: 'repintar' }); } }, 300); }   // después de «posicion» (160 ms)
+  function quedaViejo() {
+    var vistos = [];
+    return textosDentro(document.body).some(function (nd) {
+      var e = nd.parentElement; if (!e || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(e.tagName) || e.closest(PROPIO) || vistos.indexOf(e) >= 0) return false;
+      vistos.push(e);
+      var p = plano(textoPropio(e));
+      return est.viejos.some(function (v) { return p === v || (v.length >= 10 && p.indexOf(v) >= 0 && v.length >= p.length * 0.6); }) && !est.hojas.some(function (h) { return h.plano.indexOf(p) >= 0; });
+    });
   }
   function guardar() {
     if (!est.hoja) return;

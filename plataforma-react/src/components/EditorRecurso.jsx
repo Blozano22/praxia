@@ -1164,6 +1164,7 @@ export default function EditorRecurso({ unidad = null, unidades = [], onUnidad, 
       if (d.tipo === 'lista') return
       if (d.tipo === 'posicion') { if (Array.isArray(d.puntos) && Array.isArray(d.clics)) r.posiciones[r.parte] = { puntos: d.puntos, clics: d.clics }; return }
       if (d.tipo === 'deshacer') { deshacerRef.current(); return }
+      if (d.tipo === 'repintar') { programarPintado(0); return } // la plantilla repite el texto en otro lugar y ahí quedó el viejo
       if ((lecturaRef.current || auditor) && d.tipo === 'imagen_clic') return
       if (d.tipo === 'campo' && typeof d.ruta === 'string' && typeof d.valor === 'string') {
         if (!pv) return
