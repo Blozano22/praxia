@@ -38,6 +38,7 @@ export function formacionDeCurso(datos) {
   const info = (datos && datos.info) || {}
   const t = texto(info.nivel, 120) || texto(info.nivel_de_formacion, 120)
   const s = t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  if (/continua\b/.test(s)) return 'educacion-continua' // va primero: «Educación continua» manda aunque el texto nombre otro nivel
   if (/tecnolog/.test(s)) return 'tecnologico'
   if (/profesional|licenciatura|pregrado/.test(s)) return 'profesional'
   if (/especializ/.test(s)) return 'especializacion'
@@ -135,7 +136,7 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   const pruebas = await modoPruebasPlantillas()
   // Sin formación no se prepara, tampoco en el modo de pruebas: las variantes se eligen siempre de la formación del curso.
   const formacion = formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl))
-  if (!formacion) throw new ErrorPropio('El curso no dice su formación (Tecnológico, Profesional, Especialización o Doctorado): elíjala en «Formación del curso», arriba del botón «Crear los guiones»; se necesita para elegir las variantes de las plantillas.')
+  if (!formacion) throw new ErrorPropio('El curso no dice su formación (Tecnológico, Profesional, Especialización, Doctorado o Educación continua): elíjala en «Formación del curso», arriba del botón «Crear los guiones»; se necesita para elegir las variantes de las plantillas.')
   const filas = async () => (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, unidad, null])).rows
   let rows = await filas()
   let alertas = []

@@ -10,19 +10,19 @@ import './categorias.css'
 // Categorías de las plantillas publicadas (las que n8n descarga). Cada categoría es un tipo de HTML del catálogo (ID + nombre) y es un
 // «recurso» o una «actividad de autoaprendizaje». Aquí solo se ve CUÁNTAS variantes tiene cada una; quien revisa las plantillas puede crear
 // categorías y subir variantes nuevas (HTML) sin esperar a un despliegue.
-const RE_ID = /^([A-Z]{1,4}(-[A-Z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC))$/ // G-09, PRE-05, ACT-G-01, ACT-E-03-TEC
+const RE_ID = /^([A-Z]{1,4}(-[A-Z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC|EDC))$/ // G-09, PRE-05, ACT-G-01, ACT-E-03-TEC
 // Las actividades específicas llevan su formación al final del código (ACT-E-03-TEC): esa es la única que se puede marcar.
-const FORM_DE_SUFIJO = { TEC: 'tecnologico', PRO: 'profesional', ESP: 'especializacion', DOC: 'doctorado' }
-const formacionDelId = (id) => { const m = /^ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC)$/.exec(String(id || '').trim().toUpperCase()); return m ? FORM_DE_SUFIJO[m[1]] : null }
+const FORM_DE_SUFIJO = { TEC: 'tecnologico', PRO: 'profesional', ESP: 'especializacion', DOC: 'doctorado', EDC: 'educacion-continua' }
+const formacionDelId = (id) => { const m = /^ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC|EDC)$/.exec(String(id || '').trim().toUpperCase()); return m ? FORM_DE_SUFIJO[m[1]] : null }
 // Grupo de una categoría, para ordenarlas y filtrarlas: en las actividades, generales (ACT-G) y específicas por formación (ACT-E-03-TEC → Tecnológico);
 // en los recursos, generales (G), pregrado (PRE) y posgrado (POS). Dentro de cada grupo van por número.
-const GRUPOS_ACT = { TEC: [1, 'Tecnológico'], PRO: [2, 'Profesional'], ESP: [3, 'Especialización'], DOC: [4, 'Doctorado'] }
+const GRUPOS_ACT = { TEC: [1, 'Tecnológico'], PRO: [2, 'Profesional'], ESP: [3, 'Especialización'], DOC: [4, 'Doctorado'], EDC: [5, 'Educación continua'] }
 const GRUPOS_REC = { G: [0, 'Generales'], PRE: [1, 'Pregrado'], POS: [2, 'Posgrado'] }
 export function grupoDe(c) {
   const id = String(c.id || '').toUpperCase()
   if (c.tipo === 'actividad') {
     if (/^ACT-G-/.test(id)) return { k: 'G', nombre: 'Generales', orden: 0 }
-    const f = /^ACT-E-(?:[0-9]{2,3}-)?(TEC|PRO|ESP|DOC)(?:-|$)/.exec(id)
+    const f = /^ACT-E-(?:[0-9]{2,3}-)?(TEC|PRO|ESP|DOC|EDC)(?:-|$)/.exec(id)
     if (f) return { k: f[1], nombre: GRUPOS_ACT[f[1]][1], orden: GRUPOS_ACT[f[1]][0] }
     return { k: 'otras', nombre: 'Otras', orden: 9 }
   }

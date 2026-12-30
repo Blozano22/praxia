@@ -12,7 +12,7 @@ export const CATEGORIAS_ENTREGABLES = new Set([
   'ACT-E-08-DOC', 'ACT-E-09-DOC', 'ACT-E-10-DOC', 'ACT-E-11-DOC', 'ACT-E-12-DOC', 'ACT-E-13-DOC'
 ])
 
-const FORMACION = { tec: 'TEC', pro: 'PRO', pre: 'PRO', esp: 'ESP', doc: 'DOC' }
+const FORMACION = { tec: 'TEC', pro: 'PRO', pre: 'PRO', esp: 'ESP', doc: 'DOC', edc: 'EDC' }
 
 // Categoría de la matriz a partir del nombre de la plantilla de actividad:
 //   act-g-08-tec-c-v1 → ACT-G-08 (las generales no distinguen formación) · act-e-01-pro-c-v1 → ACT-E-01-PRO
@@ -54,7 +54,7 @@ function leerCsv(texto) {
 }
 
 const normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-const RE_ID = /^ACT-(?:G-\d{2}|E-\d{2}-(?:TEC|PRO|ESP|DOC))$/
+const RE_ID = /^ACT-(?:G-\d{2}|E-\d{2}-(?:TEC|PRO|ESP|DOC|EDC))$/
 
 // Del CSV de la hoja: categorías marcadas «Entregable». Lanza error si la hoja no tiene la forma esperada (no se adivina).
 export function entregablesDeCsv(texto) {

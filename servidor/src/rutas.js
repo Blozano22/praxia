@@ -976,12 +976,12 @@ rutas.put('/config/n8n', ...admin, validar(z.object({ syllabus: UrlN8n.optional(
 // ------------------------------------------------------------------ categorías de las plantillas HTML (para n8n)
 // Una categoría (ID del catálogo + nombre) reúne las variantes de un mismo tipo de recurso. Ver: quien ve las plantillas. Cambiar: quien las revisa.
 // Las plantillas existentes son las que publica el build (plantillas-html/plantillas.json); aquí solo se les asigna categoría.
-// «G-09», «PRE-05», «ACT-G-01» (actividad general) y «ACT-E-03-TEC» (actividad específica: número y, al final, la formación TEC / PRO / ESP / DOC), como en el plan de trabajo.
+// «G-09», «PRE-05», «ACT-G-01» (actividad general) y «ACT-E-03-TEC» (actividad específica: número y, al final, la formación TEC / PRO / ESP / DOC / EDC), como en el plan de trabajo.
 // Se sigue aceptando el orden anterior «ACT-E-TEC-03» para no romper lo ya creado.
-const IdCategoria = z.string().regex(/^(?:[A-Z]{1,4}(?:-[A-Z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(?:TEC|PRO|ESP|DOC))$/)
-const FORMACION_DE_SUFIJO = { TEC: 'tecnologico', PRO: 'profesional', ESP: 'especializacion', DOC: 'doctorado' }
+const IdCategoria = z.string().regex(/^(?:[A-Z]{1,4}(?:-[A-Z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(?:TEC|PRO|ESP|DOC|EDC))$/)
+const FORMACION_DE_SUFIJO = { TEC: 'tecnologico', PRO: 'profesional', ESP: 'especializacion', DOC: 'doctorado', EDC: 'educacion-continua' }
 // Formación que ya lleva el código de la categoría («ACT-E-03-TEC» → tecnologico); null si no la lleva (recursos y «ACT-G-01»).
-const formacionDelId = (id) => { const m = /^ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC)$/.exec(id || ''); return m ? FORMACION_DE_SUFIJO[m[1]] : null }
+const formacionDelId = (id) => { const m = /^ACT-E-[0-9]{2,3}-(TEC|PRO|ESP|DOC|EDC)$/.exec(id || ''); return m ? FORMACION_DE_SUFIJO[m[1]] : null }
 const errorFormacionDelId = (id, otras) => ({ error: id + ' es una categoría de la formación ' + formacionDelId(id) + ' (la lleva en su código): no se puede marcar para ' + otras.join(', ') + '.' })
 const NombrePlantilla = z.string().regex(/^[a-z0-9-]{1,80}$/)
 const NombreCategoria = z.string().trim().min(1).max(120)
@@ -1000,7 +1000,7 @@ export const nombresPlantillasPublicadas = () => {
     return nombres
   } catch { return [] }
 }
-const FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado']
+const FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado', 'educacion-continua']
 // { 'G-01': [{ formacion: 'tecnologico', prioridad: 'P' }, …] }: para qué formaciones sirve cada categoría (en el orden de las formaciones).
 const formacionesPorCategoria = (filas) => {
   const m = {}
@@ -1023,9 +1023,9 @@ rutas.get('/plantillas/categorias', exigirSesion, exigirPermiso('plantillas.ver'
     })
   } catch (e) { next(e) }
 })
-const CuerpoFormaciones = z.object({ formaciones: z.array(z.object({ formacion: z.enum(FORMACIONES), prioridad: z.enum(['P', 'C']).default('P') }).strict()).max(4) }).strict()
+const CuerpoFormaciones = z.object({ formaciones: z.array(z.object({ formacion: z.enum(FORMACIONES), prioridad: z.enum(['P', 'C']).default('P') }).strict()).max(FORMACIONES.length) }).strict()
   .refine((b) => new Set(b.formaciones.map((x) => x.formacion)).size === b.formaciones.length)
-const ListaFormaciones = z.array(z.object({ formacion: z.enum(FORMACIONES), prioridad: z.enum(['P', 'C']).default('P') }).strict()).max(4)
+const ListaFormaciones = z.array(z.object({ formacion: z.enum(FORMACIONES), prioridad: z.enum(['P', 'C']).default('P') }).strict()).max(FORMACIONES.length)
   .refine((l) => new Set(l.map((x) => x.formacion)).size === l.length)
 rutas.post('/plantillas/categorias', exigirSesion, exigirPermiso('plantillas.categorias'), validar(z.object({ id: IdCategoria, nombre: NombreCategoria, tipo: TipoPlantilla.default('recurso'), formaciones: ListaFormaciones.optional() }).strict(), 'body'), async (req, res, next) => {
   try {
@@ -1127,11 +1127,11 @@ const HtmlSubido = z.string().min(1).max(MAX_HTML + 4096)
 const FormacionSubida = z.enum(FORMACIONES)
 const CuerpoSubir = z.object({ nombre: NombreSubida.optional(), html: HtmlSubido, categoria: IdCategoria.nullish(), formacion: FormacionSubida.nullish(), calificable: z.boolean().nullish() }).strict()
 // Nombre de una variante: «g-08-v01» (categoría de una sola formación) o «g-09-tec-v01» (categoría compartida: cada formación numera las suyas).
-const ABREV_FORMACION = { tecnologico: 'tec', profesional: 'pre', especializacion: 'esp', doctorado: 'doc' }
+const ABREV_FORMACION = { tecnologico: 'tec', profesional: 'pre', especializacion: 'esp', doctorado: 'doc', 'educacion-continua': 'edc' }
 const nombreVariante = (cat, n, formacion) => cat.toLowerCase() + (formacion ? '-' + ABREV_FORMACION[formacion] : '') + '-v' + String(n).padStart(2, '0')
 // Categorías de ACTIVIDAD: el nombre sale del plan («ACT-G-01-TEC-P-V2», «ACT-E-03-TEC-P-V1»): categoría + formación (si el código de la categoría no la lleva ya, como «ACT-E-03-TEC») + tipo
 // (c = calificable, p = práctica) + «v» y el número SIN ceros, y cada formación y tipo numera las suyas. Profesional se escribe «pro» (en los recursos es «pre»).
-const ABREV_ACTIVIDAD = { tecnologico: 'tec', profesional: 'pro', especializacion: 'esp', doctorado: 'doc' }
+const ABREV_ACTIVIDAD = { tecnologico: 'tec', profesional: 'pro', especializacion: 'esp', doctorado: 'doc', 'educacion-continua': 'edc' }
 const nombreActividad = (cat, formacion, calificable, n) => {
   const ab = ABREV_ACTIVIDAD[formacion]
   const yaLleva = new RegExp('-' + ab.toUpperCase() + '(-|$)').test(cat)
@@ -1161,21 +1161,21 @@ const reiniciarNumeracionSiVacia = async (c, categoria, nombre) => {
   const cat = categoria.toLowerCase()
   const resto = nombre.slice(cat.length)
   const vacio = async (patron) => !(await c.query(Q.subidaHayNombre, [patron])).rowCount
-  let m = /^(?:-(tec|pro|esp|doc))?-(c|p)-v\d+$/.exec(resto) // actividad
+  let m = /^(?:-(tec|pro|esp|doc|edc))?-(c|p)-v\d+$/.exec(resto) // actividad
   if (m) {
     const formacion = m[1] ? FORMACION_DE_ABREV_ACT[m[1]] : formacionDelId(categoria)
     if (!formacion || !(await vacio('^' + cat + (m[1] ? '-' + m[1] : '') + '-' + m[2] + '-v[0-9]+$'))) return false
     await c.query(Q.actividadReiniciar, [categoria, formacion, m[2] === 'c'])
     return true
   }
-  m = /^-(tec|pre|esp|doc)-v\d+$/.exec(resto) // recurso de una categoría compartida: cada formación numera las suyas
+  m = /^-(tec|pre|esp|doc|edc)-v\d+$/.exec(resto) // recurso de una categoría compartida: cada formación numera las suyas
   if (m) {
     if (!(await vacio('^' + cat + '-' + m[1] + '-v[0-9]+$'))) return false
     await c.query(Q.categoriaReiniciarFormacion, [categoria, FORMACION_DE_ABREV_REC[m[1]]])
     return true
   }
   if (/^-v\d+$/.test(resto)) { // recurso de una categoría de una sola formación: la categoría entera
-    if (!(await vacio('^' + cat + '(-(tec|pre|esp|doc))?-v[0-9]+$'))) return false
+    if (!(await vacio('^' + cat + '(-(tec|pre|esp|doc|edc))?-v[0-9]+$'))) return false
     await c.query(Q.categoriaReiniciar, [categoria])
     return true
   }
@@ -1320,7 +1320,7 @@ const soloLoPropio = async (req, res, next) => {
 // Prepara el reemplazo de una variante (compartido por el reemplazo individual y el masivo): arma el HTML, resuelve formación y tipo.
 // Devuelve { status, body } si no se puede, o { armada, fo, act, categoria } si sí.
 // La formación de una variante NO cambia al reemplazarla: manda la guardada (o, si no tiene, la que dice el código de su nombre); ni la ficha del archivo ni el filtro de pantalla la tocan.
-const formacionDelNombre = (n) => { const m = /-(tec|pro|esp|doc)-/.exec(String(n || '').toLowerCase()); return m ? FORMACION_DE_SUFIJO[m[1].toUpperCase()] : null }
+const formacionDelNombre = (n) => { const m = /-(tec|pro|esp|doc|edc)-/.exec(String(n || '').toLowerCase()); return m ? FORMACION_DE_SUFIJO[m[1].toUpperCase()] : null }
 const tipoDelNombre = (n) => { const m = /^act-.*-(c|p)-v[0-9]+$/.exec(String(n || '').toLowerCase()); return m ? m[1] === 'c' : null }
 export const prepararReemplazo = async (nombre, html, pedido = {}) => {
   const armada = armarSubida(html)

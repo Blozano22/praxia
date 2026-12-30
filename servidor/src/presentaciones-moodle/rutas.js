@@ -59,10 +59,11 @@ async function datosCurso(req, res) {
   return fila.datos || {}
 }
 
-// Nivel sugerido según lo que dice el curso, su syllabus o sus guiones; null si no se reconoce (p. ej. educación continua).
+// Nivel sugerido según lo que dice el curso, su syllabus o sus guiones; null si no se reconoce o si la pieza aún no tiene diseño para él (educación continua).
 async function nivelSugerido(datos) {
   const deGuiones = Object.values(datos.guionesUnidad || {}).flatMap((u) => u?.archivos || []).map((a) => a?.info?.nivel).find(Boolean)
-  return formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl)) || formacionDeCurso({ info: { nivel: deGuiones } })
+  const nivel = formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl)) || formacionDeCurso({ info: { nivel: deGuiones } })
+  return nivel && Object.hasOwn(NIVELES_TEMA, nivel) ? nivel : null
 }
 
 rutasPresentacionesMoodle.post('/curso/:id/analizar', accesoCurso, async (req, res, next) => {

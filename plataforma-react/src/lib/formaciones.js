@@ -4,7 +4,8 @@ export const FORMACIONES = [
   { id: 'tecnologico', nivel: 'tecnologia', nombre: 'Tecnológico', base: '#00665F', oscuro: '#142749' },
   { id: 'profesional', nivel: 'profesional', nombre: 'Profesional', base: '#1C45B4', oscuro: '#151B3B' },
   { id: 'especializacion', nivel: 'especializacion', nombre: 'Especialización', base: '#08A6CB', oscuro: '#151B3B' },
-  { id: 'doctorado', nivel: 'doctorado', nombre: 'Doctorado', base: '#22335D', oscuro: '#151B3B' }
+  { id: 'doctorado', nivel: 'doctorado', nombre: 'Doctorado', base: '#22335D', oscuro: '#151B3B' },
+  { id: 'educacion-continua', nivel: 'educacion-continua', nombre: 'Educación continua', base: '#128C8A', oscuro: '#0F3B4F' } // color provisional: falta la paleta oficial (también en src/lib.js y en la guía)
 ]
 export const NOMBRE_FORMACION = Object.fromEntries(FORMACIONES.map((f) => [f.id, f.nombre]))
 export const PRIORIDAD = { P: 'Prioritaria', C: 'Complementaria' }

@@ -19,10 +19,10 @@ import { modoPruebasPlantillas } from './preparacion.js'
 export const rutasAsignaciones = Router()
 const limite = rateLimit({ windowMs: 60 * 1000, limit: 300, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false })
 
-const FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado']
+const FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado', 'educacion-continua']
 // «U1-T2-R3» es el recurso de la fila 3 de la tabla del tema 2; «U1-T2-A3» es la ACTIVIDAD de esa misma fila (el recurso y su actividad nacen en la misma fila y no pueden compartir código).
 const Codigo = z.string().regex(/^U[0-9]{1,3}-(PRES|T[0-9]{1,2}-[RA][0-9]{1,3})$/)
-const Categoria = z.string().regex(/^(?:[A-Za-z]{1,4}(?:-[A-Za-z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(?:TEC|PRO|ESP|DOC))$/i).transform((s) => s.toUpperCase()) // «G-12», «PRE-05», «ACT-G-01», «ACT-E-03-TEC»
+const Categoria = z.string().regex(/^(?:[A-Za-z]{1,4}(?:-[A-Za-z]{1,4}){0,2}-[0-9]{2,3}|ACT-E-[0-9]{2,3}-(?:TEC|PRO|ESP|DOC|EDC))$/i).transform((s) => s.toUpperCase()) // «G-12», «PRE-05», «ACT-G-01», «ACT-E-03-TEC»
 const sinVacio = (v) => (typeof v === 'string' && v.trim() === '' ? null : v)
 const Opc = (esquema) => z.preprocess(sinVacio, esquema.nullish())
 
@@ -78,10 +78,10 @@ export function elegibles(variantes, formacion, formacionesCategoria, soloAproba
   return { lista: [...validas.filter((v) => v.formacion === formacion), ...validas.filter((v) => !v.formacion)], motivo: null }
 }
 
-const FORMACION_DEL_NOMBRE = { tec: 'tecnologico', pro: 'profesional', esp: 'especializacion', doc: 'doctorado' }
+const FORMACION_DEL_NOMBRE = { tec: 'tecnologico', pro: 'profesional', esp: 'especializacion', doc: 'doctorado', edc: 'educacion-continua' }
 export function completarDelNombre(v) {
   const n = String(v.nombre || '')
-  const f = /-(tec|pro|esp|doc)-/.exec(n)
+  const f = /-(tec|pro|esp|doc|edc)-/.exec(n)
   const t = /-(c|p)-v\d+$/.exec(n)
   return { ...v, formacion: v.formacion || (f ? FORMACION_DEL_NOMBRE[f[1]] : null), calificable: typeof v.calificable === 'boolean' ? v.calificable : t ? t[1] === 'c' : v.calificable }
 }

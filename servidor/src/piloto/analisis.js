@@ -157,7 +157,7 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
     const valores = new Set(textos.map((t) => formacionDeCurso({ info: { nivel: t } })))
     if (valores.size === 1 && !valores.has(null)) { formacion = [...valores][0]; formacionTexto = textos[0]; formacionFuente = 'unidad' } else if (valores.size > 1) problemas.push(PROBLEMA('formacion', null, 'Los documentos de las unidades dicen niveles de formación distintos: no se pudo saber la formación del curso.'))
   }
-  if (!formacion && !problemas.some((p) => p.tipo === 'formacion')) problemas.push(PROBLEMA('formacion', null, 'No se pudo saber la formación del curso (Tecnológico, Profesional, Especialización o Doctorado): no se asigna ninguna variante.'))
+  if (!formacion && !problemas.some((p) => p.tipo === 'formacion')) problemas.push(PROBLEMA('formacion', null, 'No se pudo saber la formación del curso (Tecnológico, Profesional, Especialización, Doctorado o Educación continua): no se asigna ninguna variante.'))
 
   // Catálogos de IDs
   const filasR = csvRecursos ? filasConEncabezado(leerCsv(csvRecursos), 'id base') : []

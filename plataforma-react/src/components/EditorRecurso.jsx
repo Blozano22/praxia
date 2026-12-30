@@ -40,7 +40,7 @@ import './editor-unidad.css'
 // (caja de la vista o campo del panel) se aplica con confirmarBorradores antes de cualquier acción: nunca se pierde texto.
 // El módulo del iframe (src/lib/editor-campos.js) viene del servicio de H5P; habla con esta pantalla por postMessage ({ fuente: 'praxia-editor', … }).
 
-const NIVEL = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
+const NIVEL = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado', 'educacion-continua': 'educacion-continua' }
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 const json = (o) => JSON.stringify(o).replace(/<\//g, '<\\/').replace(/<!--/g, '\\u003c!--') // dentro de un <script> (\u003c vale tanto en JSON como en JS)
 let secToken = 0 // identificador de cada pintado (vista y mapa): los mensajes del iframe que no lo traigan vigente se ignoran

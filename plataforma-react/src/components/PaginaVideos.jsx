@@ -14,7 +14,7 @@ const ETIQUETA = {
   error: 'Error', error_drive: 'Listo, falló la subida', cancelado: 'Cancelado', rechazada: 'No se pudo leer', borrada: 'Ya no está en el servidor', fallo_envio: 'No se pudo enviar',
 }
 const FORMATOS = { microlearning: 'Microlearning', podcast: 'Podcast', academico: 'Video académico' }
-const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado' }
+const NIVELES = { tecnologia: 'Tecnología', licenciatura: 'Licenciatura', especializacion: 'Especialización', doctorado: 'Doctorado', 'educacion-continua': 'Educación continua' }
 const FORMATO_ARCHIVO = [['webm', 'WebM', 'Recomendada'], ['mp4', 'MP4']] // el tercer valor es una nota pequeña al costado de la opción
 const REPETIBLES = new Set(['cancelado', 'rechazada', 'fallo_envio', 'error', 'error_drive', 'borrada'])
 const RECIENTE_MS = 30 * 60 * 1000

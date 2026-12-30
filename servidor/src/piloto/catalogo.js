@@ -48,7 +48,7 @@ export const baseIdPorPalabras = (nombre) => {
   return null
 }
 
-export const SIGLA = { tecnologico: 'tec', profesional: 'pro', especializacion: 'esp', doctorado: 'doc' }
+export const SIGLA = { tecnologico: 'tec', profesional: 'pro', especializacion: 'esp', doctorado: 'doc', 'educacion-continua': 'edc' }
 
 // Presentación de la unidad: infografía → G-14, pantalla interactiva → G-15, cualquier otra → G-13 (regla del flujo «Preparar el curso», versión con G-13/14/15).
 export const categoriaPresentacion = (txt) => {

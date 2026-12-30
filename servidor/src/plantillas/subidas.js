@@ -67,10 +67,10 @@ export function armarSubida(crudo) {
 }
 
 // Lo que la ficha (comentario HTML al inicio) dice de la plantilla: «Categoría Praxia: G-12» (o «ACT-G-01»), «Formación: especializacion» y, en las actividades, «Tipo de actividad: calificable» o «práctica» (también vale «Uso: Calificable» o «Práctica»).
-const ALIAS_FORMACION = { tecnologico: 'tecnologico', tecnologia: 'tecnologico', profesional: 'profesional', licenciatura: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
+const ALIAS_FORMACION = { tecnologico: 'tecnologico', tecnologia: 'tecnologico', profesional: 'profesional', licenciatura: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado', educacion: 'educacion-continua' } // «Educación continua» y «educacion-continua» se leen por su primera palabra
 export function leerFicha(crudo) {
   const comentarios = [...String(crudo).matchAll(/<!--([\s\S]*?)-->/g)].map((m) => m[1]).join(String.fromCharCode(10))
-  const c = /Categor[ií]a\s+Praxia\s*:\s*([A-Za-z]{1,4}(?:-[A-Za-z]{1,4}){0,2}-\d{2,3}(?:-(?:TEC|PRO|ESP|DOC)(?![A-Za-z]))?)/i.exec(comentarios)
+  const c = /Categor[ií]a\s+Praxia\s*:\s*([A-Za-z]{1,4}(?:-[A-Za-z]{1,4}){0,2}-\d{2,3}(?:-(?:TEC|PRO|ESP|DOC|EDC)(?![A-Za-z]))?)/i.exec(comentarios)
   // El tipo de la actividad puede venir como «Tipo de actividad: calificable» o, como lo escriben las skills de actividades, «Uso: Calificable | Práctica».
   const t = /(?:Tipo\s+de\s+actividad|Uso)\s*:\s*(calificable|pr[aá]ctica)/i.exec(comentarios) // solo cuenta en las categorías de actividad
   const f = /Formaci[oó]n\s*:\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i.exec(comentarios)

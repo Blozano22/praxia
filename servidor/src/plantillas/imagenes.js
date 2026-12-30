@@ -18,7 +18,7 @@ import { aplicarCambios, escanearImagenes, huellaHtml, MAX_CAMBIOS, publicas, re
 export const PERMISO_IMAGENES = 'plantillas.imagenes'
 const MAX_BYTES_IMAGEN = 10 * 1024 * 1024
 const TIEMPO_IMAGEN_MS = 15000
-const NIVEL_VER = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
+const NIVEL_VER = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado', 'educacion-continua': 'educacion-continua' }
 
 const Nombre = z.object({ nombre: z.string().regex(/^[a-z0-9-]{1,80}$/) })
 const Url = z.string().min(1).max(2100)

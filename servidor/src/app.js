@@ -140,7 +140,7 @@ const app = express()
       const esqDe = Object.fromEntries(ua.map((x) => [x.nombre, x.esquema]))
       const esquemaOk = (n) => { const k = claveRef(n); return esqDe[n] && k && refDe[k] ? compararEsquemas(refDe[k], esqDe[n]).coincide : null }
       const plantillas = todas.map((p) => ({ ...p, id_catalogo: de[p.nombre] || null, tipo: tipoDe[de[p.nombre]] || null, ...estadoDe(p.nombre), esquema_ok: esquemaOk(p.nombre), formacion: formDe[p.nombre] || null, calificable: calDe[p.nombre] ?? null, esquema: esquemaEstructurado(esqDe[p.nombre]) }))
-      const ORDEN_FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado']
+      const ORDEN_FORMACIONES = ['tecnologico', 'profesional', 'especializacion', 'doctorado', 'educacion-continua']
       const formacionesDe = (id) => fo.rows.filter((x) => x.categoria === id).map((x) => ({ formacion: x.formacion, prioridad: x.prioridad })).sort((p, q) => ORDEN_FORMACIONES.indexOf(p.formacion) - ORDEN_FORMACIONES.indexOf(q.formacion)) // para qué formaciones sirve la categoría (P prioritaria, C complementaria)
       const categorias = c.rows.map((k) => ({ id: k.id, nombre: k.nombre, tipo: k.tipo, formaciones: formacionesDe(k.id), variantes: plantillas.filter((p) => p.id_catalogo === k.id).map(({ nombre, archivo, estado, fecha_estado, esquema_ok, formacion, calificable, esquema }) => ({ nombre, archivo, estado, fecha_estado, esquema_ok, formacion, calificable, esquema })) }))
       res.json({ ...base, total: plantillas.length, plantillas, categorias, sin_categoria: plantillas.filter((p) => !p.id_catalogo).map(({ nombre, archivo, estado, fecha_estado }) => ({ nombre, archivo, estado, fecha_estado })) })
@@ -148,7 +148,7 @@ const app = express()
   })
   // Enlace para VER una plantilla subida con su contenido de ejemplo (para ponerlo en guiones o compartirlo): público, sin sesión, aislado y de solo lectura.
   // La ruta de siempre (/plantillas-html/<nombre>.html) sigue entregando el esqueleto sin ejemplo que descarga n8n; este arma el ejemplo al pedirlo, desde el original guardado.
-  const NIVEL_VER = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado' }
+  const NIVEL_VER = { tecnologico: 'tecnologia', profesional: 'profesional', especializacion: 'especializacion', doctorado: 'doctorado', 'educacion-continua': 'educacion-continua' }
   app.get(/^\/plantillas-html\/ver\/([a-z0-9-]{1,80})(?:\.html)?$/, async (req, res, next) => {
     try {
       const [f, e] = await Promise.all([sinUsuario(Q.subidaCrudo, [req.params[0]]), sinUsuario(Q.subidaEsquema, [req.params[0]])])

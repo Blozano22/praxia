@@ -10,14 +10,14 @@ Esta guía es para **pegarla en el chat** de la herramienta de IA con la que vas
 
 Sin estos tres datos la IA no sabe qué límites seguir:
 
-1. **Formación:** Tecnológico, Profesional, Especialización o Doctorado (cada una tiene su parte de límites al final de este documento).
+1. **Formación:** Tecnológico, Profesional, Especialización, Doctorado o Educación continua (cada una tiene su parte de límites al final de este documento; Educación continua **aún no tiene límites propios**: pregúntalos antes de empezar).
 2. **Tipo de recurso exacto**, con el nombre que aparece en los límites de su formación (por ejemplo «Infografías estáticas», «Mapas conceptuales interactivos», «Emparejamiento», «Estudio de caso»).
 3. **Idea de diseño** (opcional): cómo quieres que se vea o se comporte esta variante.
 
 Mensaje de arranque sugerido:
 
 ```
-Formación: <Tecnológico | Profesional | Especialización | Doctorado>
+Formación: <Tecnológico | Profesional | Especialización | Doctorado | Educación continua>
 Recurso: <nombre exacto del recurso>
 Genera una plantilla HTML para Praxia siguiendo la guía y los límites de ese recurso en la parte de su formación.
 Variante / idea de diseño: <opcional>
@@ -88,7 +88,7 @@ Al inicio del `<head>`, en un comentario HTML, la plantilla lleva su **ficha**: 
 ```
 
 - **Categoría Praxia:** el ID de la categoría de destino (G-12, POS-10, PRE-03…). Praxia la **preselecciona** al subir; si la eliges distinta, avisa.
-- **Formación:** `tecnologico`, `profesional`, `especializacion` o `doctorado` (también acepta `licenciatura` como profesional). Praxia guarda la formación de **esa variante** y la muestra en el índice para n8n.
+- **Formación:** `tecnologico`, `profesional`, `especializacion`, `doctorado` o `educacion-continua` (también acepta `licenciatura` como profesional). Praxia guarda la formación de **esa variante** y la muestra en el índice para n8n.
 - Si falta alguna de las dos líneas, la plantilla se sube igual (sin categoría preseleccionada o sin formación).
 - **Actividades:** la categoría puede ser `ACT-G-01` o `ACT-E-03-TEC`, y la ficha lleva además **`Tipo de actividad: calificable`** o **`práctica`**. En las actividades Praxia exige el tipo y nombra la variante como el plan: `act-g-01-tec-p-v2` (categoría, formación si el código no la lleva, `c`/`p`, `v` y número sin ceros, por orden de subida). Cada tipo tiene sus propios campos: la calificable puede llevar los de la nota y las prácticas no.
 
@@ -197,6 +197,7 @@ Cada formación tiene un color **base** y uno **oscuro**; el blanco, el gris y e
 | Profesional | `profesional` (acepta también `licenciatura`) | `#1C45B4` | `#151B3B` |
 | Especialización | `especializacion` | `#08A6CB` | `#151B3B` |
 | Doctorado | `doctorado` | `#22335D` | `#151B3B` |
+| Educación continua | `educacion-continua` | `#128C8A` (provisional) | `#0F3B4F` (provisional) |
 
 Comunes: cian `#14A4C9`, gris `#C8C8C8`, blanco `#FFFFFF`, negro `#161616`.
 
@@ -210,7 +211,8 @@ var NIVELES = {
   tecnologia:      { base: '#00665F', oscuro: '#142749' },
   profesional:     { base: '#1C45B4', oscuro: '#151B3B' },
   especializacion: { base: '#08A6CB', oscuro: '#151B3B' },
-  doctorado:       { base: '#22335D', oscuro: '#151B3B' }
+  doctorado:       { base: '#22335D', oscuro: '#151B3B' },
+  'educacion-continua': { base: '#128C8A', oscuro: '#0F3B4F' } // provisional
 };
 ```
 

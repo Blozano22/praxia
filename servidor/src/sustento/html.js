@@ -1,7 +1,7 @@
 // HTML independiente (un archivo, sin dependencias) con el sustento de UNA unidad: enfoque, acordeón por tema (<details> nativo:
 // teclado y lector de pantalla sin JS) y referencias APA. El JS solo agrega «Expandir/Contraer todo» y abre todo al imprimir.
 // Paleta por nivel de formación: base y oscuro de plataforma-react/src/lib/formaciones.js; «tinta» es la base oscurecida donde no llega a 4.5:1
-// sobre blanco (texto). Educación continua no está en formaciones.js: su color sale de su fondo en «Presentación de tema».
+// sobre blanco (texto). El color de Educación continua es provisional (sale de su fondo en «Presentación de tema»).
 export const NIVELES = [
   { id: 'tecnologico', nombre: 'Tecnológico', base: '#00665F', tinta: '#00665F', oscuro: '#142749' },
   { id: 'profesional', nombre: 'Profesional', base: '#1C45B4', tinta: '#1C45B4', oscuro: '#151B3B' },

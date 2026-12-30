@@ -591,7 +591,7 @@
 .pg-chipf{min-height:44px;padding:0 14px;gap:7px;font-size:.83rem}
 .pg-seg{padding:4px}.pg-seg button{height:36px}
 @media(max-width:1100px){.pg-cab>.pg-acc{flex:1 1 100%;justify-content:flex-start}}
-@media(max-width:1480px){.pg-filtro{grid-template-columns:minmax(0,1fr)}.pg-filtro .pg-seg{max-width:100%;overflow-x:auto}}
+@media(max-width:1580px){.pg-filtro{grid-template-columns:minmax(0,1fr)}.pg-filtro .pg-seg{max-width:100%;overflow-x:auto}}
 
 .cat-var-w{min-width:0;display:flex;flex-direction:column}
 .cat-reemp{font-size:.75rem;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -634,3 +634,17 @@
 
 /* En celular la ventana de revisión ocupa el ancho: su posición calculada junto al botón la sacaba por la izquierda. */
 @media(max-width:600px){.rv2-pop{left:8px;right:8px!important;width:auto;max-width:none}}
+
+/* Cuadro «Editar» de una categoría: cada formación en su renglón, con casilla pequeña de su color y P / C a la derecha (dos columnas solo si caben sin montarse). */
+.cat-res.editando .cat-ren-formaciones{min-width:0;padding:12px 18px 14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 32px}
+.cat-res.editando .cat-ef{min-height:44px;gap:16px;opacity:1}
+.cat-res.editando .cat-ef label{flex:1;min-width:0;min-height:44px;gap:12px;font-size:.9rem}
+.cat-res.editando .cat-ef .cs-seg{flex:none}
+.cat-res.editando .cat-ef input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;min-width:20px;margin:0;padding:0;border:2px solid #aab4c8;border-radius:6px;background:#fff;box-shadow:none;cursor:pointer;transition:background-color .15s,border-color .15s}
+.cat-res.editando .cat-ef input[type=checkbox]:hover{border-color:var(--nav)}
+.cat-res.editando .cat-ef input[type=checkbox]:checked{background:var(--fc,var(--brand)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center/78% no-repeat;border-color:var(--fc,var(--brand))}
+.cat-res.editando .cat-ef input[type=checkbox]:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.cat-res.editando .cat-ef input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
+/* Al crear una categoría, las cinco formaciones caben en una fila en el computador. */
+@media (min-width:1200px){.cat-form .cat-ren-formaciones{grid-template-columns:repeat(auto-fit,minmax(206px,1fr))}}
+@media (max-width:640px){.cat-res.editando .cat-ren-formaciones{grid-column:1/-1}}

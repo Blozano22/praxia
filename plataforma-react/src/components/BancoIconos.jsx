@@ -9,7 +9,7 @@ import './banco-iconos.css'
 // Banco de íconos: SVG reemplazables que el flujo de H5P coloca en los campos «icono» de las plantillas. Se suben en un paquete .json (o uno a uno), se ven con el color de cada
 // formación (los íconos no traen colores fijos: usan currentColor y, el segundo tono, --ico-2), y se pueden editar, archivar y restaurar. El servidor valida y normaliza cada SVG.
 
-const FORMACIONES = [['tecnologico', 'Tecnológico', '#00665F'], ['profesional', 'Profesional', '#1C45B4'], ['especializacion', 'Especialización', '#08A6CB'], ['doctorado', 'Doctorado', '#22335D']]
+const FORMACIONES = [['tecnologico', 'Tecnológico', '#00665F'], ['profesional', 'Profesional', '#1C45B4'], ['especializacion', 'Especialización', '#08A6CB'], ['doctorado', 'Doctorado', '#22335D'], ['educacion-continua', 'Educación continua', '#128C8A']]
 const POR_PAGINA = 60
 const TIPOS = [['', 'Todos'], ['recurso', 'Recursos'], ['actividad', 'Actividades']]
 const ESTADOS = [['activos', 'Activos'], ['archivados', 'Archivados'], ['todos', 'Todos']]

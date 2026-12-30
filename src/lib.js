@@ -16,9 +16,9 @@ function h(tag,attrs,...kids){
 // El contenido puede venir con su ejemplo entre las dos marcas de contenido (plantilla subida y abierta suelta): se quitan las marcas para leerlo.
 const CFG=JSON.parse(document.getElementById('contenido').textContent.replace(/\/\*(?:FIN-)?CONTENIDO\*\//g,''));
 /* Paleta por formación: si el contenido trae "nivel" (o meta.nivel, o la dirección ?nivel=), se ajustan las variables de color de la marca.
-   Sin nivel no se toca nada (queda la paleta base que armó la plataforma, la de Tecnológico). Valores: tecnologia, profesional (alias licenciatura), especializacion, doctorado. */
+   Sin nivel no se toca nada (queda la paleta base que armó la plataforma, la de Tecnológico). Valores: tecnologia, profesional (alias licenciatura), especializacion, doctorado, educacion-continua. */
 (function(){
-  var N={tecnologia:['#00665F','#142749'],profesional:['#1C45B4','#151B3B'],licenciatura:['#1C45B4','#151B3B'],especializacion:['#08A6CB','#151B3B'],doctorado:['#22335D','#151B3B']};
+  var N={tecnologia:['#00665F','#142749'],profesional:['#1C45B4','#151B3B'],licenciatura:['#1C45B4','#151B3B'],especializacion:['#08A6CB','#151B3B'],doctorado:['#22335D','#151B3B'],'educacion-continua':['#128C8A','#0F3B4F'],'educacion continua':['#128C8A','#0F3B4F']};
   var q=null;try{q=(window.__NIVEL||new URLSearchParams(location.search).get('nivel'))}catch(e){}
   var k=String(q||CFG.nivel||(CFG.meta&&CFG.meta.nivel)||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   if(!N[k])return;

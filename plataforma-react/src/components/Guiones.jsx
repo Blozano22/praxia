@@ -7,9 +7,9 @@ import { IconoAprobar, useConfirmar } from './Confirmar.jsx'
 import { guionAPendiente } from '../lib/guionJson.js'
 import { FORMACIONES } from '../lib/formaciones.js'
 
-// Formación del curso (Tecnológico, Profesional, Especialización o Doctorado): de ella depende qué plantillas se le asignan. Ningún paso anterior la guarda sola,
+// Formación del curso (Tecnológico, Profesional, Especialización, Doctorado o Educación continua): de ella depende qué plantillas se le asignan. Ningún paso anterior la guarda sola,
 // así que se elige aquí (queda en el curso, como «nivel»; el servidor la lee con el mismo texto). Debe ser la misma que dice el documento de la unidad.
-export const formacionDe = (s) => { const t = String(((s && s.info) || {}).nivel || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /tecnolog/.test(t) ? 'tecnologico' : /profesional|licenciatura|pregrado/.test(t) ? 'profesional' : /especializ/.test(t) ? 'especializacion' : /doctor/.test(t) ? 'doctorado' : '' }
+export const formacionDe = (s) => { const t = String(((s && s.info) || {}).nivel || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /continua\b/.test(t) ? 'educacion-continua' : /tecnolog/.test(t) ? 'tecnologico' : /profesional|licenciatura|pregrado/.test(t) ? 'profesional' : /especializ/.test(t) ? 'especializacion' : /doctor/.test(t) ? 'doctorado' : '' }
 // Error al crear los guiones: título claro, motivos en lista y qué hacer. El servidor manda un texto con líneas («título:», «• motivo: G-04 ×3», «acción»);
 // aquí solo se parte para mostrarlo (no cambia lo que llega). Un mensaje de una sola línea se muestra como detalle bajo un título general.
 function ErrorGuiones({ texto, onReintentar, onDescartar }) {
