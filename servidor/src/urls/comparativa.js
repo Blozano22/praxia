@@ -6,6 +6,9 @@ import { clave, desenvolver } from './normalizar.js'
 export const MAX_FILAS = 5000
 export class ErrorArchivo extends Error {}
 
+// Las plantillas de Praxia aparecen en los guiones pero no son bibliografía: nunca se cambian.
+const PLANTILLA = /^https?:\/\/proyectos\.americana\.edu\.co(\/|$)/
+
 const nombreColumna = (s) => String(s || '').normalize('NFD').toLowerCase().replace(/[^a-z]/g, '')
 
 export function filasDeCsv(texto) {
@@ -110,6 +113,7 @@ export function analizar(filas) {
     if (f.cortada) mal('invalida', 'La fila tiene más campos que columnas (¿una dirección con coma sin comillas?).')
     else if (!kv || vieja.length > 2000) mal('invalida', 'La URL vieja no es una dirección http(s).')
     else if (!kn || /[\s<>"«»“”]/.test(nueva) || nueva.length > 2000) mal('invalida', 'La URL nueva no es una dirección http(s) válida (sin espacios: use %20).')
+    else if (PLANTILLA.test(kv)) mal('invalida', 'Es una plantilla de Praxia: no se toca.')
     else if (kv === kn) mal('igual', 'La URL nueva es la misma.')
     const marca = kv + '\n' + (kn || nueva)
     if (x.estado === 'lista' && vistas.has(marca)) continue

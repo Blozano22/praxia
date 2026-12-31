@@ -113,3 +113,9 @@ test('excel de DIEPO: columnas «Enlace» y «DIEPO S3», y copias idénticas no
   const distinta = await unirCopias(filas, async (u) => ({ ok: true, huella: u }))
   assert.ok(distinta.every((f) => f.estado === 'conflicto'))
 })
+
+test('las plantillas de Praxia nunca se cambian', () => {
+  const [f] = analizar([{ n: 2, vieja: 'https://proyectos.americana.edu.co/plantillas/ver/g-13', nueva: 'https://s3.co/x.pdf' }])
+  assert.equal(f.estado, 'invalida')
+  assert.match(f.detalle, /plantilla/)
+})
