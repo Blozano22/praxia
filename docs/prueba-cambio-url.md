@@ -34,7 +34,9 @@ documentos de Google** (texto visible y enlace). La escritura la hace un flujo d
 
 ## Pasos
 
-1. **Bibliografía → Cambio de URL** y elegir el syllabus.
+1. **Bibliografía → Cambio de URL** y elegir el syllabus (se puede filtrar antes por **Responsable**).
+
+La comparativa puede ser un `.csv`/`.xlsx` con `url_vieja` y `url_nueva`, o el Excel de bibliografía de DIEPO (columnas «Enlace» y «DIEPO S3»).
 2. Comprobar que aparecen direcciones y en qué guion está cada una. Anotar los guiones ilegibles.
 3. **Descargar Excel de URL**. Llenar `url_nueva` en **una** sola fila, una referencia bibliográfica; dejar vacías las demás.
 4. Antes de aplicar, abrir el guion y guardar cómo se ve el párrafo (captura).

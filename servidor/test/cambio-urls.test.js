@@ -6,7 +6,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { clave, localizar } from '../src/urls/normalizar.js'
 import { apariciones, huella, leerGuion } from '../src/urls/guion.js'
-import { analizar, leerArchivo } from '../src/urls/comparativa.js'
+import { analizar, leerArchivo, unirCopias } from '../src/urls/comparativa.js'
 import { comprobarUrl } from '../src/urls/comprobar.js'
 import { armarReporte } from '../src/matriz-aula/reporte.js'
 import { COLUMNAS_URLS } from '../src/urls/rutas.js'
@@ -104,4 +104,12 @@ test('flujo n8n: cambia texto e hipervínculo (también en tablas, pestañas y n
     ['t1', 'nota1', [[N + '\n', '']]]
   ])
   assert.equal(calcularEnFlujo(doc, [{ vieja: 'https://viejo.co', nueva: 'https://n.co' }]).solicitudes.length, 0)
+})
+
+test('excel de DIEPO: columnas «Enlace» y «DIEPO S3», y copias idénticas no son conflicto', async () => {
+  const { filas } = await leerArchivo('d.csv', Buffer.from('Enlace;DIEPO S3\nhttps://a.co/x.pdf;https://s3.co/1/x.pdf\nhttps://a.co/x.pdf;https://s3.co/2/x.pdf\n'))
+  const igual = await unirCopias(filas, async () => ({ ok: true, huella: 'e|10' }))
+  assert.deepEqual(igual.map((f) => [f.estado, f.nueva]), [['lista', 'https://s3.co/1/x.pdf']])
+  const distinta = await unirCopias(filas, async (u) => ({ ok: true, huella: u }))
+  assert.ok(distinta.every((f) => f.estado === 'conflicto'))
 })

@@ -15,7 +15,9 @@ export async function comprobarUrl(texto, deps = {}) {
       const r = await solicitar(u, { redirect: 'manual', signal: AbortSignal.timeout(TIEMPO), headers: { 'user-agent': UA, accept: '*/*' } }, TIEMPO)
       try { r.body && (await r.body.cancel()) } catch { /* sin cuerpo */ }
       if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { actual = new URL(r.headers.get('location'), u).href; continue }
-      return r.status >= 200 && r.status < 300 ? { ok: true, detalle: '' } : { ok: false, detalle: 'La URL nueva responde con HTTP ' + r.status + '.' }
+      // huella = ETag + tamaño: dos copias con la misma huella son el mismo archivo.
+      const etag = r.headers.get('etag'), largo = r.headers.get('content-length')
+      return r.status >= 200 && r.status < 300 ? { ok: true, detalle: '', huella: etag && largo ? etag + '|' + largo : '' } : { ok: false, detalle: 'La URL nueva responde con HTTP ' + r.status + '.' }
     }
     return { ok: false, detalle: 'La URL nueva redirige demasiadas veces.' }
   } catch (e) {

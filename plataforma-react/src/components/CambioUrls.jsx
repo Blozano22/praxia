@@ -27,6 +27,7 @@ export default function CambioUrls({ dentro = false }) {
   const [cursos, setCursos] = useState(null)
   const [hayN8n, setHayN8n] = useState(false)
   const [elegido, setElegido] = useState('')
+  const [responsable, setResponsable] = useState('') // limita la lista de syllabus (y «Todos») a una persona
   const [datos, setDatos] = useState({}) // clave del syllabus → { guiones, urls } | { error }
   const [archivo, setArchivo] = useState(null) // { nombre, filas, sinNueva }
   const [quitadas, setQuitadas] = useState(() => new Set()) // filas que la persona desmarcó
@@ -46,7 +47,9 @@ export default function CambioUrls({ dentro = false }) {
     verHistorial()
   }, [])
 
-  const alcance = useMemo(() => (!cursos || !elegido ? [] : elegido === TODOS ? cursos : cursos.filter((c) => c.clave === elegido)), [cursos, elegido])
+  const responsables = useMemo(() => [...new Set((cursos || []).map((c) => c.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [cursos])
+  const delResponsable = useMemo(() => (cursos || []).filter((c) => !responsable || c.responsable === responsable), [cursos, responsable])
+  const alcance = useMemo(() => (!elegido ? [] : elegido === TODOS ? delResponsable : delResponsable.filter((c) => c.clave === elegido)), [delResponsable, elegido])
 
   // Lee los guiones de cada syllabus elegido, de a dos.
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function CambioUrls({ dentro = false }) {
       for (const u of d.urls) {
         if (!m.has(u.clave)) m.set(u.clave, { clave: u.clave, url: u.url, apariciones: [] })
         if (u.referencia) m.get(u.clave).referencia = u.referencia
-        for (const a of u.apariciones) m.get(u.clave).apariciones.push({ ...a, syllabus: c.nombre, claveSyllabus: c.clave, guion: guion.get(a.documentoId) || {} })
+        for (const a of u.apariciones) m.get(u.clave).apariciones.push({ ...a, syllabus: c.nombre, responsable: c.responsable, claveSyllabus: c.clave, guion: guion.get(a.documentoId) || {} })
       }
     }
     return [...m.values()]
@@ -90,7 +93,7 @@ export default function CambioUrls({ dentro = false }) {
     if (d.error) return [{ syllabus: c.nombre, url: '', nombre: '', error: d.error }]
     return d.guiones.filter((g) => g.error).map((g) => ({ syllabus: c.nombre, ...g }))
   }), [alcance, datos])
-  const visibles = useMemo(() => urls.filter((u) => !q.trim() || norm([u.url, u.referencia || '', ...u.apariciones.map((a) => a.referencia + ' ' + a.syllabus)].join(' ')).includes(norm(q).trim())), [urls, q])
+  const visibles = useMemo(() => urls.filter((u) => !q.trim() || norm([u.url, u.referencia || '', ...u.apariciones.map((a) => a.referencia + ' ' + a.syllabus + ' ' + (a.responsable || ''))].join(' ')).includes(norm(q).trim())), [urls, q])
 
   const filas = useMemo(() => (archivo ? archivo.filas.map((f) => {
     const donde = porClave.get(f.claveVieja)
@@ -163,7 +166,8 @@ export default function CambioUrls({ dentro = false }) {
   const porque = !archivo ? '' : !elegido ? 'Elija arriba el syllabus en el que quiere hacer el cambio.'
     : !hayN8n ? 'Falta la dirección «Reemplazar URL en los guiones» en «Conexión n8n»: puede ver la vista previa, pero no aplicar.'
     : !listo ? 'Espere a que termine la lectura de los guiones.' : !aplicables.length ? 'No hay filas para cambiar en lo elegido.' : ''
-  const total = cursos ? cursos.length : 0
+  const total = delResponsable.length
+  const deQuien = responsable ? 'los ' + total + ' syllabus de ' + responsable : 'todos los syllabus'
 
   return (
     <div className={dentro ? undefined : 'wrapx fade'}>
@@ -185,11 +189,17 @@ export default function CambioUrls({ dentro = false }) {
 
         <section className="ma-card rc-panel" aria-label="URL por syllabus">
           <div className="rc-barra">
+            <label className="cu-campo">Responsable
+              <select value={responsable} onChange={(e) => { setResponsable(e.target.value); setElegido(''); setHechos(null) }} disabled={cursos === null || ocupado === 'aplicar'}>
+                <option value="">Todos los responsables</option>
+                {responsables.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
             <label className="cu-campo">Syllabus
               <select value={elegido} onChange={(e) => { setElegido(e.target.value); setHechos(null) }} disabled={cursos === null || ocupado === 'aplicar'}>
                 <option value="">Elegir…</option>
-                <option value={TODOS}>Todos ({total})</option>
-                {(cursos || []).map((c) => <option key={c.clave} value={c.clave}>{c.nombre}{c.responsable ? ' · ' + c.responsable : ''}</option>)}
+                <option value={TODOS}>{responsable ? 'Todos los de ' + responsable : 'Todos'} ({total})</option>
+                {delResponsable.map((c) => <option key={c.clave} value={c.clave}>{c.nombre}{c.responsable ? ' · ' + c.responsable : ''}</option>)}
               </select>
             </label>
             <div className="rc-buscar">
@@ -226,7 +236,7 @@ export default function CambioUrls({ dentro = false }) {
 
         <section className="ma-card rc-panel" aria-label="Archivo comparativo">
           <div className="rc-barra">
-            <div className="cu-tit"><h3>Reemplazar</h3><p className="rc-cuenta">Archivo .csv o .xlsx con las columnas <b>url_vieja</b> y <b>url_nueva</b>. Subirlo no cambia nada: primero se muestra la vista previa.</p></div>
+            <div className="cu-tit"><h3>Reemplazar</h3><p className="rc-cuenta">Archivo .csv o .xlsx con las columnas <b>url_vieja</b> y <b>url_nueva</b>, o <b>Enlace</b> y <b>DIEPO S3</b>. Subirlo no cambia nada: primero se muestra la vista previa.</p></div>
             <label className={'rc-sec cu-subir' + (ocupado ? ' cu-off' : '')}>
               {ocupado === 'archivo' ? 'Comprobando las URL nuevas…' : 'Cargar comparativa'}
               <input type="file" accept=".csv,.xlsx" onChange={subir} disabled={!!ocupado} />
@@ -235,7 +245,7 @@ export default function CambioUrls({ dentro = false }) {
               {ocupado === 'aplicar' ? 'Aplicando ' + (avance ? avance.van + ' de ' + avance.total : '') + '…' : 'Aplicar ' + aplicables.length + (aplicables.length === 1 ? ' cambio' : ' cambios') + (uno ? ' en este syllabus' : elegido ? ' en todos' : '')}
             </button>
           </div>
-          {elegido && <p className="cu-nota">{uno ? <>El cambio se hará <b>solo en este syllabus</b>: {uno.nombre}. Para otro, elíjalo arriba.</> : <>El cambio se hará en <b>todos los syllabus</b>. Si quiere hacerlo en uno solo, elíjalo arriba.</>}</p>}
+          {elegido && <p className="cu-nota">{uno ? <>El cambio se hará <b>solo en este syllabus</b>: {uno.nombre}. Para otro, elíjalo arriba.</> : <>El cambio se hará en <b>{deQuien}</b>. Si quiere hacerlo en uno solo, elíjalo arriba.</>}</p>}
           {porque && <p className="cu-nota" role="status">{porque}</p>}
           {archivo && (
             <>
@@ -305,7 +315,7 @@ export default function CambioUrls({ dentro = false }) {
 
       {pregunta?.tipo === 'aplicar' && (
         <Confirmar icono={IconoAviso} tono="aviso" titulo="Reemplazar URL en los guiones" enfocarCancelar textoConfirmar="Sí, reemplazar"
-          texto={(pregunta.filas.length === 1 ? 'Se cambiará 1 dirección (' + pregunta.filas[0].vieja + ') en' : 'Se cambiarán ' + pregunta.filas.length + ' direcciones en') + ' los documentos de Google de ' + (uno ? 'solo el syllabus «' + uno.nombre + '»' : 'TODOS los syllabus') + ', en todas las partes del guion donde estén. No se borra nada más. Si otro syllabus usa el mismo documento, también verá el cambio.'}
+          texto={(pregunta.filas.length === 1 ? 'Se cambiará 1 dirección (' + pregunta.filas[0].vieja + ') en' : 'Se cambiarán ' + pregunta.filas.length + ' direcciones en') + ' los documentos de Google de ' + (uno ? 'solo el syllabus «' + uno.nombre + '»' : deQuien) + ', en todas las partes del guion donde estén. No se borra nada más. Si otro syllabus usa el mismo documento, también verá el cambio.'}
           onConfirmar={() => aplicar(pregunta.filas)} onCancelar={() => setPregunta(null)} />
       )}
       {pregunta?.tipo === 'deshacer' && (

@@ -15,7 +15,7 @@ import { publicar } from '../guiones/rutas.js'
 import { listarSyllabus } from '../matriz-aula/rutas.js'
 import { armarReporte } from '../matriz-aula/reporte.js'
 import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
-import { analizar, ErrorArchivo, leerArchivo, MAX_FILAS } from './comparativa.js'
+import { analizar, ErrorArchivo, leerArchivo, MAX_FILAS, unirCopias } from './comparativa.js'
 import { comprobarUrl } from './comprobar.js'
 import { apariciones, contar, huella, leerGuion } from './guion.js'
 import { clave } from './normalizar.js'
@@ -177,7 +177,7 @@ rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
     if (e instanceof ErrorArchivo) return no(res, 422, e.message)
     throw e
   }
-  const filas = analizar(leido.filas)
+  const filas = await unirCopias(leido.filas, deps.comprobar)
   const listas = filas.filter((f) => f.estado === 'lista')
   const respuestas = new Map()
   await enTandas([...new Set(listas.map((f) => f.nueva))], async (u) => respuestas.set(u, await deps.comprobar(u)))

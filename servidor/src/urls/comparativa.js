@@ -28,19 +28,24 @@ export function filasDeCsv(texto) {
 
 const columnaDe = (ref) => [...ref.replace(/\d+$/, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
 
+// Encabezados admitidos: url_vieja/url_nueva, o los del informe de bibliografía de DIEPO («Enlace» y «DIEPO S3»).
+const COLUMNAS = [['urlvieja', 'urlnueva'], ['enlace', 'diepos']]
+const columnasDe = (cabecera) => {
+  const c = (cabecera || []).map(nombreColumna)
+  for (const [v, n] of COLUMNAS) if (c.includes(v) && c.includes(n)) return { iv: c.indexOf(v), inu: c.indexOf(n), ancho: c.length }
+  return null
+}
+
+// Devuelve las filas de la primera hoja que tenga las columnas; si ninguna las tiene, las de la primera.
 export async function filasDeXlsx(datos) {
   const zip = await JSZip.loadAsync(datos)
   const xml = async (ruta) => { const f = zip.file(ruta); return f ? cheerio.load(await f.async('string'), { xmlMode: true }) : null }
   const libro = await xml('xl/workbook.xml')
   const rels = await xml('xl/_rels/workbook.xml.rels')
   if (!libro || !rels) throw new ErrorArchivo('El archivo no es un libro de Excel válido.')
-  const rid = libro('sheet').first().attr('r:id')
-  const destino = String(rels('Relationship').filter((_, r) => rels(r).attr('Id') === rid).attr('Target') || '')
-  const hoja = await xml(destino.startsWith('/') ? destino.slice(1) : 'xl/' + destino)
-  if (!hoja) throw new ErrorArchivo('No se encontró la primera hoja del libro.')
   const comunes = await xml('xl/sharedStrings.xml')
   const textos = comunes ? comunes('si').toArray().map((si) => comunes(si).find('t').filter((_, t) => !comunes(t).closest('rPh').length).text()) : []
-  return hoja('row').toArray().map((r) => {
+  const leerHoja = (hoja) => hoja('row').toArray().map((r) => {
     const fila = []
     hoja(r).children('c').each((i, c) => {
       const tipo = hoja(c).attr('t')
@@ -51,6 +56,18 @@ export async function filasDeXlsx(datos) {
     })
     return Array.from(fila, (x) => x ?? '')
   })
+  let primera = null
+  for (const s of libro('sheet').toArray()) {
+    const rid = libro(s).attr('r:id')
+    const destino = String(rels('Relationship').filter((_, r) => rels(r).attr('Id') === rid).attr('Target') || '')
+    const hoja = await xml(destino.startsWith('/') ? destino.slice(1) : 'xl/' + destino)
+    if (!hoja) continue
+    const filas = leerHoja(hoja)
+    if (columnasDe(filas[0])) return filas
+    primera ||= filas
+  }
+  if (!primera) throw new ErrorArchivo('No se encontró la primera hoja del libro.')
+  return primera
 }
 
 // → { filas: [{ n, vieja, nueva }], sinNueva }. n = fila del archivo.
@@ -64,9 +81,9 @@ export async function leerArchivo(nombre, datos) {
     crudas = filasDeCsv(texto)
   } else throw new ErrorArchivo('Suba un archivo .csv o .xlsx.')
 
-  const cabecera = (crudas[0] || []).map(nombreColumna)
-  const iv = cabecera.indexOf('urlvieja'), inu = cabecera.indexOf('urlnueva')
-  if (iv < 0 || inu < 0) throw new ErrorArchivo('La primera fila debe tener las columnas url_vieja y url_nueva.')
+  const columnas = columnasDe(crudas[0])
+  if (!columnas) throw new ErrorArchivo('La primera fila debe tener las columnas url_vieja y url_nueva (o «Enlace» y «DIEPO S3»).')
+  const { iv, inu, ancho } = columnas
   const filas = []
   let sinNueva = 0
   crudas.slice(1).forEach((f, i) => {
@@ -74,7 +91,7 @@ export async function leerArchivo(nombre, datos) {
     if (!vieja && !nueva) return
     if (!nueva) { sinNueva++; return }
     // Más campos que columnas: casi siempre una dirección con coma sin comillas, que llegaría cortada.
-    const sobra = f.slice(cabecera.length).some((x) => String(x || '').trim() !== '')
+    const sobra = f.slice(ancho).some((x) => String(x || '').trim() !== '')
     filas.push({ n: i + 2, vieja, nueva, ...(sobra ? { cortada: true } : {}) })
   })
   if (filas.length > MAX_FILAS) throw new ErrorArchivo('El archivo tiene más de ' + MAX_FILAS + ' filas.')
@@ -108,4 +125,23 @@ export function analizar(filas) {
     else if (viejas.has(x.claveNueva) || destinos.has(x.claveVieja)) Object.assign(x, { estado: 'conflicto', detalle: 'Cambios encadenados: una URL nueva de este archivo es también URL vieja de otra fila.' })
   }
   return salida
+}
+
+// Una URL vieja con varias URL nuevas es un conflicto, salvo que sean copias del MISMO archivo (mismo nombre, ETag y tamaño):
+// entonces se usa la primera. Si algo no se puede comprobar, sigue en conflicto.
+export async function unirCopias(filas, comprobar) {
+  const analizadas = analizar(filas)
+  const grupos = new Map()
+  for (const x of analizadas) if (x.estado === 'conflicto') grupos.set(x.claveVieja, [...(grupos.get(x.claveVieja) || []), x])
+  const nombre = (u) => u.split(/[?#]/)[0].split('/').pop()
+  const sobran = new Set(), notas = new Map()
+  for (const [k, g] of grupos) {
+    if (g.length < 2 || new Set(g.map((x) => nombre(x.claveNueva))).size !== 1) continue
+    const r = await Promise.all(g.map((x) => comprobar(x.nueva)))
+    if (!r.every((y) => y.ok && y.huella) || new Set(r.map((y) => y.huella)).size !== 1) continue
+    g.slice(1).forEach((x) => sobran.add(x))
+    notas.set(k, g.length + ' copias idénticas en el archivo: se usa la primera.')
+  }
+  if (!sobran.size) return analizadas
+  return analizar(analizadas.filter((x) => !sobran.has(x))).map((x) => (x.estado === 'lista' && notas.has(x.claveVieja) ? { ...x, detalle: notas.get(x.claveVieja) } : x))
 }
