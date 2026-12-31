@@ -6,8 +6,8 @@ const P = (id, nombre, navy, teal, grad, extra = {}) => ({ id, nombre, navy, tea
 
 export const PALETAS = [
   P('tecnologico', 'Tecnológico', '#142749', '#00665F', ['#142749', '#00665F']),
-  // El cian no se lee como letra sobre blanco (el documento pide comprobar contraste): el texto va en el azul base. Lima: acento para acciones.
-  P('especializacion', 'Especialización', '#22335D', '#08A6CB', ['#151B3B', '#08A6CB'], { texto: '#22335D', solido: '#22335D', sel: '#CBFF01', selTexto: '#151B3B' }),
+  // El cian no se lee como letra sobre blanco (el documento pide comprobar contraste): el texto va en el azul base. Sin el lima del documento (pedido de la coordinación).
+  P('especializacion', 'Especialización', '#22335D', '#08A6CB', ['#151B3B', '#08A6CB'], { texto: '#22335D', solido: '#22335D', sel: '#08A6CB', selTexto: '#151B3B' }),
   P('profesional', 'Profesional', '#151B3B', '#1C45B4', ['#151B3B', '#1C45B4']),
   // Cian #14A4C9: acento del documento para líneas e indicadores.
   P('doctorado', 'Doctorado', '#151B3B', '#14A4C9', ['#22335D', '#151B3B'], { texto: '#22335D', solido: '#22335D', sel: '#22335D' }),
