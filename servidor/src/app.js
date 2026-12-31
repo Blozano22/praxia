@@ -31,6 +31,7 @@ import { rutasResultados } from './resultados/rutas.js'
 import { comprimirJson } from './comprimir.js'
 import { rutasAgente } from './agente/memoria.js'
 import { rutasVersiones } from './agente/versiones.js'
+import { rutasCorrecciones } from './agente/correcciones.js'
 import { rutasTaller } from './plantillas/taller.js'
 import { rutasTrazabilidad } from './trazabilidad/lectura.js'
 import { rutasAvisoEvaluaciones, rutasConfirmarExploracion, rutasEvaluaciones } from './evaluaciones/rutas.js'
@@ -96,7 +97,7 @@ const app = express()
   app.use('/api/sustento', exigirCabecera, rutasSustento) // «Sustento epistemológico» (permiso sustento.generar, migraciones 049 y 050)
   app.use('/api/guia', exigirCabecera, rutasGuia) // «Guía de la asignatura» (permiso guia.generar, migración 051)
   app.use('/api/resultados', exigirCabecera, rutasResultados) // rúbricas y guías ya generadas, por persona (migración 058)
-  app.use('/api/agente', exigirCabecera, rutasVersiones, rutasAgente) // agente de los diseñadores: sus versiones (migración 080) y su memoria compartida (079)
+  app.use('/api/agente', exigirCabecera, rutasVersiones, rutasCorrecciones, rutasAgente) // agente de los diseñadores: sus versiones (migración 080), las correcciones del auditor y su memoria compartida (079)
   app.use('/api/taller-plantillas', exigirCabecera, rutasTaller) // «Taller de plantillas»: borradores que se ajustan con Claude (tabla propia, migración 045)
   app.use('/api', exigirCabecera, rutas)
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }))
