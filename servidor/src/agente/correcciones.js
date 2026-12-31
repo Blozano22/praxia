@@ -3,6 +3,7 @@
 //   GET  /correcciones/:codigo                  → los recursos del curso que tienen correcciones por atender
 //   GET  /correcciones/:codigo/:recurso         → lo que pidió el auditor en ese recurso, con las marcas de cada captura en SVG
 //   GET  /correcciones/:codigo/:recurso/imagen/:imagen → la captura (jpeg), sin las marcas
+//   GET  /correcciones/:codigo/guion/:tema      → el guion de ese tema (U1-T2, U1-T2-R4 o U1-PRES), leído del Google Doc en ese momento y con sus tablas
 // El código no da más de lo que esa persona ya ve en el editor, y en cada uso se comprueba otra vez que siga activa y con el curso asignado.
 import { randomInt } from 'node:crypto'
 import { Router } from 'express'
@@ -13,6 +14,9 @@ import { exigirSesion } from '../seguridad.js'
 import { pipelineCurso } from '../diseno.js'
 import { cargarAuditoria } from '../auditoria-unidades.js'
 import { leerCapturas, leerImagen } from '../auditoria-capturas.js'
+import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
+import { bloquesDeHtml } from '../piloto/documento.js'
+import { idDeDocumento } from '../matriz-aula/documento-unidad.js'
 import { camino, flecha, lineas, numerar, ubicar } from '../../../plataforma-react/src/lib/revision-visual.js'
 
 const HORAS = 10, NOTAS = 5
@@ -41,6 +45,13 @@ export function marcasSvg(c, numeros, pines) {
     return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="#b4530a" stroke="#fff" stroke-width="${r / 6}"/><text x="${x}" y="${y + r * 0.36}" font-size="${r}" font-weight="800" font-family="Segoe UI,sans-serif" fill="#fff" text-anchor="middle">${numeros.get(p.id)}</text></g>`
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c.w} ${c.h}">` + c.formas.map(forma).join('') + pines.map(pin).join('') + '</svg>'
+}
+
+// El guion como lo compara la herramienta del agente: cada fila «| rótulo | texto |» (&#10; = renglón dentro de la celda) y «## » en el nombre del formato que va antes de cada recurso.
+export function guionEnTexto(bloques) {
+  const deRecurso = (b) => !!b && b.tipo === 'tabla' && /^c[oó]digo del recurso/i.test(String((b.filas[0] || [])[0] || ''))
+  return bloques.map((b, i) => (b.tipo === 'parrafo' ? (deRecurso(bloques[i + 1]) ? '## ' : '') + b.texto
+    : b.filas.filter((f) => f.some((c) => String(c).trim())).map((f) => '| ' + f.map((c) => String(c).trim().replace(/\n/g, '&#10;')).join(' | ') + ' |').join('\n'))).join('\n\n') + '\n'
 }
 
 const abierto = (x) => ['pendiente', 'hecho'].includes(x.estado)
@@ -105,6 +116,25 @@ export function crearRutasCorrecciones() {
     const img = e && RE_UUID.test(req.params.imagen) ? await leerImagen([...p, x.id, e.nivel], 'disenador', req.params.imagen) : null
     if (!img) return res.status(404).json({ error: 'No encontrado' })
     res.set({ 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).send(img)
+  }))
+
+  // Solo los guiones que el diseñador ya ve en el editor (el enlace de cada recurso). La dirección no la escribe quien pide: sale del curso.
+  r.get('/correcciones/:codigo/guion/:tema', ...conCodigo, limite(40, (req) => req.usuario.id), hacer(async (req, res) => {
+    const m = /^U(\d{1,3})-(?:T(\d{1,2})(?:-[A-Z0-9-]+)?|PRES)$/i.exec(req.params.tema)
+    if (!m) return res.status(400).json({ error: 'Escriba el tema así: U1-T2.' })
+    const { recursos } = await cargarAuditoria(req.pipe.propietarioId, req.params.id), unidad = Number(m[1]), tema = m[2] ? Number(m[2]) : null
+    const suyos = recursos.filter((x) => Number(x.unidad) === unidad && (tema === null ? /PRES$/i.test(String(x.codigo || x.id)) : Number(x.tema) === tema))
+    if (!suyos.length) return res.status(404).json({ error: 'Praxia todavía no tiene recursos de ' + req.params.tema.toUpperCase() + ' en este curso.' })
+    const docs = [...new Set(suyos.map((x) => x.enlaceGuion && idDeDocumento(x.enlaceGuion)).filter(Boolean))]
+    if (!docs.length) return res.status(404).json({ error: 'Los recursos de ' + req.params.tema.toUpperCase() + ' no tienen un guion de Google enlazado en Praxia. Pídale el guion a la persona.' })
+    try {
+      const guiones = []
+      for (const id of docs) guiones.push({ documento: 'https://docs.google.com/document/d/' + id + '/edit', texto: guionEnTexto(bloquesDeHtml(await exportarDocHtml(id))) })
+      res.json({ unidad, tema, recursos: suyos.map((x) => x.codigo || x.id), guiones })
+    } catch (e) {
+      if (!(e instanceof ErrorGoogle)) throw e
+      res.status(e.codigo === 'no_publico' ? 409 : 502).json({ error: e.codigo === 'no_publico' ? 'El guion de ' + req.params.tema.toUpperCase() + ' no está compartido con «Cualquier persona con el enlace», y Praxia no lo puede leer. Pídale el guion a la persona.' : 'Google no entregó el guion. Vuelva a intentarlo en un momento.' })
+    }
   }))
   return r
 }
