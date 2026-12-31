@@ -8,6 +8,7 @@ import Login from './components/Login.jsx'
 import { LEMA, Praxia } from './components/Marca.jsx'
 import Bibliografia from './components/Bibliografia.jsx'
 import MatrizAula from './components/MatrizAula.jsx'
+import ReporteCursos from './components/ReporteCursos.jsx'
 import PresentacionesMoodle from './components/PresentacionesMoodle.jsx'
 import SustentoEpistemologico from './components/SustentoEpistemologico.jsx'
 import GuiaAsignatura from './components/GuiaAsignatura.jsx'
@@ -102,6 +103,7 @@ function inicioDe(yo) {
   if (puede('plantillas.imagenes')) return 'plantillas-imagenes'
   if (puede('rubricas.generar')) return 'rubricas'
   if (puede('guiones.auditar')) return 'auditor-guiones'
+  if (puede('reportes.cursos')) return 'reporte-cursos'
   return puede('presentaciones.crear') ? 'presentaciones-moodle' : 'plantillas'
 }
 
@@ -109,7 +111,7 @@ function inicioDe(yo) {
 const PANTALLAS = {
   dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'agente-diseno': 'Agente de diseño', 'mis-cursos-diseno': 'Cursos asignados', 'cursos-videos': 'Cursos con videos',
   seguimiento: 'Seguimiento', trazabilidad: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
-  'matriz-aula': 'Matriz del aula', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
+  'matriz-aula': 'Matriz del aula', 'reporte-cursos': 'Reporte de cursos', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
   bibliografia: 'Bibliografía', 'taller-plantillas': 'Taller de plantillas', plantillas: 'Plantillas HTML', 'plantillas-imagenes': 'Plantillas con imágenes',
   evaluaciones: 'Generar evaluaciones', rubricas: 'Generar rúbrica', 'auditor-guiones': 'Auditor de guiones', conexion: 'Conexión n8n', usuarios: 'Usuarios'
 }
@@ -230,6 +232,7 @@ export default function App() {
     else if (p[0] === 'plan-estudio' && perm('proyectos.ver_todos')) setVista('plan-estudio')
     else if (p[0] === 'curso-piloto' && perm('proyectos.crear')) setVista('curso-piloto')
     else if (p[0] === 'matriz-aula' && perm('proyectos.ver_propios')) setVista('matriz-aula')
+    else if (p[0] === 'reporte-cursos' && perm('reportes.cursos')) setVista('reporte-cursos')
     else if (p[0] === 'presentaciones-moodle' && perm('presentaciones.crear')) setVista('presentaciones-moodle')
     else if (p[0] === 'sustento' && perm('sustento.generar')) setVista('sustento')
     else if (p[0] === 'guia' && perm('guia.generar')) setVista('guia')
@@ -402,7 +405,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { dashboard: 'proyectos.ver_propios', 'cursos-videos': 'videos.generar', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', 'agente-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { dashboard: 'proyectos.ver_propios', 'cursos-videos': 'videos.generar', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'reporte-cursos': 'reportes.cursos', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', 'agente-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) { sinEntrada.current = true; setVista(inicioDe(yo)) }
   }, [yo, vista])
 
@@ -785,6 +788,7 @@ export default function App() {
   const verAuditoria = yo.permisos.includes('unidades.auditar') // rol «Auditor pedagógico»: revisa los temas que le envían los diseñadores
   const verGeneral = yo.permisos.includes('unidades.auditar_general') // rol «Auditor de calidad»: la segunda revisión, en todos los cursos
   const verSustento = yo.permisos.includes('sustento.generar') // Administración, Coordinación y Diseñador (migración 049)
+  const verReporte = yo.permisos.includes('reportes.cursos') // rol «Reporte de cursos» y administración (migración 081)
   const verGuia = yo.permisos.includes('guia.generar') // Administración, Coordinación y Diseñador (migración 051)
   const verPresentaciones = yo.permisos.includes('presentaciones.crear') // rol «Presentación de tema», Diseñador y administración
   const verImagenes = yo.permisos.includes('plantillas.imagenes') // rol «Editor de imágenes»: ve, valida y edita las imágenes de las plantillas
@@ -864,6 +868,7 @@ export default function App() {
         {/* La galería de videos la ve todo el mundo */}
         <ItemMenu on={vista === 'galeria-videos'} icono="M3 5h18v14H3V5zM10 9.5l5 2.5-5 2.5V9.5z" texto="Galería" onClick={() => { volverDeGaleria.current = vista; ir('galeria-videos') }} />
         {puedeVer && <ItemMenu on={vista === 'matriz-aula'} icono="M4 4h16v16H4V4zM4 10h16M10 4v16" texto="Matriz del aula" onClick={() => ir('matriz-aula')} />}
+        {verReporte && <ItemMenu on={vista === 'reporte-cursos'} icono="M6 3h9l4 4v14H6V3zM9 11h7M9 15h7M12 11v8" texto="Reporte de cursos" onClick={() => ir('reporte-cursos')} />}
         {verPresentaciones && <ItemMenu on={vista === 'presentaciones-moodle'} icono="M3 4h18v12H3V4zM8 20h8M12 16v4M8 9l3 2-3 2" texto="Presentación de tema" onClick={() => ir('presentaciones-moodle')} />}
         {verSustento && <ItemMenu on={vista === 'sustento'} icono="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM9 9h6M9 13h4" texto="Sustento epistemológico" onClick={() => ir('sustento')} />}
         {verGuia && <ItemMenu on={vista === 'guia'} icono="M6 3h9l4 4v14H6V3zM9 9h7M9 13h7M9 17h4" texto="Guía de la asignatura" onClick={() => ir('guia')} />}
@@ -884,6 +889,7 @@ export default function App() {
       {vista === 'evaluaciones' && puedeVer && <GenerarEvaluaciones />}
       {vista === 'auditor-guiones' && verAuditor && <AuditorGuiones />}
       {vista === 'matriz-aula' && puedeVer && <MatrizAula lista={lista} />}
+      {vista === 'reporte-cursos' && verReporte && <ReporteCursos />}
       {vista === 'presentaciones-moodle' && verPresentaciones && <PresentacionesMoodle />}
       {vista === 'sustento' && verSustento && <SustentoEpistemologico />}
       {vista === 'guia' && verGuia && <GuiaAsignatura />}
