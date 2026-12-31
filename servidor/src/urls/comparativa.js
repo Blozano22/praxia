@@ -73,7 +73,10 @@ export async function filasDeXlsx(datos) {
   return primera
 }
 
-// → { filas: [{ n, vieja, nueva }], sinNueva }. n = fila del archivo.
+// Nombre de syllabus comparable: sin la fecha que le pega el informe, sin tildes ni signos.
+export const claveSyllabus = (s) => String(s || '').replace(/\s*\d{1,2}\/\d{1,2}\/\d{4}.*$/s, '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// → { filas: [{ n, vieja, nueva, syllabus? }], sinNueva, vacias }. n = fila del archivo. «Syllabus» viene en celdas combinadas: vale hasta el siguiente.
 export async function leerArchivo(nombre, datos) {
   let crudas
   if (/\.xlsx$/i.test(nombre)) {
@@ -87,18 +90,21 @@ export async function leerArchivo(nombre, datos) {
   const columnas = columnasDe(crudas[0])
   if (!columnas) throw new ErrorArchivo('La primera fila debe tener las columnas url_vieja y url_nueva (o «Enlace» y «DIEPO S3»).')
   const { iv, inu, ancho } = columnas
-  const filas = []
-  let sinNueva = 0
+  const cabecera = (crudas[0] || []).map(nombreColumna)
+  const is = cabecera.findIndex((c) => c === 'syllabuslectura' || c === 'syllabus')
+  const filas = [], vacias = []
+  let sinNueva = 0, syllabus = ''
   crudas.slice(1).forEach((f, i) => {
+    if (is >= 0) syllabus = claveSyllabus(f[is]) || syllabus
     const vieja = String(f[iv] || '').trim(), nueva = String(f[inu] || '').trim()
     if (!vieja && !nueva) return
-    if (!nueva) { sinNueva++; return }
+    if (!nueva) { sinNueva++; vacias.push(syllabus); return } // celda vacía al frente: no se toca
     // Más campos que columnas: casi siempre una dirección con coma sin comillas, que llegaría cortada.
     const sobra = f.slice(ancho).some((x) => String(x || '').trim() !== '')
-    filas.push({ n: i + 2, vieja, nueva, ...(sobra ? { cortada: true } : {}) })
+    filas.push({ n: i + 2, vieja, nueva, ...(is >= 0 ? { syllabus } : {}), ...(sobra ? { cortada: true } : {}) })
   })
   if (filas.length > MAX_FILAS) throw new ErrorArchivo('El archivo tiene más de ' + MAX_FILAS + ' filas.')
-  return { filas, sinNueva }
+  return { filas, sinNueva, vacias }
 }
 
 // Marca cada fila: 'lista' | 'invalida' | 'igual' | 'conflicto'. Las filas repetidas e idénticas quedan una sola vez.

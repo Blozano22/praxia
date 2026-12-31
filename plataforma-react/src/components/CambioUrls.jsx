@@ -113,18 +113,25 @@ export default function CambioUrls({ dentro = false }) {
   }, [historial])
   const cambioDe = (u) => cambiadas.find((h) => (h.nueva === u.url || h.nueva === u.clave) && u.apariciones.some((a) => a.documentoId === h.documentoId))
 
+  const [fuente, setFuente] = useState(null) // el archivo cargado; se vuelve a leer al cambiar de syllabus
   const subir = async (e) => {
     const f = e.target.files[0]
     e.target.value = ''
     if (!f) return
-    setError(''); setHechos(null); setArchivo(null); setQuitadas(new Set())
+    setError(''); setHechos(null); setArchivo(null); setFuente(null); setQuitadas(new Set())
     if (f.size > 5 * 1024 * 1024) { setError('El archivo pasa de 5 MB.'); return }
-    setOcupado('archivo')
-    try {
-      const r = await api('POST', '/cambio-urls/comparativa', { nombre: f.name, contenido: await aBase64(f) }, { espera: 5 * 60000 })
-      setArchivo({ nombre: f.name, ...r })
-    } catch (x) { setError(x.message) } finally { setOcupado('') }
+    try { setFuente({ nombre: f.name, contenido: await aBase64(f) }) } catch (x) { setError(x.message) }
   }
+  const nombreUno = elegido && elegido !== TODOS ? alcance[0]?.nombre || '' : ''
+  useEffect(() => {
+    if (!fuente) return
+    let vigente = true
+    setArchivo(null); setQuitadas(new Set()); setVerResto(false); setOcupado('archivo')
+    api('POST', '/cambio-urls/comparativa', { ...fuente, ...(nombreUno ? { syllabus: nombreUno } : {}) }, { espera: 5 * 60000 })
+      .then((r) => { if (vigente) { setArchivo({ nombre: fuente.nombre, ...r }); setOcupado('') } })
+      .catch((x) => { if (vigente) { setError(x.message); setOcupado('') } })
+    return () => { vigente = false }
+  }, [fuente, nombreUno])
 
   const descargar = async () => {
     setError(''); setOcupado('excel')
@@ -257,6 +264,8 @@ export default function CambioUrls({ dentro = false }) {
                 {archivo.nombre}: {cuenta('lista')} por cambiar · {cuenta('ya_cambiada')} ya cambiadas · {cuenta('no_encontrada')} no encontradas · {cuenta('conflicto')} en conflicto · {cuenta('sin_respuesta')} sin respuesta · {cuenta('invalida')} no válidas
                 {archivo.sinNueva > 0 && ' · ' + archivo.sinNueva + ' sin url_nueva (se ignoran)'}{ilegibles.length > 0 && ' · ' + ilegibles.length + ' guiones ilegibles'}
               </p>
+              {archivo.porSyllabus && !archivo.filas.length && <p className="cu-nota">El archivo no tiene filas con enlace nuevo para este syllabus.</p>}
+              {archivo.porSyllabus && archivo.filas.length > 0 && <p className="cu-nota">Se usan solo las filas de este syllabus en el archivo: cada URL se reemplaza por la que tiene al frente.</p>}
               {elegido && listo && (
                 <p className="cu-nota">
                   {deAqui.length ? <><b>{deAqui.length}</b> {deAqui.length === 1 ? 'fila del archivo es' : 'filas del archivo son'} de {uno ? 'este syllabus' : 'esta selección'}.</> : <>Ningún enlace viejo del archivo está en los guiones de {uno ? 'este syllabus' : 'esta selección'}.</>}

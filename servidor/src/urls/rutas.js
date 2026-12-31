@@ -15,7 +15,7 @@ import { publicar } from '../guiones/rutas.js'
 import { listarSyllabus } from '../matriz-aula/rutas.js'
 import { armarReporte } from '../matriz-aula/reporte.js'
 import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
-import { analizar, ErrorArchivo, leerArchivo, MAX_FILAS, unirCopias } from './comparativa.js'
+import { analizar, claveSyllabus, ErrorArchivo, leerArchivo, MAX_FILAS, unirCopias } from './comparativa.js'
 import { comprobarUrl } from './comprobar.js'
 import { apariciones, contar, huella, leerGuion } from './guion.js'
 import { clave } from './normalizar.js'
@@ -168,7 +168,7 @@ rutasCambioUrls.get('/syllabus/:clave/urls', ruta(async (req, res) => {
   res.json({ guiones, urls: [...urls.values()], lectura: !!fuentes })
 }))
 
-const Archivo = z.object({ nombre: z.string().max(300), contenido: z.string().max(7_000_000) }).strict()
+const Archivo = z.object({ nombre: z.string().max(300), contenido: z.string().max(7_000_000), syllabus: z.string().max(600).optional() }).strict()
 rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
   const p = Archivo.safeParse(req.body || {})
   if (!p.success) return no(res, 400, 'Archivo no válido (máximo 5 MB).')
@@ -177,12 +177,17 @@ rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
     if (e instanceof ErrorArchivo) return no(res, 422, e.message)
     throw e
   }
-  const filas = await unirCopias(leido.filas, deps.comprobar)
+  // Si el archivo dice de qué syllabus es cada fila, la URL nueva sale SOLO de la fila de ese syllabus. Sin uno elegido,
+  // una URL vieja con reemplazos distintos queda en conflicto: nunca se toma la de otra fila.
+  const porFila = leido.filas.some((f) => f.syllabus)
+  const k = porFila && p.data.syllabus ? claveSyllabus(p.data.syllabus) : ''
+  const propias = k ? leido.filas.filter((f) => f.syllabus === k) : leido.filas
+  const filas = porFila && !k ? analizar(propias) : await unirCopias(propias, deps.comprobar)
   const listas = filas.filter((f) => f.estado === 'lista')
   const respuestas = new Map()
   await enTandas([...new Set(listas.map((f) => f.nueva))], async (u) => respuestas.set(u, await deps.comprobar(u)))
   for (const f of listas) { const r = respuestas.get(f.nueva); if (!r.ok) Object.assign(f, { estado: 'sin_respuesta', detalle: r.detalle }) }
-  res.json({ filas, sinNueva: leido.sinNueva })
+  res.json({ filas, sinNueva: k ? leido.vacias.filter((s) => s === k).length : leido.sinNueva, porSyllabus: !!k })
 }))
 
 const Cambios = z.array(z.object({ vieja: z.string().max(2100), nueva: z.string().max(2100) }).strict()).min(1).max(MAX_FILAS)

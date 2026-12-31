@@ -6,7 +6,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { clave, localizar } from '../src/urls/normalizar.js'
 import { apariciones, huella, leerGuion } from '../src/urls/guion.js'
-import { analizar, leerArchivo, unirCopias } from '../src/urls/comparativa.js'
+import { analizar, claveSyllabus, leerArchivo, unirCopias } from '../src/urls/comparativa.js'
 import { comprobarUrl } from '../src/urls/comprobar.js'
 import { armarReporte } from '../src/matriz-aula/reporte.js'
 import { COLUMNAS_URLS } from '../src/urls/rutas.js'
@@ -118,4 +118,11 @@ test('las plantillas de Praxia nunca se cambian', () => {
   const [f] = analizar([{ n: 2, vieja: 'https://proyectos.americana.edu.co/plantillas/ver/g-13', nueva: 'https://s3.co/x.pdf' }])
   assert.equal(f.estado, 'invalida')
   assert.match(f.detalle, /plantilla/)
+})
+
+test('cada fila es de su syllabus (celda combinada) y una celda vacía al frente no cambia nada', async () => {
+  const csv = 'Syllabus (lectura);Enlace;DIEPO S3\n1. Ética 05/12/2026, 10:54;https://a.co/x;https://s3.co/uno\n;https://a.co/y;\n2. Otro;https://a.co/x;https://s3.co/dos\n'
+  const { filas, vacias } = await leerArchivo('d.csv', Buffer.from(csv))
+  assert.deepEqual(filas.map((f) => [f.syllabus, f.nueva]), [[claveSyllabus('1. Etica'), 'https://s3.co/uno'], ['2otro', 'https://s3.co/dos']])
+  assert.deepEqual(vacias, ['1etica'])
 })
