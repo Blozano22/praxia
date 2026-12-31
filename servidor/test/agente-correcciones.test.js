@@ -152,6 +152,32 @@ test('una vez devuelto al auditor ya no hay nada por atender', async () => {
   assert.deepEqual([d.sinCorrecciones, d.motivo], [true, 'ya se le devolvió al auditor'])
 })
 
+test('el guion del tema llega con sus tablas, y solo el de ese curso', async () => {
+  const suelto = globalThis.fetch, pedidos = []
+  let privado = false
+  globalThis.fetch = async (u, o) => {
+    if (new URL(u).hostname !== 'docs.google.com') return suelto(u, o)
+    pedidos.push(String(u))
+    if (privado) return new Response(null, { status: 302, headers: { location: 'https://accounts.google.com/x' } })
+    return new Response('<body><h2>Resumen gráfico</h2><table><tr><td>Código del recurso</td><td>U1-T1-R1 · POS-14-A</td></tr><tr><td></td><td></td></tr><tr><td>Desarrollo</td><td><p>Uno.</p><p>Dos.</p></td></tr></table><p>Actividad de autoaprendizaje</p><table><tr><td>Elemento</td><td>Descripción</td></tr></table></body>', { headers: { 'content-type': 'text/html' } })
+  }
+  try {
+    assert.equal((await directo(codigo + '/guion/U1-T1')).estado, 404) // sin enlace en Praxia
+    await pool.query("UPDATE pipeline_recursos SET enlace_guion = 'https://docs.google.com/document/d/u1g1abcdefghij/edit' WHERE proyecto_id = 'c1'")
+    const d = await directo(codigo + '/guion/u1-t1-r2')
+    assert.equal(d.estado, 200, JSON.stringify(d.datos))
+    assert.deepEqual([d.datos.unidad, d.datos.tema, d.datos.recursos, d.datos.guiones.length], [1, 1, ['U1-T1-R1', 'U1-T1-R2'], 1])
+    assert.equal(d.datos.guiones[0].texto, '## Resumen gráfico\n\n| Código del recurso | U1-T1-R1 · POS-14-A |\n| Desarrollo | Uno.&#10;Dos. |\n\nActividad de autoaprendizaje\n\n| Elemento | Descripción |\n')
+    assert.equal(pedidos.length, 1) // el mismo documento en los dos recursos se lee una vez
+    assert.equal((await directo(codigo + '/guion/U1-T9')).estado, 404)
+    assert.equal((await directo(codigo + '/guion/cualquiera')).estado, 400)
+    assert.equal((await directo('zzzzzzzzzzzz/guion/U1-T1')).estado, 404)
+    privado = true
+    const p = await directo(codigo + '/guion/U1-T1')
+    assert.deepEqual([p.estado, /no está compartido/.test(p.datos.error)], [409, true])
+  } finally { globalThis.fetch = suelto }
+})
+
 test('si le quitan el curso o la cuenta, el código deja de servir', async () => {
   const de = (await espera(pideCodigo('dario'), 200)).codigo
   await espera(pide.coco('POST', '/diseno/asignar', { propietarioId: ids.ana, proyectoId: 'c1', disenadorIds: [ids.dina] }), 200)
