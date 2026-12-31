@@ -15,7 +15,7 @@ const TODOS = '*'
 const MAX_FILAS_VISTA = 400
 const ESTADO = {
   lista: ['Se cambiará', 'ok'], no_encontrada: ['No encontrada', 'gris'], conflicto: ['Conflicto', 'mal'], sin_respuesta: ['No responde', 'mal'],
-  invalida: ['No válida', 'mal'], igual: ['Sin cambio', 'gris']
+  invalida: ['No válida', 'mal'], igual: ['Sin cambio', 'gris'], ya_cambiada: ['Ya cambiada', 'gris']
 }
 const RESULTADO = { aplicado: ['Aplicado', 'ok'], sin_cambios: ['Sin cambios', 'gris'], revisar: ['Revisar', 'mal'], sin_verificar: ['Sin verificar', 'mal'], pendiente: ['Pendiente', 'gris'], omitido: ['Omitido', 'gris'], error: ['Error', 'mal'] }
 const Sello = ({ de, v }) => { const [t, tono] = de[v] || [v, 'gris']; return <span className={'cu-sello cu-' + tono}>{t}</span> }
@@ -94,10 +94,17 @@ export default function CambioUrls({ dentro = false }) {
 
   const filas = useMemo(() => (archivo ? archivo.filas.map((f) => {
     const donde = porClave.get(f.claveVieja)
-    return { ...f, donde: donde ? donde.apariciones : [], ver: f.estado === 'lista' && !donde?.apariciones.length ? 'no_encontrada' : f.estado }
+    const hecha = !donde?.apariciones.length && !!porClave.get(f.claveNueva)?.apariciones.length // la vieja ya no está y la nueva sí
+    return { ...f, donde: donde ? donde.apariciones : [], ver: f.estado === 'lista' && !donde?.apariciones.length ? (hecha ? 'ya_cambiada' : 'no_encontrada') : f.estado }
   }) : []), [archivo, porClave])
   const aplicables = filas.filter((f) => f.ver === 'lista' && !quitadas.has(f.claveVieja))
   const cuenta = (v) => filas.filter((f) => f.ver === v).length
+  // Lo que Praxia ya cambió (según el registro) y sigue vigente: sin los cambios que después se deshicieron.
+  const cambiadas = useMemo(() => {
+    const deshechos = new Set(historial.filter((h) => h.deshace && h.resultado === 'aplicado').map((h) => h.deshace))
+    return historial.filter((h) => h.resultado === 'aplicado' && !h.deshace && !deshechos.has(h.id))
+  }, [historial])
+  const cambioDe = (u) => cambiadas.find((h) => (h.nueva === u.url || h.nueva === u.clave) && u.apariciones.some((a) => a.documentoId === h.documentoId))
 
   const subir = async (e) => {
     const f = e.target.files[0]
@@ -124,12 +131,12 @@ export default function CambioUrls({ dentro = false }) {
     } catch (e) { setError(e.message) } finally { setOcupado('') }
   }
 
-  const aplicar = async () => {
+  const aplicar = async (elegidas) => {
     setPregunta(null); setError(''); setHechos(null); setOcupado('aplicar')
-    const seleccion = aplicables.map((f) => f.claveVieja)
+    const seleccion = elegidas.map((f) => f.claveVieja)
     const cambios = archivo.filas.filter((f) => f.estado === 'lista' || f.estado === 'conflicto').map(({ vieja, nueva }) => ({ vieja, nueva }))
     const docs = new Map() // un guion compartido por dos versiones del syllabus se cambia una sola vez
-    for (const f of aplicables) for (const a of f.donde) if (!docs.has(a.documentoId)) docs.set(a.documentoId, { clave: a.claveSyllabus, syllabus: a.syllabus, guion: a.guion })
+    for (const f of elegidas) for (const a of f.donde) if (!docs.has(a.documentoId)) docs.set(a.documentoId, { clave: a.claveSyllabus, syllabus: a.syllabus, guion: a.guion })
     const salida = []
     let van = 0
     setAvance({ van, total: docs.size })
@@ -152,7 +159,9 @@ export default function CambioUrls({ dentro = false }) {
     } catch (e) { setError(e.message) } finally { setOcupado(''); verHistorial(); setVuelta((n) => n + 1) }
   }
 
-  const porque = !archivo ? '' : !hayN8n ? 'Falta la dirección «Reemplazar URL en los guiones» en «Conexión n8n»: puede ver la vista previa, pero no aplicar.'
+  const uno = elegido && elegido !== TODOS ? alcance[0] : null // el syllabus al que se limita el cambio
+  const porque = !archivo ? '' : !elegido ? 'Elija arriba el syllabus en el que quiere hacer el cambio.'
+    : !hayN8n ? 'Falta la dirección «Reemplazar URL en los guiones» en «Conexión n8n»: puede ver la vista previa, pero no aplicar.'
     : !listo ? 'Espere a que termine la lectura de los guiones.' : !aplicables.length ? 'No hay filas para cambiar en lo elegido.' : ''
   const total = cursos ? cursos.length : 0
 
@@ -202,7 +211,7 @@ export default function CambioUrls({ dentro = false }) {
                 {visibles.slice(0, MAX_FILAS_VISTA).map((u) => (
                   <tr key={u.clave}>
                     <th scope="row">{u.referencia || (u.apariciones.find((a) => a.bibliografia) || u.apariciones[0]).referencia}</th>
-                    <td className="cu-ancha"><Enlace url={u.url} /></td>
+                    <td className="cu-ancha"><Enlace url={u.url} />{cambioDe(u) && <small><span className="cu-sello cu-ok">Ya cambiada</span> antes: {cambioDe(u).vieja}</small>}</td>
                     <td>{!u.apariciones.length && <span className="cu-sello cu-gris">No está en los guiones</span>}<ul className="cu-lista">{u.apariciones.map((a, i) => (
                       <li key={i}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <span className={'cu-sello cu-' + (a.bibliografia ? 'ok' : 'gris')}>{a.bibliografia ? 'Bibliografía' : 'Otra parte'}</span>{elegido === TODOS && <small>{a.syllabus}</small>}</li>
                     ))}</ul></td>
@@ -222,15 +231,16 @@ export default function CambioUrls({ dentro = false }) {
               {ocupado === 'archivo' ? 'Comprobando las URL nuevas…' : 'Cargar comparativa'}
               <input type="file" accept=".csv,.xlsx" onChange={subir} disabled={!!ocupado} />
             </label>
-            <button type="button" className="btn" disabled={!archivo || !!porque || !!ocupado} onClick={() => setPregunta({ tipo: 'aplicar' })}>
-              {ocupado === 'aplicar' ? 'Aplicando ' + (avance ? avance.van + ' de ' + avance.total : '') + '…' : 'Aplicar ' + aplicables.length + (aplicables.length === 1 ? ' cambio' : ' cambios')}
+            <button type="button" className="btn" disabled={!archivo || !!porque || !!ocupado} onClick={() => setPregunta({ tipo: 'aplicar', filas: aplicables })}>
+              {ocupado === 'aplicar' ? 'Aplicando ' + (avance ? avance.van + ' de ' + avance.total : '') + '…' : 'Aplicar ' + aplicables.length + (aplicables.length === 1 ? ' cambio' : ' cambios') + (uno ? ' en este syllabus' : elegido ? ' en todos' : '')}
             </button>
           </div>
+          {elegido && <p className="cu-nota">{uno ? <>El cambio se hará <b>solo en este syllabus</b>: {uno.nombre}. Para otro, elíjalo arriba.</> : <>El cambio se hará en <b>todos los syllabus</b>. Si quiere hacerlo en uno solo, elíjalo arriba.</>}</p>}
           {porque && <p className="cu-nota" role="status">{porque}</p>}
           {archivo && (
             <>
               <p className="cu-nota" role="status">
-                {archivo.nombre}: {cuenta('lista')} encontradas · {cuenta('no_encontrada')} no encontradas · {cuenta('conflicto')} en conflicto · {cuenta('sin_respuesta')} sin respuesta · {cuenta('invalida')} no válidas
+                {archivo.nombre}: {cuenta('lista')} por cambiar · {cuenta('ya_cambiada')} ya cambiadas · {cuenta('no_encontrada')} no encontradas · {cuenta('conflicto')} en conflicto · {cuenta('sin_respuesta')} sin respuesta · {cuenta('invalida')} no válidas
                 {archivo.sinNueva > 0 && ' · ' + archivo.sinNueva + ' sin url_nueva (se ignoran)'}{ilegibles.length > 0 && ' · ' + ilegibles.length + ' guiones ilegibles'}
               </p>
               <div className="rc-scroll">
@@ -246,7 +256,9 @@ export default function CambioUrls({ dentro = false }) {
                             <span><Enlace url={f.vieja} /><span className="cu-flecha">→</span><Enlace url={f.nueva} /></span>
                           </label>
                         </th>
-                        <td><Sello de={ESTADO} v={f.ver} />{f.detalle && <small>{f.detalle}</small>}</td>
+                        <td><Sello de={ESTADO} v={f.ver} />{f.detalle && <small>{f.detalle}</small>}
+                          {f.ver === 'lista' && <div><button type="button" className="rc-sec" disabled={!elegido || !hayN8n || !listo || !!ocupado} onClick={() => setPregunta({ tipo: 'aplicar', filas: [f] })}>Cambiar solo esta</button></div>}
+                        </td>
                         <td><ul className="cu-lista">{f.donde.map((a, j) => <li key={j}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <small>{a.syllabus} · {a.bibliografia ? 'Bibliografía' : 'Otra parte'}</small></li>)}</ul></td>
                       </tr>
                     ))}
@@ -293,8 +305,8 @@ export default function CambioUrls({ dentro = false }) {
 
       {pregunta?.tipo === 'aplicar' && (
         <Confirmar icono={IconoAviso} tono="aviso" titulo="Reemplazar URL en los guiones" enfocarCancelar textoConfirmar="Sí, reemplazar"
-          texto={'Se cambiarán ' + aplicables.length + ' direcciones en los documentos de Google de ' + (elegido === TODOS ? 'TODOS los syllabus' : 'este syllabus') + ', en todas las partes del guion donde estén. No se borra nada más.'}
-          onConfirmar={aplicar} onCancelar={() => setPregunta(null)} />
+          texto={(pregunta.filas.length === 1 ? 'Se cambiará 1 dirección (' + pregunta.filas[0].vieja + ') en' : 'Se cambiarán ' + pregunta.filas.length + ' direcciones en') + ' los documentos de Google de ' + (uno ? 'solo el syllabus «' + uno.nombre + '»' : 'TODOS los syllabus') + ', en todas las partes del guion donde estén. No se borra nada más. Si otro syllabus usa el mismo documento, también verá el cambio.'}
+          onConfirmar={() => aplicar(pregunta.filas)} onCancelar={() => setPregunta(null)} />
       )}
       {pregunta?.tipo === 'deshacer' && (
         <Confirmar icono={IconoAviso} tono="aviso" titulo="Deshacer el cambio" enfocarCancelar textoConfirmar="Sí, deshacer"
