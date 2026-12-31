@@ -41,8 +41,8 @@ export const falta = (partes) => (partes.length > 1 ? 'Faltan ' : 'Falta ') + co
 
 // Un clic pide la corrección con ese texto. Cortos a propósito: caben tres por fila en el cajón.
 export const RAPIDOS = {
-  recurso: ['No sigue el guion', 'Falta contenido', 'Ortografía', 'Imagen incorrecta', 'Texto cortado', 'Botón no funciona'],
-  actividad: ['No sigue el guion', 'Faltan preguntas', 'Ortografía', 'Respuesta errónea', 'Instrucción confusa', 'No funciona'],
+  recurso: ['Corregir', 'No sigue el guion', 'Falta contenido', 'Ortografía', 'Imagen incorrecta', 'Texto cortado'],
+  actividad: ['Corregir', 'No sigue el guion', 'Faltan preguntas', 'Ortografía', 'Respuesta errónea', 'Instrucción confusa'],
   bibliografia: ['No sigue el guion', 'Falta una fuente', 'Ortografía', 'Enlace no abre', 'Normas APA', 'Fuente repetida'],
   video: ['No sigue el guion', 'Falta contenido', 'Ortografía', 'Dato errado', 'Imagen incorrecta', 'Texto cortado']
 }
