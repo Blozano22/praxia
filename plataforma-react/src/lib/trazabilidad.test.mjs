@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, mueve, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
+import { cuando, TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, mueve, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
 
 const AHORA = new Date(2026, 11, 28, 15, 0)
 const hace = (d, h = 0) => new Date(AHORA.getTime() - d * 86400000 - h * 3600000).toISOString()
@@ -126,4 +126,10 @@ test('historial: se ve qué se hizo por una corrección y si falta devolverla al
   // pedida otra vez: lo de la vuelta anterior ya se devolvió
   const otra = [...h.slice(0, 7), e('aud_correccion', 'R2', { nivel: 1 })]
   assert.equal(conCorrecciones([...otra].reverse()).reverse()[5].falta, undefined)
+})
+
+test('cuándo se envió un tema: hoy, ayer o la fecha, con la hora', () => {
+  const ahora = new Date(2026, 11, 30, 9, 0), en = (...a) => cuando(new Date(...a), ahora).replace(/\s/g, ' ')
+  assert.equal(en(2026, 11, 30, 8, 5), 'hoy, 8:05 a. m.'); assert.equal(en(2026, 11, 29, 23, 50), 'ayer, 11:50 p. m.')
+  assert.equal(en(2026, 11, 20, 14, 20), '20 dic, 2:20 p. m.'); assert.match(en(2025, 11, 20, 14, 20), /2025, 2:20/)
 })

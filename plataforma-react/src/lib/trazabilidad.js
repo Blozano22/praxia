@@ -22,6 +22,8 @@ export const fechaCorta = (v, ahora = new Date()) => {
 }
 export const hora = (v) => new Date(v).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true })
 export const fechaLarga = (v) => new Date(v).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + hora(v)
+// «hoy, 2:20 p. m.», «ayer, 2:20 p. m.», «28 dic, 2:20 p. m.»
+export const cuando = (v, ahora = new Date()) => { const n = diasEntre(v, ahora); return (n === 0 ? 'hoy' : n === 1 ? 'ayer' : fechaCorta(v, ahora)) + ', ' + hora(v) }
 export const duracion = (t) => (t < HORA ? 'menos de 1 h' : t < DIA ? Math.floor(t / HORA) + ' h' : cuantos(Math.floor(t / DIA), 'día', 'días'))
 const medianoche = (v) => new Date(v).setHours(0, 0, 0, 0)
 export const diasEntre = (a, b) => Math.round((medianoche(b) - medianoche(a)) / DIA)

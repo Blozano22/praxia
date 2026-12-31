@@ -118,6 +118,7 @@
 .aud-tema b{display:block;color:var(--nav);font-size:.93rem;line-height:1.35}
 .aud-tema b small{color:#4a5672;font-weight:500;font-size:.84rem}
 .aud-tema div span{display:block;margin-top:2px;color:var(--et);font-size:.84rem;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}
+.aud-cuando{display:block;margin-top:5px;color:#4a5672;font-size:.82rem;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums}
 .aud-tema .btn{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:40px;margin:0;padding:0 14px;white-space:nowrap}
 .aud-ic{display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:var(--e);color:#fff}
 :is(.aud-tema,.aud-rec,.aud-paso).sin .aud-ic{border:2px solid var(--e);background:#fff}
