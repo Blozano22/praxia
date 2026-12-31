@@ -233,13 +233,12 @@ const orden = (r) => String(r.codigo || r.id)
 const PALOMA = <path d="M5 12.5l4.5 4.5L19 7" />
 const ICONO = { aprobado: PALOMA, lista: PALOMA, corregido: <><path d="M20 11a8 8 0 10-2.3 6" /><path d="M20 5v6h-6" /></>, correccion: <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>, modificando: <path d="M4 20l4-1L19 8l-3-3L5 16z" />, sin: null }
 
-// Cuándo le llegó un tema a este auditor y, si el pedagógico ya lo pasó, cuándo lo envió a calidad.
-// Un tema que diseño volvió a enviar después de aprobado va directo a calidad: ahí las dos fechas son la misma y solo cuenta la segunda.
-function envios(t, nivel) {
-  const l = nivel === 2 ? [['Recibido', t.general_en]] : [t.enviada_en !== t.general_en && ['Recibido', t.enviada_en], temaEnviado(t, nivel) && ['Enviado a calidad', t.general_en]]
-  return l.filter((x) => x && x[1])
+// Cuándo se publicó por última vez algo de un tema (al pasar el cursor, también cuándo le llegó a este auditor) y, si el pedagógico ya lo pasó, cuándo lo envió a calidad.
+function fechasTema(t, nivel) {
+  const llego = nivel === 2 ? t.general_en : t.enviada_en, l = [['Actualizado', t.actualizado || llego, 'Última actualización: ' + fechaLarga(t.actualizado || llego) + '\nRecibido: ' + fechaLarga(llego)]]
+  return temaEnviado(t, nivel) && t.general_en ? [...l, ['Enviado a calidad', t.general_en, 'Enviado a calidad: ' + fechaLarga(t.general_en)]] : l
 }
-const Cuando = ({ l }) => l.map(([que, v]) => <time key={que} className="aud-cuando" dateTime={v} title={que + ': ' + fechaLarga(v)}>{que} {cuando(v)}</time>)
+const Cuando = ({ l }) => l.map(([que, v, ayuda]) => <time key={que} className="aud-cuando" dateTime={v} title={ayuda}>{que} {cuando(v)}</time>)
 
 // Un tema dentro de la tarjeta de su unidad: en qué va y, con todo aprobado, el botón para enviarlo a calidad.
 function TemaAuditor({ t, nivel, sinEnviar, ocupada, onEnviar }) {
@@ -249,7 +248,7 @@ function TemaAuditor({ t, nivel, sinEnviar, ocupada, onEnviar }) {
     <li className={'aud-tema ' + clase}>
       <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{ICONO[clase]}</svg></span>
       <div><b>Tema {t.tema}{t.presentacion && <small> y presentación</small>}</b>
-        <span>{clase === 'aprobado' ? 'Tema aprobado' : lista ? 'Listo para enviar' : [t.aprobados + ' de ' + t.total + (t.total === 1 ? ' aprobado' : ' aprobados'), t.corregidos > 0 && t.corregidos + (t.corregidos === 1 ? ' corregido' : ' corregidos'), t.correcciones > 0 && t.correcciones + ' en corrección'].filter(Boolean).join(' · ')}</span>{sinEnviar > 0 && <span className="aud-sinenviar">{sinMandar(sinEnviar)}</span>}<Cuando l={envios(t, nivel).slice(0, 1)} /></div>
+        <span>{clase === 'aprobado' ? 'Tema aprobado' : lista ? 'Listo para enviar' : [t.aprobados + ' de ' + t.total + (t.total === 1 ? ' aprobado' : ' aprobados'), t.corregidos > 0 && t.corregidos + (t.corregidos === 1 ? ' corregido' : ' corregidos'), t.correcciones > 0 && t.correcciones + ' en corrección'].filter(Boolean).join(' · ')}</span>{sinEnviar > 0 && <span className="aud-sinenviar">{sinMandar(sinEnviar)}</span>}<Cuando l={fechasTema(t, nivel).slice(0, 1)} /></div>
       {lista && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor de calidad'} onClick={() => onEnviar(t)}>Enviar a calidad{FLECHA}</button>}
     </li>
   )
@@ -279,7 +278,7 @@ function TemaDetalle({ t, nivel, recursos, filtrado, ocupada, onAbrir, onEnviar 
   return (
     <section className="aud-td">
       <div className="aud-td-cab">
-        <div className="aud-td-tit"><h3>Tema {t.tema}</h3><Cuando l={envios(t, nivel)} /></div>
+        <div className="aud-td-tit"><h3>Tema {t.tema}</h3><Cuando l={fechasTema(t, nivel)} /></div>
         {(enviado || completo) && <span className="aud-chip aprobado">Tema aprobado</span>}
         {enviado && !filtrado && <button type="button" className="btn sm sec" aria-expanded={ver} aria-label={(ver ? 'Ocultar' : 'Revisar') + ' el Tema ' + t.tema} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Revisar tema'}</button>}
         {nivel === 1 && !enviado && completo && <button type="button" className="btn sm" disabled={!!ocupada} aria-haspopup="dialog" aria-label={'Enviar el Tema ' + t.tema + ' al auditor de calidad'} onClick={() => onEnviar(t)}>Enviar a calidad{FLECHA}</button>}

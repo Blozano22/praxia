@@ -593,6 +593,8 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
 // Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los demás de Drive y sin la conversación del otro auditor.
 // El pedagógico recibe además la carpeta del curso; el de calidad no. auditoria.sinEnviar: correcciones que marcó en las capturas y todavía no manda a diseño.
 const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta', 'imagenUrl']
+// Última actualización de un tema: la publicación más reciente de sus recursos (sin aprobar otra vez, cuándo cambió).
+const ultimaDe = (recursos) => recursos.map((r) => r.aprobadoEn || r.actualizadoEn).filter(Boolean).reduce((a, b) => (!a || new Date(b) > new Date(a) ? b : a), null)
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)
   if (!p) return falla(404, 'No encontrado')
@@ -605,7 +607,7 @@ export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel
   const unidades = ((aud && aud.unidades) || []).map((u) => ({ ...u, nombre: nombre(u.unidad), chat: u.chat[nivel], temas: u.temas.filter(visible), porLlegar: nivel === 2 ? porLlegar(u) : u.temas.filter((t) => !t.estado).map((t) => t.tema) })).filter((u) => u.temas.length)
   return { codigo: 200, cuerpo: { propietario_id: p.propietario_id, id: p.id, curso: p.curso, programa: p.programa, docente: p.docente, ...conFormacion(f || {}), ...carpeta, aprobado: (aud && aud.curso) || null, generales: (aud && aud.generales) || [],
     unidadesPorAprobar: aud ? unidadesPorAprobar(aud, docs) : [],
-    unidades: unidades.map((u) => ({ ...u,
+    unidades: unidades.map((u) => ({ ...u, temas: u.temas.map((t) => ({ ...t, actualizado: ultimaDe(recursos.filter((r) => r.unidad === u.unidad && (aud.porRecurso.get(r.id) || {}).tema === t.tema)) })),
       recursos: recursos.filter((r) => { const a = r.unidad === u.unidad && aud.porRecurso.get(r.id); return a && u.temas.some((t) => t.tema === a.tema) })
         .map((r) => { const a = aud.porRecurso.get(r.id); return { ...Object.fromEntries(CAMPOS.map((k) => [k, r[k]])), auditoria: { ...a, mensajes: a.mensajes.filter((m) => m.nivel === nivel), ronda: a.nivel === nivel ? a.ronda : [], sinEnviar: (a.nivel === nivel && marcadas.get(r.id)) || 0 } } }) })) } }
 }
