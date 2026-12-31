@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { textosCambiados, DISTRIBUCION, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from './editor-estado.js'
+import { textosCambiados, DISTRIBUCION, leerDistribucion, pasaFiltro, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from './editor-estado.js'
 
 test('textosCambiados: rutas anidadas y solo textos distintos', () => {
   const antes = { titulo: 'A', items: [{ titulo: 'uno', n: 1 }, { titulo: 'dos' }] }
@@ -42,6 +42,12 @@ test('pasaFiltro y coincide', () => {
   assert.equal(coincide(r, 'gestion finanzas'), false)
   assert.equal(coincide(r, 'video'), false)
   assert.equal(coincide({ ...r, actividadVideo: true }, 'video gestión'), true)
+})
+
+test('filtroVigente: los de la auditoría dejan de valer cuando el auditor devuelve el curso', () => {
+  const enviado = [{ estado: 'GENERADO', auditoria: { estado: 'correccion' } }, { estado: 'GENERADO' }], devuelto = [{ estado: 'GENERADO' }, { estado: 'POR_REVISAR' }]
+  for (const f of ['devueltos', 'auditoria', 'aprobados']) assert.deepEqual([filtroVigente(enviado, f), filtroVigente(devuelto, f)], [f, 'todos'])
+  for (const f of ['todos', 'con', 'revisar']) assert.deepEqual([filtroVigente(enviado, f), filtroVigente(devuelto, f)], [f, f])
 })
 
 test('temaDe', () => {

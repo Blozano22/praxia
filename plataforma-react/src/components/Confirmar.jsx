@@ -6,6 +6,7 @@ import { useFocoDialogo } from '../lib/foco.js'
 const Svg = ({ children, size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 export const IconoEnviar = <Svg size={26}><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></Svg>
 export const IconoAviso = <Svg size={26}><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /><path d="M12 9v4M12 17h.01" /></Svg>
+export const IconoDevolver = <Svg size={26}><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 010 11H11" /></Svg>
 export const IconoAprobar = <Svg size={26}><path d="M5 12.5l4.5 4.5L19 7" /></Svg>
 export const IconoCheck = <Svg size={16}><path d="M5 12.5l4.5 4.5L19 7" /></Svg>
 export const IconoOjo = <Svg size={16}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></Svg>
@@ -20,11 +21,14 @@ export const sinSegundoClic = (e) => { if (e.detail > 1 && !e.target.closest('in
 // Diálogo de confirmación. tono: 'normal' | 'aviso' (ámbar) | 'peligro' (rojo).
 // textoSecundario: una tercera salida (devuelve 'otro'), en rojo; con secundarioSuave, neutra.
 // accion (opcional): función async que se ejecuta al confirmar; el diálogo queda abierto con «Enviando…» y muestra el error si falla.
-export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, secundarioSuave = false, accion, enfocarCancelar = false, onConfirmar, onCancelar }) {
+// campo (opcional): { etiqueta, placeholder, ayuda, max }, un mensaje que acompaña lo que se confirma; accion lo recibe: accion(mensaje).
+export default function Confirmar({ titulo, texto, items = [], icono, tono = 'normal', textoConfirmar = 'Aceptar', textoOcupado = 'Enviando…', textoCancelar = 'Cancelar', textoSecundario, secundarioSuave = false, accion, campo, enfocarCancelar = false, onConfirmar, onCancelar }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
+  const [mensaje, setMensaje] = useState('')
   const caja = useRef(null)
   const principal = useRef(null)
+  const nota = useRef(null)
   const ocupadoRef = useRef(false)
   ocupadoRef.current = ocupado
   const cancelarRef = useRef(onCancelar)
@@ -32,7 +36,7 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
 
   useEffect(() => {
     const previo = document.activeElement
-    if (principal.current) (enfocarCancelar ? caja.current.querySelector('.cf-sec') : principal.current).focus() // si aceptar pierde algo, Enter no lo hace solo
+    if (principal.current) (nota.current || (enfocarCancelar ? caja.current.querySelector('.cf-sec') : principal.current)).focus() // si aceptar pierde algo, Enter no lo hace solo
     const tecla = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (!ocupadoRef.current) cancelarRef.current() ; return }
       if (e.key !== 'Tab' || !caja.current) return
@@ -51,11 +55,11 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
     if (ocupado) return
     if (!accion) { onConfirmar(); return }
     setOcupado(true); setError('')
-    try { await accion(); onConfirmar() } catch (e) { setError((e && e.message) || 'No se pudo completar la acción.'); setOcupado(false) }
+    try { await accion(mensaje.trim()); onConfirmar() } catch (e) { setError((e && e.message) || 'No se pudo completar la acción.'); setOcupado(false) }
   }
 
   return createPortal(
-    <div className="cf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCancelar() }}>
+    <div className="cf-fondo" onMouseDownCapture={sinSegundoClic} onClickCapture={sinSegundoClic} onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado && !mensaje.trim()) onCancelar() }}>
       <div className={'cf-caja cf-' + tono} ref={caja} role="dialog" aria-modal="true" aria-labelledby="cf-titulo" aria-describedby="cf-texto">
         <div className="cf-icono">{icono || IconoAviso}</div>
         <h2 id="cf-titulo" className="cf-titulo">{titulo}</h2>
@@ -64,6 +68,13 @@ export default function Confirmar({ titulo, texto, items = [], icono, tono = 'no
           <ul className="cf-lista">
             {items.map((it, i) => { const o = typeof it === 'string' ? { texto: it } : it; return <li key={i}><span className="cf-li-ic">{o.icono || IconoCheck}</span><span>{o.texto}</span></li> })}
           </ul>
+        )}
+        {campo && (
+          <div className="cf-campo">
+            <label htmlFor="cf-nota">{campo.etiqueta}</label>
+            <textarea id="cf-nota" ref={nota} rows={3} maxLength={campo.max} placeholder={campo.placeholder} value={mensaje} readOnly={ocupado} aria-describedby="cf-nota-ay" onChange={(e) => setMensaje(e.target.value)} />
+            <p className="cf-ayuda"><span id="cf-nota-ay">{campo.ayuda}</span>{mensaje && <span>{mensaje.length} de {campo.max}</span>}</p>
+          </div>
         )}
         {error && <div className="cf-error" role="alert">{error}</div>}
         <div className="cf-pie">

@@ -58,6 +58,9 @@ export function coincide(r, busqueda) {
 // Tema de un recurso: el que avisó n8n o, si falta, el del código («U1-T4-R6» → 4). 0 = sin tema.
 export const temaDe = (r) => { if (r.tema != null && Number.isFinite(Number(r.tema))) return Number(r.tema); const m = /-T(\d+)-/i.exec(r.codigo || ''); return m ? Number(m[1]) : 0 }
 
+// Los filtros de la auditoría solo existen mientras haya algo enviado: si el auditor devuelve el curso con uno puesto, se ven todos.
+export const filtroVigente = (recursos, filtro) => (['devueltos', 'auditoria', 'aprobados'].includes(filtro) && !recursos.some((r) => r.auditoria) ? 'todos' : filtro)
+
 // Recurso anterior y siguiente (por unidad, tema y código) entre los que se pueden abrir y pasan el filtro y la búsqueda; el actual siempre cuenta.
 export function vecinos(recursos, id, filtro, busqueda) {
   const orden = (a, b) => (a.unidad || 0) - (b.unidad || 0) || temaDe(a) - temaDe(b) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })

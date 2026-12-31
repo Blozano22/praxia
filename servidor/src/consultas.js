@@ -74,7 +74,8 @@ const correoDe = (u) => 'CASE WHEN ' + u + '.correo ' + ELIMINADA + ' THEN NULL 
 // Una notificación (alias n) de diseñador solo cuenta si la persona todavía diseña ese curso, o si es de administración y envió temas.
 const NOTA_VIGENTE = `(n.para <> 'disenador' OR EXISTS (SELECT 1 FROM curso_disenadores cd WHERE cd.propietario_id = n.propietario_id AND cd.proyecto_id = n.proyecto_id AND cd.disenador_id = n.usuario_id)
        OR (EXISTS (SELECT 1 FROM auditoria_temas te WHERE te.propietario_id = n.propietario_id AND te.proyecto_id = n.proyecto_id AND te.enviada_por = n.usuario_id) AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre = 'admin'))
-       OR (n.tipo LIKE 'video%' AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre IN ('admin', 'videos'))))` // la auditoría de un video le avisa a quien lo pidió
+       OR (n.tipo LIKE 'video%' AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre IN ('admin', 'videos')))
+       OR (n.tipo IN ('curso_devuelto', 'temas_devueltos') AND EXISTS (SELECT 1 FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = n.usuario_id AND r.nombre = 'admin')))` // la auditoría de un video le avisa a quien lo pidió; al devolver el curso ya no queda guardado quién envió sus temas
 // Los videos en auditoría (de los borradores que siguen esperando), con su curso y quién se encarga de la segunda revisión.
 const VIDEOS_EN_AUDITORIA = `
     SELECT a.trabajo_id AS id, a.propietario_id, a.proyecto_id, a.estado, a.nivel, a.enviado_en, a.aprobado1_en, v.codigo, v.titulo, r.formato, r.unidad, r.tema, p.curso, p.programa, up.nombre AS docente, ue.nombre AS enviado_por,
@@ -417,6 +418,11 @@ export const Q = Object.freeze({
   audTemasAlGeneral: `
     UPDATE auditoria_temas SET estado = 'con_general', general_por = $5, general_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND unidad = $3 AND tema = ANY($4::int[]) AND estado = 'con_auditor' RETURNING tema`,
+  // Devolver el curso a diseño: los temas que tiene el auditor pedagógico dejan de estar enviados (sin fila, el tema no se ha enviado). Lo que se les estaba pidiendo corregir ($3 y $4: unidad y tema de cada uno, en el mismo orden) queda por revisar; lo que se pidió sigue en la conversación.
+  audTemasDevolver: `DELETE FROM auditoria_temas WHERE propietario_id = $1 AND proyecto_id = $2 AND estado = 'con_auditor' RETURNING unidad, tema`,
+  audRecursosDevolver: `
+    DELETE FROM auditoria_recursos a USING pipeline_recursos r JOIN unnest($3::int[], $4::int[]) AS v(unidad, tema) ON r.unidad = v.unidad AND ` + TEMA_DE + ` = v.tema
+     WHERE a.propietario_id = $1 AND a.proyecto_id = $2 AND a.estado = 'correccion' AND r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id`,
   // La segunda revisión empieza de cero: se quita lo que marcó la primera.
   audTemasLimpiar: `
     DELETE FROM auditoria_recursos a USING pipeline_recursos r

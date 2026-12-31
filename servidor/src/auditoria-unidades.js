@@ -3,7 +3,7 @@
 //   Cada auditor aprueba o manda a corregir recurso por recurso, y dentro de cada uno parte por parte (recurso, actividad y bibliografía, migración 072): con todas aprobadas queda aprobado el recurso; el diseñador le responde al que tiene el tema en ese momento. El de calidad aprueba después la unidad y al final el curso.
 //   Coordinación (diseno.asignar):   GET /asignacion · POST /asignar
 //   Auditor pedagógico (unidades.auditar + curso asignado; puede ser también el docente o el diseñador del curso):
-//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad)
+//     GET /mias · GET /cursos/:propietario/:id · POST …/recursos/:recurso/{aprobar|corregir|comentar} · POST …/unidades/:unidad/enviar { temas, texto?, enlace? } (al auditor de calidad) · POST …/devolver { motivo? } (el curso, a diseño, sin pedir correcciones)
 //   Auditor de calidad (unidades.auditar_general): lo mismo bajo /general/…, con POST …/unidades/:unidad/aprobar y POST …/aprobar (el curso) en vez del envío.
 //     Entre ellos se reparten los cursos (migración 071): GET /general/auditores · POST /general/asignar { propietarioId, proyectoId, agregar, quitar }. Sin asignárselo, el curso responde 403 con sinAsignar.
 //   Diseñador (la misma autorización que el resto del pipeline, pipelineCurso):
@@ -319,6 +319,23 @@ export async function enviarAlGeneral(usuario, propietarioId, proyectoId, unidad
   await avisar('auditor', 2, usuario, propietarioId, proyectoId, unidad, 'temas_enviados', { temas: van, texto: nota.texto || nota.enlace })
   await avisar('disenador', 1, usuario, propietarioId, proyectoId, unidad, 'temas_aprobados', { temas: van })
   return bien({ enviados: van })
+}
+
+// El auditor pedagógico devuelve el curso a diseño sin pedir correcciones: los temas que tiene quedan como si no se los hubieran enviado. Los que ya pasaron al de calidad siguen allá.
+// Solo cambia quién tiene los temas: los recursos no se tocan, estén como estén (con cambios sin publicar, generándose…), y se conserva lo aprobado, lo conversado y lo marcado en las capturas. Cuando los envíen otra vez, revisa lo que falte o haya cambiado.
+// motivo (opcional): lo leen los diseñadores en la notificación y queda en Seguimiento.
+export async function devolverCurso(usuario, propietarioId, proyectoId, motivo = '') {
+  const p = [propietarioId, String(proyectoId)], gente = await personas('disenador', 1, ...p, null) // antes de devolverlo, mientras se sabe quién envió los temas
+  const { van, quedan } = await conTransaccion(async (c) => {
+    const l = (await c.query(Q.audTemasDevolver, p)).rows
+    if (l.length) await c.query(Q.audRecursosDevolver, [...p, l.map((x) => x.unidad), l.map((x) => x.tema)])
+    return { van: l, quedan: (await c.query(Q.audConGeneral, p)).rowCount > 0 }
+  })
+  if (!van.length) return falla(409, 'Este curso ya no tiene temas con usted: no hay nada que devolver.')
+  const temas = [...new Set(van.map((x) => x.unidad))].sort((a, b) => a - b).map((n) => ({ unidad: n, temas: van.filter((x) => x.unidad === n).map((x) => x.tema).sort((a, b) => a - b) }))
+  await trazar(propietarioId, proyectoId, 'curso_devuelto', usuario.id, { nivel: 1, datos: { temas, ...(quedan ? { parcial: true } : {}), ...(motivo ? { motivo } : {}) } })
+  await notificar({ usuarios: gente, autorId: usuario.id, para: 'disenador', nivel: 1, tipo: quedan ? 'temas_devueltos' : 'curso_devuelto', propietarioId, proyectoId, texto: motivo })
+  return bien({ temas: van.length, disenadores: gente.filter((id) => id !== usuario.id).length })
 }
 
 // ---- diseñador: devuelve el recurso corregido a quien lo pidió, que es quien tiene el tema.
@@ -672,6 +689,7 @@ const Recurso = z.string().min(1).max(100)
 const Unidad = z.coerce.number().int().min(0).max(99)
 const Texto = z.string().max(4000).transform((v) => v.trim()).optional()
 const Mensaje = z.object({ mensaje: Texto }).strict()
+const Motivo = z.object({ motivo: z.string().max(280).transform((v) => v.trim()).optional() }).strict() // lo que cabe en la notificación
 const Correccion = z.object({ mensaje: Texto, parte: z.enum(Object.keys(PARTES)).optional() }).strict()
 const Enlace = z.string().trim().max(2000).refine((v) => { if (!v) return true; try { return ['http:', 'https:'].includes(new URL(v).protocol) } catch { return false } }).optional()
 const Nota = z.object({ texto: Texto, enlace: Enlace }).strict()
@@ -764,6 +782,7 @@ for (const [raiz, nivel] of [['/cursos', 1], ['/general', 2]]) {
   if (nivel === 1) {
     rutasAuditoriaUnidades.post(base + '/unidades/:unidad/enviar', ...deUnidad, validar(Envio, 'body'),
       hacer('auditoria.temas_al_general', (req) => enviarAlGeneral(req.usuario, ...p(req), req.paramsOk.unidad, req.bodyOk.temas, req.bodyOk)))
+    rutasAuditoriaUnidades.post(base + '/devolver', validar(Curso, 'params'), soloAuditor, validar(Motivo, 'body'), hacer('auditoria.curso_devolver', (req) => devolverCurso(req.usuario, ...p(req), req.bodyOk.motivo)))
   } else {
     rutasAuditoriaUnidades.post(base + '/unidades/:unidad/aprobar', ...deUnidad, hacer('auditoria.unidad_aprobar', (req) => aprobarUnidad(req.usuario, ...p(req), req.paramsOk.unidad)))
     rutasAuditoriaUnidades.post(base + '/aprobar', validar(Curso, 'params'), soloAuditor, hacer('auditoria.curso_aprobar', (req) => aprobarCurso(req.usuario, ...p(req))))

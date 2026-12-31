@@ -128,6 +128,15 @@ test('historial: se ve qué se hizo por una corrección y si falta devolverla al
   assert.equal(conCorrecciones([...otra].reverse()).reverse()[5].falta, undefined)
 })
 
+test('historial: un curso devuelto sin pedir correcciones dice cuántos temas eran, y lo que pedía el pedagógico deja de estar pendiente', () => {
+  const e = { tipo: 'curso_devuelto', actor: 'Aura', nivel: 1, datos: { temas: [{ unidad: 1, temas: [1, 2] }, { unidad: 2, temas: [1] }] } }
+  assert.deepEqual(textoEvento(e), { tono: 'hito', icono: 'volver', fase: 'pedagogica', texto: 'devolvió el curso a diseño, sin pedir correcciones', aparte: '3 temas' })
+  assert.equal(textoEvento({ ...e, datos: { temas: [{ unidad: 1, temas: [2] }], parcial: true } }).texto, 'devolvió a diseño los temas que estaba revisando, sin pedir correcciones')
+  const pide = (codigo, nivel) => ({ tipo: 'aud_correccion', codigo, nivel, datos: {} }), publica = (codigo) => ({ tipo: 'recurso_aprobado', codigo, datos: {} })
+  const h = [pide('R1', 1), pide('R2', 2), publica('R1'), publica('R2'), e, publica('R1'), publica('R2')] // R2 lo pidió calidad: sigue pendiente
+  assert.deepEqual(conCorrecciones([...h].reverse()).reverse().map((x) => (x.falta ? 'falta' : x.corrige ? 'corrige' : '')), ['', '', 'corrige', 'falta', '', '', 'falta'])
+})
+
 test('cuándo se envió un tema: hoy, ayer o la fecha, con la hora', () => {
   const ahora = new Date(2026, 11, 30, 9, 0), en = (...a) => cuando(new Date(...a), ahora).replace(/\s/g, ' ')
   assert.equal(en(2026, 11, 30, 8, 5), 'hoy, 8:05 a. m.'); assert.equal(en(2026, 11, 29, 23, 50), 'ayer, 11:50 p. m.')

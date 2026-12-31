@@ -29,7 +29,7 @@ import { bajarArchivo, carpetaUnidad, nombreDescarga, rutaEnZip, unirPartes } fr
 import { crearZip } from '../lib/zip.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
-import { textosCambiados, leerDistribucion, pasaFiltro, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
+import { textosCambiados, leerDistribucion, pasaFiltro, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
 import { useFocoDialogo, FOCO } from '../lib/foco.js'
 import './editor-recurso.css'
 import './editor-unidad.css'
@@ -869,7 +869,8 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
   const [ocupado, setOcupado] = useState('')
   const [navAbierta, setNavAbierta] = useState(() => typeof window === 'undefined' || window.innerWidth > 860) // en pantallas angostas la lista de recursos se abre a demanda
   // Filtro y búsqueda de la lista viven aquí: se conservan al ocultarla y los usan «anterior / siguiente».
-  const [filtro, setFiltro] = useState(() => filtroInicial || (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos; devueltos, auditoria y aprobados, con lo enviado al auditor
+  const [filtroPuesto, setFiltro] = useState(() => filtroInicial || (recursos.some((r) => r.estado !== 'PENDIENTE' || r.enCola) ? 'con' : 'todos')) // con = los que ya tienen algo que ver; revisar; todos; devueltos, auditoria y aprobados, con lo enviado al auditor
+  const filtro = filtroVigente(recursos, filtroPuesto)
   const [busqueda, setBusqueda] = useState('')
   const [parte, setParte] = useState(() => partePropia(actual)) // parte abierta: recurso | actividad | bibliografia
   const [partesDisp, setPartesDisp] = useState(() => [partePropia(actual)])

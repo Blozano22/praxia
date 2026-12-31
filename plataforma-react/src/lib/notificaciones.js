@@ -116,6 +116,8 @@ export function textoNota(n) {
     case 'temas_enviados': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió ' + temas }
     case 'temas_reenviados': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + temas }
     case 'temas_aprobados': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó ' + temas + ' y ' + (n.temas && n.temas.length > 1 ? 'los' : 'lo') + ' envió al auditor de calidad' }
+    case 'curso_devuelto': return { tono: 'naranja', icono: 'volver', titulo: quien + ' le devolvió el curso' } // sin pedir correcciones: queda como si no se hubiera enviado
+    case 'temas_devueltos': return { tono: 'naranja', icono: 'volver', titulo: quien + ' le devolvió los temas que estaba revisando' } // los demás ya están en calidad
     case 'curso_aprobado': return { tono: 'verde', icono: 'check', titulo: quien + ' aprobó el curso completo' }
     case 'unidad_enviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió ' + unidad }
     case 'unidad_reenviada': return { tono: 'azul', icono: 'enviar', titulo: quien + ' le envió de nuevo ' + unidad }

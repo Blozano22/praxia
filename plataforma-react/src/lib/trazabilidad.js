@@ -184,6 +184,7 @@ const T = {
   auditor_quitado: ['persona', 'persona', null, (e) => (e.datos.eliminado ? 'eliminó la cuenta de ' + e.datos.persona + ', que hacía la ' + auditoria(e) : 'quitó a ' + (e.datos.persona || 'una persona') + ' de la ' + auditoria(e))],
   temas_enviados: ['hito', 'enviar', null, (e) => 'envió ' + temasUnidad(e) + ' a ' + auditoria(e)],
   temas_reenviados: ['hito', 'enviar', null, (e) => 'envió de nuevo ' + temasUnidad(e) + ' a ' + auditoria(e)],
+  curso_devuelto: ['hito', 'volver', 'pedagogica', (e) => (e.datos.parcial ? 'devolvió a diseño los temas que estaba revisando' : 'devolvió el curso a diseño') + ', sin pedir correcciones'],
   temas_a_calidad: ['hito', 'enviar', 'calidad', (e) => 'aprobó ' + temasUnidad(e) + ' y ' + ((e.temas || []).length > 1 ? 'los' : 'lo') + ' envió a auditoría de calidad'],
   auditoria_parte: ['aprobado', 'check', null, (e, n) => 'aprobó ' + (n > 1 ? 'partes de ' + n + ' recursos' : (conArticulo(Object.keys(PARTES).filter((p) => (e.datos.partes || []).includes(p))) || 'una parte') + ' de ' + (e.codigo || 'un recurso')) + ' en ' + auditoria(e)],
   auditoria_aprobado: ['aprobado', 'check', null, (e, n) => (e.datos.publicado ? 'aprobó con sus cambios y publicó ' : 'aprobó ') + (n > 1 ? n + ' recursos' : e.codigo || (e.datos.veces ? cuantos(e.datos.veces, 'recurso', 'recursos') : 'un recurso')) + ' en ' + auditoria(e)],
@@ -207,6 +208,7 @@ const aparte = (e, n) => {
   if (e.codigo && n === 1 && e.datos.veces > 1) l.push(cuantos(e.datos.veces, 'vez', 'veces'))
   if (e.corrige && !e.falta) l.push('por la corrección pedida')
   if (e.tipo === 'variantes_guiones' && e.datos.cuantas) l.push(cuantos(e.datos.cuantas, 'recurso', 'recursos'))
+  if (e.tipo === 'curso_devuelto' && e.datos.temas) l.push(cuantos(e.datos.temas.reduce((s, u) => s + u.temas.length, 0), 'tema', 'temas'))
   return l.join(' · ')
 }
 // → { tono, icono, fase, texto, aparte }. Sin persona conocida, la frase va sola («Se aprobó…», «Quedaron listas…»).
@@ -241,12 +243,13 @@ export function textoLinea(l) {
   const d = l.juntos.map((x) => x.datos || {}), partes = [...new Set(d.flatMap((x) => x.partes || []))]
   return { ...textoEvento({ ...l, datos: { ...l.datos, veces: d.reduce((s, x) => s + (x.veces || 1), 0), ...(partes.length ? { partes } : {}) } }), codigos: [] }
 }
-// Qué hizo el diseñador mientras un auditor tenía pedida una corrección en ese recurso (corrige) y qué publicó sin devolvérselo todavía (falta).
+// Qué hizo el diseñador mientras un auditor tenía pedida una corrección en ese recurso (corrige) y qué publicó sin devolvérselo todavía (falta). Al devolver el curso, lo que pedía el pedagógico deja de estar pendiente.
 const RESPONDE = new Set(['recurso_editado', 'recurso_aprobado', 'variante_cambiada', 'recursos_pedidos', 'actividad_separada', 'actividad_unida'])
 export function conCorrecciones(historial) {
   const abiertas = new Map(), publicados = []
   const salida = [...historial].reverse().map((e) => {
-    if (e.tipo === 'aud_correccion') { if (!abiertas.has(e.codigo)) abiertas.set(e.codigo, { cerrada: false }) }
+    if (e.tipo === 'aud_correccion') { if (!abiertas.has(e.codigo)) abiertas.set(e.codigo, { cerrada: false, nivel: e.nivel }) }
+    else if (e.tipo === 'curso_devuelto') { for (const [k, x] of abiertas) if (x.nivel === 1) { x.cerrada = true; abiertas.delete(k) } }
     else if ((e.tipo === 'aud_corregido' || e.tipo === 'auditoria_aprobado') && abiertas.has(e.codigo)) { abiertas.get(e.codigo).cerrada = true; abiertas.delete(e.codigo) }
     const cods = e.codigo ? [e.codigo] : (e.datos && e.datos.codigos) || []
     if (e.nivel || !RESPONDE.has(e.tipo) || !cods.length || !cods.every((c) => abiertas.has(c))) return e

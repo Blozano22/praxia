@@ -5,7 +5,7 @@ import { useSondeo } from '../lib/sondeo.js'
 import Titulo from './Titulo.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import EditorRecurso, { DescargarUnidad, EditorUnidad } from './EditorRecurso.jsx'
-import { useConfirmar } from './Confirmar.jsx'
+import { IconoDevolver, IconoEditar, useConfirmar } from './Confirmar.jsx'
 import AsignarCalidad, { Asignarmelo, FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, siguientePorRevisar, sinMandar, temaCompleto } from './PanelAuditoria.jsx'
@@ -162,6 +162,26 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   }
   const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
   const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor pedagógico. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
+  // El pedagógico devuelve el curso a diseño sin pedir correcciones: los temas que tiene quedan como si no se los hubieran enviado. No cambia nada de los recursos.
+  const suyos = c && nivel === 1 ? c.unidades.flatMap((u) => u.temas).filter((t) => t.estado === 'con_auditor') : []
+  const devolver = async () => {
+    const n = suyos.length, enCalidad = c.unidades.flatMap((u) => u.temas).length - n, uno = n === 1
+    const pedidas = suyos.reduce((s, t) => s + t.correcciones, 0), sueltas = c.unidades.flatMap((u) => u.recursos).reduce((s, r) => s + (r.auditoria.sinEnviar || 0), 0)
+    let hecho = null
+    if (!(await confirmar({
+      tono: 'aviso', icono: IconoDevolver, titulo: '¿Devolver el curso a diseño?',
+      texto: (uno ? 'El tema que tiene usted vuelve a diseño como si no se lo hubieran enviado' : 'Los ' + n + ' temas que tiene usted vuelven a diseño como si no se los hubieran enviado') + (enCalidad ? '.' : ', y el curso sale de su lista hasta que ' + (uno ? 'lo' : 'los') + ' envíen de nuevo.') + '\nNo se pierde nada: quedan los cambios que hicieron los diseñadores y lo que usted ya aprobó o comentó.',
+      items: [
+        enCalidad > 0 && (enCalidad === 1 ? 'El tema que ya envió a calidad sigue allá.' : 'Los ' + enCalidad + ' temas que ya envió a calidad siguen allá.'),
+        pedidas > 0 && { icono: IconoEditar, texto: 'Pidió correcciones en ' + (pedidas === 1 ? '1 recurso' : pedidas + ' recursos') + ': diseño dejará de verlas. Cuando se ' + (pedidas === 1 ? 'lo envíen otra vez, le saldrá' : 'los envíen otra vez, le saldrán') + ' para revisar.' },
+        sueltas > 0 && { icono: IconoEditar, texto: sueltas === 1 ? 'Tiene 1 comentario en capturas sin enviar: queda guardado, pero diseño no lo verá.' : 'Tiene ' + sueltas + ' comentarios en capturas sin enviar: quedan guardados, pero diseño no los verá.' }
+      ].filter(Boolean),
+      campo: { etiqueta: 'Mensaje para los diseñadores (opcional)', placeholder: 'Por ejemplo: falta terminar la Unidad 2', ayuda: 'Les llega en la notificación.', max: 280 },
+      textoConfirmar: 'Devolver el curso', textoOcupado: 'Devolviendo…', accion: async (motivo) => { hecho = await api('POST', base + '/devolver', { motivo }) }
+    }))) return
+    avisar({ tono: 'naranja', icono: 'volver', titulo: enCalidad ? 'Temas devueltos a diseño' : 'Curso devuelto a diseño', texto: hecho.disenadores === 0 ? 'Este curso no tiene diseñador: nadie recibió el aviso.' : hecho.disenadores === 1 ? 'El diseñador lo verá en sus notificaciones.' : 'Los diseñadores lo verán en sus notificaciones.' })
+    if (enCalidad) cargar(); else onVolver()
+  }
   const asignarmelo = async () => {
     setOcupada('asignar'); setFalla('')
     try { await api('POST', '/auditoria-unidades/general/asignar', { propietarioId: propietario, proyectoId: proyecto, agregar: [ajeno.yo], quitar: [] }); await cargar() } catch (e) { setFalla(e.message || 'No se pudo asignar.') }
@@ -181,7 +201,10 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
           <h1>{nombre}</h1>
           <div className="aud-meta">{c && <FormacionCurso formacion={c.formacion} />}<p className="lead">{c ? [c.programa, 'Docente: ' + c.docente].filter(Boolean).join(' · ') : error || ajeno ? '' : 'Cargando…'}</p></div>
         </Titulo>
-        {c && c.carpeta && <a className="btn sec" href={c.carpeta} target="_blank" rel="noreferrer" title="Se abre en otra pestaña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>Carpeta de Drive</a>}
+        <div className="aud-cab-acc">
+          {c && c.carpeta && <a className="btn sec" href={c.carpeta} target="_blank" rel="noreferrer" title="Se abre en otra pestaña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>Carpeta de Drive</a>}
+          {suyos.length > 0 && <button type="button" className="btn sec" title="Vuelve a diseño como si no se lo hubieran enviado, sin pedir correcciones" onClick={devolver}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 010 11H11" /></svg>Devolver curso</button>}
+        </div>
       </div>
       {(error || falla) && <div className="msg err" role="alert">{error || falla}</div>}
       {ajeno && (

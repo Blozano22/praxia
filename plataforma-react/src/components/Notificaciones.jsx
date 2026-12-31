@@ -4,6 +4,7 @@ import { hace, leer, quitarAviso, textoNota, useAvisos, useNotificaciones } from
 import './notificaciones.css'
 
 const DIBUJOS = {
+  volver: <><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 010 11H11" /></>,
   enviar: <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   lapiz: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></>,

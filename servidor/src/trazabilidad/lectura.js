@@ -25,9 +25,16 @@ const personasDe = (f, calidad) => ({ docente: { id: f.docente_id, nombre: f.doc
 const cifrasDe = (f) => ({ unidades: f.unidades, guiones: f.guiones, recursos: f.recursos, recursos_aprobados: f.recursos_aprobados, temas: f.temas,
   correcciones: { docente: f.corr_docente, pedagogica: f.correcciones, calidad: f.general_correcciones } }) // por atender ahora mismo
 
+// Por qué se devolvió un curso lo escribió el auditor pedagógico: va como lo escrito en ese paso, y solo para quien puede leer esa conversación.
+export const conMotivo = (eventos, oculto) => eventos.map((e) => {
+  if (e.tipo !== 'curso_devuelto') return e
+  const { motivo, ...datos } = e.datos || {}
+  return { ...e, datos, ...(motivo && !oculto ? { texto: motivo } : {}) }
+})
+
 export async function listar(usuario, ahora = new Date()) {
   const [dobles, filas, hitos, ultimos, calidad, asignados] = await Promise.all([soloPedagogicos(), leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, [null, null])])
-  const h = porCurso(hitos), u = new Map(ultimos.map((x) => [clave(x), x])), suyos = porCurso(asignados)
+  const h = porCurso(hitos), u = new Map(conMotivo(ultimos, true).map((x) => [clave(x), x])), suyos = porCurso(asignados)
   return filas.map((f) => {
     const k = f.propietario_id + '/' + f.id, personas = personasDe(f, (suyos.get(k) || deCalidad(calidad, dobles, f.propietario_id, f.id)).map(({ id, nombre }) => ({ id, nombre })))
     const fases = fasesDe(f, hitosDe(h.get(k)), ahora), { propietario_id: _p, proyecto_id: _c, ...ultimo } = u.get(k) || {}
@@ -199,14 +206,14 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   const delCurso = (l) => l.map((x) => x.id)
   personas.otros = {
     diseno: participaron(eventos, 'disenador', [f.docente_id, ...delCurso(personas.disenadores)], [...trabajo(null, HACE_DISENO), ...videos.map((v) => [v.pedido_por, v.por])]),
-    pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_parte', 'auditoria_aprobado', 'recurso_editado']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
+    pedagogica: participaron(eventos, 'auditor', delCurso(personas.auditores), [...trabajo(1, ['auditoria_parte', 'auditoria_aprobado', 'recurso_editado', 'curso_devuelto']), ...[...mensajes, ...charlas].filter((m) => m.nivel === 1 && m.rol === 'auditor').map((m) => [m.autor_id, m.autor])])
   }
   const todas = [personas.docente, ...personas.calidad, ...personas.otros.diseno, ...personas.otros.pedagogica]
   const eliminadas = new Set((await sinUsuario(Q.usuariosEliminados, [delCurso(todas)])).rows.map((x) => x.id))
   for (const x of todas) if (eliminadas.has(x.id)) x.eliminado = true
   const fases = fasesDe(f, hitosDe(hitos), ahora)
   return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
-    unidades: armarUnidades(datos, recursos, aud, eventos, videos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(conCodigosDeVideo(eventos, videos), pasos, recursos), desde: (desde[0] || {}).desde || null }
+    unidades: armarUnidades(datos, recursos, aud, eventos, videos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(conMotivo(conCodigosDeVideo(eventos, videos), ocultos.includes(1)), pasos, recursos), desde: (desde[0] || {}).desde || null }
 }
 
 export const rutasTrazabilidad = Router()

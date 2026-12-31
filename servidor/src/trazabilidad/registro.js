@@ -12,7 +12,7 @@
 //   videos_pedidos {cuantos, codigos} · video_listo · video_fallo {motivo} · video_rechazado (los tres, automáticos) · video_aprobado · video_cancelado · video_reintentado {subir} · video_editables · video_eliminado
 //   video_a_auditoria · video_corregido · video_correccion {cuantas} · video_auditado   (nivel 1 = pedagógica, 2 = de calidad; migraciones 077 y 078). video_aprobado {auditado}: con las dos aprobaciones, lo mandó a generar
 //   evaluaciones_pedidas {evaluaciones} · evaluaciones_listas {cuantas, error} · correccion_pedida|corregida|cerrada|reabierta {correccion_id}
-//   auditor_asignado|auditor_quitado {persona_id, persona, eliminado} · temas_enviados · auditoria_parte {partes} (aprobó solo eso) · auditoria_aprobado {veces, publicado} (el recurso completo) · temas_a_calidad · temas_reenviados · unidad_calidad · curso_aprobado · capturas_atendidas (el diseñador) · capturas_revisadas (el auditor) · mensaje_eliminado {era}   (nivel 1 = pedagógica, 2 = de calidad)
+//   auditor_asignado|auditor_quitado {persona_id, persona, eliminado} · temas_enviados · auditoria_parte {partes} (aprobó solo eso) · auditoria_aprobado {veces, publicado} (el recurso completo) · curso_devuelto {temas: [{unidad, temas}], parcial, motivo} (a diseño, sin correcciones) · temas_a_calidad · temas_reenviados · unidad_calidad · curso_aprobado · capturas_atendidas (el diseñador) · capturas_revisadas (el auditor) · mensaje_eliminado {era}   (nivel 1 = pedagógica, 2 = de calidad)
 import { sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
 
