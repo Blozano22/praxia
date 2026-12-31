@@ -14,7 +14,8 @@ import { descargarDocumento, idDeDocumento, mensajeDocumento } from '../matriz-a
 import { listarSyllabus } from '../matriz-aula/rutas.js'
 import { generarGuia, seccionEvaluaciones } from './agente.js'
 import { armarGuia } from './html.js'
-import { NIVELES } from '../sustento/html.js'
+import { nivelDe } from '../sustento/html.js'
+import { PALETAS, cssPaleta } from './paletas.js'
 import { guardarResultado } from '../resultados/guardar.js'
 import { guardarEnDrive } from './drive.js'
 import { trazar } from '../trazabilidad/registro.js'
@@ -74,7 +75,7 @@ export function crearRutasGuia({ generar = generarGuia, descargar = descargarDoc
         return { n: k + 1, texto }
       })
       const g = await generar({ curso, syllabus: s.texto, evaluaciones })
-      const guia = { curso: g.datos.asignatura || curso, datos: g.datos, avisos: [...avisos, ...g.avisos], niveles: NIVELES, html: armarGuia(g.datos) }
+      const guia = { curso: g.datos.asignatura || curso, datos: g.datos, avisos: [...avisos, ...g.avisos], nivel: nivelDe(g.datos.nivel) || 'tecnologico', niveles: PALETAS.map((p) => ({ id: p.id, nombre: p.nombre, css: cssPaleta(p.id) })), html: armarGuia(g.datos) }
       await guardar(yo, 'guia', guia.curso || 'Guía de la asignatura', guia) // aunque la persona ya haya cerrado la página, queda guardada
       // nunca lanza: un fallo de Drive no hace fallar la generación
       const drive = await aDrive({ usuario: req.usuario, lector: lector(req.usuario), dueno, id, curso: curso || guia.curso, html: guia.html, ip: req.ip })

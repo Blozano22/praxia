@@ -74,3 +74,13 @@ test('armarGuia: 8 unidades, datos vacíos como «—» y marcas en los datos si
   assert.match(h, /id="unit8" role="tabpanel"/); assert.match(h, /<th scope="col" style="width:6.75%">Unidad 8<\/th>/)
   assert.match(h, /Tema 0 de 0/); assert.match(h, /<p>—<\/p>/)
 })
+
+test('armarGuia: colores de la línea gráfica según el nivel del curso', () => {
+  const d = { nivel: 'Educación continua', competencias: [], resultados: [], metodologia: [], unidades: [], evaluacion: [] }
+  const h = armarGuia(d)
+  assert.match(h, /--navy:#013C56;--teal:#278393;/)
+  assert.match(h, /--grad:linear-gradient\(90deg,#013C56,#18587C,#278393,#1AA1A8\)/)
+  assert.match(armarGuia({ ...d, nivel: 'Doctorado' }), /--navy:#151B3B;--teal:#14A4C9;/)
+  assert.match(armarGuia({ ...d, nivel: '' }), /--navy:#142749;--teal:#00665F;/)
+  assert.ok(!/#00665F|#142749|rgba\(0,102,95/.test(h), 'no quedan colores de Tecnología en otro nivel')
+})
