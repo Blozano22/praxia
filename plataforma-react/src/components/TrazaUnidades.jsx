@@ -43,7 +43,7 @@ function Recurso({ r, hilos, onHilo }) {
       <span className="tz-rec-nom"><b>{r.codigo}</b><small>{r.actividad ? 'Actividad del video' : r.titulo || 'Sin título'}</small><Genero x={r.generado} />
         {suyos.length > 0 && <button type="button" className="tz-rec-chat" onClick={() => onHilo(suyos[0].clave)}><Ico n="chat" t={14} />{suyos.reduce((n, h) => n + h.mensajes.length, 0)}<span className="asd-sr"> mensajes sobre {r.codigo}: ver la conversación</span></button>}
       </span>
-      <Celda rotulo="Recurso" estado={r.aprobado ? 'aprobado' : r.estado === 'ERROR' ? 'correccion' : r.estado === 'PENDIENTE' ? 'falta' : 'por_aprobar'} texto={r.aprobado ? 'Aprobado' : r.sin_aprobar ? 'Editado, por aprobar' : REC[r.estado] || 'Por aprobar'} por={r.por} en={r.en} sinFecha={r.aprobado} />
+      <Celda rotulo="Recurso" estado={r.aprobado ? 'aprobado' : r.estado === 'ERROR' ? 'correccion' : r.estado === 'PENDIENTE' ? 'falta' : 'por_aprobar'} texto={r.aprobado ? 'Aprobado' : r.sin_aprobar ? 'Falta publicar' : REC[r.estado] || 'Por aprobar'} por={r.por} en={r.en} sinFecha={r.aprobado} />
       {rev('Pedagógica', r.pedagogica)}
       {rev('Calidad', r.calidad)}
     </li>

@@ -29,6 +29,7 @@ import { formacionDeCurso } from './pipeline/preparacion.js'
 import { lanzarPublicar } from './pipeline/lanzar.js'
 import { DelAuditor, DelDisenador, Imagen, bloquear, cerrarCapturas, enDiseno, guardarCapturas, leerCapturas, leerImagen, poner, subirImagen } from './auditoria-capturas.js'
 import { devolver, faltaParaDevolver, resumenPorParte } from '../../plataforma-react/src/lib/revision-visual.js'
+import { faltaPublicar } from '../../plataforma-react/src/lib/estado-diseno.js'
 
 export const PERMISO_AUDITAR = 'unidades.auditar'
 export const PERMISO_GENERAL = 'unidades.auditar_general'
@@ -99,6 +100,9 @@ const seAudita = (r) => (r.actividadVideo ? Boolean(r.conContenido) : String(r.g
 const PUBLICANDO = 'se está publicando', CON_ALERTA = 'tiene una alerta de actividad: apruébelo con «Aprobar y publicar» y ahí mismo podrá devolverlo'
 // Al aprobarlo por primera vez (o tras un error) el recurso conserva su estado hasta que llega el aviso de n8n: mientras tanto se está publicando.
 const enPublicacion = (r) => Boolean(r.publicando && !r.publicandoSinRespuesta)
+const enMarcha = (r) => enPublicacion(r) || Boolean(r.entregable && r.entregableEstado === 'EN_PROCESO' && !r.entregableSinRespuesta) // él o su entregable
+// Ya estaba publicado, pero le falta publicarse otra vez (la misma regla con la que el diseñador lee «Falta publicar»).
+const POR_PUBLICAR = { cambios: 'tiene cambios sin publicar', respuesta: 'se mandó a publicar y no hubo respuesta', entregable: 'su entregable no se publicó' }
 export function motivoNoListo(r) {
   if (r.estado === 'EN_PROCESO' || r.enColaRegenerar) return 'se está generando'
   if (r.correccion) return 'tiene una corrección pendiente con el docente'
@@ -106,24 +110,22 @@ export function motivoNoListo(r) {
   if (r.estado === 'ERROR') return 'quedó con error'
   if (r.estado === 'POR_REVISAR') return 'falta aprobarlo'
   if (r.estado !== 'GENERADO') return 'falta generarlo'
-  if (r.publicando || (r.entregable && r.entregableEstado === 'EN_PROCESO')) return PUBLICANDO
-  if (r.cambiosSinAprobar) return 'tiene cambios sin aprobar'
-  if (r.entregable && r.entregableEstado === 'ERROR') return 'su entregable no se publicó'
-  return null
+  return enMarcha(r) ? PUBLICANDO : POR_PUBLICAR[faltaPublicar(r)] || null
 }
 // Al devolverlo corregido se publica solo lo que falte → { impide: por qué no se puede devolver todavía (null = sí), publica: hay algo guardado sin publicar }.
 export function paraDevolver(r) {
-  const enCurso = enPublicacion(r) || Boolean(r.entregable && r.entregableEstado === 'EN_PROCESO'), cambios = (r.estado === 'POR_REVISAR' && !enPublicacion(r)) || Boolean(r.cambiosSinAprobar)
-  const publica = !enCurso && (cambios || Boolean(r.publicandoSinRespuesta) || Boolean(r.entregable && r.entregableEstado === 'ERROR'))
-  const motivo = motivoNoListo({ ...r, estado: r.estado === 'POR_REVISAR' ? 'GENERADO' : r.estado, cambiosSinAprobar: false, entregableEstado: r.entregableEstado === 'ERROR' ? 'GENERADO' : r.entregableEstado })
+  const enCurso = enMarcha(r), cambios = (r.estado === 'POR_REVISAR' && !enPublicacion(r)) || Boolean(r.cambiosSinAprobar)
+  const x = { ...r, estado: r.estado === 'POR_REVISAR' ? 'GENERADO' : r.estado }, falta = Boolean(faltaPublicar(x))
+  const publica = !enCurso && (cambios || falta)
+  const motivo = falta ? null : motivoNoListo(x) // lo que falte publicar se publica al devolverlo: no lo impide
   return { impide: motivo && motivo !== PUBLICANDO ? motivo : enCurso && cambios ? 'se está publicando la versión anterior; espere a que termine' : publica && r.alertaActividad ? CON_ALERTA : null, publica }
 }
 const completo = (t) => t.faltan.length === 0 && t.aprobados === t.total // todos sus recursos aprobados por quien lo tiene
 
 // recursos: la lista del curso ya completa (con correcciones y actividades de video). Devuelve { unidades, auditores, generales, curso, porRecurso, conPartes (ya está la migración 072) } o null sin la migración.
 // También null si el curso no está en diseño: ahí no hay nada que enviar.
-//   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan, … }] }]
-//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, huella, partes (en qué va cada una, ver estadoPartes; falta sin la migración 072), mensajes, ronda, devolver (con una corrección pedida: paraDevolver) } (ronda: ids de las correcciones de la vuelta en curso que siguen abiertas, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
+//   unidades: [{ unidad, total, aprobada, chat: { 1, 2 }, temas: [{ tema, presentacion, estado: null|'con_auditor'|'con_general'|'aprobado', total, aprobados, correcciones, corregidos, cambios, faltan: [{ codigo, motivo, publicar? }], … }] }]
+//   porRecurso (solo los de temas enviados): { nivel, tema, estado, cambio, editado (textos que guardó el auditor y aún no se publican), listo, motivo, porPublicar (no está listo solo porque el diseñador no ha publicado lo último: «Falta publicar»), huella, partes (en qué va cada una, ver estadoPartes; falta sin la migración 072), mensajes, ronda, devolver (con una corrección pedida: paraDevolver) } (ronda: ids de las correcciones de la vuelta en curso que siguen abiertas, de quien tiene el tema) — los mensajes traen su nivel: quien los entregue a un auditor debe filtrarlos.
 export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
   if (!(await estadoDiseno(propietarioId, proyectoId))) return null
   const p = [propietarioId, String(proyectoId)]
@@ -142,10 +144,10 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
     const porRecurso = new Map(), unidades = new Map()
     for (const x of recursos.filter((y) => y.unidad != null && seAudita(y))) {
       const tema = temaDe(x), env = enviados.get(x.unidad + '/' + tema)
-      const editado = Boolean(x.cambiosSinAprobar && deAuditor.has(x.id))
-      const f = filas.get(x.id), motivo = motivoNoListo(editado ? { ...x, cambiosSinAprobar: false } : x), huella = huellas.get(x.id) || null
+      const editado = Boolean(x.cambiosSinAprobar && deAuditor.has(x.id)), suyo = editado ? { ...x, cambiosSinAprobar: false } : x // lo que corrigió el auditor no le falta por publicar al diseñador
+      const f = filas.get(x.id), motivo = motivoNoListo(suyo), porPublicar = Boolean(faltaPublicar(suyo)), huella = huellas.get(x.id) || null
       const nivel = env && nivelDe(env.estado), todos = mensajes.get(x.id) || []
-      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, huella, mensajes: todos, ...(f && f.estado === 'correccion' ? { devolver: paraDevolver(x) } : {}) }
+      const e = env && { nivel, tema, estado: f ? f.estado : 'sin_revisar', cambio: Boolean(f && f.estado === 'aprobado' && f.huella !== huella), editado, listo: !motivo, motivo, porPublicar, huella, mensajes: todos, ...(f && f.estado === 'correccion' ? { devolver: paraDevolver(x) } : {}) }
       if (e) {
         const suyos = todos.filter((m) => m.nivel === nivel), ids = f && f.estado !== 'aprobado' ? rondaDe(suyos, f.pedida_en) : []
         if (porPartes) e.partes = estadoPartes(partesDe(x), f, e.estado === 'aprobado' && !e.cambio, guardadas.get(x.id) || new Map(), suyos.filter((m) => ids.includes(m.id)))
@@ -156,7 +158,7 @@ export async function estadoAuditoria(propietarioId, proyectoId, recursos) {
       const g2 = u.temas.get(tema) || { tema, presentacion: false, estado: null, ...env, total: 0, aprobados: 0, correcciones: 0, corregidos: 0, cambios: 0, faltan: [] }
       u.total++; g2.total++
       if (!Number(x.tema)) g2.presentacion = true
-      if (motivo) g2.faltan.push({ codigo: x.codigo || x.id, motivo })
+      if (motivo) g2.faltan.push({ codigo: x.codigo || x.id, motivo, ...(porPublicar && !(f && f.estado === 'correccion') ? { publicar: true } : {}) })
       if (e) { if (e.cambio) g2.cambios++; else if (e.estado === 'aprobado') g2.aprobados++; if (e.estado === 'correccion') g2.correcciones++; if (e.estado === 'corregido') g2.corregidos++ }
       u.temas.set(tema, g2); unidades.set(x.unidad, u)
     }
@@ -609,7 +611,7 @@ export async function aprobarCurso(usuario, propietarioId, proyectoId) {
 
 // Lo que recibe cada auditor: solo los temas que le enviaron, con el enlace al guion (lo compara al lado, solo lectura), sin los demás de Drive y sin la conversación del otro auditor.
 // El pedagógico recibe además la carpeta del curso; el de calidad no. auditoria.sinEnviar: correcciones que marcó en las capturas y todavía no manda a diseño.
-const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta', 'imagenUrl']
+const CAMPOS = ['id', 'unidad', 'tema', 'codigo', 'formato', 'titulo', 'generador', 'estado', 'plantilla', 'conContenido', 'tieneActividad', 'actividadPlantilla', 'tieneBibliografia', 'entregable', 'actividadVideo', 'actividadEntregable', 'actualizadoEn', 'enlaceGuion', 'publicando', 'publicandoSinRespuesta', 'imagenUrl', 'video']
 // Última actualización de un tema: la publicación más reciente de sus recursos (sin aprobar otra vez, cuándo cambió).
 const ultimaDe = (recursos) => recursos.map((r) => r.aprobadoEn || r.actualizadoEn).filter(Boolean).reduce((a, b) => (!a || new Date(b) > new Date(a) ? b : a), null)
 export async function cursoParaAuditor(usuario, propietarioId, proyectoId, nivel) {

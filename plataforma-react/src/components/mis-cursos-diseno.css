@@ -38,7 +38,8 @@ button.asd-cifra{width:100%;margin:0;color:inherit;font:inherit;text-align:left;
 .mcd-s-revision .mcd-sit{background:#ece4f8;color:#563189}
 .mcd-s-aprobado .mcd-sit{background:#d8f2e3;color:#1a6039}
 .mcd-det{color:var(--ink);font-size:.86rem;line-height:1.4}
-.mcd-det.azul{padding:3px 11px;border-radius:12px;background:#d9e8fb;color:#14498c;font-weight:700;font-size:.8rem}
+.mcd-det:is(.azul,.ambar){padding:3px 11px;border-radius:12px;background:#d9e8fb;color:#14498c;font-weight:700;font-size:.8rem}
+.mcd-det.ambar{background:#fff1c9;color:#6b4a00}
 .mcd-est .ead-temas{margin-top:3px}
 .mcd-est .ead-temas p{gap:3px 10px;margin-top:7px;font-size:.75rem}
 .mcd-est .ead-temas p span{gap:5px}

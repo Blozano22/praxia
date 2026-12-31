@@ -23,12 +23,21 @@ const REVISOR = { 1: 'auditor pedagógico', 2: 'auditor de calidad' }
 export const sePublica = (a) => !a.listo && a.motivo === 'se está publicando' && (a.estado === 'corregido' || (a.estado === 'aprobado' && !a.cambio))
 // El diseñador lo está cambiando (regenerando, editando o publicando): se sigue viendo, pero no se abre hasta que termine.
 export const loModifica = (a) => Boolean(a) && !a.listo && !sePublica(a)
-export const MODIFICA = 'El diseñador lo está modificando'
+const MODIFICA = 'El diseñador lo está modificando'
+// De eso, lo que solo espera a que el diseñador publique lo último que guardó: los dos leen «Falta publicar». Lo que tiene por corregir no cuenta: se publica al devolverlo.
+export const sinPublicar = (a) => Boolean(a) && !a.listo && Boolean(a.porPublicar) && a.estado !== 'correccion'
+// Para el diseñador, también lo que no ha aprobado (como lo dice la lista, y qué le toca hacer): hasta que lo publique, el auditor no lo puede abrir.
+const SIN_APROBAR = { 'falta aprobarlo': ['Por revisar', 'Apruébelo y publíquelo'], 'quedó con error': ['Con error', 'Quedó con error: corríjalo y publíquelo'] }
+export const faltaQuePublique = (a) => sinPublicar(a) || (Boolean(a) && !a.listo && a.estado !== 'correccion' && a.motivo in SIN_APROBAR)
+// Al auditor, por qué no lo puede abrir.
+export const porQueNoAbre = (a) => (sinPublicar(a) ? 'Falta que el diseñador lo publique: podrá abrirlo cuando lo haga' : (loModifica(a) ? MODIFICA : 'Se está publicando') + ': podrá abrirlo cuando termine')
 // Estado de un recurso → { clase, texto, corto }. El texto dice qué parte se mandó a corregir; `corto`, para las listas. A quien no lo está revisando se le dice de quién depende.
 export function estadoAud(a, vista = 0) {
   if (!a) return null
   if (yaEnviado(a, vista)) return { clase: 'aprobado', texto: 'Aprobado' }
+  if (vista && sinPublicar(a)) return { clase: 'espera', texto: 'Falta que el diseñador lo publique', corto: 'Falta publicar' }
   if (vista && loModifica(a)) return { clase: 'espera', texto: MODIFICA, corto: 'Modificándose' }
+  if (!vista && faltaQuePublique(a)) return { clase: 'publicar', texto: (SIN_APROBAR[a.motivo] || ['Falta publicar'])[0] }
   const partes = partesPedidas(a), todas = Object.values(a.partes || {}), aprobadas = todas.filter((x) => x === 'aprobada').length
   if (vista === a.nivel) {
     if (sePublica(a)) return a.estado === 'corregido' ? { clase: 'corregido', texto: 'Corregido: se está publicando', corto: 'Corregido: publicando' } : { clase: 'aprobado', texto: 'Aprobado: se está publicando', corto: 'Aprobado' }
@@ -175,12 +184,13 @@ export default function PanelAuditoria({ proyecto, propietario, recurso, parte =
     aviso: (m) => (m.tipo === 'correccion' ? 'También se retira ' + (pedidas.length > 1 ? 'esta corrección: las demás siguen pedidas.' : 'la corrección: el diseñador ya no tendrá que atenderla.') : m.tipo === 'corregido' ? 'El recurso vuelve a quedar con la corrección pendiente.' : '')
   } : undefined
   const aviso = error && <p className="er-msg bad" role="alert"><span>{error}</span></p>
+  const porSubir = !esAuditor && faltaQuePublique(a) ? (SIN_APROBAR[a.motivo] ? SIN_APROBAR[a.motivo][1] : a.motivo[0].toUpperCase() + a.motivo.slice(1) + ': publíquelo') + ' para que el ' + el + ' lo pueda revisar.' : ''
   return (
     <>
       {dialogo}
       <div className={'er-corr aud-franja ' + (estadoAud(a, nivel) || {}).clase}>
         <ChipAud a={a} vista={nivel} />
-        <span className="er-corr-res" title={ultimo && !mira && !conCambios && !a.sinEnviar ? ultimo.texto : undefined}>{mira ? 'Usted ya aprobó este tema y lo envió. Aquí puede consultarlo.' : esAuditor && loModifica(a) ? 'Podrá revisarlo cuando el diseñador termine y lo apruebe.' : esAuditor && a.sinEnviar > 0 ? <><b className="aud-sinenviar">{sinMandar(a.sinEnviar)}.</b> Diseño todavía no {a.sinEnviar === 1 ? 'la' : 'las'} ve: envíe{a.sinEnviar === 1 ? 'la' : 'las'} desde «Capturas».</> : conCambios ? (ultima ? 'Al aprobar se publican sus cambios.' : 'Sus cambios se publican al aprobar la última parte. ' + falta(pend)) : enParte && a.estado !== 'correccion' ? 'Ya aprobó ' + conArticulo(partes.filter((p) => !pend.includes(p))) + '. ' + falta(pend) : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Apruebe cada parte por separado: ' + nombres(partes) + '.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
+        <span className="er-corr-res" title={porSubir || (ultimo && !mira && !conCambios && !a.sinEnviar ? ultimo.texto : undefined)}>{mira ? 'Usted ya aprobó este tema y lo envió. Aquí puede consultarlo.' : esAuditor && loModifica(a) ? (sinPublicar(a) ? 'Podrá revisarlo cuando lo haga.' : 'Podrá revisarlo cuando el diseñador termine y lo apruebe.') : porSubir ? porSubir : esAuditor && a.sinEnviar > 0 ? <><b className="aud-sinenviar">{sinMandar(a.sinEnviar)}.</b> Diseño todavía no {a.sinEnviar === 1 ? 'la' : 'las'} ve: envíe{a.sinEnviar === 1 ? 'la' : 'las'} desde «Capturas».</> : conCambios ? (ultima ? 'Al aprobar se publican sus cambios.' : 'Sus cambios se publican al aprobar la última parte. ' + falta(pend)) : enParte && a.estado !== 'correccion' ? 'Ya aprobó ' + conArticulo(partes.filter((p) => !pend.includes(p))) + '. ' + falta(pend) : a.estado === 'aprobado' && !a.cambio ? 'Quedó aprobado completo: ' + nombres(partes) + '.' : ultimo ? <><b>{quien(ultimo)}:</b> {ultimo.texto}</> : esAuditor ? (partes.length > 1 ? 'Apruebe cada parte por separado: ' + nombres(partes) + '.' : 'Revíselo completo y apruébelo, o pida el cambio que necesita.') : 'El ' + el + ' todavía no ha dejado comentarios.'}</span>
         <button type="button" className={'er-b er-b-s' + (puedeCorregir ? ' aud-pedir' : puedeDevolver ? ' ok' : '')} onClick={() => { setHilo(0); setAbierto(true) }} aria-haspopup="dialog">{puedeDevolver ? 'Responder al ' + el : puedeCorregir ? (a.estado === 'correccion' ? 'Pedir otra corrección' : 'Pedir corrección o comentar') : 'Comentarios'}{todos.length > 0 && ' (' + todos.length + ')'}</button>
         {rol && <CapturasAuditoria ruta={(x) => ruta(x) + (esAuditor ? '' : (propietario ? '&' : '?') + 'nivel=' + a.nivel)} clave={[propietario, proyecto, recurso.id, esAuditor ? nivel : a.nivel].join(':')} key={recurso.id + ':' + a.nivel} sinEnviar={sinEnviar} partes={partes} parte={abierta} a={a} rol={rol} recurso={recurso} puedeCorregir={puedeCorregir} impide={puedeDevolver && impide} ocupado={ocupado} error={error} pagina={pagina} onCambio={onCambio}
           enviarCorreccion={(version) => hacer('capturas/enviar', { version })} devolver={(mensaje) => devolver({ mensaje })} />}
@@ -241,7 +251,8 @@ export function pasoTema(t) {
   }
   if (t.estado === 'aprobado') return { clase: 'aprobado', estado: 'Aprobado', detalle: 'Lo aprobó el auditor de calidad el ' + new Date(t.aprobada_en).toLocaleDateString() + '.', envio: '', faltan: 0 }
   const de = t.aprobados + ' de ' + plural(t.total, 'recurso aprobado', 'recursos aprobados'), el = REVISOR[t.estado === 'con_auditor' ? 1 : 2]
-  return t.correcciones > 0 ? { clase: 'correccion', estado: 'Devuelto', detalle: 'El ' + el + ' pide ' + plural(t.correcciones, 'corrección', 'correcciones') + ' · ' + de + '.', envio: '', faltan: 0 } : { clase: 'general', estado: 'Con el ' + el, detalle: de + '.', envio: '', faltan: 0 }
+  const sin = t.faltan.filter((x) => x.publicar).length, fin = (sin ? ' · falta publicar ' + sin : '') + '.' // esos el auditor no los puede abrir
+  return t.correcciones > 0 ? { clase: 'correccion', estado: 'Devuelto', detalle: 'El ' + el + ' pide ' + plural(t.correcciones, 'corrección', 'correcciones') + ' · ' + de + fin, envio: '', faltan: 0 } : { clase: 'general', estado: 'Con el ' + el, detalle: de + fin, envio: '', faltan: 0 }
 }
 const ICONO_TEMA = { aprobado: CHECK, correccion: ALERTA, cambio: ALERTA, general: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.500v5l3 2" /></>, lista: <path d="M5 12h14M13 6l6 6-6 6" />, sin: null }
 

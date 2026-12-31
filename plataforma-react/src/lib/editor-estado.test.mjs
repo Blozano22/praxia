@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { textosCambiados, DISTRIBUCION, leerDistribucion, pasaFiltro, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from './editor-estado.js'
+import { textosCambiados, DISTRIBUCION, leerDistribucion, pasaFiltro, porRevisar, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from './editor-estado.js'
 
 test('textosCambiados: rutas anidadas y solo textos distintos', () => {
   const antes = { titulo: 'A', items: [{ titulo: 'uno', n: 1 }, { titulo: 'dos' }] }
@@ -42,6 +42,15 @@ test('pasaFiltro y coincide', () => {
   assert.equal(coincide(r, 'gestion finanzas'), false)
   assert.equal(coincide(r, 'video'), false)
   assert.equal(coincide({ ...r, actividadVideo: true }, 'video gestión'), true)
+})
+
+test('lo que falta publicar sale en «Por revisar», no con el auditor ni entre los aprobados', () => {
+  const en = (r) => ['revisar', 'devueltos', 'auditoria', 'aprobados'].filter((f) => pasaFiltro({ estado: 'GENERADO', cambiosSinAprobar: true, ...r }, f))
+  assert.deepEqual(en({}), ['revisar'])
+  for (const estado of ['sin_revisar', 'corregido', 'aprobado']) assert.deepEqual(en({ auditoria: { estado } }), ['revisar'])
+  assert.deepEqual(en({ auditoria: { estado: 'correccion' } }), ['devueltos'])
+  assert.deepEqual(en({ auditoria: { estado: 'corregido', editado: true } }), ['auditoria']) // lo cambió el auditor
+  assert.deepEqual([{ estado: 'POR_REVISAR' }, { estado: 'GENERADO' }, { estado: 'GENERADO', cambiosSinAprobar: true }, { estado: 'ERROR' }].map(porRevisar), [true, false, true, false])
 })
 
 test('filtroVigente: los de la auditoría dejan de valer cuando el auditor devuelve el curso', () => {

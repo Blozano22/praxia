@@ -8,7 +8,7 @@ import EditorRecurso, { DescargarUnidad, EditorUnidad } from './EditorRecurso.js
 import { IconoDevolver, IconoEditar, useConfirmar } from './Confirmar.jsx'
 import AsignarCalidad, { Asignarmelo, FILTROS_CALIDAD, useCalidad } from './AsignarCalidad.jsx'
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, MODIFICA, PartesAud, siguientePorRevisar, sinMandar, temaCompleto } from './PanelAuditoria.jsx'
+import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, PartesAud, porQueNoAbre, siguientePorRevisar, sinMandar, sinPublicar, temaCompleto } from './PanelAuditoria.jsx'
 import { yaEnviado } from '../lib/partes-auditoria.js'
 import { cuando, fechaLarga } from '../lib/trazabilidad.js'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
@@ -25,7 +25,7 @@ const Persona = ({ rol, nombre }) => <div className="asd-doc"><span className="a
 // Con más de dos personas, las dos primeras y cuántas más: la fila no crece por los nombres (al pasar el cursor se ven todas).
 const Varios = ({ rol, nombres }) => { const l = nombres.split(', '); return <div className="aud-varios" title={l.length > 2 ? nombres : undefined}><Persona rol={rol} nombre={l.length > 2 ? l.slice(0, 2).join(', ') + ' y ' + (l.length - 2) + ' más' : nombres} /></div> }
 // En qué va el curso para quien lo audita, en dos renglones: cuántos temas lleva aprobados y, debajo, solo lo que hay que mirar.
-function AvanceTemas({ f, nivel, listos, suyos, corregidos, cambiando }) {
+function AvanceTemas({ f, nivel, listos, suyos, corregidos, cambiando, porSubir }) {
   const cambiados = nivel === 2 ? f.cambiados || 0 : 0
   return (
     <>
@@ -33,11 +33,12 @@ function AvanceTemas({ f, nivel, listos, suyos, corregidos, cambiando }) {
         <p className="aud-av"><span><b>{listos} de {f.temas}</b> aprobados</span>{suyos > 0 && <span className="suyos">{suyos} {nivel === 2 ? 'por revisar' : 'con usted'}</span>}</p>
         <div className="aud-av-barra" aria-hidden="true"><i className="listos" style={{ flexGrow: listos }} /><i className="suyos" style={{ flexGrow: suyos }} /><i style={{ flexGrow: Math.max(0, f.temas - listos - suyos) }} /></div>
       </>}
-      {corregidos + cambiando + cambiados > 0 && (
+      {corregidos + cambiando + cambiados + porSubir > 0 && (
         <p className="aud-av-notas">
           {corregidos > 0 && <span className="corregido" title="El diseñador ya los corrigió: puede revisarlos">{corregidos} {corregidos === 1 ? 'recurso corregido' : 'recursos corregidos'}</span>}
           {cambiados > 0 && <span className="cambio" title={cambiados === 1 ? 'Un tema cambió después de aprobado' : cambiados + ' temas cambiaron después de aprobados'}>{cambiados} {cambiados === 1 ? 'tema cambió' : 'temas cambiaron'}</span>}
           {cambiando > 0 && <span title={'El diseñador está modificando ' + cambiando + (cambiando === 1 ? ' recurso' : ' recursos')}>{cambiando} modificándose</span>}
+          {porSubir > 0 && <span title={'Al diseñador le falta publicar ' + cuantos(porSubir) + ': podrá ' + (porSubir === 1 ? 'abrirlo' : 'abrirlos') + ' cuando lo haga'}>{porSubir} sin publicar</span>}
         </p>
       )}
     </>
@@ -96,7 +97,9 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
           {visibles.map((f, i) => {
             const nombre = f.curso || f.proyecto_id
             const listos = f.aprobados + (nivel === 1 ? f.con_general + (f.cambiados || 0) : 0) // para el pedagógico, lo que ya envió a calidad está aprobado
-            const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos, cambiando = (nivel === 2 ? f.general_modificando : f.modificando) || 0
+            const suyos = nivel === 2 ? f.con_general : f.con_auditor, corregidos = nivel === 2 ? f.general_corregidos : f.corregidos
+            const suya = (k) => (nivel === 2 ? f['general_' + k] || 0 : (f[k] || 0) - (f['general_' + k] || 0)) // al pedagógico no se le cuenta lo de los temas que ya envió a calidad
+            const porSubir = suya('por_publicar'), cambiando = suya('modificando') - porSubir // lo que falta publicar viene contado en lo que cambia el diseñador
             return (
               <div className={'asd-fila aud-fila' + (suyos > 0 ? ' pend' : listos > 0 ? ' hecha' : '') + claseSilencio(silencios, f)} role="listitem" style={{ '--i': Math.min(i, 10) }} key={f.propietario_id + '/' + f.proyecto_id}>
                 <div className="asd-nom"><b>{nombre}</b><div className="aud-nom-et"><FormacionCurso formacion={f.formacion} corta />{f.programa && <small>{f.programa}</small>}</div></div>
@@ -104,7 +107,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
                 {f.disenador ? <Varios rol="Diseñador" nombres={f.disenador} /> : <div className="asd-doc"><span className="asd-lbl">Diseñador</span>Sin asignar</div>}
                 <div className="aud-cuentas">
                   <span className="asd-lbl">Temas</span>
-                  <AvanceTemas f={f} nivel={nivel} listos={listos} suyos={suyos} corregidos={corregidos} cambiando={cambiando} />
+                  <AvanceTemas f={f} nivel={nivel} listos={listos} suyos={suyos} corregidos={corregidos} cambiando={cambiando} porSubir={porSubir} />
                 </div>
                 <div className="aud-acc">{reparto.mio(f) ? <button type="button" className={'btn sm' + (suyos > 0 ? '' : ' sec')} aria-label={'Abrir ' + nombre} onClick={() => setAbierto(f)}>Abrir{FLECHA}</button> : <Asignarmelo f={f} nombre={nombre} reparto={reparto} pendiente={suyos > 0} />}</div>
                 {reparto.gente && <AsignarCalidad f={f} nombre={nombre} reparto={reparto} />}
@@ -252,9 +255,9 @@ function primerRecurso(u, nivel) {
   const suyos = u.recursos.filter((r) => !yaEnviado(r.auditoria, nivel)), cod = (r) => String(r.codigo || r.id)
   return siguientePorRevisar(suyos, undefined, nivel) || suyos.filter((r) => r.auditoria.listo && (r.conContenido || r.actividadVideo)).sort((a, b) => (a.tema || 0) - (b.tema || 0) || cod(a).localeCompare(cod(b), undefined, { numeric: true }))[0] || null
 }
-const orden = (r) => String(r.codigo || r.id)
+const orden = (r) => String(r.codigo || r.id), cuantos = (n) => (n === 1 ? '1 recurso' : n + ' recursos')
 const PALOMA = <path d="M5 12.5l4.5 4.5L19 7" />
-const ICONO = { aprobado: PALOMA, lista: PALOMA, corregido: <><path d="M20 11a8 8 0 10-2.3 6" /><path d="M20 5v6h-6" /></>, correccion: <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>, modificando: <path d="M4 20l4-1L19 8l-3-3L5 16z" />, sin: null }
+const ICONO = { aprobado: PALOMA, lista: PALOMA, corregido: <><path d="M20 11a8 8 0 10-2.3 6" /><path d="M20 5v6h-6" /></>, correccion: <><path d="M12 6v7" /><path d="M12 17.5h.01" /></>, modificando: <path d="M4 20l4-1L19 8l-3-3L5 16z" />, publicar: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 2" /></>, sin: null }
 
 // Cuándo se publicó por última vez algo de un tema (al pasar el cursor, también cuándo le llegó a este auditor) y, si el pedagógico ya lo pasó, cuándo lo envió a calidad.
 function fechasTema(t, nivel) {
@@ -281,8 +284,8 @@ function Recurso({ r, nivel, onAbrir }) {
   const a = r.auditoria, g = grupoAud(a, nivel), n = a.mensajes.length, mod = !yaEnviado(a, nivel) && loModifica(a)
   return (
     <li>
-      <button type="button" className={'aud-rec ' + (mod ? 'modificando' : g)} disabled={!a.listo} title={a.listo ? undefined : loModifica(a) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine'} onClick={() => onAbrir(r)}>
-        <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{mod ? ICONO.modificando : ICONO[g]}</svg></span>
+      <button type="button" className={'aud-rec ' + (mod ? 'modificando' : g)} disabled={!a.listo} title={a.listo ? undefined : porQueNoAbre(a)} onClick={() => onAbrir(r)}>
+        <span className="aud-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{mod ? (sinPublicar(a) ? ICONO.publicar : ICONO.modificando) : ICONO[g]}</svg></span>
         <span className="aud-rt"><b>{r.titulo || (r.tema ? 'Sin título' : 'Presentación de la unidad')}</b><small>{orden(r)}{n > 0 && ' · ' + n + (n === 1 ? ' comentario' : ' comentarios')}</small>{a.sinEnviar > 0 && <small className="aud-sinenviar">{sinMandar(a.sinEnviar)}</small>}<PartesAud r={r} vista={nivel} /></span>
         {(g !== 'sin' || a.cambio || !a.listo) && <span className="aud-est">{estadoAud(a, nivel).texto}</span>}
         <svg className="aud-ir" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -318,21 +321,21 @@ function UnidadAuditor({ u, nivel, descarga, detalle, onRecurso, cual, ocupada, 
   const [filtro, setFiltro] = useState('') // en la detallada, las cifras filtran los recursos
   const visto = filtro && cuenta[filtro] > 0 ? filtro : ''
   const deTema = (t) => u.recursos.filter((r) => r.auditoria.tema === t.tema && (!visto || grupoAud(r.auditoria, nivel) === visto)).sort((a, b) => orden(a).localeCompare(orden(b), undefined, { numeric: true }))
-  const cambiando = u.recursos.filter((r) => !yaEnviado(r.auditoria, nivel) && loModifica(r.auditoria)).length
+  const deDiseno = u.recursos.filter((r) => !yaEnviado(r.auditoria, nivel) && loModifica(r.auditoria)), porSubir = deDiseno.filter((r) => sinPublicar(r.auditoria)).length, cambiando = deDiseno.length - porSubir
   const toca = siguientePorRevisar(u.recursos, undefined, nivel)
   const empezo = cuenta.aprobado + cuenta.correccion + cuenta.corregido > 0
   const lista = nivel === 2 && !u.aprobada && !u.porLlegar.length && u.temas.every(temaCompleto)
   const porEnviar = u.temas.filter((t) => !temaEnviado(t, nivel)), listos = nivel === 1 ? porEnviar.filter(temaCompleto) : []
   const falta = u.porLlegar.length > 0 ? 'Falta que llegue' + (u.porLlegar.length > 1 ? 'n ' : ' ') + listaTemas(u.porLlegar) : ''
   // Sin nada por revisar: qué sigue o a quién espera.
-  const espera = u.aprobada ? ['aprobado', 'Unidad aprobada'] : nivel === 1 && !porEnviar.length ? (falta ? ['espera', falta] : ['aprobado', 'Todos los temas aprobados']) : listos.length ? ['aprobado', 'Puede enviar ' + listaTemas(listos.map((t) => t.tema))] : cuenta.correccion || cambiando || nivel === 1 || !falta ? ['espera', 'Esperando al diseñador'] : ['espera', falta]
+  const espera = u.aprobada ? ['aprobado', 'Unidad aprobada'] : nivel === 1 && !porEnviar.length ? (falta ? ['espera', falta] : ['aprobado', 'Todos los temas aprobados']) : listos.length ? ['aprobado', 'Puede enviar ' + listaTemas(listos.map((t) => t.tema))] : cuenta.correccion || deDiseno.length || nivel === 1 || !falta ? ['espera', 'Esperando al diseñador'] : ['espera', falta]
   return (
     <article className={'aud-card' + (detalle ? ' det' : '')}>
       <header className="aud-card-cab">
         <span className="mx4-n aud-n">{u.unidad}</span>
         <div className="aud-card-tit"><h2>{nombre || 'Unidad ' + u.unidad}</h2><small>{[nombre && 'Unidad ' + u.unidad, (toca || lista || espera[1] !== falta) && falta].filter(Boolean).join(' · ')}</small></div>
+        {!toca && !lista && <span className={'aud-chip ' + espera[0]}>{espera[1]}</span>}
         <div className="aud-card-acc">
-          {!toca && !lista && <span className={'aud-chip ' + espera[0]}>{espera[1]}</span>}
           {descarga}
           <BotonChat cual={cual} total={u.chat} onClick={onChat} />
           {lista && <button type="button" className="btn sm" disabled={!!ocupada} onClick={onAprobar}>{ocupada === 'u' + u.unidad ? 'Aprobando…' : 'Aprobar la unidad'}</button>}
@@ -348,7 +351,7 @@ function UnidadAuditor({ u, nivel, descarga, detalle, onRecurso, cual, ocupada, 
           {ESTADOS_AUD.filter((e) => e.id !== 'sin').map((e) => <i key={e.id} className={e.id} style={{ flexGrow: cuenta[e.id] }} />)}
           <i className="sin" style={{ flexGrow: cuenta.sin }} />
         </div>
-        {cambiando > 0 && <p className="aud-mod" role="status">El diseñador está modificando {cambiando === 1 ? '1 recurso: podrá abrirlo' : cambiando + ' recursos: podrá abrirlos'} cuando termine.</p>}
+        {deDiseno.length > 0 && <p className="aud-mod" role="status">{cambiando > 0 ? 'El diseñador está modificando ' + cuantos(cambiando) + (porSubir > 0 ? ' y le falta publicar ' + porSubir : '') : 'Al diseñador le falta publicar ' + cuantos(porSubir)}: podrá {deDiseno.length === 1 ? 'abrirlo' : 'abrirlos'} cuando {cambiando > 0 ? 'termine' : 'lo haga'}.</p>}
         {detalle && (
           <div className="aud-cifras" role="group" aria-label="Ver solo los recursos de un estado">
             {ESTADOS_AUD.map((e) => <button key={e.id} type="button" className={e.id} aria-pressed={visto === e.id} disabled={!cuenta[e.id]} onClick={() => setFiltro(visto === e.id ? '' : e.id)}><i aria-hidden="true" /><b>{cuenta[e.id]}</b>{cuenta[e.id] === 1 ? e.uno : e.varios}</button>)}

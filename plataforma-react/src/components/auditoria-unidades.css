@@ -3,6 +3,7 @@
 .aud-chip{display:inline-flex;align-items:center;flex:none;padding:4px 11px;border-radius:99px;background:#e8edf5;color:#33415f;font-size:.76rem;font-weight:700;line-height:1.35;white-space:nowrap}
 .aud-chip.espera{color:#4a5672}
 .aud-chip.correccion,.aud-chip.cambio{background:#ffe3c2;color:#7d3f00}
+.aud-chip.publicar{background:#ffe39a;color:#6b4a00}
 .aud-chip.corregido{background:#d9e8fb;color:#14498c}
 .aud-chip.aprobado,.aud-chip.lista{background:#d8f2e3;color:#1a6039}
 .aud-chip.general{background:#ece4f8;color:#563189}
@@ -61,11 +62,13 @@
 .aud-card:not(.det):has(.aud-abrir:hover){border-color:#a9b8d3;box-shadow:0 12px 30px rgba(var(--sombra),.12)}
 .aud-card .aud-abrir svg{transition:transform .2s ease}
 .aud-abrir:hover svg{transform:translateX(3px)}
-.aud-card-cab{display:flex;align-items:center;gap:16px}
+/* Si el nombre de la unidad no cabe al lado de los botones, ellos bajan a su propia fila */
+.aud-card-cab{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px}
+.aud-card-cab>.aud-chip{flex:none}
 .aud-n{flex:none}
-.aud-card-tit{flex:1;min-width:0}
+.aud-card-tit{flex:1 1 240px;min-width:0}
 .aud-card-tit h2{margin:0;font-size:1.15rem;line-height:1.35;color:var(--nav);text-wrap:balance}
-.aud-card-acc{display:flex;align-items:center;gap:12px;flex:none}
+.aud-card-acc{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;flex:0 1 auto;margin-left:auto}
 .aud-card-tit small{display:block;margin-top:4px;color:var(--muted);font-size:.86rem}
 .aud-card-cab .btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin:0;flex:none;white-space:nowrap}
 /* Colores de cada estado: verde aprobado, azul corregido, naranja en corrección, gris por revisar */
@@ -187,6 +190,7 @@
 .er-corr.aud-franja.corregido{border-bottom-color:#b3d0f2;background:#eaf3fe}
 .er-rec-ic.azul{background:#2c6cb8;border-color:#2c6cb8}.er-rec-et.azul{background:#d9e8fb;color:#14498c}
 .er-corr.aud-franja.correccion,.er-corr.aud-franja.cambio{border-bottom-color:#e6c98f;background:#fff6dd}
+.er-corr.aud-franja.publicar{border-bottom-color:#f0dfa8;background:#fffaf0}
 .er-corr.aud-franja.aprobado{border-bottom-color:#a9d9bd;background:#eaf7ef}
 .er-corr.aud-franja .er-b.er-b-s{min-height:36px}
 @media(min-width:641px){.er-corr.aud-franja{flex-wrap:wrap}.er-corr.aud-franja .er-corr-res{flex:1 1 200px}}
@@ -205,7 +209,8 @@
 }
 @media(max-width:720px){
   .aud-card{padding:18px 16px}
-  .aud-card-cab,.aud-unidad header{flex-wrap:wrap}
+  .aud-unidad header{flex-wrap:wrap}
+  .aud-card-tit{flex-basis:calc(100% - 60px)}
   .aud-unidad .btn,.aud-unidad .mx4-q,.aud-unidad .cnv-boton{flex:1 1 100%;min-height:44px;justify-content:center}
   .aud-unidad .aud-paso{grid-template-columns:28px minmax(0,1fr);gap:10px 12px;padding:16px 0}
   .aud-unidad .aud-paso>.aud-chip{grid-column:2;grid-row:auto;justify-self:start;white-space:normal}
@@ -228,7 +233,7 @@
   .aud-rec{grid-template-columns:28px minmax(0,1fr) 18px;gap:4px 12px;padding:14px 8px}
   .aud-est{grid-column:2;grid-row:2;max-width:none;text-align:left}
   .aud-ir{grid-column:3;grid-row:1}
-  .aud-card-acc{flex:1 1 100%;flex-direction:column;align-items:stretch}
+  .aud-card-acc{flex:1 1 100%;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
   .aud-card-acc>*{justify-content:center}
   .aud-unidad{margin:16px 14px 18px;padding:18px 16px 8px}
   .aud-unidad-tx{flex:1 1 200px}

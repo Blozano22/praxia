@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cuentasDe, devueltos, etiquetaAuditoria, ordenar, parteDevuelta, situacion } from './estado-diseno.js'
+import { cuentasDe, devueltos, etiquetaAuditoria, faltaPublicar, ordenar, parteDevuelta, porPublicar, POR_QUE_FALTA, situacion } from './estado-diseno.js'
 
 const con = (auditoria, mas = {}) => ({ estado: 'asignado', auditoria, ...mas })
 const tema = (estado, mas = {}) => ({ estado, total: 3, aprobados: 0, correcciones: 0, corregidos: 0, ...mas })
@@ -48,6 +48,46 @@ test('etiquetaAuditoria: el recurso devuelto ya no se lee como aprobado', () => 
   assert.equal(de(undefined), null)
   assert.equal(de({ estado: 'correccion', nivel: 1 }, { estado: 'POR_REVISAR' }), null) // manda lo que se está haciendo con él
   assert.equal(etiquetaAuditoria({ estado: 'GENERADO', auditoria: { estado: 'correccion' } }, true), null)
+})
+
+test('«Cursos asignados a mí»: lo que falta publicar se dice y va antes que lo que solo espera', () => {
+  const f = (id, auditoria, mas) => ({ id, estado: 'en_diseno', auditoria: { temas: 2, con_auditor: 2, ...auditoria }, ...mas })
+  const s = situacion(f('a', { por_publicar: 2 }))
+  assert.deepEqual([s.grupo, s.porSubir, s.detalle], ['revision', 2, ['2 recursos por publicar']])
+  assert.equal(situacion(f('b', {})).porSubir, 0)
+  assert.equal(situacion({ estado: 'en_diseno', auditoria: null }).porSubir, 0)
+  assert.deepEqual(ordenar([f('espera', {}), f('falta', { por_publicar: 1 }), f('devuelto', { devueltos: 1, correcciones: 1 })]).map((x) => x.id), ['devuelto', 'falta', 'espera'])
+})
+
+test('faltaPublicar: lo que cambió después de publicarlo, lo que no tuvo respuesta y el entregable que falló', () => {
+  const de = (mas) => faltaPublicar({ estado: 'GENERADO', ...mas })
+  assert.equal(de({}), null)
+  assert.equal(de({ cambiosSinAprobar: true }), 'cambios')
+  assert.equal(de({ publicando: true, publicandoSinRespuesta: true }), 'respuesta')
+  assert.equal(de({ entregable: true, entregableEstado: 'ERROR' }), 'entregable')
+  assert.equal(de({ entregable: true, entregableEstado: 'EN_PROCESO', entregableSinRespuesta: true }), 'respuesta')
+  assert.equal(de({ entregable: false, entregableEstado: 'ERROR' }), null) // ya no va aparte: su estado viejo no cuenta
+  // mientras se publica (él o su entregable) no falta nada: está en camino
+  assert.equal(de({ cambiosSinAprobar: true, publicando: true }), null)
+  assert.equal(de({ cambiosSinAprobar: true, entregable: true, entregableEstado: 'EN_PROCESO' }), null)
+  // lo que tiene otra persona u otro proceso
+  assert.equal(de({ cambiosSinAprobar: true, auditoria: { estado: 'sin_revisar', editado: true } }), null) // lo corrigió el auditor: se publica cuando él aprueba
+  for (const x of [{ enCola: true }, { enColaRegenerar: true }, { correccion: { estado: 'abierta' } }, { estado: 'POR_REVISAR' }, { estado: 'EN_PROCESO' }]) assert.equal(de({ cambiosSinAprobar: true, ...x }), null)
+  for (const k of ['cambios', 'respuesta', 'entregable']) assert.ok(POR_QUE_FALTA[k])
+})
+
+test('«Falta publicar» manda sobre lo que dijo el auditor, menos si le devolvió algo', () => {
+  const r = (auditoria, mas) => ({ estado: 'GENERADO', cambiosSinAprobar: true, auditoria, ...mas })
+  const falta = { k: 'prev', texto: 'Falta publicar' }
+  for (const a of [undefined, { estado: 'sin_revisar', nivel: 1 }, { estado: 'corregido', nivel: 1 }, { estado: 'aprobado', nivel: 2, cambio: true }]) { // U1-T2-R6: corregido y editado después
+    assert.deepEqual(etiquetaAuditoria(r(a)), falta)
+    assert.equal(porPublicar(r(a)), true)
+  }
+  assert.deepEqual(etiquetaAuditoria(r({ estado: 'correccion', nivel: 1 })), { k: 'dev', texto: 'Por corregir' }) // se publica solo al devolverlo
+  assert.equal(porPublicar(r({ estado: 'correccion', nivel: 1 })), false)
+  assert.deepEqual(etiquetaAuditoria(r({ estado: 'corregido', nivel: 1, editado: true })), { k: 'azul', texto: 'Corregido' })
+  assert.deepEqual(etiquetaAuditoria(r({ estado: 'corregido', nivel: 1 }, { cambiosSinAprobar: false })), { k: 'azul', texto: 'Corregido' }) // ya publicado otra vez
+  assert.equal(etiquetaAuditoria(r({ estado: 'corregido', nivel: 1 }), true), null)
 })
 
 test('devueltos, la parte por la que se abren y lo que pidieron', () => {

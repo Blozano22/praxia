@@ -315,6 +315,7 @@ button.mx3-fase.bloq{cursor:not-allowed;opacity:.75}
 .mx4-card.prev .mx4-chip{background:#fff1c9;color:#6b4a00}
 .mx4-barra .prev{background:#e0a100}
 .mx4-cifra-rv{margin-left:8px;padding:2px 10px;border-radius:99px;background:#fff1c9;color:#6b4a00;font-style:normal;font-size:.76rem;font-weight:800;white-space:nowrap}
+.mx4-cifra-rv.ok{background:#e4f5ec;color:#145c3b}
 .mx4-cta-b{flex:none;min-height:40px;padding:0 18px;border:0;border-radius:11px;background:var(--nav);color:#fff;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
 .mx4-cta-b:hover:not(:disabled){background:color-mix(in srgb,var(--nav) 84%,#fff)}.mx4-cta-b:disabled{background:#d8dde8;color:#5b6783;cursor:default}
 

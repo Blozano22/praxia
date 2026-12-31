@@ -112,7 +112,7 @@ test('los diseñadores ya lo modificaron: publicado con cambios, editado sin pub
   await cambia('U2-T2-R1', `estado = 'POR_REVISAR', contenido = '{"titulo":"Generado otra vez"}'::jsonb, plantilla = 'pub-y', actualizado_en = now()`)
   await cambia('U2-T2-R2', "estado = 'ERROR', actualizado_en = now()")
   const r = Object.fromEntries((await verPipe()).recursos.map((x) => [x.id, x.auditoria && x.auditoria.motivo]))
-  assert.deepEqual(r, { 'U1-PRES': null, 'U1-T1-R1': null, 'U1-T1-R2': null, 'U1-T2-R1': null, 'U1-T2-R2': 'tiene cambios sin aprobar', 'U1-T3-R1': 'se está generando', 'U2-T1-R1': 'se está generando', 'U2-T1-R2': null, 'U2-T2-R1': 'falta aprobarlo', 'U2-T2-R2': 'quedó con error' })
+  assert.deepEqual(r, { 'U1-PRES': null, 'U1-T1-R1': null, 'U1-T1-R2': null, 'U1-T2-R1': null, 'U1-T2-R2': 'tiene cambios sin publicar', 'U1-T3-R1': 'se está generando', 'U2-T1-R1': 'se está generando', 'U2-T1-R2': null, 'U2-T2-R1': 'falta aprobarlo', 'U2-T2-R2': 'quedó con error' })
 })
 
 test('solo lo devuelve el auditor pedagógico que tiene el curso', async () => {
@@ -179,7 +179,7 @@ test('Seguimiento guarda quién lo devolvió, qué temas y por qué; el auditor 
 })
 
 test('al enviarlo otra vez, el auditor conserva lo aprobado y lo conversado, y revisa solo lo que cambió o faltaba', async () => {
-  assert.match((await espera(pide.dina('POST', dis('/unidades/1/enviar'), { temas: [2] }), 409)).error, /U1-T2-R2 tiene cambios sin aprobar/)
+  assert.match((await espera(pide.dina('POST', dis('/unidades/1/enviar'), { temas: [2] }), 409)).error, /U1-T2-R2 tiene cambios sin publicar/)
   await publica('U1-T2-R2')
   await enviar(1, [1, 2])
   const r = await delAuditor()

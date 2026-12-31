@@ -26,6 +26,9 @@ const ACTIVIDAD_SIN_PUBLICAR = `COALESCE(actividad_cambiada_en > entregable_actu
 const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en,
               CASE WHEN aprobado_en IS NOT NULL OR ` + ACTIVIDAD_SIN_PUBLICAR + ` THEN actividad_cambiada_en END) > coalesce(aprobado_en, '-infinity'), false))`
 
+// Fragmento FIJO: ¿se mandó a publicar hace más de 15 minutos y n8n no contestó? Lo usan la lista del curso y las cuentas de la auditoría.
+const SIN_RESPUESTA = `COALESCE(aprobado_en > actualizado_en AND aprobado_en < now() - interval '15 minutes', false)`
+
 // Fragmento FIJO: de dónde sale la formación del curso «p»: la que se eligió en su ficha y, para los cursos que no la guardan, la de las variantes que ya se le asignaron.
 const DE_FORMACION = `p.datos->'info'->>'nivel' AS info_nivel, p.datos->'info'->>'nivel_de_formacion' AS info_nivel_formacion,
            (SELECT av1.formacion FROM asignacion_variantes av1 WHERE av1.propietario_id = p.propietario_id AND av1.proyecto_id = p.id GROUP BY av1.formacion ORDER BY count(*) DESC, av1.formacion LIMIT 1) AS formacion_variantes`
@@ -56,14 +59,20 @@ const JUNTA_AUDITORIA = `LEFT JOIN LATERAL (
           FROM auditoria_recursos a JOIN pipeline_recursos r ON r.propietario_id = a.propietario_id AND r.proyecto_id = a.proyecto_id AND r.id = a.recurso_id
           JOIN auditoria_temas t ON t.propietario_id = a.propietario_id AND t.proyecto_id = a.proyecto_id AND t.unidad = r.unidad AND t.tema = ` + TEMA_DE + `
          WHERE a.propietario_id = d.propietario_id AND a.proyecto_id = d.proyecto_id) co ON true
-      LEFT JOIN LATERAL ( -- recursos de temas enviados que el diseñador está cambiando: sin aprobar otra vez, en cola o editados (lo que edita un auditor no cuenta, sql/067)
-        SELECT count(*)::int AS modificando, count(*) FILTER (WHERE t.estado <> 'con_auditor')::int AS general_modificando
-          FROM (SELECT r.unidad, ` + TEMA_DE + ` AS tema FROM pipeline_recursos r
+      LEFT JOIN LATERAL ( -- lo que el auditor no puede abrir de los temas enviados porque lo tiene el diseñador: sin aprobar otra vez, en cola, editado (lo que edita un auditor no cuenta, sql/067) o publicado sin respuesta.
+                          -- por_publicar: de eso, lo que solo espera a que lo publique («Falta publicar», estado-diseno.js); corregidos: los que ya dio por corregidos, que se restan porque todavía no se pueden revisar
+        SELECT count(*)::int AS modificando, count(*) FILTER (WHERE t.estado <> 'con_auditor')::int AS general_modificando,
+               count(*) FILTER (WHERE x.publicado AND x.aud IS DISTINCT FROM 'correccion')::int AS por_publicar, count(*) FILTER (WHERE x.publicado AND x.aud IS DISTINCT FROM 'correccion' AND t.estado <> 'con_auditor')::int AS general_por_publicar,
+               count(*) FILTER (WHERE x.aud = 'corregido' AND t.estado = 'con_auditor')::int AS corregidos, count(*) FILTER (WHERE x.aud = 'corregido' AND t.estado <> 'con_auditor')::int AS general_corregidos
+          FROM (SELECT r.unidad, ` + TEMA_DE + ` AS tema, (SELECT a.estado FROM auditoria_recursos a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.recurso_id = r.id) AS aud,
+                       r.estado = 'GENERADO' AND NOT EXISTS (SELECT 1 FROM regenerar_cola q WHERE q.propietario_id = r.propietario_id AND q.proyecto_id = r.proyecto_id AND q.codigo = coalesce(r.codigo, r.id))
+                       AND NOT EXISTS (SELECT 1 FROM correcciones c WHERE c.propietario_id = r.propietario_id AND c.proyecto_id = r.proyecto_id AND c.recurso_id = r.id AND c.estado <> 'cerrada') AS publicado
+                  FROM pipeline_recursos r
                  WHERE r.propietario_id = d.propietario_id AND r.proyecto_id = d.proyecto_id AND (upper(coalesce(r.generador, '')) = 'H5P' OR r.actividad IS NOT NULL)
-                   AND (estado <> 'GENERADO' OR EXISTS (SELECT 1 FROM regenerar_cola q WHERE q.propietario_id = r.propietario_id AND q.proyecto_id = r.proyecto_id AND q.codigo = coalesce(r.codigo, r.id))
+                   AND (estado <> 'GENERADO' OR EXISTS (SELECT 1 FROM regenerar_cola q WHERE q.propietario_id = r.propietario_id AND q.proyecto_id = r.proyecto_id AND q.codigo = coalesce(r.codigo, r.id)) OR ` + SIN_RESPUESTA + `
                         OR CASE WHEN ` + CAMBIOS_SIN_APROBAR + ` THEN NOT coalesce((to_jsonb(r) ->> 'auditor_editado_en')::timestamptz >= greatest(contenido_editado_en, actividad_editado_en, bibliografia_editado_en, imagen_editada_en, actividad_cambiada_en), false) ELSE false END)) x
           JOIN auditoria_temas t ON t.propietario_id = d.propietario_id AND t.proyecto_id = d.proyecto_id AND t.unidad = x.unidad AND t.tema = x.tema) mo ON true`
-const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, av.unidades_aprobadas, co.devueltos, co.correcciones, co.corregidos, co.general_correcciones, co.general_corregidos, mo.modificando, mo.general_modificando,
+const CUENTAS_AUDITORIA = `av.temas, av.con_auditor, av.con_general, av.aprobados, av.cambiados, av.unidades_aprobadas, co.devueltos, co.correcciones, co.corregidos - mo.corregidos AS corregidos, co.general_correcciones, co.general_corregidos - mo.general_corregidos AS general_corregidos, mo.modificando, mo.general_modificando, mo.por_publicar, mo.general_por_publicar,
            av.temas = av.aprobados AND EXISTS (SELECT 1 FROM auditoria_cursos z WHERE z.propietario_id = d.propietario_id AND z.proyecto_id = d.proyecto_id) AS curso_aprobado,
            CASE WHEN jsonb_typeof(p.datos::jsonb -> 'syllabus' -> 'documentos') = 'array' THEN jsonb_array_length(p.datos::jsonb -> 'syllabus' -> 'documentos') ELSE 0 END AS unidades`
 
@@ -853,7 +862,7 @@ export const Q = Object.freeze({
            con_actividad AS "conActividad", CASE WHEN upper(coalesce(generador, '')) <> 'H5P' THEN ` + ACTIVIDAD_ASIGNADA + ` END AS "actividadAsignada", -- para la actividad de un video (pipeline/actividad-video.js)
            aprobado_en AS "aprobadoEn",
            COALESCE(aprobado_en > actualizado_en, false) AS publicando,
-           COALESCE(aprobado_en > actualizado_en AND aprobado_en < now() - interval '15 minutes', false) AS "publicandoSinRespuesta", revision_pendiente AS "revisionPendiente", actualizado_en AS "actualizadoEn",
+           ` + SIN_RESPUESTA + ` AS "publicandoSinRespuesta", revision_pendiente AS "revisionPendiente", actualizado_en AS "actualizadoEn",
            (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes') AS "sinRespuesta",
            ` + CAMBIOS_SIN_APROBAR + ` AS "cambiosSinAprobar"
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2

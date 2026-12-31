@@ -146,7 +146,7 @@ test('si después lo edita el diseñador, vuelve a ser cosa suya', async () => {
   assert.deepEqual([(await rec(id)).editado, (await rec(id)).listo, (await rec(id)).cambio], [true, true, true])
   await espera(pide.dina('PUT', contenido(id), { contenido: { ...C, titulo: 'De Dina' } }), 200)
   const a = await rec(id)
-  assert.deepEqual([a.editado, a.listo, a.motivo], [false, false, 'tiene cambios sin aprobar'])
+  assert.deepEqual([a.editado, a.listo, a.motivo], [false, false, 'tiene cambios sin publicar'])
   await espera(pide.aura('PUT', contenido(id, 1), { contenido: C }), 409)
   await espera(pide.dina('POST', '/proyectos/c1/pipeline/recursos/' + id + '/aprobar?propietario=' + ids.ana, {}), 202)
   await publicado(id)

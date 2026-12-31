@@ -12,8 +12,8 @@ import { listasDe, agregarElemento, quitarElemento, moverElemento } from '../lib
 import { imagenesDelContenido, imagenesVaciasDelContenido } from './RegenerarPartes.jsx'
 import { conArticulo, nombres, partesPedidas, porPartes, yaEnviado } from '../lib/partes-auditoria.js'
 import { avisar, listaTemas } from '../lib/notificaciones.js'
-import { devueltos, etiquetaAuditoria } from '../lib/estado-diseno.js'
-import PanelAuditoria, { DEVOLVER, PartesAud, estadoAud, loModifica, MODIFICA, porDevolver, preguntaDevolver, siguientePorRevisar, sinMandar } from './PanelAuditoria.jsx'
+import { devueltos, etiquetaAuditoria, faltaPublicar, porPublicar, POR_QUE_FALTA } from '../lib/estado-diseno.js'
+import PanelAuditoria, { DEVOLVER, PartesAud, estadoAud, porDevolver, porQueNoAbre, preguntaDevolver, siguientePorRevisar, sinMandar, sinPublicar } from './PanelAuditoria.jsx'
 import PanelCorreccion from './PanelCorreccion.jsx'
 import CambiarVariante from './CambiarVariante.jsx'
 import FormacionCurso from './FormacionCurso.jsx'
@@ -29,7 +29,7 @@ import { bajarArchivo, carpetaUnidad, nombreDescarga, rutaEnZip, unirPartes } fr
 import { crearZip } from '../lib/zip.js'
 import { useConfirmar } from './Confirmar.jsx'
 import { ponerHash } from '../lib/hashEstado.js'
-import { textosCambiados, leerDistribucion, pasaFiltro, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
+import { textosCambiados, leerDistribucion, pasaFiltro, porRevisar, filtroVigente, coincide, temaDe, vecinos, esMasNueva, conImagenesDe } from '../lib/editor-estado.js'
 import { useFocoDialogo, FOCO } from '../lib/foco.js'
 import './editor-recurso.css'
 import './editor-unidad.css'
@@ -229,7 +229,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
   const conteo = useMemo(() => {
     const c = { total: recursos.length, revisar: 0, generando: 0, generados: 0, errores: 0, pendientes: 0, enCola: 0 }
     recursos.forEach((r) => {
-      if (r.estado === 'POR_REVISAR') c.revisar++
+      if (porRevisar(r)) c.revisar++
       else if (r.estado === 'EN_PROCESO') c.generando++
       else if (r.estado === 'GENERADO') c.generados++
       else if (r.estado === 'ERROR') c.errores++
@@ -261,8 +261,8 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
   }, [recursos, filtro, busqueda, auditor])
   // El auditor lo ve en la lista mientras el diseñador lo cambia, pero no lo puede abrir.
   const cerrado = (r) => !!auditor && !!r.auditoria && !r.auditoria.listo && r.id !== actualId
-  const porQue = (r) => (cerrado(r) ? (yaEnviado(r.auditoria, auditor) ? 'Se está actualizando: podrá abrirlo cuando termine' : loModifica(r.auditoria) ? MODIFICA + ': podrá abrirlo cuando termine' : 'Se está publicando: podrá abrirlo cuando termine') : undefined)
-  const aprobable = (r) => puedePublicar && onAprobar && !r.correccion && r.conContenido && !r.publicando && !r.enCola && (r.estado === 'POR_REVISAR' || r.estado === 'ERROR')
+  const porQue = (r) => (cerrado(r) ? (yaEnviado(r.auditoria, auditor) ? 'Se está actualizando: podrá abrirlo cuando termine' : porQueNoAbre(r.auditoria)) : undefined)
+  const aprobable = (r) => puedePublicar && onAprobar && !r.correccion && r.conContenido && (porPublicar(r) || (!r.publicando && !r.enCola && (r.estado === 'POR_REVISAR' || r.estado === 'ERROR')))
 
   // Misma regla que el botón «Regenerar» individual: con plantilla, no publicándose ni en cola, ya generado (o sin avisos), sin regeneración en cola ni corrección abierta.
   // La actividad de un video no tiene plantilla de recurso y se pide por aquí también la primera vez.
@@ -389,7 +389,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
                 // Un tema ya enviado a calidad va recogido hasta que pulsa «Revisar tema» (o si es el del recurso abierto).
                 const env = yaEnviado(sub[0].auditoria, auditor), abreEnv = env && (revisa[t] !== undefined ? revisa[t] : sub.some((x) => x.id === actualId))
                 const cT = !buscando && (env ? !abreEnv : !!cerradas[kT])
-                const nRevT = sub.filter((x) => x.estado === 'POR_REVISAR').length
+                const nRevT = auditor ? 0 : sub.filter(porRevisar).length // al auditor no: esos los tiene el diseñador
                 return (
                 <div key={kT} className={'er-tm' + (env ? ' er-env' : '')}>
                   {env ? (
@@ -418,15 +418,16 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
                     const etq = auditor ? null : etiquetaAuditoria({ ...r, estado: est }, pub || sin || cr || !!r.enCola), publicado = conAuditoria && !auditor && est === 'GENERADO' && !pub && !sin && !cr && !r.enCola
                     const k = etq ? etq.k : publicado ? 'pub' : auditor && r.auditoria ? { aprobado: 'ok', correccion: 'prev', cambio: 'prev', corregido: 'azul' }[estadoAud(r.auditoria, auditor).clase] || 'pe' : cr ? 'en' : sin ? 'er' : pub || est === 'EN_PROCESO' ? 'en' : est === 'POR_REVISAR' ? 'prev' : est === 'GENERADO' ? 'ok' : est === 'ERROR' ? 'er' : 'pe'
                     const enActEnt = !!r.entregable && r.id === actualId && parteActual === 'actividad'
-                    // Entregable ya publicado pero su actividad cambió después (regenerada o editada): «Por revisar» hasta volver a publicar.
+                    // Entregable ya publicado pero su actividad cambió después (regenerada o editada): falta volver a publicarlo.
                     const actCambio = r.entregableEstado === 'GENERADO' && !!r.actividadSinPublicar
                     const pedidas = partesPedidas(r.auditoria), audPend = pedidas.length > 0 && r.auditoria.estado === 'correccion'
                     // Para el auditor, el entregable lleva el estado del recurso, salvo que la corrección sea de otra parte.
                     const separadas = auditor ? porPartes(r, auditor) : [], deAct = separadas.find((x) => x.p === 'actividad') // cada parte con su estado propio
                     const kA = deAct ? { aprobado: 'ok', correccion: 'prev', cambio: 'prev', corregido: 'azul' }[deAct.clase] || 'pe' : auditor && pedidas.length && !pedidas.includes('actividad') ? 'pe' : k
-                    const etqE = etq && etq.k === 'dev' && porDevolver(r) && pedidas.length > 0 && !pedidas.includes('actividad') ? null : etq
+                    // Lo que piden corregir, o lo que falta publicar, puede ser solo del recurso: el entregable sigue publicado.
+                    const etqE = etq && ((etq.k === 'dev' && porDevolver(r) && pedidas.length > 0 && !pedidas.includes('actividad')) || (etq.k === 'prev' && !actCambio)) ? null : etq
                     const kE = auditor ? kA : soloAct ? 'en' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'er' : 'en') : r.entregableEstado === 'ERROR' ? 'er' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'prev' : etqE ? etqE.k : conAuditoria ? 'pub' : 'ok') : k
-                    const etE = auditor ? (!r.auditoria ? '' : deAct ? deAct.texto : kA !== k ? 'Por revisar' : estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto) : soloAct ? 'Regenerando…' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? (actCambio ? 'Por revisar' : etqE ? etqE.texto : conAuditoria ? 'Publicado' : 'Aprobado') : pub ? 'Publicando…' : TEXTO_ESTADO[r.estado] || r.estado
+                    const etE = auditor ? (!r.auditoria ? '' : deAct ? deAct.texto : kA !== k ? 'Por revisar' : estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto) : soloAct ? 'Regenerando…' : r.entregableEstado === 'EN_PROCESO' ? (r.entregableSinRespuesta ? 'Sin respuesta' : 'Publicando…') : r.entregableEstado === 'ERROR' ? 'Error' : r.entregableEstado === 'GENERADO' ? (actCambio ? (etqE && etqE.k === 'prev' ? etqE.texto : 'Por revisar') : etqE ? etqE.texto : conAuditoria ? 'Publicado' : 'Aprobado') : pub ? 'Publicando…' : etq && etq.k === 'prev' ? etq.texto : TEXTO_ESTADO[r.estado] || r.estado
                     return (
                       <Fragment key={r.id}>
                       <li className={'er-rec ' + k + (r.actividadVideo ? ' vid' : '') + (r.id === actualId && !enActEnt ? ' on' : '')}>
@@ -434,7 +435,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
                         <button type="button" className="er-rec-btn" disabled={cerrado(r) || (!r.conContenido && r.estado !== 'ERROR' && !r.actividadVideo && r.id !== actualId)} title={porQue(r)} aria-current={r.id === actualId && !enActEnt ? 'true' : undefined} onClick={() => onElegir(r, partePropia(r))}>
                           {(() => { const av = !!r.actividadVideo, vz = !av && !r.entregable && r.voz && r.voz.aplica && !cr && k !== 'en', rv = revisandoVoz === r.id && !r.entregable; return <span className={'er-rec-ic ' + k + (av ? ' av' : '') + (vz ? ' voz' : '') + (rv ? ' revisa' : '')} aria-hidden="true" title={rv ? 'Revisando si tiene voz…' : vz ? textoVozLista(r.voz) : undefined}>{rv ? <i className="er-gira" /> : cr ? '⏳' : k === 'en' ? <i className="er-gira" /> : av ? <IconoVideo /> : vz ? <IconoVoz /> : ['ok', 'pub', 'azul'].includes(k) ? '✓' : k === 'er' || k === 'dev' ? '!' : ''}</span> })()}
                           <span className="er-rec-tx"><b>{r.codigo || r.id}</b><small title={r.titulo || 'Sin título'}>{r.titulo || 'Sin título'}</small>{r.actividadVideo && <LineaVideo r={r} />}{env && cerrado(r) && <small>Se está actualizando</small>}{separadas.length > 0 && <small className="er-rec-sep"><PartesAud r={r} vista={auditor} /></small>}{!separadas.length && !r.actividadVideo && (r.tieneActividad || r.tieneBibliografia) && (() => { const t = [r.tieneActividad && (r.entregable ? 'Con entregable' : 'Con actividad'), r.tieneBibliografia && 'Con bibliografía'].filter(Boolean).join(' · '); return <small className="er-rec-partes" title={t}>{t}</small> })()}{!auditor && r.alertaActividad && <small className="er-rec-alerta" title={r.alertaActividad}>Alerta de actividad</small>}{auditor && r.auditoria && r.auditoria.sinEnviar > 0 && <small className="er-rec-alerta">{sinMandar(r.auditoria.sinEnviar)}</small>}{auditor && audPend && !separadas.length && <small className="er-rec-alerta">Corregir: {nombres(pedidas)}</small>}{!auditor && r.auditoria && r.auditoria.estado === 'correccion' && <small className="er-rec-alerta dev" title={estadoAud(r.auditoria).texto}>{(r.auditoria.nivel === 2 ? 'Calidad' : 'Pedagógico') + ' pide ' + (pedidas.length ? 'cambiar ' + conArticulo(pedidas) : 'un cambio')}</small>}</span>
-                          <span className={'er-rec-et ' + k}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : etq ? etq.texto : publicado ? 'Publicado' : TEXTO_ESTADO[est] || est}</span>
+                          <span className={'er-rec-et ' + k} title={etq && etq.k === 'prev' ? POR_QUE_FALTA[faltaPublicar(r)] : undefined}>{auditor && r.auditoria ? estadoAud(r.auditoria, auditor).corto || estadoAud(r.auditoria, auditor).texto : pub ? 'Publicando…' : cr ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : sin ? 'Sin avisos' : r.enCola ? (r.regenera ? 'Se regenerará' : 'En cola') : etq ? etq.texto : publicado ? 'Publicado' : TEXTO_ESTADO[est] || est}</span>
                         </button>
                         {aprobable(r) && (
                           <button type="button" className="er-rec-ok" disabled={!!ocupados[r.id] || unidadBusy !== null} onClick={() => aprobarUno(r)} aria-label={'Aprobar y publicar ' + (r.codigo || r.id)} title="Aprobar y publicar">
@@ -808,7 +809,7 @@ export function EditorUnidad({ auditor, formacion, unidad, unidades, onUnidad, r
             <section className={'er-uni-caja' + (todos ? ' lista' : '')}>
               <span className="er-uni-ic" aria-hidden="true">{todos ? <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.500L19 7" /></svg> : <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z" /></svg>}</span>
               <h2>{todos ? (unidad.porLlegar.length ? 'Ya aprobó los temas que le llegaron' : 'Ya aprobó todos los temas de esta unidad') : 'Por ahora no hay recursos para abrir'}</h2>
-              <p>{todos ? (unidad.porLlegar.length ? 'Todavía no le ha' + (unidad.porLlegar.length > 1 ? 'n' : '') + ' llegado ' + listaTemas(unidad.porLlegar) + '. ' : '') + 'Si quiere volver a mirar un tema, ábralo y elija el recurso en la lista.' : 'El diseñador los está modificando. Podrá abrirlos cuando termine.'}</p>
+              <p>{todos ? (unidad.porLlegar.length ? 'Todavía no le ha' + (unidad.porLlegar.length > 1 ? 'n' : '') + ' llegado ' + listaTemas(unidad.porLlegar) + '. ' : '') + 'Si quiere volver a mirar un tema, ábralo y elija el recurso en la lista.' : unidad.recursos.some((r) => sinPublicar(r.auditoria)) ? 'El diseñador los está modificando o le falta publicarlos. Podrá abrirlos cuando termine.' : 'El diseñador los está modificando. Podrá abrirlos cuando termine.'}</p>
               {enviados.length > 0 && (
                 <ul>{enviados.map((t) => (
                   <li key={t.tema}>
@@ -850,6 +851,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
   const puedeVarianteAct = puedePublicar && puedeGenerar && !!onActualizar && !soloLectura && !!(actual.tieneActividad || actual.aplicaActividad) && /-T\d+-R\d+$/.test(actual.codigo || '')
   // Mientras se regenera, espera en la cola o se publica, el contenido cambiará o ya está en manos de n8n: no se edita ni se guarda (el servidor también lo rechaza).
   const bloqueado = actual.estado === 'EN_PROCESO' || !!actual.enColaRegenerar || publicandoAhora
+  const porSubir = !auditor && !soloLectura && !!faltaPublicar(actual) // lo guardado no es lo que está publicado
   const lecturaRef = useRef(false)
   lecturaRef.current = soloLectura || bloqueado
   const api = useCallback((metodo, ruta, cuerpo) => apiBase(metodo, conPropietario(ruta, propietario), cuerpo), [propietario])
@@ -1383,7 +1385,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
       const quedan = r.sucias.size > 0
       if (ref.current === r) {
         setSucio(quedan); setVozTick((n) => n + 1); setVersionListas((n) => n + 1)
-        const ok = sinImagen ? { tipo: 'bad', texto: 'Los cambios se guardaron, pero no la imagen principal: ' + sinImagen + '. Pulse «Guardar cambios» otra vez.' } : quedan ? { tipo: 'warn', texto: 'Se guardó, pero hubo cambios mientras se guardaba: quedan cambios sin guardar.' } : { tipo: 'ok', texto: forzar ? 'Cambios guardados sobre la versión nueva.' : auditor ? 'Cambios guardados. Se publican cuando apruebe el recurso.' : 'Cambios guardados.' }
+        const ok = sinImagen ? { tipo: 'bad', texto: 'Los cambios se guardaron, pero no la imagen principal: ' + sinImagen + '. Pulse «Guardar cambios» otra vez.' } : quedan ? { tipo: 'warn', texto: 'Se guardó, pero hubo cambios mientras se guardaba: quedan cambios sin guardar.' } : { tipo: 'ok', texto: forzar ? 'Cambios guardados sobre la versión nueva.' : auditor ? 'Cambios guardados. Se publican cuando apruebe el recurso.' : 'Cambios guardados.' + faltaSubir }
         setMsg(ok)
         if (forzar) {
           v.actualizadoEn = nueva.actualizadoEn || v.actualizadoEn
@@ -1392,7 +1394,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
           if (!hayPendiente()) { msgAlCargar.current = ok; cargarNueva() } // con algo escrito mientras tanto no se recarga: se perdería
         }
       }
-      if (auditor && onActualizar) await onActualizar()
+      if (onActualizar) { const alDia = onActualizar(); if (auditor) await alDia } // para que la lista y la franja digan ya que falta publicarlo; al diseñador no se le hace esperar
       return !quedan
     } catch (e) {
       if (ref.current === r) {
@@ -1403,6 +1405,8 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
       return false
     } finally { setOcupado('') }
   }
+  // Lo que se guarda en algo ya publicado no sale hasta publicarlo otra vez: se dice al guardar.
+  const faltaSubir = auditor || actual.estado !== 'GENERADO' ? '' : porDevolver(actual) ? ' Se publica al devolverlo corregido.' : ' Falta volver a publicarlo.'
   // Generar imágenes se pide por ruta y el servidor las busca en lo guardado: los campos de foto agregados al abrir se guardan primero aunque no haya otro cambio.
   const guardarParaImagenes = async () => {
     confirmarBorradores()
@@ -1826,7 +1830,8 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
     setOcupado('imagen'); setMsg(null)
     try {
       await api('PUT', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/imagen', { recursoId: id, imagenUrl: v, parte })
-      if (parte === 'actividad') { if (ref.current.partes.actividad) { ref.current.partes.actividad.imagenUrl = v; if (ref.current.parte === 'actividad') pintar(ref.current.activo, { conservar: true }) } } else setImgGuardada((g) => ({ ...g, [id]: v })); setDlgImg(null); setMsg({ tipo: 'ok', texto: v ? 'Imagen guardada. Se usará al publicar.' : 'Imagen quitada.' })
+      if (parte === 'actividad') { if (ref.current.partes.actividad) { ref.current.partes.actividad.imagenUrl = v; if (ref.current.parte === 'actividad') pintar(ref.current.activo, { conservar: true }) } } else setImgGuardada((g) => ({ ...g, [id]: v })); setDlgImg(null); setMsg({ tipo: 'ok', texto: v ? 'Imagen guardada.' + (faltaSubir || ' Se usará al publicar.') : 'Imagen quitada.' + faltaSubir })
+      if (onActualizar) onActualizar()
     } catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, 'No se pudo guardar la imagen.') }) }
     finally { setOcupado('') }
   }
@@ -2080,9 +2085,9 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
             </div>
 
         {estado === 'listo' && !(auditor && soloLectura) && (
-            <footer className={'er-estadobar' + (sucio || borrador ? ' sucio' : '')}>
+            <footer className={'er-estadobar' + (sucio || borrador || porSubir ? ' sucio' : '')}>
               <span className="er-punto" aria-hidden="true" />
-              <b>{sucio || borrador ? 'Cambios sin guardar' : msg && msg.tipo === 'ok' ? 'Guardado' : 'Sin cambios pendientes'}</b>
+              <b>{sucio || borrador ? 'Cambios sin guardar' : porSubir ? (porDevolver(actual) ? 'Guardado, se publica al devolverlo' : 'Guardado, falta publicar') : msg && msg.tipo === 'ok' ? 'Guardado' : 'Sin cambios pendientes'}</b>
               {!soloLectura && (sucio || borrador) && <>
                 <button type="button" className="er-b er-b-s er-deshacer" onMouseDown={(e) => e.preventDefault()} onClick={deshacer} disabled={bloqueado || !hayHistoria} title="Deshacer el último cambio (Ctrl + Z)">Deshacer</button>
                 <button type="button" className="er-b er-b-s er-descartar" onClick={descartar} disabled={ocupado === 'guardar'}>Descartar cambios</button>

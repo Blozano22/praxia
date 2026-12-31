@@ -19,6 +19,8 @@
 /* Franja de arriba del curso */
 .ead{--e:#4a5672;--ef:#e8edf5;--fondo:#fff;display:flex;align-items:center;gap:16px;margin:0 0 22px;padding:14px 20px;border:1px solid var(--line);border-radius:16px;background:var(--fondo)}
 .ead.devuelto{--e:#b4530a;--ef:#b4530a;--fondo:#fff7ec;border-color:#f0c48d}
+.ead.publicar{--e:#6b4a00;--ef:#ffe39a;--fondo:#fffaf0;border-color:#f0dfa8}
+.ead.publicar .ead-tx h3{color:#6b4a00}
 .ead.revision{--e:#563189;--ef:#ece4f8}
 .ead.aprobado{--e:#1a6039;--ef:#d8f2e3;--fondo:#f1fbf5;border-color:#b5dfc7}
 .ead-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--ef);color:var(--e)}
@@ -27,18 +29,26 @@
 .ead-tx h3{margin:0;font-size:1.02rem;line-height:1.35;color:var(--nav)}
 .ead.devuelto .ead-tx h3{color:#7d3f00}
 .ead-tx p{margin:2px 0 0;color:var(--ink);font-size:.86rem;line-height:1.45}
+.ead-cod{display:inline-block} /* el código no se parte entre dos renglones */
 .ead-ir{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;margin:0;padding:0 20px;border:0;border-radius:12px;background:#b4530a;color:#fff;font:inherit;font-size:.92rem;font-weight:700;cursor:pointer;transition:background-color .15s}
 .ead-ir:hover{background:#96440a}
+.ead.publicar .ead-ir{background:var(--brand)}
+.ead.publicar .ead-ir:hover{background:#0c7d6b}
 .ead-ir svg{transition:transform .15s}
 .ead-ir:hover svg{transform:translateX(3px)}
 .ead>.ead-temas{flex:none;width:auto;max-width:46%}
 .ead>.ead-temas p{justify-content:flex-end;margin:0;font-size:.82rem}
 .ead-ir:focus-visible{outline:3px solid rgba(10,107,92,.4);outline-offset:2px}
-@media(max-width:900px){
-  .ead{flex-wrap:wrap;gap:12px 14px;padding:16px}
+/* En pantallas medianas los temas bajan a otra fila, debajo del texto, para no aplastarlo */
+@media(max-width:1300px){
+  .ead{flex-wrap:wrap;gap:12px 16px}
   .ead-tx{flex:1 1 200px}
-  .ead>.ead-temas{flex:1 1 100%;max-width:none}
+  .ead>.ead-temas{order:1;flex:1 1 100%;max-width:none;padding-left:58px}
   .ead>.ead-temas p{justify-content:flex-start}
+}
+@media(max-width:900px){
+  .ead{gap:12px 14px;padding:16px}
+  .ead>.ead-temas{order:0;padding-left:0}
   .ead-ir{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.ead-ir svg{transition:none}}

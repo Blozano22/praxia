@@ -107,6 +107,7 @@ export default function MisCursosDiseno({ pestanas }) {
                 <div className="asd-est mcd-est">
                   <span className="asd-lbl">Estado</span>
                   <span className="mcd-sit" title={s.detalle.join(' · ') || undefined}>{ico(ICO_SITUACION[s.grupo], 15)}{s.texto}</span>
+                  {s.porSubir > 0 && <span className="mcd-det ambar" title={'El auditor no ' + (s.porSubir === 1 ? 'lo puede abrir hasta que lo publique' : 'los puede abrir hasta que los publique')}>Falta publicar {s.porSubir === 1 ? '1 recurso' : s.porSubir + ' recursos'}</span>}
                   {f.correcciones_listas > 0 && <span className="mcd-det azul">{f.correcciones_listas === 1 ? '1 guion ya corregido por el docente' : f.correcciones_listas + ' guiones ya corregidos por el docente'}</span>}
                   {s.temas.total > s.temas.sin && <BarraTemas temas={s.temas} />}
                 </div>

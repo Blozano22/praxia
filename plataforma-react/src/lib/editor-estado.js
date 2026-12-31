@@ -1,4 +1,5 @@
 // Piezas puras del editor de recursos (sin React): se prueban con node --test (editor-estado.test.mjs).
+import { porPublicar } from './estado-diseno.js'
 
 const esContenedor = (v) => v !== null && typeof v === 'object'
 
@@ -39,11 +40,15 @@ export function leerDistribucion(texto) {
   }
 }
 
+// Lo que espera al diseñador: lo generado sin aprobar y lo que cambió después de publicarlo (o no terminó de publicarse).
+export const porRevisar = (r) => r.estado === 'POR_REVISAR' || porPublicar(r)
+
 // La actividad de un video sale siempre (aún sin generar): ahí se ve en qué va su video y desde ahí se pide.
 export function pasaFiltro(r, filtro) {
   if (filtro === 'todos') return true
-  if (filtro === 'revisar') return r.estado === 'POR_REVISAR'
+  if (filtro === 'revisar') return porRevisar(r)
   if (filtro === 'devueltos') return !!r.auditoria && r.auditoria.estado === 'correccion'
+  if ((filtro === 'auditoria' || filtro === 'aprobados') && porPublicar(r)) return false // le toca al diseñador: sale en «Por revisar»
   if (filtro === 'auditoria') return !!r.auditoria && (r.auditoria.estado === 'aprobado' ? !!r.auditoria.cambio : r.auditoria.estado !== 'correccion') // con el auditor, también lo ya corregido y lo que cambió después
   if (filtro === 'aprobados') return !!r.auditoria && r.auditoria.estado === 'aprobado' && !r.auditoria.cambio
   return r.estado !== 'PENDIENTE' || !!r.enCola || !!r.actividadVideo
