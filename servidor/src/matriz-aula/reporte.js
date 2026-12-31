@@ -25,21 +25,21 @@ const REL = NS + '/officeDocument/2006/relationships'
 const TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml'
 const ESTILOS = `${XML}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF142749"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
 
-export async function armarReporte(filas) {
+export async function armarReporte(filas, { columnas = COLUMNAS, hoja: nombreHoja = 'Cursos' } = {}) {
   const enlaces = []
-  const cuerpo = filas.map((f, k) => `<row r="${k + 2}">${COLUMNAS.map(([c], i) => {
+  const cuerpo = filas.map((f, k) => `<row r="${k + 2}">${columnas.map(([c], i) => {
     const ref = letra(i) + (k + 2)
     const enlace = c === 'carpeta' && urlDeDrive(f[c])
     if (enlace) enlaces.push({ ref, url: f[c] })
     return celda(ref, f[c], enlace ? 2 : 0)
   }).join('')}</row>`).join('')
-  const rango = `A1:${letra(COLUMNAS.length - 1)}${filas.length + 1}`
-  const hoja = `${XML}<worksheet xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${COLUMNAS.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[2]}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1">${COLUMNAS.map((c, i) => celda(letra(i) + '1', c[1], 1)).join('')}</row>${cuerpo}</sheetData><autoFilter ref="${rango}"/>${enlaces.length ? `<hyperlinks>${enlaces.map((e, i) => `<hyperlink ref="${e.ref}" r:id="h${i + 1}"/>`).join('')}</hyperlinks>` : ''}</worksheet>`
+  const rango = `A1:${letra(columnas.length - 1)}${filas.length + 1}`
+  const hoja = `${XML}<worksheet xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columnas.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[2]}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1">${columnas.map((c, i) => celda(letra(i) + '1', c[1], 1)).join('')}</row>${cuerpo}</sheetData><autoFilter ref="${rango}"/>${enlaces.length ? `<hyperlinks>${enlaces.map((e, i) => `<hyperlink ref="${e.ref}" r:id="h${i + 1}"/>`).join('')}</hyperlinks>` : ''}</worksheet>`
 
   const zip = new JSZip()
   zip.file('[Content_Types].xml', `${XML}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TIPO}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TIPO}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPO}.styles+xml"/></Types>`)
   zip.file('_rels/.rels', `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="r1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
-  zip.file('xl/workbook.xml', `${XML}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets><sheet name="Cursos" sheetId="1" r:id="r1"/></sheets></workbook>`)
+  zip.file('xl/workbook.xml', `${XML}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets><sheet name="${x(nombreHoja)}" sheetId="1" r:id="r1"/></sheets></workbook>`)
   zip.file('xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="r1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`)
   zip.file('xl/styles.xml', ESTILOS)
   zip.file('xl/worksheets/sheet1.xml', hoja)

@@ -1,6 +1,6 @@
 // Del texto del syllabus a la lista de fuentes: encuentra TODAS las secciones de bibliografía (básica, complementaria,
 // por unidad…) y separa cada referencia con su dirección web y su DOI.
-const TITULO = /^\s*(?:\d+[.)]?\s*)?(bibliograf[ií]a(?:\s+(?:b[aá]sica|complementaria|recomendada|general|de\s+consulta))?|referencias(?:\s+bibliogr[aá]ficas)?|fuentes(?:\s+de\s+consulta)?|lecturas\s+(?:obligatorias|recomendadas)|recursos\s+bibliogr[aá]ficos|webgraf[ií]a|cibergraf[ií]a)\b(.{0,60})$/i
+export const TITULO_BIBLIOGRAFIA = /^\s*(?:\d+[.)]?\s*)?(bibliograf[ií]a(?:\s+(?:b[aá]sica|complementaria|recomendada|general|de\s+consulta))?|referencias(?:\s+bibliogr[aá]ficas)?|fuentes(?:\s+de\s+consulta)?|lecturas\s+(?:obligatorias|recomendadas)|recursos\s+bibliogr[aá]ficos|webgraf[ií]a|cibergraf[ií]a)\b(.{0,60})$/i
 const UNIDAD = /unidad\s*(?:nro\.?|n[uú]mero|n\.?[º°o]|no\.?)?\s*(\d{1,2})/i
 // Un título de otra sección (unidad, numeral en mayúsculas…) cierra la bibliografía abierta.
 const FIN_SECCION = /^\s*(?:unidad\s*(?:nro\.?|n[uú]mero)?\s*\d{1,2}\b.{0,80}|\d{1,2}\.\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{6,}|(?:evaluaci[oó]n|cronograma|metodolog[ií]a|competencias|resultados\s+de\s+aprendizaje|anexos?)\s*:?)\s*$/i
@@ -33,11 +33,11 @@ export function extraerEntradas(textoSyllabus) {
   let categoria = null
   let actual = ''
   const cierra = () => { if (actual.trim().length >= 12) salida.push({ texto: actual.trim(), unidad, categoria }); actual = '' }
-  const hayTitulos = lineas.some((l) => l.trim() && l.trim().length < 100 && TITULO.test(l.trim()))
+  const hayTitulos = lineas.some((l) => l.trim() && l.trim().length < 100 && TITULO_BIBLIOGRAFIA.test(l.trim()))
   for (const bruta of lineas) {
     const l = bruta.trim()
     if (!l) { if (!/^ {2,}\S/.test(bruta)) cierra(); continue }
-    if (l.length < 100 && TITULO.test(l)) {
+    if (l.length < 100 && TITULO_BIBLIOGRAFIA.test(l)) {
       cierra()
       abierta = true
       const u = UNIDAD.exec(l)
