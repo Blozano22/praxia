@@ -16,7 +16,8 @@ const DETALLE_ROL = {
   auditor_guiones: 'Solo audita guiones con el Instrumento de validación',
   auditor_unidades: 'Primera revisión de los recursos H5P y de los videos, en los cursos que le asignan: aprueba o pide correcciones, sin editar',
   auditor_general: 'Segunda revisión: ve todos los cursos y videos que ya pasaron la primera y los aprueba o pide correcciones, sin editar',
-  presentador_tema: 'Solo arma la presentación de tema para Moodle desde el documento «Temas»'
+  presentador_tema: 'Solo arma la presentación de tema para Moodle desde el documento «Temas»',
+  reporte_cursos: 'Ve todos los cursos con sus cifras y carpetas y los descarga en Excel; no edita nada'
 }
 
 const claveValida = (c) => c.length >= 10 && /[a-z]/.test(c) && /[A-Z]/.test(c) && /\d/.test(c) // la misma regla del servidor
@@ -39,6 +40,7 @@ const ICONO = {
   auditor_unidades: <><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.800-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></>,
   auditor_general: <><circle cx="12" cy="9" r="6" /><path d="M9.500 9l1.800 1.800 3.200-3.300" /><path d="M8.500 14l-1.500 7 5-2.500 5 2.500-1.500-7" /></>,
   presentador_tema: <><path d="M3 4h18v12H3V4zM8 20h8M12 16v4" /><path d="M8 9l3 2-3 2" /></>,
+  reporte_cursos: <><path d="M6 3h9l4 4v14H6V3z" /><path d="M9 11h7M9 15h7M12 11v8" /></>,
   editor_imagenes: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="M3 17l5-5 4 4 3-3 6 6" /></>,
   disenador: <><path d="M12 3a9 9 0 100 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-8-9-8z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" /></>
 }

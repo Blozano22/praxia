@@ -508,7 +508,7 @@ test('syllabus: ver todos lista lo de varios usuarios; sin permiso solo lo propi
   assert.deepEqual(todos.items.filter((i) => i.nombre.startsWith('Lista ')).map((i) => [i.nombre, i.version]), [['Lista Alfa', 1], ['Lista Alfa (versión 2)', 2], ['Lista Alfa (versión 3)', 3], ['Lista Sin Guiones', 1]]) // solo sin nombre queda fuera; nada se agrupa
   const mios = todos.items.filter((i) => /^Lista Alfa/.test(i.nombre))
   assert.deepEqual(mios.map((i) => i.responsable).sort(), ['Ana', 'Ana', 'Beto'])
-  for (const i of mios) { assert.match(i.clave, /^[A-Za-z0-9_~-]{1,140}$/); assert.equal(i.guiones, 1); assert.equal(i.unidades, 2); assert.deepEqual(Object.keys(i).sort(), ['clave', 'guiones', 'nombre', 'programa', 'responsable', 'unidades', 'version']) }
+  for (const i of mios) { assert.match(i.clave, /^[A-Za-z0-9_~-]{1,140}$/); assert.equal(i.guiones, 1); assert.equal(i.unidades, 2); assert.deepEqual(Object.keys(i).sort(), ['carpeta', 'clave', 'guiones', 'nombre', 'programa', 'responsable', 'unidades', 'version']) }
   assert.ok(!todos.t.includes('@u.co') && !todos.t.includes('DATO-CRUDO-XYZ'))
   const propias = await lista(ana)
   assert.equal(propias.todos, false)

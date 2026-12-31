@@ -36,7 +36,7 @@ export function listarSyllabus(proyectos, extra) {
   const vistos = new Map()
   return [...unicos.values()].sort((a, b) => a.p.curso.trim().localeCompare(b.p.curso.trim(), 'es') || mejor(a, b)).map(({ p, e }) => {
     const nombre = p.curso.trim(), version = (vistos.get(nombre) || 0) + 1; vistos.set(nombre, version)
-    return { clave: p.propietario_id + '~' + p.id, nombre: version > 1 ? `${nombre} (versión ${version})` : nombre, programa: p.programa || '', responsable: p.responsable || '', guiones: p.guiones, unidades: e.unidades || 0, version }
+    return { clave: p.propietario_id + '~' + p.id, nombre: version > 1 ? `${nombre} (versión ${version})` : nombre, programa: p.programa || '', responsable: p.responsable || '', guiones: p.guiones, unidades: e.unidades || 0, version, carpeta: String(e.carpeta || '').trim() }
   })
 }
 
