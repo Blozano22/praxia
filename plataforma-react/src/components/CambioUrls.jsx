@@ -100,6 +100,10 @@ export default function CambioUrls({ dentro = false }) {
     const hecha = !donde?.apariciones.length && !!porClave.get(f.claveNueva)?.apariciones.length // la vieja ya no está y la nueva sí
     return { ...f, donde: donde ? donde.apariciones : [], ver: f.estado === 'lista' && !donde?.apariciones.length ? (hecha ? 'ya_cambiada' : 'no_encontrada') : f.estado }
   }) : []), [archivo, porClave])
+  // Con syllabus elegido, la vista previa muestra solo lo suyo; el resto del archivo se puede ver aparte.
+  const [verResto, setVerResto] = useState(false)
+  const deAqui = filas.filter((f) => f.donde.length || f.ver === 'ya_cambiada')
+  const enVista = verResto || !elegido || !listo ? filas : deAqui
   const aplicables = filas.filter((f) => f.ver === 'lista' && !quitadas.has(f.claveVieja))
   const cuenta = (v) => filas.filter((f) => f.ver === v).length
   // Lo que Praxia ya cambió (según el registro) y sigue vigente: sin los cambios que después se deshicieron.
@@ -253,11 +257,17 @@ export default function CambioUrls({ dentro = false }) {
                 {archivo.nombre}: {cuenta('lista')} por cambiar · {cuenta('ya_cambiada')} ya cambiadas · {cuenta('no_encontrada')} no encontradas · {cuenta('conflicto')} en conflicto · {cuenta('sin_respuesta')} sin respuesta · {cuenta('invalida')} no válidas
                 {archivo.sinNueva > 0 && ' · ' + archivo.sinNueva + ' sin url_nueva (se ignoran)'}{ilegibles.length > 0 && ' · ' + ilegibles.length + ' guiones ilegibles'}
               </p>
+              {elegido && listo && (
+                <p className="cu-nota">
+                  {deAqui.length ? <><b>{deAqui.length}</b> {deAqui.length === 1 ? 'fila del archivo es' : 'filas del archivo son'} de {uno ? 'este syllabus' : 'esta selección'}.</> : <>Ningún enlace viejo del archivo está en los guiones de {uno ? 'este syllabus' : 'esta selección'}.</>}
+                  {filas.length > deAqui.length && <> <button type="button" className="rc-sec" onClick={() => setVerResto((v) => !v)}>{verResto ? 'Ver solo las de aquí' : 'Ver las otras ' + (filas.length - deAqui.length)}</button></>}
+                </p>
+              )}
               <div className="rc-scroll">
                 <table className="tabla">
                   <thead><tr><th scope="col">URL vieja → nueva</th><th scope="col">Estado</th><th scope="col">Dónde está</th></tr></thead>
                   <tbody>
-                    {filas.map((f, i) => (
+                    {enVista.map((f, i) => (
                       <tr key={i}>
                         <th scope="row">
                           <label className="cu-fila">
