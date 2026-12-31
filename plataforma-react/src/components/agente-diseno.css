@@ -1,0 +1,39 @@
+/* «Agente de diseño»: versión publicada, publicar una nueva e historial */
+.ag h2{margin:0 0 18px;font-size:1.06rem;font-weight:700;color:var(--nav)}
+.ag-aviso{margin-bottom:22px}
+.ag-dos{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:22px;align-items:stretch}
+.ag .card{padding:26px}
+.ag-actual{display:flex;flex-direction:column}
+.ag-num{display:block;font-size:4.2rem;line-height:1;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.ag-nota{margin:18px 0;color:var(--ink);line-height:1.55;overflow-wrap:anywhere;text-wrap:pretty}
+.ag-dato,.ag-nada{margin:0;color:var(--muted);font-size:.88rem;line-height:1.65}
+.ag-actual .ag-dato{margin-top:auto}
+.ag-zona{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:34px 24px;border:2px dashed var(--line2);border-radius:14px;background:var(--tint);transition:border-color .15s,background-color .15s}
+.ag-zona.encima{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 9%,#fff)}
+.ag-zona b{color:var(--nav)}
+.ag-zona p{margin:0 0 10px;max-width:44ch;color:var(--muted);font-size:.9rem;line-height:1.55}
+.ag-zona .btn,.ag-pie .btn{min-height:44px}
+.ag-ico{display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:#d9f3e8;color:var(--brand)}
+.ag-ico.chico{flex:none;width:40px;height:40px;border-radius:11px}
+.ag-listo{display:flex;flex-direction:column;gap:20px}
+.ag-arch{display:flex;align-items:center;gap:14px}
+.ag-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--nav)}
+.ag-arch .btn{min-height:40px}
+.ag-res{margin:0;line-height:1.6;color:var(--ink)}
+.ag-campo{display:flex;flex-direction:column;gap:8px}
+.ag-campo span{font-weight:700;font-size:.9rem;color:var(--nav)}
+.ag-campo textarea{width:100%;resize:vertical;min-height:92px;padding:12px 14px;border:1px solid var(--line2);border-radius:11px;font:inherit;line-height:1.5;color:var(--ink);background:#fff}
+.ag-pie{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.ag-pie small{color:var(--muted);line-height:1.5;max-width:40ch}
+.ag-pie .btn{flex:none}
+.ag-error{margin-top:20px}
+.ag-antes{margin-top:22px}
+.ag-antes ol{list-style:none;margin:0;padding:0}
+.ag-antes li{display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--line)}
+.ag-antes li:first-child{border-top:0;padding-top:0}
+.ag-antes li:last-child{padding-bottom:0}
+.ag-antes p{margin:0 0 4px;line-height:1.5;overflow-wrap:anywhere}
+.ag-antes small{color:var(--muted)}
+.ag-chip{flex:none;min-width:38px;padding:7px 10px;border-radius:10px;background:var(--tint);text-align:center;font-weight:700;color:var(--nav);font-variant-numeric:tabular-nums}
+@media (max-width:900px){.ag-dos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.ag .card{padding:20px}.ag-pie{flex-direction:column;align-items:stretch}.ag-zona{padding:26px 18px}}

@@ -18,6 +18,7 @@ import TallerPlantillas from './components/TallerPlantillas.jsx'
 import Plantillas from './components/Plantillas.jsx'
 import AvisosPlantillas from './components/AvisosPlantillas.jsx'
 import AsignacionDiseno from './components/AsignacionDiseno.jsx'
+import AgenteDiseno from './components/AgenteDiseno.jsx'
 import CursosAsignados from './components/CursosAsignados.jsx'
 import { Avisos, Campana } from './components/Notificaciones.jsx'
 import { arrancarNotificaciones, detenerNotificaciones, leer as leerNotificaciones } from './lib/notificaciones.js'
@@ -106,7 +107,7 @@ function inicioDe(yo) {
 
 // Nombre de cada pantalla para la pestaña del navegador (en un curso se usa su nombre).
 const PANTALLAS = {
-  dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'mis-cursos-diseno': 'Cursos asignados', 'cursos-videos': 'Cursos con videos',
+  dashboard: 'Dashboard', nuevo: 'Nuevo curso', 'curso-piloto': 'Curso piloto', 'asignacion-diseno': 'Asignación a diseño', 'agente-diseno': 'Agente de diseño', 'mis-cursos-diseno': 'Cursos asignados', 'cursos-videos': 'Cursos con videos',
   seguimiento: 'Seguimiento', trazabilidad: 'Seguimiento', 'seguimiento-curso': 'Seguimiento', 'plan-estudio': 'Plan de estudios', 'galeria-videos': 'Galería', videos: 'Generación de videos',
   'matriz-aula': 'Matriz del aula', 'presentaciones-moodle': 'Presentación de tema', sustento: 'Sustento epistemológico', guia: 'Guía de la asignatura',
   bibliografia: 'Bibliografía', 'taller-plantillas': 'Taller de plantillas', plantillas: 'Plantillas HTML', 'plantillas-imagenes': 'Plantillas con imágenes',
@@ -222,7 +223,7 @@ export default function App() {
     else if (p[0] === 'rubricas' && perm('rubricas.generar')) setVista('rubricas')
     else if (p[0] === 'evaluaciones' && perm('proyectos.ver_propios')) setVista('evaluaciones')
     else if (p[0] === 'auditor-guiones' && perm('guiones.auditar')) setVista('auditor-guiones')
-    else if (p[0] === 'asignacion-diseno' && perm('diseno.asignar')) setVista('asignacion-diseno')
+    else if (['asignacion-diseno', 'agente-diseno'].includes(p[0]) && perm('diseno.asignar')) setVista(p[0])
     else if (p[0] === 'mis-cursos-diseno' && (yo.roles.includes('disenador') || perm('unidades.auditar') || perm('unidades.auditar_general'))) setVista('mis-cursos-diseno')
     else if (p[0] === 'cursos-videos' && perm('videos.generar')) setVista('cursos-videos')
     else if (p[0] === 'galeria-videos') setVista('galeria-videos')
@@ -401,7 +402,7 @@ export default function App() {
   // Si cambian los permisos de la persona (por ejemplo, se quitó un rol a sí misma) y la pantalla en que está ya no le corresponde, vuelve al inicio que le toca.
   useEffect(() => {
     if (!yo) return
-    const exige = { dashboard: 'proyectos.ver_propios', 'cursos-videos': 'videos.generar', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
+    const exige = { dashboard: 'proyectos.ver_propios', 'cursos-videos': 'videos.generar', nuevo: 'proyectos.ver_propios', usuarios: 'usuarios.gestionar', bibliografia: ['usuarios.gestionar', 'bibliografia.ver_todas'], conexion: 'usuarios.gestionar', plantillas: 'plantillas.ver', 'plantillas-imagenes': 'plantillas.imagenes', rubricas: 'rubricas.generar', evaluaciones: 'proyectos.ver_propios', 'matriz-aula': 'proyectos.ver_propios', 'presentaciones-moodle': 'presentaciones.crear', sustento: 'sustento.generar', guia: 'guia.generar', 'taller-plantillas': ['plantillas.ver', 'recursos.generar'], 'auditor-guiones': 'guiones.auditar', 'asignacion-diseno': 'diseno.asignar', 'agente-diseno': 'diseno.asignar', seguimiento: 'cursos.trazabilidad', trazabilidad: 'cursos.trazabilidad', 'plan-estudio': 'proyectos.ver_todos', 'curso-piloto': 'proyectos.crear', 'seguimiento-curso': 'proyectos.ver_todos' }
     if (exige[vista] && ![].concat(exige[vista]).some((c) => yo.permisos.includes(c))) { sinEntrada.current = true; setVista(inicioDe(yo)) }
   }, [yo, vista])
 
@@ -855,6 +856,7 @@ export default function App() {
         {puedeVer && <ItemMenu on={['dashboard', 'nuevo', 'workspace', 'editor'].includes(vista)} icono="M3 11l9-8 9 8M5 10v10h14V10" texto="Dashboard" onClick={() => ir('dashboard')} />}
         {yo.permisos.includes('proyectos.crear') && <ItemMenu on={vista === 'curso-piloto'} icono="M2 9l10-5 10 5-10 5L2 9zM6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5" texto="Curso piloto" onClick={() => ir('curso-piloto')} />}
         {verAsignacion && <ItemMenu on={vista === 'asignacion-diseno'} icono="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3 3 0 100-6 3 3 0 000 6M17 8v6M14 11h6" texto="Asignación a diseño" onClick={() => ir('asignacion-diseno')} />}
+        {verAsignacion && <ItemMenu on={vista === 'agente-diseno'} icono="M7 8h10a2 2 0 012 2v7a2 2 0 01-2 2H7a2 2 0 01-2-2v-7a2 2 0 012-2zM12 8V4M9 13h.01M15 13h.01M2 13v2M22 13v2" texto="Agente de diseño" onClick={() => ir('agente-diseno')} />}
         {(esDisenador || verAuditoria || verGeneral) && <ItemMenu on={vista === 'mis-cursos-diseno'} icono="M4 5h16v14H4V5zM8 9h8M8 13h5" texto={esDisenador || verAuditoria ? 'Cursos asignados' : 'Auditoría de calidad'} onClick={() => ir('mis-cursos-diseno')} />}
         {haceVideos && <ItemMenu on={vista === 'cursos-videos'} icono="M4 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM10.500 7.500l4 2.500-4 2.500zM7 20h10" texto="Cursos con videos" onClick={() => ir('cursos-videos')} />}
         {veTraza && <ItemMenu on={['seguimiento', 'trazabilidad', 'seguimiento-curso'].includes(vista)} icono="M4 19V9M10 19V5M16 19v-7M22 19H2" texto="Seguimiento" onClick={() => ir('seguimiento')} />}
@@ -890,6 +892,7 @@ export default function App() {
       {vista === 'usuarios' && esAdmin && <Usuarios yo={yo} aviso={aviso} onYo={() => api('GET', '/auth/yo').then(setYo).catch(() => {})} />}
       {vista === 'conexion' && esAdmin && <Conexiones aviso={aviso} />}
       {vista === 'asignacion-diseno' && verAsignacion && <AsignacionDiseno />}
+      {vista === 'agente-diseno' && verAsignacion && <AgenteDiseno />}
       {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria || verGeneral) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} general={verGeneral} />}
       {vista === 'cursos-videos' && haceVideos && <CursosVideos />}
       {vista === 'seguimiento' && veTraza && <Seguimiento onAbrir={abrirTraza} />}

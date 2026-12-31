@@ -73,8 +73,8 @@ export const exigirAlguno = (...codigos) => (req, res, next) =>
 export function exigirCabecera(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
   const conCuerpo = Number(req.get('content-length') || 0) > 0
-  // Únicas excepciones: un documento para una fuente de la bibliografía y una foto para el banco (archivos en bruto); siguen exigiendo x-ova.
-  const subida = req.is('application/octet-stream') && /\/(?:bibliografia\/fuentes|banco-fotos\/subidas)\/[0-9a-f-]{36}\/archivo$/i.test(req.originalUrl.split('?')[0])
+  // Únicas excepciones: un documento para una fuente de la bibliografía, una foto para el banco y el .zip del agente (archivos en bruto); siguen exigiendo x-ova.
+  const subida = req.is('application/octet-stream') && /\/(?:(?:bibliografia\/fuentes|banco-fotos\/subidas)\/[0-9a-f-]{36}|agente\/version)\/archivo$/i.test(req.originalUrl.split('?')[0])
   if (req.get('x-ova') !== '1' || (conCuerpo && !req.is('application/json') && !subida)) return res.status(400).json({ error: 'Petición no válida' })
   next()
 }

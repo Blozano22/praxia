@@ -56,12 +56,12 @@ async function pedir(metodo, ruta, cuerpo, { espera } = {}) {
 }
 
 // Sube un archivo tal cual (p. ej. una foto al banco); el nombre va en una cabecera porque el cuerpo es solo el archivo.
-export async function apiSubir(ruta, archivo, nombre, { espera = 10 * 60000 } = {}) {
+export async function apiSubir(ruta, archivo, nombre, { espera = 10 * 60000, cabeceras = {} } = {}) {
   let r, datos = null
   try {
     r = await fetch(RUTA_API + ruta, {
       method: 'POST', credentials: 'same-origin',
-      headers: { 'x-ova': '1', 'content-type': 'application/octet-stream', 'x-nombre': encodeURIComponent(nombre) },
+      headers: { 'x-ova': '1', 'content-type': 'application/octet-stream', 'x-nombre': encodeURIComponent(nombre), ...cabeceras },
       body: archivo,
       signal: AbortSignal.timeout(espera)
     })
