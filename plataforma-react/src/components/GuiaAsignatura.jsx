@@ -10,9 +10,9 @@ import './sustento.css'
 
 // «Guía de la asignatura»: se elige un syllabus de Praxia (o se pegan los Google Docs de un curso de fuera). En el servidor (/api/guia)
 // OpenAI lee el syllabus y las tablas de EVALUACIONES de los documentos de unidad, y se arma el HTML de la guía para Moodle.
-// La plantilla usa solo azul marino #142749 y verde #00665F (y sus rgba). Otro nivel: se cambian por su oscuro y su tinta (contraste en texto).
-const rgba = (hex) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ','
-const recolor = (html, p) => (!p ? html : html.replaceAll('#142749', p.oscuro).replaceAll('#00665F', p.tinta).replaceAll('rgba(20,39,73,', rgba(p.oscuro)).replaceAll('rgba(0,102,95,', rgba(p.tinta)))
+// Las variables de color van entre marcas (servidor/src/guia/paletas.js): cambiar de nivel es cambiar ese bloque. Las guías antiguas no las traen.
+const BLOQUE = /\/\*paleta\*\/.*?\/\*fin-paleta\*\//
+const recolor = (html, p) => (p && p.css ? html.replace(BLOQUE, () => p.css) : html)
 // Qué pasó con la copia en Drive que hace el servidor. 'sin_configurar' no se menciona.
 const AVISO_DRIVE = {
   sin_carpeta: 'No se guardó en Drive: este curso no tiene una carpeta de Drive en Praxia.',
@@ -22,7 +22,7 @@ const AVISO_DRIVE = {
 function LineaDrive({ drive, recoloreada }) {
   if (!drive || drive.estado === 'sin_configurar') return null
   if (drive.estado === 'guardado') return (
-    <div className="msg info" role="status">Guardada en la carpeta de Drive del curso{recoloreada ? ' (con los colores originales; para otros colores use «Descargar HTML»)' : ''}. <a href={drive.url} target="_blank" rel="noopener noreferrer">Abrir en Drive</a></div>
+    <div className="msg info" role="status">Guardada en la carpeta de Drive del curso{recoloreada ? ' (con los colores del nivel del curso; para los que eligió use «Descargar HTML»)' : ''}. <a href={drive.url} target="_blank" rel="noopener noreferrer">Abrir en Drive</a></div>
   )
   if (!AVISO_DRIVE[drive.estado]) return null
   return <div className="msg warn" role="status">{AVISO_DRIVE[drive.estado]}{drive.estado === 'error' ? (drive.detalle ? ' (' + drive.detalle + ').' : '.') : ''}</div>
@@ -37,7 +37,7 @@ export default function GuiaAsignatura() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [guia, setGuia] = useState(null) // { curso, avisos, niveles, html }
-  const [nivel, setNivel] = useState('') // '' = colores originales de la plantilla
+  const [nivel, setNivel] = useState('') // '' = el nivel del curso, con el que la guía ya viene armada
   const [pendiente, setPendiente] = useBorrador('guia:generando', null) // { curso, desde }: sobrevive a salir mientras genera
   const [hechas, setHechas] = useState(0)
   const enVuelo = useRef(false) // una sola generación a la vez desde esta pantalla
@@ -117,14 +117,17 @@ export default function GuiaAsignatura() {
         <section className="card se-bloque">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <h2 style={{ margin: 0, flex: '1 1 240px' }}>{guia.curso}</h2>
-            <label htmlFor="ga-nivel" style={{ fontWeight: 600 }}>Colores</label>
-            <select id="ga-nivel" value={nivel} onChange={(e) => setNivel(e.target.value)} style={{ minHeight: 38, padding: '6px 10px', borderRadius: 8 }}>
-              <option value="">Original</option>
-              {(guia.niveles || []).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-            </select>
+            {(guia.niveles || []).some((x) => x.css) ? (
+              <>
+                <label htmlFor="ga-nivel" style={{ fontWeight: 600 }}>Colores</label>
+                <select id="ga-nivel" value={nivel || guia.nivel} onChange={(e) => setNivel(e.target.value)} style={{ minHeight: 38, padding: '6px 10px', borderRadius: 8 }}>
+                  {guia.niveles.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                </select>
+              </>
+            ) : <span>Guía anterior a la línea gráfica: genérela de nuevo para tener los colores del nivel.</span>}
             <button type="button" className="btn" onClick={bajar}>Descargar HTML</button>
           </div>
-          <LineaDrive drive={guia.drive} recoloreada={!!paleta} />
+          <LineaDrive drive={guia.drive} recoloreada={!!paleta && nivel !== guia.nivel} />
           {guia.avisos.length > 0 && <div className="msg warn"><strong>Revise:</strong><ul>{guia.avisos.map((a) => <li key={a}>{a}</li>)}</ul></div>}
           <iframe className="se-html" title={'Vista de la guía de ' + guia.curso} srcDoc={html} sandbox="allow-scripts" style={{ width: '100%', height: '75vh', border: '1px solid #dfe4ec', borderRadius: 8 }} />
         </section>

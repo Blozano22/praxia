@@ -1,5 +1,7 @@
 // HTML de la guía de la asignatura: fragmento para Moodle (plantilla.html: estilos bajo #diepo-guide, íconos, menú, pantalla completa,
 // secciones en acordeón y script) con las marcas {{…}} llenadas con los datos que leyó Haiku. Todo dato pasa por esc().
+import { nivelDe } from '../sustento/html.js'
+import { cssPaleta } from './paletas.js'
 import fs from 'node:fs'
 
 const PLANTILLA = fs.readFileSync(new URL('./plantilla.html', import.meta.url), 'utf8')
@@ -39,8 +41,9 @@ function evaluacion(ev) {
   }
 }
 
-export function armarGuia(d) {
+export function armarGuia(d, nivel = nivelDe(d.nivel)) {
   const marcas = {
+    PALETA: cssPaleta(nivel),
     TITULO: esc((d.asignatura || 'Asignatura') + ' · Recurso Moodle'),
     ASIGNATURA: esc(d.asignatura || '—'), PROGRAMA: esc(d.programa || '—'), NIVEL: esc(d.nivel || '—'), CREDITOS: esc(d.creditos || '—'),
     DOCENTE: esc(d.docente || 'Ver «Presentación del experto»'),

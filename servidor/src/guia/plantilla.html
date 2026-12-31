@@ -59,14 +59,7 @@
 }
 
 /* Base: paleta de colores, tipografía, menú de secciones y elementos generales. */
-#diepo-guide {
-  --navy: #142749;
-  --teal: #00665F;
-  --gray: rgba(0,102,95,.20);
-  --white: #FFFFFF;
-  --black: #161616;
-  --tint: rgba(0,102,95,.06);
-}
+{{PALETA}}
 #diepo-guide * {
   box-sizing: border-box;
 }
@@ -81,7 +74,7 @@
   font: inherit;
 }
 #diepo-guide a {
-  color: var(--teal);
+  color: var(--texto);
   text-decoration: none;
 }
 #diepo-guide button {
@@ -144,7 +137,7 @@
   position: sticky;
   background: white;
   border-bottom: 1px solid var(--line);
-  box-shadow: 0 3px 10px #1427490b;
+  box-shadow: 0 3px 10px rgba(var(--navy-rgb),.043);
 }
 #diepo-guide .nav-inner {
   display: flex;
@@ -159,7 +152,7 @@
   border-bottom: 3px solid transparent;
 }
 #diepo-guide .nav a.active {
-  color: var(--teal);
+  color: var(--texto);
   border-color: var(--teal);
 }
 #diepo-guide .nav a:not(.active):hover {
@@ -189,7 +182,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  background: var(--navy);
+  background: var(--grad);
   color: white;
   font-weight: 800;
   border-radius: 8px;
@@ -223,7 +216,7 @@
 #diepo-guide .unit-tabs button span {
   font-size: 28px;
   font-weight: 800;
-  color: var(--teal);
+  color: var(--texto);
 }
 #diepo-guide .unit-tabs button:not([aria-selected=true]):hover {
   background: var(--tint);
@@ -349,8 +342,8 @@
 
 /* Fondos de lectura de baja intensidad; color sólido reservado para acentos. */
 #diepo-guide {
-  --navy-soft: rgba(20,39,73,.065);
-  --teal-soft: rgba(0,102,95,.07);
+  --navy-soft: rgba(var(--navy-rgb),.065);
+  --teal-soft: rgba(var(--teal-rgb),.07);
 }
 #diepo-guide .unit-tabs button[aria-selected=true] {
   background: var(--navy-soft);
@@ -377,15 +370,15 @@
   padding: 24px 25px 21px 100px;
   border: 1px solid var(--line);
   border-radius: 22px;
-  box-shadow: 0 6px 16px rgba(20,39,73,.07);
+  box-shadow: 0 6px 16px rgba(var(--navy-rgb),.07);
   text-align: left;
 }
 #diepo-guide .infographic-tabs button[aria-selected=true] {
   border: 1px solid var(--teal);
-  box-shadow: 0 6px 16px rgba(20,39,73,.08);
+  box-shadow: 0 6px 16px rgba(var(--navy-rgb),.08);
 }
 #diepo-guide .infographic-tabs button:not([aria-selected=true]):hover {
-  background: rgba(20,39,73,.035);
+  background: rgba(var(--navy-rgb),.035);
   border-color: var(--navy);
 }
 #diepo-guide .infographic-tabs .unit-number {
@@ -404,8 +397,8 @@
   border-radius: 5px 65px 65px 5px;
 }
 #diepo-guide .infographic-tabs button[aria-selected=true] .unit-number {
-  background: var(--teal);
-  color: white;
+  background: var(--sel);
+  color: var(--sel-texto);
 }
 #diepo-guide .infographic-tabs .unit-number b {
   font-size: 38px;
@@ -417,7 +410,7 @@
   letter-spacing: .12em;
   margin-top: 7px;
   line-height: 1;
-  color: white;
+  color: inherit;
 }
 #diepo-guide .unit-tile-text {
   display: flex;
@@ -431,7 +424,7 @@
   place-items: center;
   width: 43px;
   height: 43px;
-  color: var(--teal);
+  color: var(--texto);
   background: var(--teal-soft);
   border-radius: 12px;
 }
@@ -452,14 +445,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--teal);
+  color: var(--texto);
   font-size: 12px;
   font-weight: 700;
   margin-top: 4px;
 }
 #diepo-guide .infographic-tabs .unit-action .state-label {
   font-size: 12px;
-  color: var(--teal);
+  color: var(--texto);
   font-weight: 700;
 }
 #diepo-guide .unit-action svg {
@@ -482,7 +475,7 @@
 }
 #diepo-guide .route-heading .eyebrow {
   font-size: 10px;
-  color: var(--teal);
+  color: var(--texto);
   margin-bottom: 7px;
 }
 #diepo-guide .route-heading h3 {
@@ -492,7 +485,7 @@
 #diepo-guide .route-help {
   white-space: nowrap;
   font-size: 11px;
-  color: var(--teal);
+  color: var(--texto);
   font-weight: 700;
 }
 #diepo-guide .topic-route {
@@ -559,10 +552,10 @@
 #diepo-guide .route-topic[aria-pressed=true] .route-node {
   background: var(--teal-soft);
   border-color: var(--teal);
-  color: var(--teal);
+  color: var(--texto);
 }
 #diepo-guide .route-topic[aria-pressed=true] .route-node b {
-  background: var(--teal);
+  background: var(--solido);
 }
 #diepo-guide .route-topic:hover .route-node {
   border-color: var(--teal);
@@ -574,7 +567,7 @@
 }
 #diepo-guide .route-label small {
   font-size: 11px;
-  color: var(--teal);
+  color: var(--texto);
   font-weight: 700;
 }
 #diepo-guide .route-label strong {
@@ -582,7 +575,7 @@
   font-weight: 700;
 }
 #diepo-guide .route-topic[aria-pressed=true] .route-label strong {
-  color: var(--teal);
+  color: var(--texto);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -609,7 +602,7 @@
   background: white;
   border: 1px solid var(--line);
   border-radius: 13px;
-  color: var(--teal);
+  color: var(--texto);
 }
 #diepo-guide .detail-icon svg {
   width: 31px;
@@ -617,7 +610,7 @@
 }
 #diepo-guide .topic-detail .eyebrow {
   font-size: 10px;
-  color: var(--teal);
+  color: var(--texto);
   margin-bottom: 5px;
 }
 #diepo-guide .topic-detail h4 {
@@ -635,7 +628,7 @@
 }
 #diepo-guide .route-controls button {
   background: white;
-  color: var(--teal);
+  color: var(--texto);
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 8px 15px;
@@ -736,13 +729,13 @@
 
 /* Paleta tecnología: variación entre bloques sólidos y superficies de baja opacidad. */
 #diepo-guide {
-  --navy-pale: rgba(20,39,73,.04);
-  --navy-mid: rgba(20,39,73,.07);
-  --navy-deep-tint: rgba(20,39,73,.11);
-  --teal-pale: rgba(0,102,95,.045);
-  --teal-mid: rgba(0,102,95,.085);
-  --teal-deep-tint: rgba(0,102,95,.13);
-  --line: rgba(0,102,95,.16);
+  --navy-pale: rgba(var(--navy-rgb),.04);
+  --navy-mid: rgba(var(--navy-rgb),.07);
+  --navy-deep-tint: rgba(var(--navy-rgb),.11);
+  --teal-pale: rgba(var(--teal-rgb),.045);
+  --teal-mid: rgba(var(--teal-rgb),.085);
+  --teal-deep-tint: rgba(var(--teal-rgb),.13);
+  --line: #C8C8C8;
 }
 #diepo-guide .infographic-tabs button {
   background: white;
@@ -757,7 +750,7 @@
   background: var(--teal-pale);
 }
 #diepo-guide .eval-table th {
-  background: var(--navy);
+  background: var(--grad);
   color: white;
 }
 #diepo-guide .eval-table tbody tr:nth-child(even) td {
@@ -767,7 +760,7 @@
   background: var(--teal-mid);
 }
 #diepo-guide .progress {
-  background: rgba(0,102,95,.13);
+  background: rgba(var(--teal-rgb),.13);
 }
 
 /* Adaptación para el espacio de contenido de Moodle. */
@@ -900,12 +893,12 @@
   gap: 11px;
 }
 #diepo-guide .fact-key svg {
-  color: var(--teal);
+  color: var(--texto);
   width: 21px;
   height: 21px;
 }
 #diepo-guide .general-table tr:first-child th {
-  background: var(--navy);
+  background: var(--grad);
   color: white;
 }
 #diepo-guide .general-table tr:first-child th svg {
@@ -951,7 +944,7 @@
   place-items: center;
   background: white;
   border-radius: 6px;
-  color: var(--teal);
+  color: var(--texto);
 }
 #diepo-guide .acc-symbol svg {
   width: 21px;
@@ -959,7 +952,7 @@
 }
 #diepo-guide .acc-no {
   font-size: 13px;
-  color: var(--teal);
+  color: var(--texto);
   margin-right: 5px;
 }
 #diepo-guide .acc-toggle {
@@ -973,7 +966,7 @@
   transition: transform .18s;
 }
 #diepo-guide .academic-accordion[open] summary {
-  background: var(--navy);
+  background: var(--grad);
   color: white;
 }
 #diepo-guide .academic-accordion[open] .acc-no {
@@ -996,7 +989,7 @@
 }
 #diepo-guide .learning-results li::marker {
   font-weight: 700;
-  color: var(--teal);
+  color: var(--texto);
 }
 #diepo-guide .subtopic-table {
   width: 100%;
@@ -1012,7 +1005,7 @@
   vertical-align: middle;
 }
 #diepo-guide .subtopic-table th {
-  background: var(--teal);
+  background: var(--solido);
   color: white;
   font-size: 12px;
   font-weight: 700;
@@ -1034,7 +1027,7 @@
   background: var(--teal-pale);
 }
 #diepo-guide .subnum {
-  color: var(--teal);
+  color: var(--texto);
   font-weight: 700;
 }
 #diepo-guide .method-reading {
@@ -1191,7 +1184,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 18px;
-  color: var(--teal);
+  color: var(--texto);
   font-size: 13px;
   font-weight: 700;
 }
@@ -1259,7 +1252,7 @@
   height: 13px;
   margin: 0 8px 6px 0;
   overflow: hidden;
-  color: var(--teal);
+  color: var(--texto);
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
@@ -1291,7 +1284,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   background: white;
-  color: var(--teal);
+  color: var(--texto);
   padding: 7px 12px;
   font-size: 12px;
   font-weight: 700;
