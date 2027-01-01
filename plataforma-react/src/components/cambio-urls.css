@@ -10,7 +10,8 @@
 .cu-off{opacity:.55}
 .cu-nota{margin:0;padding:10px 18px;border-bottom:1px solid var(--line);font-size:.85rem;color:var(--muted)}
 .cu-ojo{color:var(--ma-ambar-txt)}
-.cu-hechos{padding:22px 18px 14px}
+.cu-hechos{padding:22px 18px 14px;border-top:1px solid var(--line)}
+.cu-nota .rc-sec{margin:6px 0 6px 10px}
 .cu-aviso{padding:10px 18px;border-bottom:1px solid var(--line);font-size:.85rem;color:var(--ma-ambar-txt)}
 .cu-aviso summary{cursor:pointer;font-weight:700}
 /* Las direcciones son largas y sin espacios: se parten dentro de su columna. */
@@ -18,6 +19,8 @@
 .rc.cu .tabla th:first-child{width:36%;min-width:260px}
 .rc.cu .tabla td,.rc.cu .tabla thead th:not(:first-child){width:auto;white-space:normal;vertical-align:top}
 .rc.cu .tabla tbody th{font-weight:600;font-size:.84rem;vertical-align:top}
+/* La última fila no lleva raya: «.tabla» solo se la quita a las celdas y quedaba un tramo suelto bajo la primera columna. */
+.rc.cu .tabla tbody tr:last-child th{border-bottom:0}
 .cu-ancha{width:34%}
 .cu-url{overflow-wrap:anywhere;font-size:.82rem}
 .cu-lista{margin:0;padding:0;list-style:none}
@@ -30,7 +33,8 @@
 .cu-ok{background:color-mix(in srgb,var(--lime) 30%,#fff);border-color:transparent}
 .cu-mal{background:#fbf1ef;border-color:#e6c6c2;color:#a63a32}
 .cu-gris{color:var(--muted)}
-@media (max-width:640px){.cu-campo,.cu .cu-campo select{width:100%;max-width:none}}
+.cu-sello~div .rc-sec{margin-top:10px}
+@media (max-width:640px){.cu-campo,.cu .cu-campo select{width:100%;max-width:none}.cu-nota .rc-sec{display:block;margin-left:0}}
 /* La lista de syllabus lleva nombres largos: necesita ancho propio. */
 .rc-barra .cu-campo select{flex:1 1 auto;width:100%;min-width:0;max-width:720px}
 .rc-barra .cu-campo{flex:1 1 100%;min-width:0}
