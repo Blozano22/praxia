@@ -1,0 +1,143 @@
+// «Cambio de URLs» (migración 082) contra la API real con PostgreSQL embebido. Google y n8n simulados: n8n corre el código del flujo
+// sobre un documento simulado, así se prueba el recorrido completo (inventario, archivo, aplicar, verificar y deshacer) sin tocar nada real.
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import EmbeddedPostgres from 'embedded-postgres'
+import pg from 'pg'
+import { aplicarSolicitudes, calcularEnFlujo, documentoDe, htmlDe } from './fixtures/urls-docs.js'
+
+const aqui = path.dirname(fileURLToPath(import.meta.url))
+const PUERTO_PG = 54690
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ova-pg-urls-'))
+const servidorPg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'duenio', port: PUERTO_PG, persistent: false, initdbFlags: ['--encoding=UTF8', '--locale=C'] })
+const CLAVE = 'ClaveSegura123'
+const DOC = 'documento-guion-0001', AJENO = 'documento-ajeno-0002'
+const VIEJA = 'https://viejo.co/libro.pdf', NUEVA = 'https://bucket.s3.co/libro.pdf'
+let pool, dueno, app, base, deps, ids = {}, curso
+const cookies = {}
+
+// «Google»: el documento simulado en memoria.
+let parrafos, modo = 'ok'
+const recibidos = []
+const inicial = () => aplicarSolicitudes(documentoDe({ body: [[['Autor (2020). Libro. '], [VIEJA, VIEJA]], [['Sin relación: https://otra.co/x']]] }), [])
+const comoApi = () => documentoDe({ body: parrafos.map((p) => p.caracteres.slice(0, -1).map((c) => [c.c, c.url])) })
+
+before(async () => {
+  await servidorPg.initialise(); await servidorPg.start(); await servidorPg.createDatabase('ova')
+  dueno = new pg.Client({ connectionString: `postgres://postgres:duenio@localhost:${PUERTO_PG}/ova` })
+  await dueno.connect()
+  await dueno.query("CREATE ROLE ova_app LOGIN PASSWORD 'appclave' NOSUPERUSER NOBYPASSRLS")
+  const sql = path.join(aqui, '..', 'sql')
+  for (const f of fs.readdirSync(sql).filter((x) => x.endsWith('.sql')).sort()) await dueno.query(fs.readFileSync(path.join(sql, f), 'utf8'))
+  await dueno.query(fs.readFileSync(path.join(sql, '082_cambio_urls.sql'), 'utf8')) // idempotente
+  process.env.DATABASE_URL = `postgres://ova_app:appclave@localhost:${PUERTO_PG}/ova`
+  process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
+  process.env.LIMITE_LOGIN = '1000'
+  const db = await import('../src/db.js')
+  const { hashClave } = await import('../src/seguridad.js')
+  const { Q } = await import('../src/consultas.js')
+  pool = db.pool
+  for (const [n, r] of [['ada', ['admin']], ['ana', ['docente']], ['coco', ['coordinador']]]) ids[n] = (await pool.query(Q.usuarioCrear, [n, n + '@u.co', await hashClave(CLAVE), r])).rows[0].id
+  await dueno.query('INSERT INTO proyectos (propietario_id, id, datos, programa, curso) VALUES ($1, $2, $3, $4, $5)', [ids.ana, 'c1', JSON.stringify({ id: 'c1', curso: 'Curso de Ana' }), 'P', 'Curso de Ana'])
+  await dueno.query('INSERT INTO pipeline_recursos (propietario_id, proyecto_id, id, unidad, estado, enlace_guion, actualizado_en, secuencia) VALUES ($1, $2, $3, $4, $5, $6, now(), 0)', [ids.ana, 'c1', 'r1', 1, 'GENERADO', `https://docs.google.com/document/d/${DOC}/edit`])
+  curso = ids.ana + '~c1'
+  const rutas = await import('../src/urls/rutas.js')
+  deps = rutas.deps
+  deps.leerDoc = async (id) => { assert.equal(id, DOC); return htmlDe(parrafos) }
+  deps.comprobar = async (u) => (u.includes('caida') ? { ok: false, detalle: 'La URL nueva no responde.' } : { ok: true, detalle: '' })
+  deps.publicar = async (destino, cuerpo) => {
+    recibidos.push({ destino, cuerpo })
+    if (modo === 'caido') throw new Error('sin conexión')
+    if (modo === 'ok') { const r = calcularEnFlujo(comoApi(), cuerpo.cambios); parrafos = aplicarSolicitudes(comoApi(), r.solicitudes) }
+    return { estado: 200, texto: '{"ok":true}' }
+  }
+  const { crearApp } = await import('../src/app.js')
+  app = crearApp().listen(0)
+  base = 'http://127.0.0.1:' + app.address().port + '/api'
+  for (const n of Object.keys(ids)) {
+    const r = await fetch(base + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ova': '1' }, body: JSON.stringify({ correo: n + '@u.co', clave: CLAVE }) })
+    cookies[n] = (r.headers.get('set-cookie') || '').split(';')[0]
+  }
+  parrafos = inicial()
+})
+
+after(async () => {
+  if (app) { app.closeAllConnections(); app.close() }
+  pool && (await pool.end())
+  dueno && (await dueno.end())
+  await servidorPg.stop()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+const pedir = (quien, ruta, cuerpo, metodo) => fetch(base + ruta, { method: metodo || (cuerpo ? 'POST' : 'GET'), headers: { cookie: cookies[quien], 'content-type': 'application/json', 'x-ova': '1' }, body: cuerpo && JSON.stringify(cuerpo) })
+const json = async (...a) => (await pedir(...a)).json()
+const aplicar = (extra = {}) => pedir('ada', '/cambio-urls/aplicar', { clave: curso, documentoId: DOC, cambios: [{ vieja: VIEJA, nueva: NUEVA }], confirmar: true, ...extra })
+
+test('solo administración', async () => {
+  for (const q of ['ana', 'coco']) for (const r of ['/cambio-urls/syllabus', '/cambio-urls/historial', `/cambio-urls/syllabus/${curso}/urls`]) assert.equal((await pedir(q, r)).status, 403, q + r)
+  assert.equal((await pedir('coco', '/cambio-urls/aplicar', {})).status, 403)
+})
+
+test('inventario, archivo y vista previa; sin webhook no se aplica', async () => {
+  const s = await json('ada', '/cambio-urls/syllabus')
+  assert.deepEqual([s.items.map((i) => i.nombre), s.n8n], [['Curso de Ana'], false])
+  const u = await json('ada', `/cambio-urls/syllabus/${curso}/urls`)
+  assert.deepEqual(u.urls.map((x) => [x.url, x.apariciones[0].bibliografia]), [[VIEJA, true], ['https://otra.co/x', false]])
+  const c = await json('ada', '/cambio-urls/comparativa', { nombre: 'c.csv', contenido: Buffer.from(`url_vieja,url_nueva\n${VIEJA},${NUEVA}\nhttps://otra.co/x,https://caida.co/y\n`).toString('base64') })
+  assert.deepEqual(c.filas.map((f) => f.estado), ['lista', 'sin_respuesta'])
+  const r = await aplicar()
+  assert.equal(r.status, 409)
+  assert.match((await r.json()).error, /Conexión n8n/)
+  assert.equal(recibidos.length, 0)
+})
+
+test('aplicar: exige confirmación, no confía en el documento que manda el navegador, verifica y registra', async () => {
+  assert.equal((await pedir('ada', '/config/n8n', { reemplazar_urls: 'https://n8n.invalid/webhook/x' }, 'PUT')).status, 200)
+  assert.equal((await aplicar({ confirmar: false })).status, 400)
+  assert.equal((await aplicar({ documentoId: AJENO })).status, 404)
+  // la URL que no responde nunca se envía
+  const r = await (await aplicar({ cambios: [{ vieja: VIEJA, nueva: NUEVA }, { vieja: 'https://otra.co/x', nueva: 'https://caida.co/y' }] })).json()
+  assert.deepEqual(r.cambios.map((c) => c.resultado), ['aplicado', 'omitido'])
+  assert.deepEqual(recibidos.at(-1).cuerpo, { documentoId: DOC, cambios: [{ vieja: VIEJA, nueva: NUEVA }] })
+  assert.ok(htmlDe(parrafos).includes('>' + NUEVA + '</a>') && !htmlDe(parrafos).includes('viejo.co'))
+  const [h] = (await json('ada', '/cambio-urls/historial')).items
+  assert.deepEqual([h.vieja, h.nueva, h.resultado, h.quien, h.puedeDeshacer], [VIEJA, NUEVA, 'aplicado', 'ada', true])
+  const fila = (await dueno.query('SELECT count(*)::int AS n FROM bib_fuentes')).rows[0]
+  assert.equal(fila.n, 0)
+})
+
+test('deshacer devuelve la URL anterior y no se puede repetir', async () => {
+  const [h] = (await json('ada', '/cambio-urls/historial')).items
+  assert.equal((await json('ada', '/cambio-urls/deshacer', { id: h.id, confirmar: true })).resultado, 'aplicado')
+  assert.equal(htmlDe(parrafos), htmlDe(inicial()))
+  assert.equal((await pedir('ada', '/cambio-urls/deshacer', { id: h.id, confirmar: true })).status, 409)
+})
+
+test('si n8n falla o no cambia nada, se dice; el registro no se puede borrar', async () => {
+  for (const m of ['nada', 'caido']) {
+    modo = m
+    const r = await (await aplicar()).json()
+    assert.equal(r.cambios[0].resultado, 'sin_cambios', m)
+  }
+  modo = 'ok'
+  await assert.rejects(() => pool.query('DELETE FROM cambios_url'), /permission denied/)
+})
+
+test('dos URL viejas hacia la misma nueva quedan aplicadas, pero no se deshacen a ciegas', async () => {
+  parrafos = aplicarSolicitudes(documentoDe({ body: [[[VIEJA, VIEJA]], [['https://otra.co/x']]] }), [])
+  const r = await (await aplicar({ cambios: [{ vieja: VIEJA, nueva: NUEVA }, { vieja: 'https://otra.co/x', nueva: NUEVA }] })).json()
+  assert.deepEqual(r.cambios.map((c) => c.resultado), ['aplicado', 'aplicado'])
+  const h = (await json('ada', '/cambio-urls/historial')).items.slice(0, 2)
+  assert.deepEqual(h.map((x) => x.puedeDeshacer), [false, false])
+})
+
+test('Excel de las URL', async () => {
+  const r = await pedir('ada', '/cambio-urls/excel', { filas: [{ url_vieja: VIEJA, url_nueva: '' }] })
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get('content-type'), /spreadsheetml/)
+})

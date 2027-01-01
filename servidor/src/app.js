@@ -24,6 +24,7 @@ import { rutasNotificaciones } from './notificaciones.js'
 import { rutasBancoFotos } from './banco-fotos.js'
 import { rutasMatrizAula } from './matriz-aula/rutas.js'
 import { rutasReporteCursos } from './matriz-aula/reporte-rutas.js'
+import { rutasCambioUrls } from './urls/rutas.js'
 import { rutasPresentacionesMoodle } from './presentaciones-moodle/rutas.js'
 import { rutasVideos } from './videos/rutas.js'
 import { rutasSustento } from './sustento/rutas.js'
@@ -93,6 +94,7 @@ const app = express()
   app.use('/api/plantillas-imagenes', exigirCabecera, rutasImagenes) // pantalla «Plantillas con imágenes» (permiso plantillas.imagenes)
   app.use('/api/banco-fotos', exigirCabecera, rutasBancoFotos) // catálogo de fotos del banco (S3) para el editor de recursos
   app.use('/api/reporte-cursos', exigirCabecera, rutasReporteCursos) // pantalla «Reporte de cursos» (permiso reportes.cursos, migración 081)
+  app.use('/api/cambio-urls', exigirCabecera, rutasCambioUrls) // pantalla «Cambio de URLs» (permiso urls.cambiar, migración 082)
   app.use('/api/matriz-aula', exigirCabecera, rutasMatrizAula) // pantalla «Matriz del aula» (permiso proyectos.ver_propios)
   app.use('/api/videos', exigirCabecera, rutasVideos) // «Videos del curso»: pide al servicio de videos DIEPO los videos de los guiones (migración 048)
   app.use('/api/presentaciones-moodle', exigirCabecera, rutasPresentacionesMoodle) // «Presentación de tema para Moodle» (permiso presentaciones.crear, migración 047; no guarda datos)

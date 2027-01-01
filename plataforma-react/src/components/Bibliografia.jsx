@@ -4,6 +4,7 @@ import { useSondeo } from '../lib/sondeo.js'
 import { useConfirmar } from './Confirmar.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import Titulo from './Titulo.jsx'
+import CambioUrls from './CambioUrls.jsx'
 
 const ESTADO = {
   resuelta: ['ok', 'Leída completa'],
@@ -145,6 +146,9 @@ function Lector({ doc, fuente, onCerrar, onAviso }) {
 }
 
 export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = null }) {
+  // «Cambio de URL» es otra vista de este mismo apartado (permiso urls.cambiar, solo administración).
+  const puedeCambiar = !fijo && !!yo?.permisos?.includes('urls.cambiar')
+  const [pestana, setPestana] = useState('lecturas')
   const conUrl = lista.filter((s) => s.syllabusUrl)
   const [url, setUrl] = useState(conUrl[0] ? conUrl[0].syllabusUrl : '')
   const [proyecto, setProyecto] = useState(conUrl[0] ? conUrl[0].id : '')
@@ -324,6 +328,12 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
         <h1>Bibliografía del syllabus</h1>
         <p className="lead">Encuentra las referencias del syllabus, lee cada fuente completa (PDF o página web) y arma la cita y la bibliografía en APA 7. No usa inteligencia artificial: solo lectura de los archivos y sus metadatos.</p>
       </Titulo></div>}
+
+      {puedeCambiar && <div className="seg" role="tablist" aria-label="Vista de bibliografía" style={{ marginBottom: 16 }}>
+        {[['lecturas', 'Lecturas y citas'], ['urls', 'Cambio de URL']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={pestana === k} className={pestana === k ? 'on' : ''} onClick={() => setPestana(k)}>{n}</button>)}
+      </div>}
+      {puedeCambiar && pestana === 'urls' && <CambioUrls dentro />}
+      <div hidden={puedeCambiar && pestana === 'urls'}>
 
       {!fijo && MOSTRAR_FORMULARIO && <section className="card bib-form">
         <label className="l" htmlFor="bib-url" style={{ marginTop: 0 }}>Enlace del syllabus (Google Docs)</label>
@@ -577,6 +587,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
           </Envoltura>
         </>
       )}
+      </div>
       {lector && <Lector doc={lector.doc} fuente={lector.fuente} onCerrar={() => setLector(null)} onAviso={setAviso} />}
       {dialogo}
       {!d && !error && !fijo && (

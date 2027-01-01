@@ -1439,6 +1439,25 @@ export const Q = Object.freeze({
   proyectoEliminar: `
     DELETE FROM proyectos WHERE propietario_id = $1 AND id = $2 RETURNING id`,
 
+  // ---- «Cambio de URLs» (migración 082)
+  urlsGuionesRecursos: `SELECT DISTINCT unidad, enlace_guion AS url FROM pipeline_recursos WHERE propietario_id = $1 AND proyecto_id = $2 AND enlace_guion IS NOT NULL ORDER BY unidad NULLS LAST`,
+  urlsCambioCrear: `
+    INSERT INTO cambios_url (lote, propietario_id, proyecto_id, documento_id, url_vieja, url_nueva, usuario_id, apariciones, reversible, deshace)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+  urlsCambioResultado: `UPDATE cambios_url SET resultado = $2, detalle = $3 WHERE id = $1`,
+  urlsCambiosListar: `
+    SELECT c.id, c.documento_id AS "documentoId", c.url_vieja AS vieja, c.url_nueva AS nueva, c.creado, c.apariciones, c.resultado, c.detalle, c.deshace,
+           u.nombre AS quien, p.curso,
+           (c.deshace IS NULL AND c.reversible AND c.resultado <> 'sin_cambios'
+             AND NOT EXISTS (SELECT 1 FROM cambios_url d WHERE d.deshace = c.id AND d.resultado <> 'sin_cambios')) AS "puedeDeshacer"
+      FROM cambios_url c LEFT JOIN usuarios u ON u.id = c.usuario_id LEFT JOIN proyectos p ON p.propietario_id = c.propietario_id AND p.id = c.proyecto_id
+     ORDER BY c.creado DESC, c.id DESC LIMIT 500`,
+  urlsCambioObtener: `
+    SELECT c.propietario_id, c.proyecto_id, c.documento_id AS "documentoId", c.url_vieja AS vieja, c.url_nueva AS nueva, c.apariciones,
+           (c.deshace IS NULL AND c.reversible AND c.resultado <> 'sin_cambios'
+             AND NOT EXISTS (SELECT 1 FROM cambios_url d WHERE d.deshace = c.id AND d.resultado <> 'sin_cambios')) AS "puedeDeshacer"
+      FROM cambios_url c WHERE c.id = $1`,
+
   // ---- enlaces generados (syllabus, carpeta, documentos por unidad, guiones)
   enlacesBorrarDelProyecto: `
     DELETE FROM enlaces WHERE propietario_id = $1 AND proyecto_id = $2`,
@@ -1497,6 +1516,12 @@ export const Q = Object.freeze({
       JOIN usuarios u ON u.id = t.propietario_id
       LEFT JOIN proyectos p ON p.propietario_id = t.propietario_id AND (p.datos->>'bibliografiaId' = t.id::text OR p.id = t.proyecto_id)
      ORDER BY t.creado DESC`,
+  // «Cambio de URL»: la lectura que mejor coincide con las direcciones de unos guiones.
+  urlsLecturaPorGuiones: `
+    SELECT trabajo_id FROM bib_fuentes WHERE url <> ''
+     GROUP BY trabajo_id
+    HAVING count(*) FILTER (WHERE url = ANY($1::text[])) >= 3 AND count(*) FILTER (WHERE url = ANY($1::text[])) * 2 >= count(*)
+     ORDER BY count(*) FILTER (WHERE url = ANY($1::text[])) DESC LIMIT 1`,
   bibInformeFuentes: `
     SELECT trabajo_id, orden, unidad, categoria, tipo, estado, entrada_cruda, referencia_apa, url, url_final, doi, anio
       FROM bib_fuentes WHERE trabajo_id = ANY($1::uuid[]) ORDER BY trabajo_id, orden`,

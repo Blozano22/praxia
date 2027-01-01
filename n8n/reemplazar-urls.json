@@ -1,0 +1,292 @@
+{
+  "name": "Praxia - reemplazar URL en guiones",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Praxia → «Cambio de URLs»: reemplaza direcciones en UN guion (texto visible e hipervínculo). No borra nada más.\n1) Cambie la ruta del Webhook por un texto aleatorio largo (Praxia no envía autenticación: la ruta es la única protección y este flujo ESCRIBE en documentos).\n2) Elija la credencial «Google Docs OAuth2 API» en «Leer documento» y «Aplicar cambios»; la cuenta debe poder EDITAR los guiones.\n3) Active el flujo y pegue la URL de producción en Praxia → Conexión n8n → «Reemplazar URL en los guiones».",
+        "width": 640,
+        "height": 220
+      },
+      "id": "praxia-urls-00",
+      "name": "Leer antes de activar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "praxia-reemplazar-urls-CAMBIAR-POR-TEXTO-ALEATORIO",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "praxia-urls-01",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "praxia-reemplazar-urls"
+    },
+    {
+      "parameters": {
+        "jsCode": "// El pedido de Praxia: { documentoId, cambios: [{ vieja, nueva }] }. Si algo no cuadra, se responde con error y no se toca nada.\nconst b = $input.first().json.body || {}\nconst id = String(b.documentoId || '')\nconst lista = Array.isArray(b.cambios) ? b.cambios : []\nconst esUrl = (u) => typeof u === 'string' && u.length <= 2100 && /^https?:\\/\\/[^\\s<>\"]+$/i.test(u)\nif (!/^[A-Za-z0-9_-]{10,100}$/.test(id)) throw new Error('documentoId no válido')\nif (!lista.length || lista.length > 5000 || !lista.every((c) => c && typeof c.vieja === 'string' && c.vieja.length <= 2100 && esUrl(c.nueva))) throw new Error('cambios no válidos')\nreturn [{ json: { documentoId: id, cambios: lista.map((c) => ({ vieja: c.vieja, nueva: c.nueva })) } }]\n"
+      },
+      "id": "praxia-urls-02",
+      "name": "Validar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.documentoId }}?includeTabsContent=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "praxia-urls-03",
+      "name": "Leer documento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// «Cambio de URLs»: qué es «la misma dirección» y dónde aparece en un párrafo. Funciones puras, sin imports ni el objeto URL:\n// este archivo se copia TAL CUAL (sin «export») en el nodo «Calcular cambios» del flujo n8n/reemplazar-urls.json, así lo que Praxia\n// muestra en la vista previa y lo que n8n cambia en el documento salen del mismo código. Una prueba verifica que no se separen.\n// Solo coincidencias exactas: nunca por parecido ni por prefijo.\n\n// Google, al exportar un documento, envuelve los enlaces en google.com/url?q=…\nfunction desenvolver(u) {\n  const texto = String(u || '').trim()\n  const m = /^https?:\\/\\/(?:www\\.)?google\\.com\\/url\\?([^#]*)/i.exec(texto)\n  if (!m) return texto\n  const q = /(?:^|&)(?:q|url)=([^&]*)/.exec(m[1])\n  if (!q) return texto\n  try { return decodeURIComponent(q[1]) } catch { return texto }\n}\n\n// Puntuación que queda pegada al final al escribir una referencia. Un paréntesis o corchete que sí abre dentro de la dirección se conserva.\nfunction recortar(u) {\n  let s = String(u || '')\n  const PARES = { ')': '(', ']': '[', '}': '{' }\n  for (;;) {\n    const c = s.slice(-1)\n    if (c && '.,;:!?…\\'’\\u200b\\u200c\\u200d\\ufeff'.indexOf(c) >= 0) s = s.slice(0, -1)\n    else if (PARES[c] && s.split(c).length > s.split(PARES[c]).length) s = s.slice(0, -1)\n    else return s\n  }\n}\n\n// Forma canónica para comparar ('' si no es http/https): esquema y dominio en minúsculas, sin el puerto por defecto y la\n// codificación %XX unificada. La ruta, las mayúsculas, la barra final, «www.» y el # se respetan.\nfunction clave(u) {\n  const m = /^(https?):\\/\\/([^/?#]+)([\\s\\S]*)$/i.exec(recortar(desenvolver(u)))\n  if (!m) return ''\n  const esquema = m[1].toLowerCase()\n  const dominio = m[2].toLowerCase().replace(esquema === 'http' ? /:80$/ : /:443$/, '')\n  let resto = m[3]\n    .replace(/%([0-9a-fA-F]{2})/g, (_, h) => { const c = String.fromCharCode(parseInt(h, 16)); return /[A-Za-z0-9._~-]/.test(c) ? c : '%' + h.toUpperCase() })\n    .replace(/(?:[^\\x21-\\x7e]|[\"<>`{}|\\\\^])+/g, (s) => { try { return encodeURIComponent(s) } catch { return s } })\n  if (resto.charAt(0) !== '/') resto = '/' + resto\n  return esquema + '://' + dominio + resto\n}\n\n// Apariciones de direcciones en UN párrafo. texto: lo que se ve; enlaces[i]: destino del hipervínculo del carácter i ('' si no tiene).\n// → [{ ini, fin, url, clave, enTexto, enlazado, anexo }]  (enTexto: la dirección está escrita; enlazado: hay un hipervínculo hacia ella;\n//   anexo: resto del hipervínculo pegado a una dirección ya contada). La imagen enlazada va como el carácter \\ufffc.\nfunction localizar(texto, enlaces) {\n  const salida = []\n  const usados = []\n  const re = /https?:\\/\\/[^\\s<>\"«»“”\\ufffc]+/gi\n  let m\n  while ((m = re.exec(texto))) {\n    const url = recortar(m[0])\n    const k = clave(url)\n    if (!k) continue\n    const ini = m.index\n    const fin = ini + url.length\n    const destinos = []\n    for (let i = ini; i < fin; i++) { if (enlaces[i]) destinos.push(clave(enlaces[i])) }\n    // Si el hipervínculo lleva a una dirección más larga que empieza igual, lo escrito está partido: no es esta dirección.\n    if (destinos.some((d) => d !== k && d.indexOf(k) === 0)) continue\n    for (let i = ini; i < fin; i++) usados[i] = k\n    salida.push({ ini, fin, url, clave: k, enTexto: true, enlazado: destinos.indexOf(k) >= 0, anexo: false })\n  }\n  let i = 0\n  while (i < texto.length) {\n    const k = !usados[i] && texto[i] !== '\\n' && enlaces[i] ? clave(enlaces[i]) : ''\n    if (!k) { i++; continue }\n    let j = i + 1\n    while (j < texto.length && !usados[j] && texto[j] !== '\\n' && enlaces[j] && clave(enlaces[j]) === k) j++\n    const visto = texto.slice(i, j)\n    // «www.sitio.co/x» escrito sin https:// y enlazado a esa misma dirección: también se cambia lo escrito.\n    const sinEsquema = /^[\\w-]+(\\.[\\w-]+)+(\\/\\S*)?$/.test(visto) && clave(k.split('://')[0] + '://' + visto) === k\n    salida.push({ ini: i, fin: j, url: desenvolver(enlaces[i]), clave: k, enTexto: sinEsquema, enlazado: true, anexo: usados[i - 1] === k || usados[j] === k })\n    i = j\n  }\n  return salida.sort((a, b) => a.ini - b.ini)\n}\n\n// ---------------- Solicitudes para documents.batchUpdate ----------------\n// Cambia el texto visible Y el destino del hipervínculo (replaceAllText no toca los enlaces). El texto nuevo se inserta dentro de la\n// dirección vieja para que herede su formato, y luego se quitan solo los caracteres de la vieja. Se va del final al principio de cada\n// sección para que los índices anteriores no se muevan.\nfunction calcular(documento, cambios) {\n  const mapa = new Map()\n  for (const c of cambios) { const k = clave(c.vieja); if (k && clave(c.nueva) !== k) mapa.set(k, c.nueva) }\n  const unidades = []\n  let reemplazos = 0\n\n  const parrafo = (elementos, donde) => {\n    let texto = ''\n    const enlaces = []\n    const indices = []\n    for (const e of elementos) {\n      const ini = e.startIndex || 0\n      if (e.textRun) {\n        const t = e.textRun.content || ''\n        const url = (((e.textRun.textStyle || {}).link) || {}).url || ''\n        for (let i = 0; i < t.length; i++) { indices.push(ini + i); enlaces.push(url) }\n        texto += t\n      } else {\n        // imagen u otro elemento: separa direcciones; si es una imagen enlazada, su enlace también se cambia\n        const objeto = e.inlineObjectElement || {}\n        indices.push(ini)\n        enlaces.push((((objeto.textStyle || {}).link) || {}).url || '')\n        texto += '\\ufffc'\n      }\n    }\n    for (const h of localizar(texto, enlaces)) {\n      const nueva = mapa.get(h.clave)\n      if (!nueva) continue\n      if (!h.anexo) reemplazos++\n      unidades.push({ ...donde, ini: indices[h.ini], fin: indices[h.fin - 1] + 1, nueva, escribir: h.enTexto, enlazar: h.enlazado })\n    }\n  }\n\n  const recorrer = (contenido, donde) => {\n    for (const el of contenido || []) {\n      if (el.paragraph) parrafo(el.paragraph.elements || [], donde)\n      else if (el.table) for (const fila of el.table.tableRows || []) for (const celda of fila.tableCells || []) recorrer(celda.content, donde)\n    }\n  }\n\n  const secciones = (d, tabId) => {\n    recorrer((d.body || {}).content, { tabId })\n    for (const grupo of [d.headers, d.footers, d.footnotes]) for (const [segmentId, s] of Object.entries(grupo || {})) recorrer(s.content, { tabId, segmentId })\n  }\n  const pestanas = (lista) => {\n    for (const t of lista || []) {\n      secciones(t.documentTab || {}, (t.tabProperties || {}).tabId)\n      pestanas(t.childTabs)\n    }\n  }\n  if (documento.tabs && documento.tabs.length) pestanas(documento.tabs)\n  else secciones(documento, undefined)\n\n  unidades.sort((a, b) => b.ini - a.ini)\n  const solicitudes = []\n  for (const u of unidades) {\n    const rango = (startIndex, endIndex) => ({ segmentId: u.segmentId, tabId: u.tabId, startIndex, endIndex })\n    let fin = u.fin\n    if (u.escribir) {\n      const largo = u.nueva.length\n      solicitudes.push({ insertText: { location: { segmentId: u.segmentId, tabId: u.tabId, index: u.ini + 1 }, text: u.nueva } })\n      if (u.fin - u.ini > 1) solicitudes.push({ deleteContentRange: { range: rango(u.ini + 1 + largo, u.fin + largo) } })\n      solicitudes.push({ deleteContentRange: { range: rango(u.ini, u.ini + 1) } })\n      fin = u.ini + largo\n    }\n    if (u.enlazar) solicitudes.push({ updateTextStyle: { range: rango(u.ini, fin), textStyle: { link: { url: u.nueva } }, fields: 'link' } })\n  }\n  return { solicitudes, reemplazos }\n}\n\nconst pedido = $('Validar pedido').first().json\nconst documento = $input.first().json\nconst r = calcular(documento, pedido.cambios)\nreturn [{ json: { documentoId: pedido.documentoId, solicitudes: r.solicitudes, reemplazos: r.reemplazos, cuerpo: { requests: r.solicitudes, ...(documento.revisionId ? { writeControl: { requiredRevisionId: documento.revisionId } } : {}) } } }]\n"
+      },
+      "id": "praxia-urls-04",
+      "name": "Calcular cambios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "hay",
+              "leftValue": "={{ $json.solicitudes.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "praxia-urls-05",
+      "name": "¿Hay cambios?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.documentoId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {
+          "timeout": 25000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}"
+      },
+      "id": "praxia-urls-06",
+      "name": "Aplicar cambios",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, reemplazos: $('Calcular cambios').first().json.reemplazos }) }}",
+        "options": {}
+      },
+      "id": "praxia-urls-07",
+      "name": "Responder cambiado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, reemplazos: 0 }) }}",
+        "options": {}
+      },
+      "id": "praxia-urls-08",
+      "name": "Responder sin cambios",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: String(($json.error && ($json.error.message || $json.error)) || 'no se pudo cambiar el documento').slice(0, 200) }) }}",
+        "options": {}
+      },
+      "id": "praxia-urls-09",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar pedido": {
+      "main": [
+        [
+          {
+            "node": "Leer documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer documento": {
+      "main": [
+        [
+          {
+            "node": "Calcular cambios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular cambios": {
+      "main": [
+        [
+          {
+            "node": "¿Hay cambios?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay cambios?": {
+      "main": [
+        [
+          {
+            "node": "Aplicar cambios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder sin cambios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aplicar cambios": {
+      "main": [
+        [
+          {
+            "node": "Responder cambiado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

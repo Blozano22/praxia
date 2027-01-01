@@ -99,7 +99,7 @@ const agente = () => {
 }
 
 // fetch normal; si falla por cadena incompleta, completa los intermedios y reintenta una vez (con la verificación activa).
-async function pedir(u, opciones, tiempoMs = 25000) {
+export async function pedir(u, opciones, tiempoMs = 25000) {
   const usaIntermedios = intermedios.size > 0
   try {
     return await fetch(u, usaIntermedios ? { ...opciones, dispatcher: agente() } : opciones)
