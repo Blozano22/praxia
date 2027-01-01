@@ -590,7 +590,7 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
       </div>
       {lector && <Lector doc={lector.doc} fuente={lector.fuente} onCerrar={() => setLector(null)} onAviso={setAviso} />}
       {dialogo}
-      {!d && !error && !fijo && (
+      {!d && !error && !fijo && !(puedeCambiar && pestana === 'urls') && (
         <ol className="bib-pasos3">
           <li><i>1</i><b>Pegue el enlace</b><span>Del syllabus en Google Docs, con lectura para cualquiera que tenga el enlace.</span></li>
           <li><i>2</i><b>Leemos cada fuente</b><span>Se descarga el PDF o la página y se guarda el texto completo, página por página.</span></li>

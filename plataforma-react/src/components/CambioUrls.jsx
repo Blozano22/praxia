@@ -17,10 +17,22 @@ const ESTADO = {
   lista: ['Se cambiará', 'ok'], no_encontrada: ['No encontrada', 'gris'], conflicto: ['Conflicto', 'mal'], sin_respuesta: ['No responde', 'mal'],
   invalida: ['No válida', 'mal'], igual: ['Sin cambio', 'gris'], ya_cambiada: ['Ya cambiada', 'gris']
 }
+const CUENTAS = [['ya_cambiada', 'ya cambiada', 'ya cambiadas'], ['no_encontrada', 'no encontrada', 'no encontradas'], ['conflicto', 'en conflicto', 'en conflicto'], ['sin_respuesta', 'sin respuesta', 'sin respuesta'], ['invalida', 'no válida', 'no válidas']]
 const RESULTADO = { aplicado: ['Aplicado', 'ok'], sin_cambios: ['Sin cambios', 'gris'], revisar: ['Revisar', 'mal'], sin_verificar: ['Sin verificar', 'mal'], pendiente: ['Pendiente', 'gris'], omitido: ['Omitido', 'gris'], error: ['Error', 'mal'] }
 const Sello = ({ de, v }) => { const [t, tono] = de[v] || [v, 'gris']; return <span className={'cu-sello cu-' + tono}>{t}</span> }
 const esWeb = (u) => /^https?:\/\//i.test(u)
 const Enlace = ({ url, texto }) => (esWeb(url) ? <a className="cu-url" href={url} target="_blank" rel="noopener noreferrer">{texto || url}</a> : <span className="cu-url">{texto || url}</span>)
+// Un guion que repite el enlace sale una sola vez, con cuántas veces lo tiene.
+const porGuion = (apariciones) => {
+  const m = new Map()
+  for (const a of apariciones) {
+    const k = [a.claveSyllabus, a.documentoId, a.bibliografia].join('|')
+    if (m.has(k)) m.get(k).veces++
+    else m.set(k, { ...a, veces: 1 })
+  }
+  return [...m.values()]
+}
+const lugar = (a) => (a.bibliografia ? 'Bibliografía' : 'Otra parte') + (a.veces > 1 ? ' · ' + a.veces + ' veces' : '')
 const aBase64 = (archivo) => new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1] || ''); l.onerror = () => mal(new Error('No se pudo leer el archivo.')); l.readAsDataURL(archivo) })
 
 export default function CambioUrls({ dentro = false }) {
@@ -233,8 +245,8 @@ export default function CambioUrls({ dentro = false }) {
                   <tr key={u.clave}>
                     <th scope="row">{u.referencia || (u.apariciones.find((a) => a.bibliografia) || u.apariciones[0]).referencia}</th>
                     <td className="cu-ancha"><Enlace url={u.url} />{cambioDe(u) && <small><span className="cu-sello cu-ok">Ya cambiada</span> antes: {cambioDe(u).vieja}</small>}</td>
-                    <td>{!u.apariciones.length && <span className="cu-sello cu-gris">No está en los guiones</span>}<ul className="cu-lista">{u.apariciones.map((a, i) => (
-                      <li key={i}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <span className={'cu-sello cu-' + (a.bibliografia ? 'ok' : 'gris')}>{a.bibliografia ? 'Bibliografía' : 'Otra parte'}</span>{elegido === TODOS && <small>{a.syllabus}</small>}</li>
+                    <td>{!u.apariciones.length && <span className="cu-sello cu-gris">No está en los guiones</span>}<ul className="cu-lista">{porGuion(u.apariciones).map((a, i) => (
+                      <li key={i}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <span className={'cu-sello cu-' + (a.bibliografia ? 'ok' : 'gris')}>{lugar(a)}</span>{elegido === TODOS && <small>{a.syllabus}</small>}</li>
                     ))}</ul></td>
                   </tr>
                 ))}
@@ -256,23 +268,27 @@ export default function CambioUrls({ dentro = false }) {
               {ocupado === 'aplicar' ? 'Aplicando ' + (avance ? avance.van + ' de ' + avance.total : '') + '…' : 'Aplicar ' + aplicables.length + (aplicables.length === 1 ? ' cambio' : ' cambios') + (uno ? ' en este syllabus' : elegido ? ' en todos' : '')}
             </button>
           </div>
-          {elegido && <p className="cu-nota">{uno ? <>El cambio se hará <b>solo en este syllabus</b>: {uno.nombre}. Para otro, elíjalo arriba.</> : <>El cambio se hará en <b>{deQuien}</b>. Si quiere hacerlo en uno solo, elíjalo arriba.</>}</p>}
+          {elegido && <p className="cu-nota">{uno ? <>El cambio se hará <b>solo en este syllabus</b> («{uno.nombre}»). Para otro, elíjalo arriba.</> : <>El cambio se hará en <b>{deQuien}</b>. Si quiere hacerlo en uno solo, elíjalo arriba.</>}</p>}
           {porque && <p className="cu-nota" role="status">{porque}</p>}
           {archivo && (
             <>
               <p className="cu-nota" role="status">
-                {archivo.nombre}: {cuenta('lista')} por cambiar · {cuenta('ya_cambiada')} ya cambiadas · {cuenta('no_encontrada')} no encontradas · {cuenta('conflicto')} en conflicto · {cuenta('sin_respuesta')} sin respuesta · {cuenta('invalida')} no válidas
-                {archivo.sinNueva > 0 && ' · ' + archivo.sinNueva + ' sin url_nueva (se ignoran)'}{ilegibles.length > 0 && ' · ' + ilegibles.length + ' guiones ilegibles'}
+                {archivo.nombre}: {[cuenta('lista') + ' por cambiar', ...CUENTAS.filter(([v]) => cuenta(v)).map(([v, una, varias]) => cuenta(v) + ' ' + (cuenta(v) === 1 ? una : varias))].join(' · ')}
+                {archivo.sinNueva > 0 && ' · ' + archivo.sinNueva + ' sin enlace nuevo (no se ' + (archivo.sinNueva === 1 ? 'toca)' : 'tocan)')}{ilegibles.length > 0 && ' · ' + ilegibles.length + ' guiones ilegibles'}
               </p>
-              {archivo.porSyllabus && !archivo.filas.length && <p className="cu-nota">El archivo no tiene filas con enlace nuevo para este syllabus.</p>}
-              {archivo.porSyllabus && archivo.filas.length > 0 && <p className="cu-nota">Se usan solo las filas de este syllabus en el archivo: cada URL se reemplaza por la que tiene al frente.</p>}
-              {elegido && listo && (
-                <p className="cu-nota">
-                  {deAqui.length ? <><b>{deAqui.length}</b> {deAqui.length === 1 ? 'fila del archivo es' : 'filas del archivo son'} de {uno ? 'este syllabus' : 'esta selección'}.</> : <>Ningún enlace viejo del archivo está en los guiones de {uno ? 'este syllabus' : 'esta selección'}.</>}
-                  {filas.length > deAqui.length && <> <button type="button" className="rc-sec" onClick={() => setVerResto((v) => !v)}>{verResto ? 'Ver solo las de aquí' : 'Ver las otras ' + (filas.length - deAqui.length)}</button></>}
+              {archivo.porSyllabus && archivo.syllabus && <p className="cu-nota">Del archivo se usan solo las filas de <b>«{archivo.syllabus}»</b>: cada URL se reemplaza por la que tiene al frente.</p>}
+              {archivo.porSyllabus && !archivo.syllabus && (
+                <p className="cu-nota cu-ojo">
+                  {archivo.parecidos?.length ? <>El archivo tiene {archivo.parecidos.length} syllabus con este nombre y no se puede saber cuál es: {archivo.parecidos.map((n) => '«' + n + '»').join(' y ')}.</> : <>Este syllabus <b>no está en el archivo</b>.</>} No se cambiará nada: para usarlo, póngale en el archivo el mismo nombre que tiene en Praxia.
                 </p>
               )}
-              <div className="rc-scroll">
+              {elegido && listo && filas.length > 0 && (
+                <p className="cu-nota">
+                  {deAqui.length ? <><b>{deAqui.length}</b> de {filas.length} {filas.length === 1 ? 'dirección' : 'direcciones'} del archivo {deAqui.length === 1 ? 'está' : 'están'} en los guiones de {uno ? 'este syllabus' : 'esta selección'}.</> : <>Ningún enlace viejo del archivo está en los guiones de {uno ? 'este syllabus' : 'esta selección'}.</>}
+                  {filas.length > deAqui.length && <> <button type="button" className="rc-sec" onClick={() => setVerResto((v) => !v)}>{verResto ? 'Ver solo las de aquí' : filas.length - deAqui.length === 1 ? 'Ver la otra' : 'Ver las otras ' + (filas.length - deAqui.length)}</button></>}
+                </p>
+              )}
+              {enVista.length > 0 && <div className="rc-scroll">
                 <table className="tabla">
                   <thead><tr><th scope="col">URL vieja → nueva</th><th scope="col">Estado</th><th scope="col">Dónde está</th></tr></thead>
                   <tbody>
@@ -288,16 +304,17 @@ export default function CambioUrls({ dentro = false }) {
                         <td><Sello de={ESTADO} v={f.ver} />{f.detalle && <small>{f.detalle}</small>}
                           {f.ver === 'lista' && <div><button type="button" className="rc-sec" disabled={!elegido || !hayN8n || !listo || !!ocupado} onClick={() => setPregunta({ tipo: 'aplicar', filas: [f] })}>Cambiar solo esta</button></div>}
                         </td>
-                        <td><ul className="cu-lista">{f.donde.map((a, j) => <li key={j}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <small>{a.syllabus} · {a.bibliografia ? 'Bibliografía' : 'Otra parte'}</small></li>)}</ul></td>
+                        <td><ul className="cu-lista">{porGuion(f.donde).map((a, j) => <li key={j}><Enlace url={a.guion.url} texto={a.guion.nombre || 'Guion'} /> <small>{elegido === TODOS ? a.syllabus + ' · ' : ''}{lugar(a)}</small></li>)}</ul></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
             </>
           )}
           {hechos && (
             <div className="rc-scroll">
+              <div className="cu-tit cu-hechos"><h3>Lo que se acaba de cambiar</h3><p className="rc-cuenta">Guion por guion, con lo que se comprobó en el documento.</p></div>
               <table className="tabla">
                 <thead><tr><th scope="col">Guion</th><th scope="col">Cambio</th><th scope="col">Resultado</th></tr></thead>
                 <tbody>{hechos.map((h, i) => (

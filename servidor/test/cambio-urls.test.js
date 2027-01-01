@@ -6,7 +6,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { clave, localizar } from '../src/urls/normalizar.js'
 import { apariciones, huella, leerGuion } from '../src/urls/guion.js'
-import { analizar, claveSyllabus, leerArchivo, unirCopias } from '../src/urls/comparativa.js'
+import { analizar, claveSyllabus, leerArchivo, syllabusEnArchivo, unirCopias } from '../src/urls/comparativa.js'
 import { comprobarUrl } from '../src/urls/comprobar.js'
 import { armarReporte } from '../src/matriz-aula/reporte.js'
 import { COLUMNAS_URLS } from '../src/urls/rutas.js'
@@ -125,4 +125,34 @@ test('cada fila es de su syllabus (celda combinada) y una celda vacía al frente
   const { filas, vacias } = await leerArchivo('d.csv', Buffer.from(csv))
   assert.deepEqual(filas.map((f) => [f.syllabus, f.nueva]), [[claveSyllabus('1. Etica'), 'https://s3.co/uno'], ['2otro', 'https://s3.co/dos']])
   assert.deepEqual(vacias, ['1etica'])
+})
+
+test('el syllabus se reconoce aunque el archivo lo llame por el título del documento; con dos posibles no se adivina', async () => {
+  // Nombres reales: a la izquierda el archivo, a la derecha el curso en Praxia.
+  const pares = [
+    ['7. Syllabus - Seminario Investigacion II - Google Docs', '7. Syllabus - Seminario Investigacion II'],
+    ['10. Syllabus - Seminario de Investigacion III - Google Docs', '10. Syllabus - Seminario de Investigacion III'],
+    ['6. Syllabus - Cibercrimen y Ciberdelito Ok. (2) - Google Docs', '6. Syllabus - Cibercrimen y Ciberdelito'],
+    ['13. Syllabus - Normatividad Organismos Inspeccion Laboratorios Forenses Ok..docx - Google Docs', '13. Syllabus - Normatividad Organismos Inspeccion Laboratorios Forenses Ok.'],
+    ['15. Syllabus - Jurisprudencia en la Investigación de Delitos Transnacionales, DIDH y DIH Ok..DOC - Google Docs', '15. Syllabus - Jurisprudencia en la Investigación de Delitos Transnacionales, DIDH y DIH'],
+    ['11. Syllabus - Convivencia prevencion y gestion de la paz .docx - Google Docs', '11. Syllabus - Convivencia prevencion y gestion de la paz'],
+    ['1. Syllabus_Laboratorio diálogo Estado – Comunidad_27102026 - Google Docs', '1. Syllabus Laboratorio diálogo Estado – Comunidad'],
+    ['Syllabus Derecho Penal y Actuaciones de Policia Judicial - Google Docs', '16. Syllabus Derecho Penal y Actuaciones de Policia Judicial - Google Docs'],
+    ['5. Syllabus Preparación física y bienestar emocional_271026 (2) - Google Docs', 'Syllabus Preparación física y bienestar emocional_271026 (2)'],
+    ['Syllabus Fundamentos Administración.', 'Syllabus Fundamentos Administración.'],
+    ['Syllabus - Educación Mediada por TIC Ok. - Google Docs', 'Syllabus - Educación Mediada por TIC Ok. (versión 2)'], // «(versión 2)» lo añade Praxia al curso repetido
+    ['1. Syllabus - Metodologia de la Investigacion Ok. - Google Docs', '1. Syllabus - Metodologia de la Investigacion Ok.'],
+    ['Syllabus - Metodología de la Investigación', 'Syllabus - Metodología de la Investigación'],
+    ['Syllabus - Gestion y desarrollo interdisciplinario del territorio Doctorado Ok. - Google Docs', 'Syllabus - Gestion y desarrollo interdisciplinario del territorio Doctorado'],
+    ['1. Syllabus - Gestion y desarrollo interdisciplinario del territorio - Google Docs', 'Syllabus - Gestion y desarrollo interdisciplinario del territorio']
+  ]
+  const csv = 'Syllabus (lectura);Enlace;DIEPO S3\n' + pares.map(([a], i) => `"${a}\n05/12/2026, 10:54";https://a.co/${i};https://s3.co/${i}`).join('\n')
+  const { nombres } = await leerArchivo('d.csv', Buffer.from(csv))
+  for (const [archivo, curso] of pares) assert.deepEqual(syllabusEnArchivo(nombres, curso), { clave: claveSyllabus(archivo), nombre: archivo, parecidos: [] }, curso)
+  // El curso de prueba, montado con copias de Google, usa las filas del original.
+  for (const n of ['Copia de 7. Syllabus - Seminario Investigacion II', 'Copy of Copia de 7. Syllabus - Seminario Investigacion II (1)']) assert.equal(syllabusEnArchivo(nombres, n).nombre, '7. Syllabus - Seminario Investigacion II - Google Docs', n)
+  // Parecido no es igual: otro número romano, otro curso o un nombre a medias no se toman.
+  for (const n of ['4. Syllabus - Seminario Investigacion I', 'Syllabus - Seminario', 'Syllabus - Normatividad Aeronaútica', 'Syllabus', '']) assert.deepEqual(syllabusEnArchivo(nombres, n), { clave: '', nombre: '', parecidos: [] }, n)
+  assert.deepEqual(syllabusEnArchivo(nombres, '9. Syllabus - Metodología de la Investigación (1)').parecidos.length, 2)
+  assert.equal(syllabusEnArchivo(nombres, '9. Syllabus - Metodología de la Investigación (1)').clave, '')
 })

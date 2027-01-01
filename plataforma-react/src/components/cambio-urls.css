@@ -9,6 +9,8 @@
 .cu-subir:focus-within{outline:3px solid var(--brand);outline-offset:2px}
 .cu-off{opacity:.55}
 .cu-nota{margin:0;padding:10px 18px;border-bottom:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+.cu-ojo{color:var(--ma-ambar-txt)}
+.cu-hechos{padding:22px 18px 14px}
 .cu-aviso{padding:10px 18px;border-bottom:1px solid var(--line);font-size:.85rem;color:var(--ma-ambar-txt)}
 .cu-aviso summary{cursor:pointer;font-weight:700}
 /* Las direcciones son largas y sin espacios: se parten dentro de su columna. */

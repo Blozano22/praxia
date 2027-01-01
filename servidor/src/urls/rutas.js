@@ -15,7 +15,7 @@ import { publicar } from '../guiones/rutas.js'
 import { listarSyllabus } from '../matriz-aula/rutas.js'
 import { armarReporte } from '../matriz-aula/reporte.js'
 import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
-import { analizar, claveSyllabus, ErrorArchivo, leerArchivo, MAX_FILAS, unirCopias } from './comparativa.js'
+import { analizar, ErrorArchivo, leerArchivo, MAX_FILAS, syllabusEnArchivo, unirCopias } from './comparativa.js'
 import { comprobarUrl } from './comprobar.js'
 import { apariciones, contar, huella, leerGuion } from './guion.js'
 import { clave } from './normalizar.js'
@@ -180,14 +180,16 @@ rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
   // Si el archivo dice de qué syllabus es cada fila, la URL nueva sale SOLO de la fila de ese syllabus. Sin uno elegido,
   // una URL vieja con reemplazos distintos queda en conflicto: nunca se toma la de otra fila.
   const porFila = leido.filas.some((f) => f.syllabus)
-  const k = porFila && p.data.syllabus ? claveSyllabus(p.data.syllabus) : ''
-  const propias = k ? leido.filas.filter((f) => f.syllabus === k) : leido.filas
-  const filas = porFila && !k ? analizar(propias) : await unirCopias(propias, deps.comprobar)
+  const suyo = porFila && p.data.syllabus ? syllabusEnArchivo(leido.nombres, p.data.syllabus) : null
+  const esSuya = (k) => !!suyo.clave && k === suyo.clave
+  const propias = suyo ? leido.filas.filter((f) => esSuya(f.syllabus)) : leido.filas
+  const filas = porFila && !suyo ? analizar(propias) : await unirCopias(propias, deps.comprobar)
   const listas = filas.filter((f) => f.estado === 'lista')
   const respuestas = new Map()
   await enTandas([...new Set(listas.map((f) => f.nueva))], async (u) => respuestas.set(u, await deps.comprobar(u)))
   for (const f of listas) { const r = respuestas.get(f.nueva); if (!r.ok) Object.assign(f, { estado: 'sin_respuesta', detalle: r.detalle }) }
-  res.json({ filas, sinNueva: k ? leido.vacias.filter((s) => s === k).length : leido.sinNueva, porSyllabus: !!k })
+  // syllabus: el nombre del archivo cuyas filas se usaron ('' si no está); parecidos: los posibles cuando hay más de uno.
+  res.json({ filas, sinNueva: suyo ? leido.vacias.filter(esSuya).length : leido.sinNueva, porSyllabus: !!suyo, syllabus: suyo ? suyo.nombre : '', parecidos: suyo ? suyo.parecidos : [] })
 }))
 
 const Cambios = z.array(z.object({ vieja: z.string().max(2100), nueva: z.string().max(2100) }).strict()).min(1).max(MAX_FILAS)

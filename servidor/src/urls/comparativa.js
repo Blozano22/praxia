@@ -74,9 +74,34 @@ export async function filasDeXlsx(datos) {
 }
 
 // Nombre de syllabus comparable: sin la fecha que le pega el informe, sin tildes ni signos.
-export const claveSyllabus = (s) => String(s || '').replace(/\s*\d{1,2}\/\d{1,2}\/\d{4}.*$/s, '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
+const FECHA = /\s*\d{1,2}\/\d{1,2}\/\d{4}.*$/s
+export const claveSyllabus = (s) => String(s || '').replace(FECHA, '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// → { filas: [{ n, vieja, nueva, syllabus? }], sinNueva, vacias }. n = fila del archivo. «Syllabus» viene en celdas combinadas: vale hasta el siguiente.
+// El informe llama a muchos syllabus por el título de su documento («7. Syllabus - X Ok. (1) - Google Docs») y Praxia por el nombre del curso
+// («7. Syllabus - X»). Se comparan de lo más exacto a lo más suelto: completo, sin lo que pone Google, y sin la copia, el «Ok.» ni la numeración.
+const DE_GOOGLE = [/\s*-\s*Google Docs$/i, /\s*\.docx?$/i]
+const DE_COPIA = [...DE_GOOGLE, /\s*\(\d{1,2}\)$/, /\s*\bok\b[.\s]*$/i, /[\s_]+\d{6,8}$/]
+const INICIO = /^(?:(?:copia de|copy of)\s+)*[\s_]*(?:\d{1,2}[.)][\s_-]*)?(?:syllabus(?:\s+actualizado)?)?/i
+const sinFinal = (s, sobra) => {
+  let t = String(s).replace(FECHA, '').trim(), antes
+  do { antes = t; for (const r of sobra) t = t.replace(r, '').trim() } while (t !== antes)
+  return t
+}
+const PASOS = [claveSyllabus, (s) => claveSyllabus(sinFinal(s, DE_GOOGLE)), (s) => claveSyllabus(sinFinal(s, DE_COPIA).replace(INICIO, ''))]
+
+// nombres: Map clave → nombre en el archivo. → { clave, nombre, parecidos }. Solo vale si hay UNO; con dos o más no se adivina: van en «parecidos».
+export function syllabusEnArchivo(nombres, curso) {
+  const buscado = String(curso || '').replace(/\s*\(versión \d+\)$/i, '') // lo añade Praxia a los cursos repetidos
+  for (const paso of PASOS) {
+    const k = paso(buscado)
+    const iguales = k ? [...nombres].filter(([, n]) => paso(n) === k) : []
+    if (iguales.length === 1) return { clave: iguales[0][0], nombre: iguales[0][1], parecidos: [] }
+    if (iguales.length) return { clave: '', nombre: '', parecidos: iguales.map(([, n]) => n) }
+  }
+  return { clave: '', nombre: '', parecidos: [] }
+}
+
+// → { filas: [{ n, vieja, nueva, syllabus? }], sinNueva, vacias, nombres }. n = fila del archivo. «Syllabus» viene en celdas combinadas: vale hasta el siguiente.
 export async function leerArchivo(nombre, datos) {
   let crudas
   if (/\.xlsx$/i.test(nombre)) {
@@ -92,10 +117,11 @@ export async function leerArchivo(nombre, datos) {
   const { iv, inu, ancho } = columnas
   const cabecera = (crudas[0] || []).map(nombreColumna)
   const is = cabecera.findIndex((c) => c === 'syllabuslectura' || c === 'syllabus')
-  const filas = [], vacias = []
+  const filas = [], vacias = [], nombres = new Map()
   let sinNueva = 0, syllabus = ''
   crudas.slice(1).forEach((f, i) => {
-    if (is >= 0) syllabus = claveSyllabus(f[is]) || syllabus
+    const k = is >= 0 ? claveSyllabus(f[is]) : ''
+    if (k) { syllabus = k; if (!nombres.has(k)) nombres.set(k, String(f[is]).replace(FECHA, '').replace(/\s+/g, ' ').trim()) }
     const vieja = String(f[iv] || '').trim(), nueva = String(f[inu] || '').trim()
     if (!vieja && !nueva) return
     if (!nueva) { sinNueva++; vacias.push(syllabus); return } // celda vacía al frente: no se toca
@@ -104,7 +130,7 @@ export async function leerArchivo(nombre, datos) {
     filas.push({ n: i + 2, vieja, nueva, ...(is >= 0 ? { syllabus } : {}), ...(sobra ? { cortada: true } : {}) })
   })
   if (filas.length > MAX_FILAS) throw new ErrorArchivo('El archivo tiene más de ' + MAX_FILAS + ' filas.')
-  return { filas, sinNueva, vacias }
+  return { filas, sinNueva, vacias, nombres }
 }
 
 // Marca cada fila: 'lista' | 'invalida' | 'igual' | 'conflicto'. Las filas repetidas e idénticas quedan una sola vez.

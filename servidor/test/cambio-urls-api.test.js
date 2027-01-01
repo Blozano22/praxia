@@ -96,6 +96,15 @@ test('inventario, archivo y vista previa; sin webhook no se aplica', async () =>
   assert.equal(recibidos.length, 0)
 })
 
+test('con un syllabus elegido se usan solo sus filas, aunque el archivo lo llame por el título del documento, y se dice cuál se usó', async () => {
+  const csv = (curso) => Buffer.from(`Syllabus (lectura);Enlace;DIEPO S3\n${curso};${VIEJA};${NUEVA}\n;https://a.co/z;\nOtro curso - Google Docs;${VIEJA};https://bucket.s3.co/otro.pdf\n`).toString('base64')
+  const con = async (curso) => json('ada', '/cambio-urls/comparativa', { nombre: 'c.csv', contenido: csv(curso), syllabus: 'Curso de Ana' })
+  const c = await con('Curso de Ana - Google Docs')
+  assert.deepEqual([c.filas.map((f) => [f.estado, f.nueva]), c.sinNueva, c.porSyllabus, c.syllabus, c.parecidos], [[['lista', NUEVA]], 1, true, 'Curso de Ana - Google Docs', []])
+  const n = await con('Curso de Beto')
+  assert.deepEqual([n.filas, n.sinNueva, n.porSyllabus, n.syllabus, n.parecidos], [[], 0, true, '', []])
+})
+
 test('aplicar: exige confirmación, no confía en el documento que manda el navegador, verifica y registra', async () => {
   assert.equal((await pedir('ada', '/config/n8n', { reemplazar_urls: 'https://n8n.invalid/webhook/x' }, 'PUT')).status, 200)
   assert.equal((await aplicar({ confirmar: false })).status, 400)
