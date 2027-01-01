@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fechaCorta, haceCuanto } from '../lib/trazabilidad.js'
+import { haceCuanto, movimientos, participantes, salida } from '../lib/trazabilidad.js'
 import { useFocoDialogo } from '../lib/foco.js'
 import { Avatar, Caras, Ico } from './traza-comun.jsx'
 import './confirmar.css'
@@ -8,8 +8,6 @@ import './confirmar.css'
 // «Quién participa»: cuatro cajas que miden siempre lo mismo. Muestran dos personas; si hay más, o si alguien ya no está asignado, todas se ven en una ventana.
 const VISIBLES = 2
 const cuantas = (n) => (n === 1 ? '1 persona' : (n || 'Ninguna') + ' persona' + (n ? 's' : ''))
-const asigno = (p) => [p.asignado_en || p.desde ? 'Desde el ' + fechaCorta(p.asignado_en || p.desde) : '', p.asignado_por ? 'Asignó ' + p.asignado_por : ''].filter(Boolean)
-const salio = (p) => (!p.asignado ? ['Sin asignación registrada'] : [p.desde && p.hasta ? 'Del ' + fechaCorta(p.desde) + ' al ' + fechaCorta(p.hasta) : p.hasta ? 'Hasta el ' + fechaCorta(p.hasta) : '', p.quitado_por ? p.quitado_por + (p.eliminado ? ' eliminó la cuenta' : ' retiró la asignación') : ''].filter(Boolean))
 const Fuera = () => <span className="tz-chip fuera">Cuenta eliminada</span>
 
 function Persona({ p, sub }) {
@@ -44,7 +42,7 @@ function Ventana({ caja, mov, onMovimientos, onCerrar }) {
         </header>
         <div className="tz-p-cuerpo">
           {caja.gente.length > 0 && <ul>{caja.gente.map((p) => fila(p, caja.sub(p)))}</ul>}
-          {caja.otros.length > 0 && <><h3>También participaron</h3><p>Ya no están asignados a este curso, pero lo que hicieron se conserva.</p><ul>{caja.otros.map((p) => fila(p, salio(p), true))}</ul></>}
+          {caja.otros.length > 0 && <><h3>También participaron</h3><p>Ya no están asignados a este curso, pero lo que hicieron se conserva.</p><ul>{caja.otros.map((p) => fila(p, salida(p), true))}</ul></>}
         </div>
       </div>
     </div>,
@@ -54,22 +52,7 @@ function Ventana({ caja, mov, onMovimientos, onCerrar }) {
 
 export default function TrazaPersonas({ d, onMovimientos }) {
   const [abierta, setAbierta] = useState('')
-  const { docente, disenadores, auditores, calidad, otros = {} } = d.personas
-  // Cuántos movimientos tiene cada persona en el curso; el historial viene del más nuevo al más viejo.
-  const mov = useMemo(() => {
-    const m = new Map()
-    for (const e of d.historial) if (e.actor_id) { const x = m.get(e.actor_id); if (x) x.n++; else m.set(e.actor_id, { n: 1, ultimo: e.creado_en, nombre: e.actor }) }
-    return m
-  }, [d])
-  const n = (p) => (mov.get(p.id) || { n: 0 }).n
-  const porTrabajo = (l) => [...(l || [])].sort((a, b) => n(b) - n(a)) // quien más ha trabajado, primero
-  const enviado = d.fases.find((f) => f.clave === 'diseno').desde
-  const cajas = [
-    { clave: 'docente', icono: 'unidades', titulo: 'Generó el curso', gente: [docente], otros: [], sub: () => ['Lo creó el ' + fechaCorta(d.creado_en), enviado ? 'Lo envió a diseño el ' + fechaCorta(enviado) : 'Aún no lo envía a diseño'] },
-    { clave: 'diseno', icono: 'diseno', titulo: 'Diseño', gente: porTrabajo(disenadores), otros: porTrabajo(otros.diseno), sub: asigno, falta: enviado ? 'Lo asigna la coordinación' : 'Aún no se envía a diseño' },
-    { clave: 'pedagogica', icono: 'pedagogica', titulo: 'Auditoría pedagógica', gente: porTrabajo(auditores), otros: porTrabajo(otros.pedagogica), sub: asigno, falta: 'Lo asigna la coordinación' },
-    { clave: 'calidad', icono: 'calidad', titulo: 'Auditoría de calidad', gente: porTrabajo(calidad), otros: [], sub: (p) => (p.asignado ? asigno(p) : [p.reviso ? 'Revisa este curso' : 'Puede asignárselo']), falta: 'Nadie tiene este rol todavía' }
-  ]
+  const mov = useMemo(() => movimientos(d.historial), [d]), cajas = participantes(d, mov)
   const caja = cajas.find((c) => c.clave === abierta)
   return (
     <section className="tz-gente" aria-label="Quién participa">

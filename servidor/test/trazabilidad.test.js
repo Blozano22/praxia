@@ -252,6 +252,8 @@ test('un curso nuevo deja registrado cada paso con su persona: unidades, guiones
   const { cursos } = await espera(pide.gala('GET', T), 200), c = cursos.find((x) => x.id === 'c1')
   assert.deepEqual([c.curso, c.programa, c.aprobado.por, c.ultimo.tipo, c.ultimo.actor, c.personas.docente.nombre, c.cifras.temas], ['Curso c1', 'Derecho', 'gala', 'curso_aprobado', 'gala', 'ana', 3])
   assert.equal(c.historial, undefined) // la lista va ligera
+  // mientras nadie de calidad lo tome, van todos los que pueden tomarlo: «asignado» los distingue
+  assert.deepEqual([c, cursos.find((x) => x.id === 'viejo')].map((x) => x.personas.calidad.map((p) => [p.nombre, p.asignado])), [[['gala', true]], [['gala', false]]])
 })
 
 test('los videos de un curso: quién los generó, quién los aprobó y en qué van; y quién generó cada recurso', async () => {

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
+import { exportarCurso } from '../lib/seguimiento-exportar.js'
 import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, mueve, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
+import ExportarSeguimiento from './ExportarSeguimiento.jsx'
 import Titulo from './Titulo.jsx'
 import TrazaPersonas from './TrazaPersonas.jsx'
 import TrazaUnidades from './TrazaUnidades.jsx'
@@ -114,7 +116,7 @@ const PESTANAS = ['unidades', 'conversaciones', 'historial']
 const REFRESCO = 60000
 
 // La trazabilidad completa de un curso: quién lo hizo, por dónde pasó, cuánto tardó, quién aprobó cada cosa y lo que se conversó.
-export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
+export default function TrazaCurso({ propietario, id, onVolver, onContenido, aviso }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   const [noEsta, setNoEsta] = useState(false) // el curso se eliminó: no hay nada que reintentar
@@ -122,11 +124,17 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
   const [hilo, setHilo] = useState(() => leerHash('h') || '')
   const [persona, setPersona] = useState('') // «Historial» abierto con los movimientos de una persona
   const pestanas = useRef(null), cuando = useRef(0)
+  const traer = useCallback(async () => {
+    cuando.current = Date.now()
+    const r = await api('GET', '/trazabilidad/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id))
+    setD({ ...r, ultimo: r.historial.find(mueve) || null }); setError('')
+    return r
+  }, [propietario, id])
   const cargar = useCallback((callado) => {
     if (!callado) setError('')
-    cuando.current = Date.now()
-    return api('GET', '/trazabilidad/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id)).then((r) => { setD({ ...r, ultimo: r.historial.find(mueve) || null }); setError('') }).catch((e) => { setNoEsta(e.estado === 404); if (!callado) setError(e.message || 'No se pudo cargar el recorrido del curso.') })
-  }, [propietario, id])
+    return traer().catch((e) => { setNoEsta(e.estado === 404); if (!callado) setError(e.message || 'No se pudo cargar el recorrido del curso.') })
+  }, [traer])
+  const exportar = async (formato) => exportarCurso(await traer(), { formato }) // con los datos de este momento; la pantalla queda igual de al día
   useEffect(() => { cargar() }, [cargar])
   // Al volver a la pestaña del navegador se pone al día sola, sin mover nada de sitio.
   useEffect(() => {
@@ -149,7 +157,10 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido }) {
         <>
           <header className="tz-cabeza">
             <Titulo icono="curso"><h1>{d.curso}</h1><p className="lead">{[d.programa, d.nivel].filter(Boolean).join(' · ') || 'Sin programa'}</p></Titulo>
-            {onContenido && <button type="button" className="btn sec tz-abrir" onClick={onContenido}><Ico n="ojo" t={17} />Ver el contenido del curso</button>}
+            <div className="tz-acciones">
+              {onContenido && <button type="button" className="btn sec tz-abrir" onClick={onContenido}><Ico n="ojo" t={17} />Ver el contenido del curso</button>}
+              <ExportarSeguimiento que="Todo el recorrido del curso, sin lo que se escribió en las conversaciones" generar={exportar} aviso={aviso} />
+            </div>
           </header>
           <Ahora d={d} />
           <TrazaPersonas d={d} onMovimientos={verMovimientos} />

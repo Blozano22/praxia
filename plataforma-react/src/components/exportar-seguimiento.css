@@ -1,0 +1,33 @@
+/* «Exportar» de Seguimiento: el botón y su menú de dos formatos (ExportarSeguimiento.jsx). Los colores salen de .tz (trazabilidad.css). */
+.tz-acciones{display:flex;flex-wrap:wrap;gap:10px}
+.tz-exp{position:relative;flex:none}
+.tz-exp-btn{justify-content:center;min-width:156px}
+.tz-exp-btn[aria-expanded=true]{background:var(--tint);border-color:color-mix(in srgb,var(--nav) 38%,#fff)}
+.tz-exp-btn[aria-disabled=true]{color:var(--muted);cursor:progress}
+.tz-exp-mas{display:inline-flex;margin:1px -4px 0 1px;color:var(--muted);transition:transform .18s var(--suave)}
+.tz-exp-btn[aria-expanded=true] .tz-exp-mas{transform:rotate(180deg)}
+.tz-exp-gira{flex:none;width:16px;height:16px;border:2.4px solid var(--line2);border-top-color:var(--brand);border-radius:50%;animation:tz-exp-gira .8s linear infinite}
+@keyframes tz-exp-gira{to{transform:rotate(360deg)}}
+
+.tz-exp-panel{position:absolute;z-index:40;top:calc(100% + 8px);right:0;box-sizing:border-box;width:304px;max-width:calc(100vw - 32px);padding:8px;border:1px solid var(--line);border-radius:19px;background:#fff;box-shadow:0 22px 50px rgba(var(--sombra),.22);transform-origin:top right;animation:tz-exp-entra .16s var(--suave)}
+@keyframes tz-exp-entra{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}
+.tz-exp-que{margin:0;padding:10px 12px 12px;color:var(--muted);font-size:.84rem;font-weight:600;line-height:1.45;text-wrap:balance}
+.tz-exp-op{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0;padding:10px 12px;border:0;border-radius:11px;background:transparent;color:var(--nav);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s ease-out}
+.tz-exp-op:hover,.tz-exp-op:focus-visible{background:var(--tint)}
+.tz-exp-op:focus-visible{outline:3px solid var(--brand);outline-offset:-3px}
+.tz-exp-op:active{background:color-mix(in srgb,var(--nav) 9%,#fff)}
+.tz-exp-ico{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+.tz-exp-op.excel .tz-exp-ico{background:var(--okf);color:var(--okt)}
+.tz-exp-op.pdf .tz-exp-ico{background:#fde5e1;color:#a63a32}
+.tz-exp-op b{font-size:.95rem}
+.tz-exp-op small{font-size:.83rem}
+
+@container tz (max-width:640px){
+  .tz-acciones,.tz-exp{width:100%}
+  .tz-exp-panel{left:0;right:0;width:auto;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .tz-exp-panel{animation:none}
+  .tz-exp-gira{animation-duration:2.4s}
+  .tz-exp-mas,.tz-exp-op{transition:none}
+}

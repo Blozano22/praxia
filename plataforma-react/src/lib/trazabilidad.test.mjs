@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cuando, TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, haceCuanto, mueve, ordenar, porDias, queHace, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
+import { cuando, TIPOS, avanceFase, conCorrecciones, desdeCuando, diasParado, duracion, duracionFase, enFase, escala, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRecursos, estadoRevision, estadoVideo, haceCuanto, movimientos, mueve, ordenar, participantes, porDias, queHace, salida, textoEvento, textoLinea, titular, tramos } from './trazabilidad.js'
 
 const AHORA = new Date(2026, 11, 28, 15, 0)
 const hace = (d, h = 0) => new Date(AHORA.getTime() - d * 86400000 - h * 3600000).toISOString()
@@ -52,6 +52,36 @@ test('lista: filtro por fase, tiempo sin movimiento y orden', () => {
   assert.deepEqual(['reciente', 'parado', 'antiguo', 'curso'].map((o) => ordenar([c, a, b], o).map((x) => x.curso).join('')), ['BAC', 'ABC', 'CAB', 'ABC'])
   assert.equal(desdeCuando(a), hace(10))
   assert.deepEqual([haceCuanto(AHORA, AHORA), haceCuanto(hace(0, 3), AHORA), haceCuanto(hace(1), AHORA), haceCuanto(hace(45), AHORA)], ['ahora mismo', 'hace 3 h', 'ayer', 'hace 45 días'])
+})
+
+test('quién participa: primero quien más ha trabajado, desde cuándo lo tiene y quiénes ya no están', () => {
+  const p = (id, nombre, mas = {}) => ({ id, nombre, asignado: true, desde: hace(9), asignado_en: hace(9), asignado_por: 'Coco', ...mas })
+  const mov = movimientos([{ actor_id: 'b', actor: 'Beto', creado_en: hace(1) }, { actor_id: null, actor: null, creado_en: hace(2) }, { actor_id: 'b', actor: 'Beto', creado_en: hace(3) }, { actor_id: 'a', actor: 'Ana', creado_en: hace(4) }])
+  assert.deepEqual([...mov], [['b', { n: 2, ultimo: hace(1), nombre: 'Beto' }], ['a', { n: 1, ultimo: hace(4), nombre: 'Ana' }]]) // lo que hizo Praxia no es de nadie
+  const d = { creado_en: hace(40), fases: [fase('diseno', 'en_curso')], personas: { docente: { id: 'd', nombre: 'Doc' }, disenadores: [p('c', 'Caro'), p('a', 'Ana'), p('b', 'Beto')], auditores: [], calidad: [p('g', 'Gala', { asignado: false }), p('h', 'Hugo', { asignado: false, reviso: true }), p('i', 'Inés')], otros: { diseno: [p('z', 'Zoe')] } } }
+  const [docente, diseno, pedagogica, calidad] = participantes(d, mov, AHORA), nombres = (l) => l.map((x) => x.nombre)
+  assert.deepEqual([docente.titulo, nombres(docente.gente), docente.sub()], ['Generó el curso', ['Doc'], ['Lo creó el 18 nov', 'Lo envió a diseño el 18 dic']])
+  assert.deepEqual([nombres(diseno.gente), nombres(diseno.otros), diseno.sub(diseno.gente[0])], [['Beto', 'Ana', 'Caro'], ['Zoe'], ['Desde el 19 dic', 'Asignó Coco']])
+  assert.deepEqual([pedagogica.gente, pedagogica.otros, pedagogica.falta], [[], [], 'Lo asigna la coordinación'])
+  assert.deepEqual(calidad.gente.map((x) => calidad.sub(x)), [['Puede asignárselo'], ['Revisa este curso'], ['Desde el 19 dic', 'Asignó Coco']])
+  const [sin, falta] = participantes({ ...d, fases: [fase('diseno', 'pendiente')] }, mov, AHORA)
+  assert.deepEqual([sin.sub()[1], falta.falta], ['Aún no lo envía a diseño', 'Aún no se envía a diseño'])
+  const fuera = (mas) => salida({ asignado: true, desde: hace(9), hasta: hace(4), quitado_por: 'Roger', ...mas }, AHORA)
+  assert.deepEqual([fuera(), fuera({ eliminado: true, desde: null }), fuera({ quitado_por: null }), fuera({ asignado: false })], [['Del 19 dic al 24 dic', 'Roger retiró la asignación'], ['Hasta el 24 dic', 'Roger eliminó la cuenta'], ['Del 19 dic al 24 dic'], ['Sin asignación registrada']])
+})
+
+test('quién hizo qué: lo que se lee de cada documento, guion, recurso, video y auditoría, y el estado que le da el color', () => {
+  const de = (f, ...l) => l.map((x) => { const e = f(x); return e.estado + ': ' + e.texto })
+  assert.deepEqual(de(estadoDocumento, { estado: 'falta' }, { estado: 'por_aprobar' }, { estado: 'aprobado' }), ['falta: Todavía sin documento', 'por_aprobar: Documento por aprobar', 'aprobado: Documento aprobado'])
+  assert.deepEqual(de(estadoGuion, { estado: 'falta' }, { estado: 'por_aprobar' }, { estado: 'aprobado' }), ['falta: Sin guion', 'por_aprobar: Por aprobar', 'aprobado: Aprobado'])
+  assert.deepEqual(de(estadoRecurso, { aprobado: true, estado: 'GENERADO' }, { estado: 'ERROR' }, { estado: 'PENDIENTE' }, { estado: 'EN_PROCESO' }, { estado: 'POR_REVISAR' }, { estado: 'GENERADO', sin_aprobar: true }, { estado: 'UNO_NUEVO' }),
+    ['aprobado: Aprobado', 'correccion: Con error', 'falta: Sin generar', 'por_aprobar: Generándose', 'por_aprobar: Por aprobar', 'por_aprobar: Falta publicar', 'por_aprobar: Por aprobar'])
+  assert.deepEqual(de(estadoVideo, { estado: 'listo' }, { estado: 'revision' }, { estado: 'error' }, { estado: 'eliminado' }, { estado: 'uno_nuevo' }), ['aprobado: Listo', 'por_aprobar: Por aprobar', 'correccion: Con error', 'falta: Eliminado', 'falta: Sin generar'])
+  assert.deepEqual(de(estadoRevision, null, { estado: 'revision' }, { estado: 'corregido' }, { estado: 'cambio' }, { estado: 'correccion' }), ['falta: Sin enviar', 'revision: En revisión', 'corregido: Corregido', 'cambio: Cambió después', 'correccion: Por corregir'])
+  assert.deepEqual(de(estadoRecursos, { total: 0, aprobados: 0 }, { total: 3, aprobados: 1 }, { total: 3, aprobados: 3 }), ['falta: Sin recursos', 'por_aprobar: 1 de 3 listos', 'aprobado: 3 de 3 aprobados'])
+  const x = (estado, total, aprobados, correcciones = 0) => ({ estado, total, aprobados, correcciones })
+  assert.deepEqual(de(estadoAuditoria, x('falta', 0, 0), x('revision', 3, 1), x('revision', 3, 3), x('correccion', 3, 1, 1), x('correccion', 3, 1, 2), x('aprobado', 3, 3)), ['falta: Sin enviar', 'revision: En revisión · 1 de 3', 'revision: 3 de 3 aprobados', 'correccion: 1 corrección', 'correccion: 2 correcciones', 'aprobado: Aprobado'])
+  assert.deepEqual([x('revision', 3, 3), x('revision', 3, 1), x('aprobado', 3, 3)].map((y) => estadoAuditoria(y).completo), [true, false, false]) // todo aprobado, pero falta el paso que lo cierra
 })
 
 test('lo que hace un auditor con los textos se lee en su fase', () => {

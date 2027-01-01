@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
+import { exportarLista } from '../lib/seguimiento-exportar.js'
 import { normalizar } from '../lib/store.js'
 import { FASES, ORDENES, ORDEN_FASES, PARADO, desdeCuando, diasParado, duracion, enFase, fechaCorta, fechaLarga, haceCuanto, mayuscula, nombresCortos, ordenar, personasDe, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from '../lib/trazabilidad.js'
 import { ArteVacio, FiltroDisenador } from './AsignacionDiseno.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
+import ExportarSeguimiento from './ExportarSeguimiento.jsx'
 import Titulo from './Titulo.jsx'
 import Workspace from './Workspace.jsx'
 import { Caras, Ico, Pista, Selector, conCodigos } from './traza-comun.jsx'
@@ -16,6 +18,11 @@ const recordar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) 
 const TANDA = 25
 const PERSONAS = { filtrar: 'Filtrar por persona', quitar: 'Quitar el filtro de persona', todos: 'Todas las personas', lista: 'Personas' }
 const INICIAL = { fase: '', q: '', persona: '', programa: '', orden: 'reciente' }
+// Los filtros, para la pantalla y para lo que se exporta. La fase se aplica al final: así los números del flujo cuentan solo lo que dejan los demás.
+const sinFase = (cursos, f) => cursos.filter((c) => (!f.programa || c.programa === f.programa) && (!f.persona || personasDe(c).some((p) => p.id === f.persona))
+  && (!f.q.trim() || coincideCurso({ curso: c.curso, programa: c.programa + ' ' + personasDe(c).map((p) => p.nombre).join(' ') }, f.q)))
+const deFase = (cursos, f) => ordenar(f.fase ? cursos.filter((c) => enFase(c, f.fase)) : cursos, ORDENES[f.orden] ? f.orden : 'reciente')
+const nombreFase = (k) => (k === 'aprobado' ? 'Aprobados' : FASES[k].nombre)
 
 function EsqueletoLista() {
   return (
@@ -40,7 +47,7 @@ function Flujo({ cursos, fase, onFase }) {
   return (
     <div className="tz-flujo" role="group" aria-label="Filtrar los cursos por fase">
       {[...ORDEN_FASES, 'aprobado'].map((k) => {
-        const n = cursos.filter((c) => enFase(c, k)).length, nombre = k === 'aprobado' ? 'Aprobados' : FASES[k].nombre
+        const n = cursos.filter((c) => enFase(c, k)).length, nombre = nombreFase(k)
         return (
           <button key={k} type="button" className={'tz-paso' + (k === 'aprobado' ? ' fin' : '') + (fase === k ? ' on' : '') + (n ? '' : ' cero')} aria-pressed={fase === k} title={k === 'aprobado' ? 'Cursos que ya pasaron las dos auditorías.' : FASES[k].que} onClick={() => onFase(fase === k ? '' : k)}>
             <span className="tz-paso-ico"><Ico n={k} t={20} g={1.8} /></span>
@@ -92,7 +99,7 @@ function Fila({ c, i, onAbrir }) {
 }
 
 // «Seguimiento» (administración, coordinación y auditor de calidad): todos los cursos en resumen. Al abrir uno se ve su trazabilidad completa (TrazaCurso.jsx).
-export default function Seguimiento({ onAbrir }) {
+export default function Seguimiento({ onAbrir, aviso }) {
   const [cursos, setCursos] = useState(null)
   const [error, setError] = useState('')
   const [f, setF] = useState(() => ({ ...INICIAL, ...(recordado(MEMORIA) || {}).f }))
@@ -116,19 +123,29 @@ export default function Seguimiento({ onAbrir }) {
     for (const c of cursos || []) for (const id of new Set(personasDe(c).map((p) => p.id))) { const p = personasDe(c).find((x) => x.id === id); m.set(id, { id, nombre: p.nombre, n: ((m.get(id) || {}).n || 0) + 1 }) }
     return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
   }, [cursos])
-  // La fase se aplica al final: así los números del flujo cuentan solo lo que dejan los demás filtros.
-  const base = useMemo(() => (cursos || []).filter((c) => (!f.programa || c.programa === f.programa) && (!f.persona || personasDe(c).some((p) => p.id === f.persona))
-    && (!f.q.trim() || coincideCurso({ curso: c.curso, programa: c.programa + ' ' + personasDe(c).map((p) => p.nombre).join(' ') }, f.q))), [cursos, f.programa, f.persona, f.q])
-  const visibles = useMemo(() => ordenar(f.fase ? base.filter((c) => enFase(c, f.fase)) : base, ORDENES[f.orden] ? f.orden : 'reciente'), [base, f.fase, f.orden])
+  const base = useMemo(() => sinFase(cursos || [], f), [cursos, f])
+  const visibles = useMemo(() => deFase(base, f), [base, f])
   const filtra = f.fase || f.q.trim() || f.persona || f.programa
   const limpiar = () => setF((a) => ({ ...INICIAL, orden: a.orden }))
+  // Se exporta lo que se está viendo, con los datos de este momento (la lista pudo quedarse abierta un buen rato).
+  const exportar = async (formato) => {
+    const todos = (await api('GET', '/trazabilidad')).cursos, lista = deFase(sinFase(todos, f), f), persona = personas.find((p) => p.id === f.persona)
+    setCursos(todos)
+    if (!lista.length) throw new Error('Ya ningún curso coincide con los filtros.')
+    const filtros = [f.fase && ['Fase', nombreFase(f.fase)], persona && ['Persona', persona.nombre], f.programa && ['Programa', f.programa], f.q.trim() && ['Búsqueda', '«' + f.q.trim() + '»']].filter(Boolean)
+    return exportarLista(lista, { formato, filtros, total: todos.length })
+  }
+  const cuantos = visibles.length + (visibles.length === 1 ? ' curso' : ' cursos')
 
   return (
     <div className="wrapx fade tz">
-      <Titulo icono="seguimiento">
-        <h1>Seguimiento de cursos</h1>
-        <p className="lead">Dónde está cada curso, quién lo tiene y cuánto lleva ahí. Abra uno para ver todo su recorrido.</p>
-      </Titulo>
+      <header className="tz-cabeza">
+        <Titulo icono="seguimiento">
+          <h1>Seguimiento de cursos</h1>
+          <p className="lead">Dónde está cada curso, quién lo tiene y cuánto lleva ahí. Abra uno para ver todo su recorrido.</p>
+        </Titulo>
+        {(!cursos || cursos.length > 0) && <ExportarSeguimiento que={filtra ? cuantos + ', con los filtros puestos' : visibles.length > 1 ? 'Los ' + cuantos : cuantos} generar={exportar} falta={!cursos ? 'Los cursos todavía se están cargando' : visibles.length ? '' : 'Ningún curso coincide con los filtros'} aviso={aviso} />}
+      </header>
       {error && <div className="msg bad tz-error" role="alert"><span>{error}</span><button type="button" className="btn sec sm" onClick={cargar}>Reintentar</button></div>}
       {!cursos && !error && <EsqueletoLista />}
       {cursos && cursos.length === 0 && <div className="asd-vacio"><ArteVacio /><b>Todavía no hay cursos</b><span>Aquí aparecerá cada curso desde que un docente lo cree.</span></div>}

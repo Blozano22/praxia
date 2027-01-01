@@ -84,6 +84,44 @@ export function ordenar(lista, como) {
   return [...lista].sort((a, b) => v(a, b) || a.curso.localeCompare(b.curso, 'es', { numeric: true }))
 }
 
+// ---------------------------------------------------------------- quién participa y quién hizo qué (lo leen la pantalla y los archivos que se exportan)
+export const asignacion = (p, ahora) => [p.asignado_en || p.desde ? 'Desde el ' + fechaCorta(p.asignado_en || p.desde, ahora) : '', p.asignado_por ? 'Asignó ' + p.asignado_por : ''].filter(Boolean)
+export const salida = (p, ahora) => (!p.asignado ? ['Sin asignación registrada'] : [p.desde && p.hasta ? 'Del ' + fechaCorta(p.desde, ahora) + ' al ' + fechaCorta(p.hasta, ahora) : p.hasta ? 'Hasta el ' + fechaCorta(p.hasta, ahora) : '', p.quitado_por ? p.quitado_por + (p.eliminado ? ' eliminó la cuenta' : ' retiró la asignación') : ''].filter(Boolean))
+// Cuántos movimientos tiene cada persona en el curso; el historial viene del más nuevo al más viejo. → Map(id → { n, ultimo, nombre })
+export function movimientos(historial) {
+  const m = new Map()
+  for (const e of historial) if (e.actor_id) { const x = m.get(e.actor_id); if (x) x.n++; else m.set(e.actor_id, { n: 1, ultimo: e.creado_en, nombre: e.actor }) }
+  return m
+}
+// Las cuatro partes del curso con su gente (quien más ha trabajado, primero). otros: los que ya no están asignados. sub(p): las líneas que van bajo el nombre.
+export function participantes(d, mov, ahora) {
+  const { docente, disenadores, auditores, calidad, otros = {} } = d.personas, n = (p) => (mov.get(p.id) || { n: 0 }).n
+  const porTrabajo = (l) => [...(l || [])].sort((a, b) => n(b) - n(a)), sub = (p) => asignacion(p, ahora)
+  const enviado = d.fases.find((f) => f.clave === 'diseno').desde
+  return [
+    { clave: 'docente', icono: 'unidades', titulo: 'Generó el curso', gente: [docente], otros: [], sub: () => ['Lo creó el ' + fechaCorta(d.creado_en, ahora), enviado ? 'Lo envió a diseño el ' + fechaCorta(enviado, ahora) : 'Aún no lo envía a diseño'] },
+    { clave: 'diseno', icono: 'diseno', titulo: 'Diseño', gente: porTrabajo(disenadores), otros: porTrabajo(otros.diseno), sub, falta: enviado ? 'Lo asigna la coordinación' : 'Aún no se envía a diseño' },
+    { clave: 'pedagogica', icono: 'pedagogica', titulo: 'Auditoría pedagógica', gente: porTrabajo(auditores), otros: porTrabajo(otros.pedagogica), sub, falta: 'Lo asigna la coordinación' },
+    { clave: 'calidad', icono: 'calidad', titulo: 'Auditoría de calidad', gente: porTrabajo(calidad), otros: [], sub: (p) => (p.asignado ? sub(p) : [p.reviso ? 'Revisa este curso' : 'Puede asignárselo']), falta: 'Nadie tiene este rol todavía' }
+  ]
+}
+
+const REV = { falta: 'Sin enviar', revision: 'En revisión', corregido: 'Corregido', aprobado: 'Aprobado', cambio: 'Cambió después', correccion: 'Por corregir' }
+const REC = { PENDIENTE: 'Sin generar', EN_PROCESO: 'Generándose', POR_REVISAR: 'Por aprobar', GENERADO: 'Por aprobar', ERROR: 'Con error' }
+const VID = { sin: ['falta', 'Sin generar'], en_curso: ['por_aprobar', 'Generándose'], revision: ['por_aprobar', 'Por aprobar'], listo: ['aprobado', 'Listo'], error: ['correccion', 'Con error'], cancelado: ['falta', 'Cancelado'], eliminado: ['falta', 'Eliminado'] }
+// Cada uno → { estado, texto }: el estado da el color y el icono; el texto es lo que se lee.
+export const estadoDocumento = (x) => ({ estado: x.estado, texto: { falta: 'Todavía sin documento', por_aprobar: 'Documento por aprobar', aprobado: 'Documento aprobado' }[x.estado] })
+export const estadoGuion = (x) => ({ estado: x.estado, texto: { falta: 'Sin guion', por_aprobar: 'Por aprobar', aprobado: 'Aprobado' }[x.estado] })
+export const estadoRecurso = (r) => ({ estado: r.aprobado ? 'aprobado' : r.estado === 'ERROR' ? 'correccion' : r.estado === 'PENDIENTE' ? 'falta' : 'por_aprobar', texto: r.aprobado ? 'Aprobado' : r.sin_aprobar ? 'Falta publicar' : REC[r.estado] || 'Por aprobar' })
+export const estadoVideo = (v) => { const [estado, texto] = VID[v.estado] || VID.sin; return { estado, texto } }
+export const estadoRevision = (x) => (x ? { estado: x.estado, texto: REV[x.estado] } : { estado: 'falta', texto: REV.falta }) // la de un recurso
+export const estadoRecursos = (x) => (!x.total ? { estado: 'falta', texto: 'Sin recursos' } : x.aprobados >= x.total ? { estado: 'aprobado', texto: x.aprobados + ' de ' + x.total + ' aprobados' } : { estado: 'por_aprobar', texto: x.aprobados + ' de ' + x.total + ' listos' }) // los de un tema
+// La auditoría de un tema. completo: todo aprobado, pero falta el paso que lo cierra.
+export function estadoAuditoria(x) {
+  const completo = x.estado === 'revision' && x.total > 0 && x.aprobados >= x.total
+  return { estado: x.estado, completo, texto: x.estado === 'correccion' ? cuantos(x.correcciones, 'corrección', 'correcciones') : completo ? x.aprobados + ' de ' + x.total + ' aprobados' : x.estado === 'revision' && x.total ? 'En revisión · ' + x.aprobados + ' de ' + x.total : REV[x.estado] }
+}
+
 // ---------------------------------------------------------------- recorrido (línea de tiempo por fases)
 const PASOS = [1, 2, 3, 5, 7, 14, 30, 60, 90, 180, 360]
 // Un solo eje para todas las fases → { pos(fecha) en %, marcas: [{ x, texto }] }. Las marcas no se acercan al final, donde va «Hoy».

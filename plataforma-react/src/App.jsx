@@ -901,8 +901,8 @@ export default function App() {
       {vista === 'agente-diseno' && verAsignacion && <AgenteDiseno />}
       {vista === 'mis-cursos-diseno' && (esDisenador || verAuditoria || verGeneral) && <CursosAsignados key={vezNota} disena={esDisenador} audita={verAuditoria} general={verGeneral} />}
       {vista === 'cursos-videos' && haceVideos && <CursosVideos />}
-      {vista === 'seguimiento' && veTraza && <Seguimiento onAbrir={abrirTraza} />}
-      {vista === 'trazabilidad' && veTraza && supSel && <TrazaCurso key={supSel.propietario + supSel.id} propietario={supSel.propietario} id={supSel.id} onVolver={() => ir('seguimiento')} onContenido={veTodos ? abrirContenido : null} />}
+      {vista === 'seguimiento' && veTraza && <Seguimiento onAbrir={abrirTraza} aviso={aviso} />}
+      {vista === 'trazabilidad' && veTraza && supSel && <TrazaCurso key={supSel.propietario + supSel.id} propietario={supSel.propietario} id={supSel.id} onVolver={() => ir('seguimiento')} onContenido={veTodos ? abrirContenido : null} aviso={aviso} />}
       {vista === 'seguimiento-curso' && veTodos && supSel && (
         <SeguimientoCurso key={vezNota} propietario={supSel.propietario} id={supSel.id} tab={tab} setTab={setTab} unidadSel={unidadSel} setUnidadSel={setUnidadSel} recSel={recSel} setRecSel={setRecSel} aviso={aviso} onVolver={() => ir(veTraza ? 'trazabilidad' : 'seguimiento')} />
       )}

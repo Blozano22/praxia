@@ -36,7 +36,8 @@ export async function listar(usuario, ahora = new Date()) {
   const [dobles, filas, hitos, ultimos, calidad, asignados] = await Promise.all([soloPedagogicos(), leerProyectos(usuario, Q.trazaListar, [null, null]), tolerante(Q.trazaHitos, [null, null]), tolerante(Q.trazaUltimos, []), tolerante(Q.audGenerales, []), tolerante(Q.audCalidadAsignados, [null, null])])
   const h = porCurso(hitos), u = new Map(conMotivo(ultimos, true).map((x) => [clave(x), x])), suyos = porCurso(asignados)
   return filas.map((f) => {
-    const k = f.propietario_id + '/' + f.id, personas = personasDe(f, (suyos.get(k) || deCalidad(calidad, dobles, f.propietario_id, f.id)).map(({ id, nombre }) => ({ id, nombre })))
+    const k = f.propietario_id + '/' + f.id, lo = suyos.get(k) // asignado: lo tiene esa persona; sin nadie asignado van todos los que pueden tomarlo
+    const personas = personasDe(f, (lo || deCalidad(calidad, dobles, f.propietario_id, f.id)).map(({ id, nombre }) => ({ id, nombre, asignado: Boolean(lo) })))
     const fases = fasesDe(f, hitosDe(h.get(k)), ahora), { propietario_id: _p, proyecto_id: _c, ...ultimo } = u.get(k) || {}
     return { ...curso(f), personas, fases, aprobado: f.aprobado_en ? { en: f.aprobado_en, por: f.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f), ultimo: ultimo.tipo ? ultimo : null }
   })

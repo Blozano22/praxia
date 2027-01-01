@@ -1,10 +1,8 @@
 // Identidad Praxia. Las formas son las de los archivos entregados (praxia-x.svg y praxia-logo-horizontal.svg),
 // sin modificar; solo cambian los colores, que son los del tablero de Figma (--nav, --brand, --lime).
-export const LEMA = 'Crea experiencias. Activa el aprendizaje.'
+import { CURVA, RECTO } from '../lib/marca.js'
 
-// Trazos de praxia-x.svg (viewBox 0 0 180 180): la cinta curva (antes coral) y el trazo recto (antes azul).
-const CURVA = 'M24 145c15-2 31-15 48-34 17-19 33-39 45-62 11-21 20-37 34-37 14 0 20 11 17 26-3 16-19 30-36 41l-12 8c11-19 26-40 27-51 1-6-4-8-8-5-5 4-9 16-14 25-13 22-26 40-42 57-20 21-40 33-59 32z'
-const RECTO = 'M35 44h28l75 92h-32z'
+export const LEMA = 'Crea experiencias. Activa el aprendizaje.'
 
 const FUENTE = 'Inter, Aptos, "Segoe UI", Arial, sans-serif'
 
