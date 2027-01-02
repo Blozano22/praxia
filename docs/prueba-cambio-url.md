@@ -1,71 +1,71 @@
-# Prueba de «Cambio de URL» con un solo syllabus
+# Prueba de «Cambio de URL» con un solo curso
 
 Guía para que Claude acompañe la prueba. Quien la ejecuta se la entrega a su Claude Code dentro del repositorio.
 
 ## Qué se prueba
 
-En **Bibliografía → Cambio de URL**, Praxia lee las direcciones de los guiones de un syllabus, recibe un archivo
-`url_vieja` → `url_nueva`, muestra una vista previa y, con confirmación, cambia esas direcciones **en los mismos
-documentos de Google** (texto visible y enlace). La escritura la hace un flujo de n8n. El cambio real todavía
-**no se ha probado en ningún documento**: esta es la primera prueba.
+En **Bibliografía → Cambio de URL**, Praxia lee los enlaces de los guiones de un curso, trae la matriz (qué enlace va en
+lugar de cuál), muestra cada uno con el que lo reemplaza y, con confirmación, los cambia **en los mismos documentos de
+Google** (texto visible y enlace). La escritura la hace un flujo de n8n. El primer cambio real se hizo el 1 de enero de
+2027 en una copia de un curso: un enlace, en los seis lugares donde estaba, y nada más.
 
 ## Reglas para Claude
 
-- Un solo syllabus. No elegir «Todos».
-- En la primera vuelta, **una sola fila** en el archivo.
-- Antes de pulsar «Aplicar» o «Deshacer», decir a la persona qué documento y qué URL se van a cambiar y esperar su «sí».
-- No aplicar sobre un guion que se esté usando sin que la persona lo sepa y lo acepte.
+- Un solo curso. No elegir «Revisar los … cursos a la vez».
+- En la primera vuelta, **un solo enlace**: «Cambiar solo este».
+- Antes de cambiar o deshacer, decir a la persona qué guion y qué enlace se van a tocar y esperar su «sí».
+- No cambiar un guion que se esté usando sin que la persona lo sepa y lo acepte. Mejor con una copia del curso.
 - No leer ni mostrar claves o contraseñas de `servidor/.env`. No subir nada a `main`.
 
 ## Preparar
 
-1. Traer la rama: `git fetch origin` y `git switch cambio-urls`.
-2. Instalar y compilar: `npm install` en `servidor/` y en `plataforma-react/`; `npm run build` en `plataforma-react/`.
-3. Migrar la base **local** desde `servidor/`: `npm run db:migrar` (usa `DATABASE_URL_DUENO`). Incluye la 082.
-4. Arrancar desde `servidor/`: `npm start` y abrir <http://localhost:3001>. Entrar con un usuario administrador (lo hace la persona).
-5. En **Conexión n8n**, campo «Reemplazar URL en los guiones», pegar la dirección del webhook. Pedírsela a quien administra n8n;
+1. Instalar y compilar: `npm install` en `servidor/` y en `plataforma-react/`; `npm run build` en `plataforma-react/`.
+2. Migrar la base **local** desde `servidor/`: `npm run db:migrar` (usa `DATABASE_URL_DUENO`). Incluye la 082.
+3. Arrancar desde `servidor/`: `npm start` y abrir <http://localhost:3001>. Entrar con un usuario administrador (lo hace la persona).
+4. En **Conexión n8n**, campo «Reemplazar URL en los guiones», pegar la dirección del webhook. Pedírsela a quien administra n8n;
    el flujo está en `n8n/reemplazar-urls.json` y necesita una credencial de Google Docs que pueda **editar** el guion.
 
-## Requisitos del syllabus de prueba
+## Requisitos
 
-- Un curso de la base local que ya tenga guiones generados.
-- Los guiones compartidos como «cualquiera con el enlace» (lector), o aparecerán como ilegibles.
-- Los guiones pueden ser compartidos entre versiones de un mismo syllabus: el cambio se ve en todas.
+- Un curso que ya tenga guiones, compartidos como «cualquiera con el enlace» (lector): si no, Praxia avisa que no los pudo abrir.
+- Los guiones pueden ser de varias versiones de un mismo curso: el cambio se ve en todas.
+- La matriz en una hoja de Google compartida con «Cualquier persona con el enlace», o en un .xlsx o .csv. Columnas: «Syllabus (lectura)»
+  (igual al nombre del curso en Praxia), «Enlace» y «DIEPO S3»; o `url_vieja` y `url_nueva`.
 
 ## Pasos
 
-1. **Bibliografía → Cambio de URL** y elegir el syllabus (se puede filtrar antes por **Responsable**).
-
-La comparativa puede ser un `.csv`/`.xlsx` con `url_vieja` y `url_nueva`, o el Excel de bibliografía de DIEPO (columnas «Enlace» y «DIEPO S3»).
-2. Comprobar que aparecen direcciones y en qué guion está cada una. Anotar los guiones ilegibles.
-3. **Descargar Excel de URL**. Llenar `url_nueva` en **una** sola fila, una referencia bibliográfica; dejar vacías las demás.
-4. Antes de aplicar, abrir el guion y guardar cómo se ve el párrafo (captura).
-5. **Cargar comparativa**. Debe decir 1 por cambiar y «El cambio se hará solo en este syllabus».
-6. Con el «sí» de la persona, **Cambiar solo esta** (una fila) o **Aplicar** (todas las marcadas).
-7. Volver a cargar el mismo archivo: esa fila debe decir **Ya cambiada** y no permitir repetirla.
+1. **Elija el curso.** Comprobar cuántos guiones leyó y si avisa de alguno que no se pudo abrir.
+2. **Traiga la matriz.** Pegar el enlace de la hoja y pulsar «Leer la hoja», o elegir el archivo. Leerla no cambia nada.
+3. **Revise.** Praxia mira sola si cada copia es el mismo archivo que abre hoy el guion. En los que no lo pueda confirmar, «Comparar»
+   muestra los dos documentos lado a lado.
+4. Abrir el guion y guardar cómo se ve el párrafo (captura).
+5. Con el «sí» de la persona, **Cambiar solo este** en un enlace. Después, el botón de abajo cambia todos los marcados.
+6. El enlace pasa a **Ya cambiados**: ahí está «Deshacer».
 
 ## Qué revisar
 
-- El resultado dice **Aplicado** («Comprobado en el documento»).
-- En el guion: el texto y el enlace apuntan a la URL nueva, el formato del párrafo sigue igual y no cambió nada más
+- El aviso verde dice cuántos enlaces y en cuántos lugares, y que Praxia volvió a abrir cada guion.
+- En el guion: el texto y el enlace son los nuevos, el formato del párrafo sigue igual y no cambió nada más
   (**Archivo → Historial de versiones**).
-- El **Registro de cambios** muestra quién, cuándo, antes y después.
-- Pulsar **Deshacer** (con permiso de la persona) y comprobar que el guion vuelve a la URL anterior.
+- El **Historial de cambios** dice quién, cuándo, de qué curso, antes y después.
+- **Deshacer** (con permiso de la persona) y comprobar que el guion vuelve al enlace anterior.
 
 ## Si falla
 
 | Se ve | Probable causa |
 |---|---|
-| «Aplicar» deshabilitado por n8n | Falta la dirección en «Conexión n8n» |
-| «n8n respondió con HTTP …» o «no confirmó» | Flujo inactivo, sin credencial o sin permiso de edición |
-| «No encontrada» | La `url_vieja` no es exactamente la del guion |
-| «No responde» | La URL nueva no abre públicamente |
-| «Revisar» | El documento no quedó como se esperaba: restaurarlo desde el historial de Google Docs |
+| «Falta la dirección…» en la barra de abajo | Falta la dirección en «Conexión n8n» |
+| «n8n respondió con el error …» o «no confirmó» | Flujo inactivo, sin credencial o sin permiso de edición |
+| «Este curso no está en la matriz» | El nombre de «Syllabus (lectura)» no es el del curso: ahí mismo se ve cuáles trae |
+| «Los guiones no los usan» | El «Enlace» de la matriz no es exactamente el del guion |
+| «El enlace nuevo no abre» | La copia no es pública o la dirección está mal escrita |
+| «No se pudo abrir la hoja» | La hoja no está compartida con «Cualquier persona con el enlace» |
+| «Revíselo» | El guion no quedó como se esperaba: restaurarlo desde el historial de Google Docs |
 
 ## Qué reportar
 
-Syllabus usado, URL vieja y nueva, resultado que mostró Praxia, capturas del guion antes y después, y si «Deshacer» funcionó.
+Curso usado, enlace de antes y nuevo, lo que mostró Praxia, capturas del guion antes y después, y si «Deshacer» funcionó.
 
 ## Límite conocido
 
-Solo cambian los guiones. Los recursos ya generados o publicados conservan la URL anterior.
+Solo cambian los guiones. Los recursos ya generados o publicados conservan el enlace anterior.

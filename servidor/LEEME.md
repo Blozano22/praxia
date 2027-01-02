@@ -99,6 +99,16 @@ Lee la bibliografía de un syllabus: busca cada fuente (DOI, página web o PDF),
 
 **Límites conocidos:** los PDF escaneados (imágenes) se registran sin texto: no hay OCR. Páginas que exigen sesión o captcha quedan como `sin_acceso`. Las páginas web se numeran por bloques de ~3000 caracteres («bloque N»).
 
+### Cambio de URL (`src/urls/`, migración 082, permiso `urls.cambiar`: solo administración)
+
+Cambia en los guiones (Google Docs) el enlace de cada fuente por el de su copia en el S3. Praxia no tiene credenciales de Google: la escritura la hace el flujo `n8n/reemplazar-urls.json` y Praxia vuelve a leer cada guion antes y después para comprobar que cambió eso y nada más. Las rutas están al comienzo de `src/urls/rutas.js`.
+
+- **La matriz** llega como archivo (.xlsx o .csv) o como enlace de una hoja de Google (`hoja.js`), que se baja como Excel y debe estar compartida con «Cualquier persona con el enlace». De ella solo se usan «Syllabus (lectura)» (igual al nombre del curso en Praxia), «Enlace» y «DIEPO S3»; con varias pestañas, la primera que las tenga. Las demás columnas («Montado por», «Responsable») no se leen.
+- **¿Es el mismo archivo?** `POST /comparar` baja lo que abre hoy el enlace (`original.js`) y compara su MD5 con la marca (ETag) de la copia del S3, también si se subió por partes de 8 MB: no hace falta bajar la copia. Si no se puede saber, responde `iguales: null` y la persona compara. Con `ver: false` no manda el PDF: así la pantalla comprueba sola toda la lista.
+- **Comparar lado a lado.** El PDF de hoy pasa por Praxia (los otros sitios no se dejan incrustar) y se ve en un marco propio; el del S3 se abre directo. De una página web solo se muestra su texto, nunca su código. Topes: tres documentos a la vez, 40 MB cada uno y 45 s en total, contando la espera (nginx corta a los 60).
+- **Historial.** Cada cambio queda en `cambios_url` (la aplicación no puede borrarlo) y se puede deshacer mientras el guion siga como quedó. La pantalla recibe los 2000 más recientes y los junta por persona, curso y momento.
+- **Solo cambian los guiones.** La bibliografía de un recurso ya generado conserva el enlace anterior hasta que se vuelve a generar esa parte.
+
 ## Sesión y generación de guiones con n8n
 
 **Sesión.** Se renueva sola mientras se usa la plataforma: vence tras `SESION_DIAS_INACTIVIDAD` días sin actividad (7 por defecto) y, en todo caso, a los `SESION_DIAS_MAXIMO` días de haber iniciado (30). Cerrar sesión termina solo la de ese equipo (migración 069); desactivar a la persona, cambiarle la clave o los roles termina todas las suyas. `HORAS_SESION` (de versiones anteriores) ya no se usa: si está en el `.env`, se puede borrar.
