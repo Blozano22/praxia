@@ -49,6 +49,7 @@ function DeHoy({ f, r }) {
     </div>
   )
   if (clase === 'no_abre') return <Aparte url={f.vieja} titulo="El enlace no abrió">{detalle}</Aparte>
+  if (clase === 'tarde') return <Aparte url={f.vieja} titulo="Tardó demasiado en responder">Ábralo aparte para compararlo.</Aparte>
   const [t, d] = MOTIVO[clase] || MOTIVO.otro
   return <Aparte url={f.vieja} titulo={t}>{d}</Aparte>
 }
@@ -89,7 +90,7 @@ export default function CompararEnlaces({ filas, inicio, referencia, incluida, o
   const pedir = useCallback((x) => {
     const m = guardados.current, k = claveDe(x)
     const p = m.get(k) || traer(x)
-    p.catch(() => m.delete(k)) // si falló, se puede volver a intentar
+    p.then((d) => { if (d.hoy.clase === 'tarde') m.delete(k) }, () => m.delete(k)) // si falló o tardó, se puede volver a intentar
     m.delete(k); m.set(k, p) // el que se está viendo nunca es el más viejo
     while (m.size > EN_MEMORIA) { const [viejo, q] = m.entries().next().value; m.delete(viejo); soltar(q) }
     return p
@@ -98,12 +99,14 @@ export default function CompararEnlaces({ filas, inicio, referencia, incluida, o
   useEffect(() => {
     let vivo = true
     setR(null); setFallo('')
-    pedir(f).then((x) => {
+    // Un instante antes de pedirlo: al pasar rápido de uno a otro no se baja lo que nadie alcanza a ver.
+    const reloj = setTimeout(() => pedir(f).then((x) => {
       if (!vivo) return
-      setR(x); onVisto(f, x)
+      setR(x)
+      if (x.hoy.clase !== 'tarde') onVisto(f, x)
       if (filas[i + 1]) pedir(filas[i + 1]).catch(() => {}) // se adelanta el siguiente para no esperar
-    }).catch((e) => { if (vivo) setFallo(e.message) })
-    return () => { vivo = false }
+    }).catch((e) => { if (vivo) setFallo(e.message) }), guardados.current.has(claveDe(f)) ? 0 : 250)
+    return () => { vivo = false; clearTimeout(reloj) }
   }, [i, intento]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const mover = (n) => { if (filas[i + n]) { setI(i + n); setLado('hoy') } }
@@ -130,7 +133,7 @@ export default function CompararEnlaces({ filas, inicio, referencia, incluida, o
         <div className={'cc-dice ' + (v ? v.tono : 'espera')} role="status">
           {!v ? <><span className="bib-spin bib-spin-s" aria-hidden="true" /><p><b>Comparando…</b></p></> : <>
             {v.tono === 'ok' ? <IcoOk /> : v.tono === 'mal' ? <IcoMal /> : <IcoOjo />}<p><b>{v.titulo}.</b> {v.texto}</p>
-            {fallo && <button type="button" className="btn sec sm" onClick={() => setIntento((n) => n + 1)}>Volver a intentar</button>}
+            {(fallo || r.hoy.clase === 'tarde') && <button type="button" className="btn sec sm" onClick={() => setIntento((n) => n + 1)}>Volver a intentar</button>}
           </>}
         </div>
         <div className="cc-cual" role="group" aria-label="Documento que se ve">

@@ -2,7 +2,7 @@
 // Solo pintan: lo que se lee, se decide y se cambia está en CambioUrls.jsx.
 import { Fragment, useState } from 'react'
 import BuscarCurso from './BuscarCurso.jsx'
-import { agruparHistorial, corta, cuantos, nombreCorto, partirReferencia } from '../lib/cambioUrls.js'
+import { agruparHistorial, corta, cuantos, nombreCorto, partirReferencia, repartir } from '../lib/cambioUrls.js'
 import { norm } from './matriz-aula/util.js'
 
 const Ico = ({ children, t = 18 }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -142,13 +142,13 @@ export function Comprobacion({ total, avance, iguales, porVer, sinVer, onComprob
   if (iguales === total) return <div className="cu-tira lisa ok" role="status"><IcoOk t={20} /><p><b>{total === 1 ? 'Es el mismo archivo' : 'Los ' + total + ' son el mismo archivo'}</b> que abre hoy el guion. {total === 1 ? 'Puede cambiarlo.' : 'Puede cambiarlos.'}</p></div>
   return (
     <div className={'cu-tira' + (porVer ? ' ojo' : ' lisa ok')} role="status">{porVer ? <IcoOjo /> : <IcoOk t={20} />}
-      <p>{iguales > 0 && <><b>{iguales} de {total}</b> {iguales === 1 ? 'es el mismo archivo' : 'son el mismo archivo'}. </>}{porVer ? (iguales > 0 ? (porVer === 1 ? 'Falta que usted compare 1.' : 'Falta que usted compare ' + porVer + '.') : 'Praxia no pudo confirmar ' + (total === 1 ? 'si es el mismo archivo' : 'si son el mismo archivo') + ': ' + (porVer === 1 ? 'compárelo usted.' : 'compárelos usted.')) : 'Los demás ya los comparó usted.'}</p>
+      <p>{iguales > 0 && <><b>{iguales} de {total}</b> {iguales === 1 ? 'es el mismo archivo' : 'son el mismo archivo'}. </>}{porVer ? (iguales > 0 ? (porVer === 1 ? 'Falta que usted compare 1.' : 'Falta que usted compare ' + porVer + '.') : 'Praxia no pudo confirmar ' + (total === 1 ? 'si es el mismo archivo' : 'si son el mismo archivo') + ': ' + (porVer === 1 ? 'compárelo usted.' : 'compárelos usted.')) : total - iguales === 1 ? 'El otro ya lo vio usted.' : 'Los demás ya los vio usted.'}</p>
       {porVer > 0 && <button type="button" className="btn sec sm" onClick={onComparar}>{porVer === 1 ? 'Compararlo' : 'Comparar los ' + porVer}</button>}
     </div>
   )
 }
 
-const MAL = { sin_cambios: 'No cambió', revisar: 'Revíselo', sin_verificar: 'Sin comprobar', omitido: 'No se cambió', error: 'No se pudo', pendiente: 'Pendiente' }
+const MAL = { sin_cambios: 'No cambió', revisar: 'Revíselo', sin_verificar: 'Sin comprobar', sin_saber: 'Sin respuesta', omitido: 'No se cambió', error: 'No se pudo', pendiente: 'Pendiente' }
 
 // Lo que no salió, por motivo: el mismo problema en varios guiones se dice una sola vez.
 function Motivos({ mal }) {
@@ -157,26 +157,25 @@ function Motivos({ mal }) {
   return <ul>{[...m].map(([k, h]) => <li key={k}><b>{MAL[h.resultado] || h.resultado}</b>{h.resultado === 'omitido' && ' ' + corta(h.nueva).archivo} en {[...h.donde.values()].map((d, i) => <Fragment key={d.enlace || d.guion}>{i > 0 && ', '}{d.enlace ? <a href={d.enlace} target="_blank" rel="noopener noreferrer">{d.guion}</a> : d.guion}</Fragment>)}. {h.detalle}</li>)}</ul>
 }
 
-// Lo que se acaba de cambiar, comprobado en cada guion.
-export function Resultado({ hechos, onCerrar }) {
-  const bien = hechos.filter((h) => h.resultado === 'aplicado'), mal = hechos.filter((h) => h.resultado !== 'aplicado')
+// Lo que se acaba de cambiar o de deshacer, comprobado en cada guion. Lo que pudo quedar hecho va aparte de lo que no se hizo.
+export function Resultado({ hechos, deshizo, onCerrar, onReleer, ocupado }) {
+  const { bien, duda, no } = repartir(hechos)
   const enlaces = new Set(bien.map((h) => h.vieja)).size, guiones = new Set(bien.map((h) => h.enlace || h.guion)).size, veces = bien.reduce((n, h) => n + (h.apariciones || 1), 0)
+  const ninguno = !bien.length && !duda.length
   return (
-    <div className={'cu-listo' + (mal.length ? ' ojo' : '')} role="status">
-      <span className="cu-listo-ico">{mal.length ? <IcoOjo /> : <IcoOk t={22} />}</span>
+    <div className={'cu-listo' + (duda.length + no.length ? ' ojo' : '')} role="status">
+      <span className="cu-listo-ico">{duda.length + no.length ? <IcoOjo /> : <IcoOk t={22} />}</span>
       <div>
-        {bien.length > 0 && <p><b>Listo: {cuantos(enlaces, 'enlace cambiado', 'enlaces cambiados')}</b> en {cuantos(veces, 'lugar', 'lugares')} de {cuantos(guiones, 'guion', 'guiones')}. Praxia volvió a abrir cada guion y comprobó que solo cambió eso.</p>}
-        {mal.length > 0 && <><p><b>{bien.length ? cuantos(mal.length, 'cambio no quedó hecho', 'cambios no quedaron hechos') : 'No quedó hecho ningún cambio'}.</b> Esto pasó:</p><Motivos mal={mal} /></>}
+        {bien.length > 0 && deshizo && <p><b>Listo: {bien.length === 1 ? 'se deshizo el cambio' : 'se deshicieron ' + bien.length + ' cambios'}.</b> {guiones === 1 ? 'El guion volvió' : 'Los guiones volvieron'} a tener el enlace de antes. Praxia lo comprobó en Google Docs.</p>}
+        {bien.length > 0 && !deshizo && <p><b>Listo: {cuantos(enlaces, 'enlace cambiado', 'enlaces cambiados')}</b> en {cuantos(veces, 'lugar', 'lugares')} de {cuantos(guiones, 'guion', 'guiones')}. Praxia volvió a abrir {guiones === 1 ? 'el guion' : 'cada guion'} y comprobó que solo cambió eso.</p>}
+        {duda.length > 0 && <><p><b>{duda.length === 1 ? 'Hay 1 cambio por revisar.' : 'Hay ' + duda.length + ' cambios por revisar.'}</b> Pudo quedar hecho:</p><Motivos mal={duda} /></>}
+        {no.length > 0 && <><p><b>{deshizo ? (ninguno ? 'No se pudo deshacer' : cuantos(no.length, 'cambio no se pudo deshacer', 'cambios no se pudieron deshacer')) : ninguno ? 'No quedó hecho ningún cambio' : cuantos(no.length, 'cambio no quedó hecho', 'cambios no quedaron hechos')}.</b> Esto pasó:</p><Motivos mal={no} /></>}
+        {duda.some((h) => h.resultado === 'sin_saber') && <button type="button" className="btn sec sm" disabled={ocupado} onClick={onReleer}>Volver a leer</button>}
       </div>
       <button type="button" className="cu-x" aria-label="Cerrar este aviso" onClick={onCerrar}><Ico t={16}><path d="M6 6l12 12M18 6L6 18" /></Ico></button>
     </div>
   )
 }
-
-// Lo que se acaba de deshacer.
-export const Devuelto = ({ n }) => (
-  <div className="cu-listo" role="status"><span className="cu-listo-ico"><IcoOk t={22} /></span><div><p><b>Listo: {n === 1 ? 'se deshizo el cambio' : 'se deshicieron ' + n + ' cambios'}.</b> {n === 1 ? 'El guion volvió' : 'Los guiones volvieron'} a tener el enlace de antes. Praxia lo comprobó en Google Docs.</p></div></div>
-)
 
 // El historial por tandas. Cada enlace, o la tanda entera, se puede devolver a como estaba.
 export function Historial({ items, nombreDelGuion, ocupado, bloqueo, onDeshacer }) {
@@ -196,7 +195,7 @@ export function Historial({ items, nombreDelGuion, ocupado, bloqueo, onDeshacer 
             <li key={t.id}>
               <details open={i === 0 && sePueden.length > 0}>
                 <summary>
-                  <span className="cu-t-que"><b>{!n ? (t.deshizo ? 'No se pudo deshacer' : 'No quedó ningún cambio') : (t.deshizo ? 'Se deshizo el cambio de ' : n === 1 ? 'Se cambió ' : 'Se cambiaron ') + cuantos(n, 'enlace', 'enlaces') + ' en ' + cuantos(guiones, 'guion', 'guiones')}</b><small>{t.curso || 'Curso quitado de Praxia'}</small></span>
+                  <span className="cu-t-que"><b>{!n && mal ? 'Se intentó ' + (t.deshizo ? 'deshacer el cambio de ' : 'cambiar ') + cuantos(t.enlaces.length, 'enlace', 'enlaces') : !n ? (t.deshizo ? 'No se pudo deshacer' : 'No quedó ningún cambio') : (t.deshizo ? 'Se deshizo el cambio de ' : n === 1 ? 'Se cambió ' : 'Se cambiaron ') + cuantos(n, 'enlace', 'enlaces') + ' en ' + cuantos(guiones, 'guion', 'guiones')}</b><small>{t.curso || 'Curso quitado de Praxia'}</small></span>
                   {mal > 0 && <span className="cu-sello mal">{mal} por revisar</span>}
                   {igual > 0 && n > 0 && <span className="cu-sello">{igual} sin cambiar</span>}
                   <span className="cu-t-quien"><b>{t.quien || 'Sin nombre'}</b><small>{fechaHora(t.creado)}</small></span><IcoBaja />
@@ -210,7 +209,7 @@ export function Historial({ items, nombreDelGuion, ocupado, bloqueo, onDeshacer 
                         <div className="cu-dos"><Direccion url={e.vieja} rotulo="Antes" tono="hoy" /><Direccion url={e.nueva} rotulo="Quedó" tono="nuevo" /></div>
                         <div>
                           <ul className="cu-lugares" aria-label="Guiones donde se cambió">{e.filas.map((h, j) => <Guion key={h.id} url={'https://docs.google.com/document/d/' + h.documentoId + '/edit'} nombre={nombreDelGuion(h.documentoId) || 'Guion ' + (j + 1)} veces={h.apariciones} />)}</ul>
-                          {e.filas.filter((h) => h.resultado !== 'aplicado').map((h) => <p key={h.id} className="cu-dice ojo"><b>{nombreDelGuion(h.documentoId) || MAL[h.resultado]}:</b> {h.detalle}</p>)}
+                          {e.filas.filter((h) => h.resultado !== 'aplicado').map((h) => <p key={h.id} className="cu-dice ojo"><b>{nombreDelGuion(h.documentoId) || MAL[h.resultado]}:</b> {h.detalle || 'No ha terminado, o se interrumpió. Abra el guion y mire si cambió.'}</p>)}
                         </div>
                         <div className="cu-t-fin">{suyos.length > 0 ? deshacer(suyos, 'Deshacer') : !t.deshizo && (quietos.length ? <small title="El enlace nuevo ya estaba en el guion. Use el historial de versiones de Google Docs.">No se puede deshacer desde aquí</small> : e.filas.some((h) => devueltos.has(h.id)) && <small>Ya se deshizo</small>)}</div>
                       </li>

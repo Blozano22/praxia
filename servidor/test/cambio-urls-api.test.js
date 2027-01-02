@@ -166,6 +166,7 @@ test('si n8n falla o no cambia nada, se dice; el registro no se puede borrar', a
     modo = m
     const r = await (await aplicar()).json()
     assert.equal(r.cambios[0].resultado, 'sin_cambios', m)
+    assert.match(r.cambios[0].detalle, m === 'caido' ? /^n8n no respondió\. Por ahora el guion sigue igual: espere/ : /^El guion sigue igual\.$/)
   }
   modo = 'ok'
   await assert.rejects(() => pool.query('DELETE FROM cambios_url'), /permission denied/)

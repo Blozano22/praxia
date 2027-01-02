@@ -4,7 +4,7 @@ import { corta, cuantos, marcaDe, nombreCorto, partirReferencia } from '../lib/c
 import { norm } from './matriz-aula/util.js'
 import Confirmar, { IconoAviso } from './Confirmar.jsx'
 import CompararEnlaces from './CompararEnlaces.jsx'
-import { CargarMatriz, Comprobacion, Devuelto, ElegirCurso, FilaEnlace, Historial, IcoBaja, Resultado } from './CambioUrlsPartes.jsx'
+import { CargarMatriz, Comprobacion, ElegirCurso, FilaEnlace, Historial, IcoBaja, Resultado } from './CambioUrlsPartes.jsx'
 import './cambio-urls.css'
 
 // «Cambio de URL», en tres pasos: 1) el curso, del que se leen sus guiones; 2) la matriz (hoja de Google o archivo) con el enlace de hoy y el nuevo;
@@ -21,6 +21,9 @@ const QUIETO = [
   ['invalida', 'El enlace está mal escrito en la matriz', 'Corríjalo y vuelva a leerla.', true], ['no_encontrada', 'Los guiones no los usan', 'No hay nada que cambiar.'],
   ['igual', 'El enlace nuevo es el mismo de hoy', 'No hay nada que cambiar.']
 ]
+const PENDIENTE = new Set(QUIETO.filter(([, , , mal]) => mal).map(([e]) => e))
+// Sin respuesta (se cortó la conexión, o Praxia falló a mitad de camino) el cambio pudo quedar hecho: nunca se dice que no.
+const alFallar = (e) => (!e.estado || e.estado >= 500 ? { resultado: 'sin_saber', detalle: 'Se cortó la conexión antes de saber el resultado. Espere un minuto y vuelva a leer: el historial de cambios, abajo, dirá si se hizo.' } : { resultado: 'error', detalle: e.message })
 const llave = (f) => f.claveVieja + ' ' + f.claveNueva
 const aBase64 = (archivo) => new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1] || ''); l.onerror = () => mal(new Error('No se pudo leer el archivo.')); l.readAsDataURL(archivo) })
 
@@ -43,8 +46,7 @@ export default function CambioUrls() {
   const [error, setError] = useState(null) // { en, texto }: se muestra en la parte de la pantalla donde pasó
   const [ocupado, setOcupado] = useState('') // 'matriz' | 'excel' | 'aplicar' | 'deshacer'
   const [avance, setAvance] = useState(null) // { van, total }
-  const [hechos, setHechos] = useState(null) // resultados del último cambio
-  const [devuelto, setDevuelto] = useState(null) // { n, desde }: lo que se acaba de deshacer, desde la 'lista' o el 'historial'
+  const [hechos, setHechos] = useState(null) // { desde: 'lista' | 'historial', deshizo?, salida }: cómo salió lo último que se cambió o se deshizo
   const [historial, setHistorial] = useState([])
   const [pregunta, setPregunta] = useState(null)
   const [vuelta, setVuelta] = useState(0)
@@ -99,21 +101,24 @@ export default function CambioUrls() {
   }, [alcance, datos])
   const porClave = useMemo(() => new Map(urls.map((u) => [u.clave, u])), [urls])
   const guiones = useMemo(() => new Map(alcance.flatMap((c) => (datos[c.clave]?.guiones || []).map((g) => [g.documentoId, g.nombre]))), [alcance, datos])
-  const ilegibles = useMemo(() => alcance.flatMap((c) => {
+  const sinLeer = alcance.filter((c) => datos[c.clave]?.error) // cursos que no se pudieron leer
+  const ilegibles = useMemo(() => alcance.flatMap((c) => { // esos cursos y los guiones que no abren
     const d = datos[c.clave]
     if (!d) return []
     if (d.error) return [{ syllabus: c.nombre, url: '', nombre: '', error: d.error }]
     return d.guiones.filter((g) => g.error).map((g) => ({ syllabus: c.nombre, ...g }))
   }), [alcance, datos])
+  const noAbren = [sinLeer.length && cuantos(sinLeer.length, 'curso', 'cursos'), ilegibles.length > sinLeer.length && cuantos(ilegibles.length - sinLeer.length, 'guion', 'guiones')].filter(Boolean).join(' y ')
   const textoDe = (u) => (u ? u.referencia || (u.apariciones.find((a) => a.bibliografia) || u.apariciones[0] || {}).referencia || '' : '')
 
   const filas = useMemo(() => (matriz ? matriz.filas.map((f) => {
     const hoy = porClave.get(f.claveVieja), nuevo = porClave.get(f.claveNueva)
     const hecha = !hoy?.apariciones.length && !!nuevo?.apariciones.length // el de hoy ya no está y el nuevo sí
     const ver = f.estado === 'lista' && !hoy?.apariciones.length ? (hecha ? 'ya_cambiada' : 'no_encontrada') : f.estado
-    return { ...f, donde: hoy ? hoy.apariciones : [], lugares: ver === 'ya_cambiada' ? nuevo.apariciones : hoy ? hoy.apariciones : [], referencia: textoDe(hoy) || textoDe(nuevo), ver }
+    return { ...f, usa: !!(hoy?.apariciones.length || nuevo?.apariciones.length), donde: hoy ? hoy.apariciones : [], lugares: ver === 'ya_cambiada' ? nuevo.apariciones : hoy ? hoy.apariciones : [], referencia: textoDe(hoy) || textoDe(nuevo), ver }
   }) : []), [matriz, porClave])
   const grupos = useMemo(() => ({ lista: filas.filter((f) => f.ver === 'lista'), hechas: filas.filter((f) => f.ver === 'ya_cambiada'), quietas: QUIETO.flatMap(([e]) => filas.filter((f) => f.ver === e)) }), [filas])
+  const porCorregir = grupos.quietas.filter((f) => f.usa && PENDIENTE.has(f.ver)).length // están en los guiones, pero la matriz no deja cambiarlos
   const elegidas = grupos.lista.filter((f) => !quitadas.has(f.claveVieja))
   const alcanceDe = (l) => { const a = l.flatMap((f) => f.donde); return cuantos(a.length, 'lugar', 'lugares') + ' de ' + cuantos(new Set(a.map((x) => x.documentoId)).size, 'guion', 'guiones') }
   // Lo que Praxia ya cambió (según el historial) y sigue vigente: sin los cambios que después se deshicieron.
@@ -126,7 +131,8 @@ export default function CambioUrls() {
   const cambioDe = (u) => cambiadas.find((h) => (h.nueva === u.url || h.nueva === u.clave) && u.apariciones.some((a) => a.documentoId === h.documentoId))
   const visibles = useMemo(() => { const p = norm(q).trim().split(/\s+/); return urls.filter((u) => { const donde = norm([u.url, u.referencia || '', ...u.apariciones.map((a) => a.referencia + ' ' + (a.guion.nombre || '') + ' ' + a.syllabus)].join(' ')); return p.every((x) => donde.includes(x)) }) }, [urls, q])
 
-  const empezar = () => { setError(null); setHechos(null); setDevuelto(null); setMatriz(null); setQuitadas(new Set()); setVista('lista') }
+  const empezar = () => { setError(null); setHechos(null); setMatriz(null); setQuitadas(new Set()); setVistos({}); setVista('lista') }
+  const releer = () => { setHechos(null); verHistorial(); setVuelta((n) => n + 1) }
   const subir = async (e) => {
     const f = e.target.files[0]
     e.target.value = ''
@@ -160,41 +166,40 @@ export default function CambioUrls() {
   }
 
   const aplicar = async (las) => {
-    setPregunta(null); setComparar(null); setError(null); setHechos(null); setDevuelto(null); setOcupado('aplicar')
+    setPregunta(null); setComparar(null); setError(null); setHechos(null); setOcupado('aplicar')
     paso3.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     const seleccion = las.map((f) => f.claveVieja)
     const cambios = matriz.filas.filter((f) => f.estado === 'lista' || f.estado === 'conflicto').map(({ vieja, nueva }) => ({ vieja, nueva }))
     const docs = new Map() // un guion compartido por dos versiones del curso se cambia una sola vez
-    for (const f of las) for (const a of f.donde) if (!docs.has(a.documentoId)) docs.set(a.documentoId, { clave: a.claveSyllabus, syllabus: a.syllabus, guion: a.guion })
+    for (const f of las) for (const a of f.donde) { if (!docs.has(a.documentoId)) docs.set(a.documentoId, { clave: a.claveSyllabus, guion: a.guion, filas: new Set() }); docs.get(a.documentoId).filas.add(f) }
     const salida = []
     let van = 0
     setAvance({ van, total: docs.size })
     for (const [documentoId, d] of docs) {
-      const base = { syllabus: d.syllabus, guion: d.guion.nombre || 'Guion', enlace: d.guion.url || '' }
+      const linea = (f, r) => ({ guion: d.guion.nombre || 'Guion', enlace: d.guion.url || '', vieja: f.vieja, nueva: f.nueva, ...r })
       try {
         const r = await api('POST', '/cambio-urls/aplicar', { clave: d.clave, documentoId, cambios, seleccion, confirmar: true }, { espera: 5 * 60000 })
-        salida.push(...r.cambios.map((c) => ({ ...base, ...c })))
-      } catch (e) { salida.push({ ...base, vieja: '', nueva: '', resultado: 'error', detalle: e.message }) }
+        // Cada enlace confirmado dice cómo le fue, también el que ya no estaba (alguien cambió el guion entretanto).
+        for (const f of d.filas) salida.push(linea(f, r.cambios.find((c) => c.vieja === f.vieja) || { resultado: 'sin_cambios', detalle: 'El enlace ya no estaba en el guion.' }))
+      } catch (e) { for (const f of d.filas) salida.push(linea(f, alFallar(e))) }
       setAvance({ van: ++van, total: docs.size })
     }
-    setHechos(salida); setAvance(null); setOcupado(''); verHistorial(); setVuelta((n) => n + 1)
+    terminar({ desde: 'lista', salida })
   }
+  const terminar = (x) => { releer(); setHechos(x); setAvance(null); setOcupado('') }
 
   const deshacer = async (las, desde) => {
-    setPregunta(null); setError(null); setHechos(null); setDevuelto(null); setOcupado('deshacer')
-    const mal = []
+    setPregunta(null); setError(null); setHechos(null); setOcupado('deshacer')
+    const salida = []
     let van = 0
     setAvance({ van, total: las.length })
     for (const h of las) {
-      try {
-        const r = await api('POST', '/cambio-urls/deshacer', { id: h.id, confirmar: true }, { espera: 5 * 60000 })
-        if (r.resultado !== 'aplicado') mal.push(r.detalle)
-      } catch (e) { mal.push(e.message) }
+      let r
+      try { r = await api('POST', '/cambio-urls/deshacer', { id: h.id, confirmar: true }, { espera: 5 * 60000 }) } catch (e) { r = alFallar(e) }
+      salida.push({ ...r, vieja: h.vieja, nueva: h.nueva, guion: guiones.get(h.documentoId) || 'un guion', enlace: 'https://docs.google.com/document/d/' + h.documentoId + '/edit' })
       setAvance({ van: ++van, total: las.length })
     }
-    if (mal.length) setError({ en: desde, texto: (mal.length === las.length ? 'No se pudo deshacer. ' : mal.length + ' de ' + las.length + ' no se pudieron deshacer. ') + [...new Set(mal)].join(' ') })
-    if (mal.length < las.length) setDevuelto({ n: las.length - mal.length, desde })
-    setAvance(null); setOcupado(''); verHistorial(); setVuelta((n) => n + 1)
+    terminar({ desde, deshizo: true, salida })
   }
 
   const uno = elegido && elegido !== TODOS ? alcance[0] : null // el curso al que se limita el cambio
@@ -204,7 +209,15 @@ export default function CambioUrls() {
   const alternar = (f) => setQuitadas((v) => { const s = new Set(v); if (!s.delete(f.claveVieja)) s.add(f.claveVieja); return s })
   const todas = elegidas.length === grupos.lista.length
   const cambiarDeCurso = () => { empezar(); setElegido(''); setComparar(null) } // la matriz se recuerda: con el curso nuevo se lee otra vez
-  const p1 = seVe, p2 = p1 && !!matriz && !ajena
+  const p1 = seVe && sinLeer.length < alcance.length, p2 = p1 && !!matriz && !ajena
+  // El paso 3 dice «todo cambiado» solo si no quedó ningún enlace sin poder cambiarse ni guion sin abrir.
+  const [titulo3, texto3] = !p2 ? ['Revise y cambie', 'Aquí verá cada enlace con el que lo reemplaza.']
+    : grupos.lista.length ? [cuantos(grupos.lista.length, 'enlace por cambiar', 'enlaces por cambiar'), 'Solo cambia la dirección del enlace: el texto y el formato del guion quedan igual, y se puede deshacer.']
+      : porCorregir ? [cuantos(porCorregir, 'enlace no se puede cambiar todavía', 'enlaces no se pueden cambiar todavía'), 'En «No se cambian» dice qué hay que corregir en la matriz.']
+        : ilegibles.length ? ['Falta abrir ' + noAbren, 'En los demás no queda nada por cambiar. El paso 1 dice ' + (ilegibles.length === 1 ? 'cuál es' : 'cuáles son') + ' y por qué.']
+          : grupos.hechas.length ? ['Todo cambiado', 'Los guiones ya tienen los enlaces nuevos de la matriz.']
+            : ['No hay nada que cambiar', filas.length ? 'Los guiones no usan los enlaces de la matriz.' : 'La matriz no trae enlaces nuevos para este curso.']
+  const completo = p2 && !grupos.lista.length && !porCorregir && !ilegibles.length
 
   // ¿La copia es el mismo archivo que abre hoy el guion? De a dos: el servidor atiende tres, y queda uno libre para «Comparar».
   const anotar = (f, r, abierto) => setVistos((v) => ({ ...v, [llave(f)]: { ...(r ? marcaDe(r) : { tono: 'ojo', texto: 'Compárelo usted' }), abierto: abierto || !!v[llave(f)]?.abierto } }))
@@ -232,13 +245,14 @@ export default function CambioUrls() {
     return () => { turno.current++; setComprueba(null) }
   }, [matriz, p2]) // eslint-disable-line react-hooks/exhaustive-deps
   // Cuando ya no queda nada en la vista abierta, se pasa a donde quedaron los enlaces.
-  useEffect(() => { setVista((v) => (v === 'lista' && !grupos.lista.length && grupos.hechas.length ? 'hechas' : v === 'hechas' && !grupos.hechas.length ? 'lista' : v)) }, [grupos])
+  useEffect(() => { setVista((v) => (v === 'lista' && !grupos.lista.length ? (grupos.hechas.length ? 'hechas' : grupos.quietas.length ? 'quietas' : v) : v === 'hechas' && !grupos.hechas.length ? 'lista' : v)) }, [grupos])
   const bola = (ok, act, n) => <span className={'ps-bola' + (ok ? ' ok' : act ? ' act' : '')} aria-hidden="true">{ok ? '✓' : n}</span>
   const VISTAS = [['lista', 'Por cambiar', grupos.lista.length], ['hechas', 'Ya cambiados', grupos.hechas.length], ['quietas', 'No se cambian', grupos.quietas.length + (matriz ? matriz.sinNueva : 0)]]
   const enVista = grupos[vista]
   const ver = (las, f) => { const l = las.filter((x) => x.claveVieja && x.claveNueva); setComparar({ filas: l, inicio: f ? l.indexOf(f) : 0 }) }
-  const marca = (f) => { const m = vistos[llave(f)]; return !m ? (comprueba && vista === 'lista' ? { tono: 'espera', texto: 'Mirando…' } : null) : m.abierto && m.tono === 'ojo' ? { tono: '', texto: 'Ya lo comparó' } : m }
+  const marca = (f) => { const m = vistos[llave(f)]; return !m ? (comprueba && vista === 'lista' ? { tono: 'espera', texto: 'Mirando…' } : null) : m.abierto && m.tono === 'ojo' ? { tono: '', texto: 'Ya lo vio' } : m }
   const bloques = vista === 'quietas' ? QUIETO.map(([e, titulo, hacer, mal]) => [grupos.quietas.filter((f) => f.ver === e), titulo, e === 'conflicto' && !uno ? 'Elija un solo curso: así se usa solo su parte de la matriz.' : hacer, mal]).filter(([l]) => l.length) : [[enVista]]
+  const salio = (en) => hechos?.desde === en && <Resultado hechos={hechos.salida} deshizo={hechos.deshizo} onCerrar={() => setHechos(null)} onReleer={releer} ocupado={!!ocupado} />
   const falla = (en) => error?.en === en && <div className="msg bad" role="alert">{error.texto}</div>
   const sinComparar = pregunta?.tipo === 'aplicar' ? sinMirar(pregunta.filas).length + porVer(pregunta.filas).length : 0
 
@@ -249,11 +263,11 @@ export default function CambioUrls() {
           {bola(p1, !p1, 1)}
           <div className="ps-tit">
             <h2 id="cu-t1">{!elegido ? 'Elija el curso' : uno ? uno.nombre : 'Todos los cursos' + (responsable ? ' de ' + responsable : '')}</h2>
-            <small aria-live="polite">{!elegido ? 'Se leen sus guiones para saber qué enlaces tienen hoy.' : !seVe ? (alcance.length > 1 ? 'Leyendo los guiones: ' + leidos + ' de ' + alcance.length + ' cursos…' : 'Leyendo los guiones…') : (uno ? [uno.responsable, cuantos(guiones.size, 'guion', 'guiones')] : [cuantos(alcance.length, 'curso', 'cursos'), cuantos(guiones.size, 'guion', 'guiones')]).filter(Boolean).join(' · ') + (listo ? '' : ' · actualizando…')}</small>
+            <small aria-live="polite">{!elegido ? 'Se leen sus guiones para saber qué enlaces tienen hoy.' : !seVe ? (alcance.length > 1 ? 'Leyendo los guiones: ' + leidos + ' de ' + alcance.length + ' cursos…' : 'Leyendo los guiones…') : !p1 ? 'No se pudieron leer los guiones.' : (uno ? [uno.responsable, cuantos(guiones.size, 'guion', 'guiones')] : [cuantos(alcance.length, 'curso', 'cursos'), cuantos(guiones.size, 'guion', 'guiones')]).filter(Boolean).join(' · ') + (listo ? '' : ' · actualizando…')}</small>
           </div>
           {elegido && (
             <div className="cu-cab-b">
-              {seVe && <button type="button" className="btn sec sm" disabled={!listo || !!ocupado} onClick={() => setVuelta((n) => n + 1)}>Volver a leer</button>}
+              {seVe && <button type="button" className="btn sec sm" disabled={!listo || !!ocupado} onClick={releer}>Volver a leer</button>}
               <button type="button" className="btn sec sm" disabled={ocupado === 'aplicar' || ocupado === 'deshacer'} onClick={cambiarDeCurso}>Cambiar de curso</button>
             </div>
           )}
@@ -261,9 +275,10 @@ export default function CambioUrls() {
         {falla('cursos')}
         {!elegido && <ElegirCurso cursos={cursos} responsable={responsable} onResponsable={setResponsable} onElegir={(c) => { setElegido(c); setHechos(null) }} todos={TODOS} />}
         {elegido && !seVe && <div className="cu-avance" aria-hidden="true"><i className={alcance.length > 1 ? '' : 'sigue'} style={alcance.length > 1 ? { width: (leidos / alcance.length) * 100 + '%' } : undefined} /></div>}
-        {ilegibles.length > 0 && (
+        {seVe && !p1 && <div className="msg bad" role="alert">{sinLeer[0]?.nombre && !uno ? sinLeer[0].nombre + ': ' : ''}{datos[sinLeer[0].clave].error}</div>}
+        {p1 && ilegibles.length > 0 && (
           <details className="cu-aviso">
-            <summary>{ilegibles.length === 1 ? '1 guion no se pudo abrir' : ilegibles.length + ' guiones no se pudieron abrir'}: sus enlaces no salen aquí ni se cambian. <IcoBaja /></summary>
+            <summary>{noAbren} {ilegibles.length === 1 ? 'no se pudo abrir' : 'no se pudieron abrir'}: sus enlaces no salen aquí ni se cambian. <IcoBaja /></summary>
             <ul>{ilegibles.map((g, i) => <li key={i}>{g.url ? <a href={g.url} target="_blank" rel="noopener noreferrer">{g.nombre || 'Guion'}</a> : <b>{g.syllabus}</b>}. {g.error}</li>)}</ul>
           </details>
         )}
@@ -274,12 +289,12 @@ export default function CambioUrls() {
           {bola(p2, p1, 2)}
           <div className="ps-tit">
             <h2 id="cu-t2">{matriz ? matriz.nombre : 'Traiga la matriz'}</h2>
-            <small aria-live="polite">{ocupado === 'matriz' ? 'Leyendo la matriz y probando que los enlaces nuevos abran…' : !matriz ? (p1 ? 'La hoja o el Excel que dice qué enlace va en lugar de cuál. Leerla no cambia nada.' : fuente ? 'Se usará la misma cuando elija el curso.' : 'Primero elija el curso.')
+            <small aria-live="polite">{ocupado === 'matriz' ? 'Leyendo la matriz y probando que los enlaces nuevos abran…' : !matriz ? (p1 ? 'La hoja o el Excel que dice qué enlace va en lugar de cuál. Leerla no cambia nada.' : fuente ? 'Se usará la misma cuando ' + (elegido ? 'se lean los guiones.' : 'elija el curso.') : elegido ? 'Cuando se lean los guiones.' : 'Primero elija el curso.')
               : ajena ? 'Este curso no está en la matriz.' : cuantos(filas.length + matriz.sinNueva, 'enlace', 'enlaces') + (uno && matriz.porSyllabus ? ' de este curso' : '')}</small>
           </div>
           {matriz && (
             <div className="cu-cab-b">
-              {fuente?.enlace && <button type="button" className="btn sec sm" disabled={!!ocupado} onClick={() => { setVistos({}); setFuente({ ...fuente }) }}>Volver a leer</button>}
+              {fuente?.enlace && <button type="button" className="btn sec sm" disabled={!!ocupado} onClick={() => setFuente({ ...fuente })}>Volver a leer</button>}
               <button type="button" className="btn sec sm" disabled={!!ocupado} onClick={() => { empezar(); setFuente(null) }}>Usar otra</button>
             </div>
           )}
@@ -298,15 +313,13 @@ export default function CambioUrls() {
 
       <section ref={paso3} className={'card ps-paso cu-p3' + (p2 ? ' activo' : ' espera')} aria-labelledby="cu-t3">
         <div className="ps-cab">
-          {bola(p2 && !grupos.lista.length, p2, 3)}
+          {bola(completo, p2, 3)}
           <div className="ps-tit">
-            <h2 id="cu-t3">{!p2 ? 'Revise y cambie' : grupos.lista.length ? cuantos(grupos.lista.length, 'enlace por cambiar', 'enlaces por cambiar') : grupos.hechas.length ? 'Todo cambiado' : 'No hay nada que cambiar'}</h2>
-            <small>{!p2 ? 'Aquí verá cada enlace con el que lo reemplaza.' : grupos.lista.length ? 'Solo cambia la dirección del enlace: el texto y el formato del guion quedan igual, y se puede deshacer.' : grupos.hechas.length ? 'Los guiones de este curso ya tienen los enlaces nuevos.' : 'Ningún enlace de la matriz está en los guiones de este curso.'}</small>
+            <h2 id="cu-t3">{titulo3}</h2>
+            <small>{texto3}</small>
           </div>
         </div>
-        {hechos && <Resultado hechos={hechos} onCerrar={() => setHechos(null)} />}
-        {devuelto?.desde === 'lista' && <Devuelto n={devuelto.n} />}
-        {falla('lista')}
+        {salio('lista')}
         {p2 && (
           <>
             <div className="cu-vistas">
@@ -328,6 +341,7 @@ export default function CambioUrls() {
                       onDeshacer={vista === 'hechas' && paraDeshacer(f).length ? () => setPregunta({ tipo: 'deshacer', las: paraDeshacer(f), desde: 'lista' }) : null} ocupado={!!ocupado} bloqueo={bloqueo} />
                   ))}
                 </ul>
+                {l.length > MAX_FILAS_VISTA && <p className="cu-nota">Se muestran {MAX_FILAS_VISTA} de {l.length}{vista === 'lista' ? '; al cambiar cuentan todos los marcados.' : '.'}</p>}
               </Fragment>
             ))}
             {vista === 'quietas' && matriz.sinNueva > 0 && <div className="cu-grupo"><h3>La matriz no les puso enlace nuevo <b>{matriz.sinNueva}</b></h3><p>Se quedan como están.</p></div>}
@@ -342,7 +356,7 @@ export default function CambioUrls() {
         )}
       </section>
 
-      {seVe && (
+      {p1 && (
         <details className="cu-mas">
           <summary><span><b>Todos los enlaces del curso</b><small>{cuantos(urls.length, 'enlace', 'enlaces')} que hoy tienen los guiones y la bibliografía</small></span><IcoBaja /></summary>
           <div className="cu-mas-cab">
@@ -363,8 +377,7 @@ export default function CambioUrls() {
 
       <details className="cu-mas">
         <summary><span><b>Historial de cambios</b><small>Quién cambió qué y cuándo. Desde aquí se deshace.</small></span><IcoBaja /></summary>
-        {devuelto?.desde === 'historial' && <Devuelto n={devuelto.n} />}
-        {falla('historial')}
+        {salio('historial')}
         <Historial items={historial} nombreDelGuion={(id) => guiones.get(id)} ocupado={!!ocupado} bloqueo={hayN8n ? '' : bloqueo} onDeshacer={(las) => setPregunta({ tipo: 'deshacer', las, desde: 'historial' })} />
       </details>
 

@@ -38,22 +38,24 @@ function enTexto(datos, tipo) {
   try { return new TextDecoder(juego || 'utf-8').decode(datos) } catch { return datos.toString('utf8') }
 }
 
+const lento = (e) => !!e && (e.name === 'TimeoutError' || e.name === 'AbortError')
 const porQue = (e) => {
   const codigo = (e && e.cause && e.cause.code) || ''
   if (/interna|no permitido|http o https|usuario ni clave|no válida/i.test(e && e.message)) return 'Esa dirección no se puede abrir desde Praxia.'
-  if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) return 'El sitio no respondió a tiempo.'
   return codigo === 'ENOTFOUND' || codigo === 'EAI_AGAIN' || /ENOTFOUND/.test(e && e.message) ? 'Ese sitio ya no existe.' : 'El sitio no respondió.'
 }
 
 // → { clase, datos? (PDF), aparte? (Word u otro archivo: solo para comparar), titulo?, texto?, dePagina?, detalle? }
 //   clase: 'pdf' · 'pagina' (solo su texto) · 'word' · 'otro' · 'grande' · 'bloqueado' (solo se deja abrir en el navegador) · 'no_abre'
+//          'tarde': no alcanzó el tiempo, sea por el sitio o por esperar turno. No dice nada del enlace: se puede volver a intentar.
 async function traer(url, bajar) {
   const pedir = (u) => bajar(u, { tiempoMs: TIEMPO, aceptar: 'application/pdf,text/html;q=0.9,*/*;q=0.8' })
   let r
-  try { r = await pedir(url) } catch (e) { return /demasiado grande/i.test(e && e.message) ? { clase: 'grande' } : { clase: 'no_abre', detalle: porQue(e) } }
+  try { r = await pedir(url) } catch (e) { return /demasiado grande/i.test(e && e.message) ? { clase: 'grande' } : lento(e) ? { clase: 'tarde' } : { clase: 'no_abre', detalle: porQue(e) } }
   const bien = r.estado >= 200 && r.estado < 300
   if (bien && esPdf(r.datos)) return { clase: 'pdf', datos: r.datos }
-  const html = /html|xml/.test(r.tipo) || /^\s*</.test(r.datos.subarray(0, 200).toString('latin1')) ? enTexto(r.datos.subarray(0, MAX_PAGINA), r.tipo) : ''
+  const esPagina = /html|[/+]xml\s*(?:;|$)/.test(r.tipo) || /^\s*</.test(r.datos.subarray(0, 200).toString('latin1')) // un Word también dice «xml» («…openxmlformats…») y no lo es
+  const html = esPagina ? enTexto(r.datos.subarray(0, MAX_PAGINA), r.tipo) : ''
   let pagina = { paginas: [], meta: { pdf: [] } }
   try { if (html) pagina = leerHtml(html, r.url) } catch { /* página mal hecha: queda sin texto */ }
   const texto = pagina.paginas.map((p) => p.texto).join('\n').trim()
@@ -74,7 +76,7 @@ async function traer(url, bajar) {
 
 export async function traerDocumento(url, deps = {}) {
   let reloj, tarde = null
-  const tope = new Promise((ok) => { reloj = setTimeout(() => { tarde = { clase: 'no_abre', detalle: 'El sitio tardó demasiado.' }; ok(tarde) }, deps.tope || TOPE) })
+  const tope = new Promise((ok) => { reloj = setTimeout(() => { tarde = { clase: 'tarde' }; ok(tarde) }, deps.tope || TOPE) })
   try { return await Promise.race([porTurno(() => tarde || Promise.race([traer(url, deps.descargar || descargar), tope])), tope]) } finally { clearTimeout(reloj) }
 }
 

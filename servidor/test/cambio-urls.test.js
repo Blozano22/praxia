@@ -200,26 +200,31 @@ test('comparar: lo que no se puede traer se explica sin nombres técnicos', asyn
   assert.deepEqual(await con({ datos: '<title></title><script src="https://validate.perfdrive.com/x"></script>' }), { clase: 'bloqueado' })
   assert.deepEqual(await con({ estado: 404, datos: '<p>No está</p>' }), { clase: 'no_abre', detalle: 'El sitio respondió con el código 404.' })
   assert.deepEqual(await con(null), { clase: 'no_abre', detalle: 'Ese sitio ya no existe.' })
-  assert.deepEqual(await con(Object.assign(new Error('x'), { name: 'TimeoutError' })), { clase: 'no_abre', detalle: 'El sitio no respondió a tiempo.' })
+  assert.deepEqual(await con(Object.assign(new Error('x'), { name: 'TimeoutError' })), { clase: 'tarde' }) // un sitio lento no es un enlace dañado
   assert.deepEqual(await con(new Error('El archivo es demasiado grande')), { clase: 'grande' })
   const word = Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) // no se ve en pantalla, pero sí se puede saber si es el mismo
   assert.deepEqual(await con({ tipo: 'application/msword', datos: word }), { clase: 'word', aparte: word })
+  // Los de Office nuevos dicen «…openxmlformats…»: llevan «xml» en el nombre y no son una página.
+  const nuevo = Buffer.from('PK\u0003\u0004[Content_Types].xml'), office = 'application/vnd.openxmlformats-officedocument.'
+  assert.deepEqual(await con({ tipo: office + 'wordprocessingml.document', datos: nuevo }), { clase: 'word', aparte: nuevo })
+  assert.deepEqual(await con({ tipo: office + 'presentationml.presentation', datos: nuevo }), { clase: 'otro', aparte: nuevo })
+  for (const tipo of ['application/xhtml+xml', 'text/xml; charset=utf-8']) assert.equal((await con({ tipo, datos: '<html><body><p>Hola</p></body></html>' })).clase, 'pagina', tipo)
   // Con la descarga de verdad: una dirección interna no se abre.
   assert.deepEqual(await traerDocumento('http://169.254.169.254/latest/meta-data'), { clase: 'no_abre', detalle: 'Esa dirección no se puede abrir desde Praxia.' })
 })
 
-test('comparar: tres a la vez como mucho, y ninguna espera más del tope', async () => {
+test('comparar: tres a la vez como mucho; quien no alcanza el tiempo lo dice, sin culpar al enlace', async () => {
   let ahora = 0, mas = 0
   const descargar = async () => { mas = Math.max(mas, ++ahora); await new Promise((r) => setTimeout(r, 15)); ahora--; return { url: 'https://a.co', estado: 200, tipo: 'application/pdf', datos: PDF } }
   const todos = await Promise.all(Array.from({ length: 9 }, () => traerDocumento('https://a.co', { descargar })))
   assert.deepEqual([mas, todos.every((d) => d.clase === 'pdf')], [3, true])
-  assert.deepEqual(await traerDocumento('https://a.co', { descargar: () => new Promise(() => {}), tope: 20 }), { clase: 'no_abre', detalle: 'El sitio tardó demasiado.' })
+  assert.deepEqual(await traerDocumento('https://a.co', { descargar: () => new Promise(() => {}), tope: 20 }), { clase: 'tarde' })
   assert.equal((await traerDocumento('https://a.co', { descargar })).clase, 'pdf') // el que se colgó soltó su puesto
   // La espera del turno también cuenta: con los tres puestos ocupados, el cuarto responde a tiempo y ya no baja nada.
   let bajadas = 0
   const lento = () => { bajadas++; return new Promise((r) => setTimeout(r, 90, { url: 'https://a.co', estado: 200, tipo: 'application/pdf', datos: PDF })) }
   const tres = Array.from({ length: 3 }, () => traerDocumento('https://a.co', { descargar: lento }))
-  assert.equal((await traerDocumento('https://a.co', { descargar: lento, tope: 30 })).clase, 'no_abre')
+  assert.deepEqual(await traerDocumento('https://a.co', { descargar: lento, tope: 30 }), { clase: 'tarde' })
   assert.ok((await Promise.all(tres)).every((d) => d.clase === 'pdf'))
   await new Promise((r) => setTimeout(r, 20))
   assert.equal(bajadas, 3)

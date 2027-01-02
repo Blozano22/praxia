@@ -99,14 +99,14 @@ async function cambiar({ usuario, ip, destino, documentoId, proyecto, antes, cam
     const r = await sinUsuario(Q.urlsCambioCrear, [lote, proyecto.dueno, proyecto.id, documentoId, c.vieja, c.nueva, usuario.id, n, reversible, deshace])
     filas.push({ ...c, id: r.rows[0].id, apariciones: n, previas: contar(antes, c.claveNueva), reversible })
   }
-  let falloN8n = ''
+  let falloN8n = '', sinRespuesta = false
   try {
     const r = await deps.publicar(destino, { documentoId, cambios: cambios.map(({ vieja, nueva }) => ({ vieja, nueva })) }, 1)
     let j = null
     try { j = JSON.parse(r.texto) } catch { /* se informa abajo */ }
     if (r.estado < 200 || r.estado >= 300) falloN8n = 'n8n respondió con el error ' + r.estado + '.'
     else if (!j || j.ok !== true) falloN8n = 'n8n no confirmó el cambio' + (j && j.error ? ': ' + String(j.error).slice(0, 200) : '.')
-  } catch { falloN8n = 'n8n no respondió.' }
+  } catch { falloN8n = 'n8n no respondió.'; sinRespuesta = true }
 
   // Pase lo que pase con n8n, manda lo que dice el documento.
   const despues = await leer(documentoId)
@@ -121,7 +121,7 @@ async function cambiar({ usuario, ip, destino, documentoId, proyecto, antes, cam
       // Varias URL viejas pueden ir a la misma nueva: se esperan todas sumadas.
       const esperadas = filas.filter((o) => o.claveNueva === f.claveNueva).reduce((s, o) => s + o.apariciones, f.previas)
       if (viejas === 0 && nuevas === esperadas && soloEso) [resultado, detalle] = ['aplicado', 'Comprobado en el documento.']
-      else if (viejas === f.apariciones && nuevas === f.previas) [resultado, detalle] = ['sin_cambios', falloN8n || 'El guion sigue igual.']
+      else if (viejas === f.apariciones && nuevas === f.previas) [resultado, detalle] = ['sin_cambios', sinRespuesta ? 'n8n no respondió. Por ahora el guion sigue igual: espere unos minutos y vuelva a leerlo antes de intentarlo otra vez.' : falloN8n || 'El guion sigue igual.']
       else [resultado, detalle] = ['revisar', 'El guion no quedó exactamente como se esperaba: ábralo y revíselo (en Google Docs, historial de versiones). ' + falloN8n]
     }
     await sinUsuario(Q.urlsCambioResultado, [f.id, resultado, detalle.trim().slice(0, 500)])

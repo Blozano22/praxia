@@ -76,4 +76,5 @@
   .cc-ac{justify-content:space-between}
 }
 @keyframes cc-entra{from{opacity:0}}
+@media (max-width:560px){.cc-dice{flex-wrap:wrap}.cc-dice p{flex-basis:200px}.cc-dice .btn{flex:1 1 100%}}
 @media (prefers-reduced-motion:reduce){.cc-fondo{animation:none}.cc-x{transition:none}}

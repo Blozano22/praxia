@@ -1,7 +1,7 @@
 // «Cambio de URL»: los textos cortos de la pantalla (plataforma-react/src/lib/cambioUrls.js). Funciones puras, sin navegador.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agruparHistorial, corta, cuantos, marcaDe, nombreCorto, partirReferencia, sinDirecciones, veredicto } from '../../plataforma-react/src/lib/cambioUrls.js'
+import { agruparHistorial, corta, cuantos, marcaDe, nombreCorto, partirReferencia, repartir, sinDirecciones, veredicto } from '../../plataforma-react/src/lib/cambioUrls.js'
 
 test('referencia APA: título por un lado, autor y año por otro; sin direcciones', () => {
   const casos = [
@@ -21,7 +21,8 @@ test('un enlace en corto: el sitio y el archivo; si el archivo no dice nada, se 
   assert.deepEqual(corta('https://diepo.sfo3.digitaloceanspaces.com/syllabus/a/Lema_%20Carlos%20(2010).pdf'), { sitio: 'S3 de DIEPO', archivo: 'Lema_ Carlos (2010).pdf', s3: true })
   assert.deepEqual(corta('no es una dirección'), { sitio: '', archivo: 'no es una dirección', s3: false })
   assert.equal(corta('https://a.co/mal%ZZ.pdf').archivo, 'mal%ZZ.pdf')
-  assert.equal(corta('https://diepo.sfo3.digitaloceanspaces.com.malo.co/a.pdf').s3, false)
+  // Solo el S3 de DIEPO se puede ver dentro de la página.
+  for (const [u, s3] of [['https://diepo.sfo3.cdn.digitaloceanspaces.com/a.pdf', true], ['https://diepo.sfo3.digitaloceanspaces.com.malo.co/a.pdf', false], ['https://otro.nyc3.digitaloceanspaces.com/a.pdf', false]]) assert.equal(corta(u).s3, s3, u)
   for (const [u, n] of [['https://drive.google.com/file/d/1/view', 'drive.google.com'], ['https://revista.co/article/250', 'revista.co'], ['https://revista.co/', 'revista.co'], ['https://a.co/met-ECSC.pdf', 'met-ECSC.pdf']]) assert.equal(nombreCorto(u), n)
   assert.deepEqual([cuantos(1, 'guion', 'guiones'), cuantos(3, 'guion', 'guiones')], ['1 guion', '3 guiones'])
 })
@@ -31,7 +32,7 @@ test('lo que se dice al comparar: nunca «mismo archivo» sin comprobarlo, y «p
   const casos = [
     [{ hoy: pdf, nuevo: pdf, iguales: true }, 'ok', /mismo archivo/i], [{ hoy: pdf, nuevo: pdf, iguales: false }, 'ojo', /No son idénticos/], [{ hoy: pdf, nuevo: pdf, iguales: null }, 'ojo', /Compárelos/],
     [{ hoy: { clase: 'pagina' }, nuevo: pdf, iguales: null }, 'ojo', /página web/], [{ hoy: { clase: 'bloqueado' }, nuevo: pdf, iguales: null }, 'ojo', /no se puede mostrar/],
-    [{ hoy: { clase: 'no_abre', detalle: 'Ese sitio ya no existe.' }, nuevo: pdf, iguales: null }, 'ojo', /no abrió/], [{ hoy: pdf, nuevo: { clase: 'no_abre', detalle: 'Error 404.' }, iguales: null }, 'mal', /nuevo no abre/]
+    [{ hoy: { clase: 'no_abre', detalle: 'Ese sitio ya no existe.' }, nuevo: pdf, iguales: null }, 'ojo', /no abrió/], [{ hoy: { clase: 'tarde' }, nuevo: pdf, iguales: null }, 'ojo', /tardó demasiado/], [{ hoy: pdf, nuevo: { clase: 'no_abre', detalle: 'Error 404.' }, iguales: null }, 'mal', /nuevo no abre/]
   ]
   for (const [f, tono, titulo] of casos) {
     const v = veredicto(f)
@@ -39,10 +40,17 @@ test('lo que se dice al comparar: nunca «mismo archivo» sin comprobarlo, y «p
     assert.equal(marcaDe(f).tono, tono)
     assert.equal(/Mismo archivo/.test(marcaDe(f).texto), f.iguales === true)
   }
+  // Un sitio lento no se da por dañado.
+  assert.deepEqual([marcaDe({ hoy: { clase: 'no_abre' }, nuevo: pdf, iguales: null }).texto, marcaDe({ hoy: { clase: 'tarde' }, nuevo: pdf, iguales: null }).texto], ['El de hoy no abrió', 'Compárelo usted'])
   const igual = { hoy: { clase: 'pdf', dePagina: true }, nuevo: pdf, iguales: true }
   assert.match(veredicto(igual).texto, /página de hoy\. Puede cambiarlo\.$/)
   assert.match(veredicto(igual, 'ya_cambiada').texto, /página de antes\.$/)
   assert.doesNotMatch(veredicto(igual, 'no_encontrada').texto, /Puede cambiarlo/)
+})
+
+test('cómo salió un cambio: lo que pudo quedar hecho nunca va con lo que no se hizo', () => {
+  const { bien, duda, no } = repartir(['aplicado', 'sin_cambios', 'sin_saber', 'revisar', 'omitido', 'sin_verificar', 'error', 'pendiente'].map((resultado) => ({ resultado })))
+  assert.deepEqual([bien, duda, no].map((l) => l.map((h) => h.resultado)), [['aplicado'], ['sin_saber', 'revisar', 'sin_verificar', 'pendiente'], ['sin_cambios', 'omitido', 'error']])
 })
 
 test('historial por tandas: misma persona, mismo curso y seguido; dentro, un renglón por enlace', () => {

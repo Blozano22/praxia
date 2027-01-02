@@ -56,6 +56,8 @@ Google** (texto visible y enlace). La escritura la hace un flujo de n8n. El prim
 |---|---|
 | «Falta la dirección…» en la barra de abajo | Falta la dirección en «Conexión n8n» |
 | «n8n respondió con el error …» o «no confirmó» | Flujo inactivo, sin credencial o sin permiso de edición |
+| «Sin respuesta» | Se cortó la conexión: esperar un minuto y pulsar «Volver a leer». El historial dice si el cambio se hizo |
+| «n8n no respondió» | Está ocupado o apagado. Esperar unos minutos y volver a leer el guion antes de repetir: podría cambiarlo tarde |
 | «Este curso no está en la matriz» | El nombre de «Syllabus (lectura)» no es el del curso: ahí mismo se ve cuáles trae |
 | «Los guiones no los usan» | El «Enlace» de la matriz no es exactamente el del guion |
 | «El enlace nuevo no abre» | La copia no es pública o la dirección está mal escrita |

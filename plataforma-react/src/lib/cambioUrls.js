@@ -23,7 +23,7 @@ export function corta(url) {
   try { u = new URL(url) } catch { return { sitio: '', archivo: String(url || ''), s3: false } }
   let archivo = u.pathname.split('/').filter(Boolean).pop() || ''
   try { archivo = decodeURIComponent(archivo) } catch { /* se deja como está */ }
-  const s3 = u.hostname.endsWith('.digitaloceanspaces.com')
+  const s3 = /^diepo\.sfo3\.(?:cdn\.)?digitaloceanspaces\.com$/.test(u.hostname) // los únicos que Praxia deja ver dentro de la página (app.js)
   return { sitio: s3 ? 'S3 de DIEPO' : u.hostname.replace(/^www\d?\./, ''), archivo, s3 }
 }
 
@@ -55,11 +55,15 @@ export function agruparHistorial(items) {
 
 export const cuantos = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
 
+// Lo que salió de un cambio: lo que quedó, lo que hay que mirar en el guion porque pudo quedar hecho, y lo que no se hizo.
+const DUDA = new Set(['revisar', 'sin_verificar', 'sin_saber', 'pendiente'])
+export const repartir = (l) => ({ bien: l.filter((h) => h.resultado === 'aplicado'), duda: l.filter((h) => DUDA.has(h.resultado)), no: l.filter((h) => h.resultado !== 'aplicado' && !DUDA.has(h.resultado)) })
+
 // La marca corta de un enlace en la lista, después de comparar los dos documentos. tono: 'ok' | 'ojo' | 'mal'.
 export function marcaDe({ hoy, nuevo, iguales }) {
   if (nuevo.clase === 'no_abre') return { tono: 'mal', texto: 'El nuevo no abre' }
   if (iguales === true) return { tono: 'ok', texto: 'Mismo archivo' }
-  return { tono: 'ojo', texto: hoy.clase === 'no_abre' ? 'El de hoy no abre' : 'Compárelo usted' }
+  return { tono: 'ojo', texto: hoy.clase === 'no_abre' ? 'El de hoy no abrió' : 'Compárelo usted' }
 }
 
 // Lo que se puede decir al comparar el documento de hoy con el del S3. ver: cómo está el enlace ('lista', por cambiar; 'ya_cambiada', el de hoy es el de antes…).
@@ -71,5 +75,6 @@ export function veredicto({ hoy, nuevo, iguales }, ver = 'lista') {
   if (hoy.clase === 'pdf') return iguales === false ? { tono: 'ojo', titulo: 'No son idénticos', texto: 'Puede ser otra edición, o un sitio que arma el PDF cada vez. ' + mire } : { tono: 'ojo', titulo: 'Compárelos', texto: mire }
   if (hoy.clase === 'pagina') return { tono: 'ojo', titulo: 'El enlace ' + de + ' abre una página web', texto: 'A la izquierda está su texto. ' + mire }
   if (hoy.clase === 'no_abre') return { tono: 'ojo', titulo: 'El enlace ' + de + ' no abrió', texto: (hoy.detalle || '') + ' Mire que el de la derecha sea el documento de la referencia.' }
+  if (hoy.clase === 'tarde') return { tono: 'ojo', titulo: 'El enlace ' + de + ' tardó demasiado', texto: 'Puede que el sitio esté lento. Vuelva a intentarlo o ábralo en otra pestaña.' }
   return { tono: 'ojo', titulo: 'El ' + de + ' no se puede mostrar aquí', texto: 'Ábralo en otra pestaña y compárelo con el de la derecha.' }
 }
