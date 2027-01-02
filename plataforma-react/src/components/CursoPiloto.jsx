@@ -5,6 +5,8 @@ import { useSondeo } from '../lib/sondeo.js'
 import { useConfirmar } from './Confirmar.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
 import { RE_CARPETA } from '../lib/syllabus.js'
+import { adjetivoDelCurso, esPorModulos, textoDelCurso } from '../lib/agrupacion.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import Titulo from './Titulo.jsx'
 import './curso-piloto.css'
 
@@ -22,8 +24,10 @@ const MOTIVO = {
   id_discrepante: 'el guion y el documento de la unidad dicen IDs distintos', codigo_repetido: 'el código se repite en el documento de la unidad', falta_documento_unidad: 'falta el documento de la unidad',
   unidad_ambigua: 'la unidad es ambigua', presentacion_no_indicada: 'el documento de la unidad no indica la presentación', fila_sin_recurso: 'la fila no dice el formato del recurso'
 }
-const motivoTexto = (m) => MOTIVO[m] || String(m || 'sin variante').replace(/_/g, ' ')
+const motivoTexto = (m) => textoDelCurso(MOTIVO[m] || String(m || 'sin variante').replace(/_/g, ' '))
 const ESTADO_UNIDAD = { completa: ['ok', 'Completa'], incompleta: ['warn', 'Incompleta'], ambigua: ['bad', 'Ambigua'], sin_documento_unidad: ['bad', 'Sin documento de unidad'], sin_carpeta: ['bad', 'Sin carpeta'] }
+const estadoUnidad = (e) => { const [clase, texto] = ESTADO_UNIDAD[e] || ['warn', e]; return [clase, adjetivoDelCurso(textoDelCurso(texto))] }
+const QUE_LLEVA = 'Allí debe estar el Syllabus y una carpeta por unidad («Guiones U1», «Guiones U2»…) o por módulo («Guiones Módulo I», «Guiones Módulo II»…), con sus guiones y su documento.' // nombra las dos clases de curso: aquí fuera no se cambia la palabra (scripts/unidad-o-modulo.mjs)
 const GRAVES = new Set(['falta', 'ambiguo', 'discrepancia', 'ilegible'])
 const FINALES = new Set(['listo', 'error'])
 const CLAVE = 'cp-ultimo'
@@ -69,7 +73,7 @@ function Fila({ it, sangria }) {
 }
 
 function Unidad({ u }) {
-  const [clase, etiqueta] = ESTADO_UNIDAD[u.estado] || ['warn', u.estado]
+  const [clase, etiqueta] = estadoUnidad(u.estado)
   const items = []
   if (u.presentacion) items.push(<Fila key={u.presentacion.codigo} it={u.presentacion} />)
   const usadas = new Set()
@@ -178,6 +182,7 @@ export default function CursoPiloto({ onInicio, onMontar, onAbrir }) {
   }
 
   const r = dato && dato.estado === 'listo' ? dato.resultado : null
+  useAgrupacion(r) // un diplomado va por módulos: la pantalla dice «módulo» desde que se lee la carpeta
   const av = dato && dato.avance
   const leyendo = !!id && !(dato && FINALES.has(dato.estado))
   const fallo = !!dato && dato.estado === 'error'
@@ -197,19 +202,21 @@ export default function CursoPiloto({ onInicio, onMontar, onAbrir }) {
     ocupado.current = true
     setError('')
     const documentos = unis.map((u) => ({ unidad: u.numero, nombre: u.nombre || 'Unidad ' + u.numero, url: u.documento_unidad.url, aprobado: true, visto: true }))
+    // Por módulos, los guiones no dicen la formación: se guarda la que se acaba de leer (sin ella no se generan las matrices ni se envía a diseño). Por unidades sigue como siempre.
+    const nivel = esPorModulos(r) && r.formacion.texto ? { nivel: r.formacion.texto } : {}
     // Los guiones se registran como los deja el flujo de n8n al generarlos (archivos con su contenido por recurso), pendientes de revisar y aprobar.
     const guionesUnidad = {}
     for (const u of unis) {
       const archivos = u.guiones.slice().sort((a, b) => (a.tema ?? 99) - (b.tema ?? 99)).map((g) => {
         const e = g.estructurado || {}
         const t = (u.temas || []).find((x) => x.numero === g.tema)
-        return { id: g.id, nombre: g.nombre, url: g.url, tema: g.tema, nombre_tema: t ? t.nombre : '', info: e.info || {}, guion: { presentacion: e.presentacion || null, recursos: e.recursos || [] }, advertencias: [], aprobado: false, visto: false }
+        return { id: g.id, nombre: g.nombre, url: g.url, tema: g.tema, nombre_tema: t ? t.nombre : '', info: { ...nivel, ...(e.info || {}) }, guion: { presentacion: e.presentacion || null, recursos: e.recursos || [] }, advertencias: [], aprobado: false, visto: false }
       })
       guionesUnidad[u.numero] = { fecha: Date.now(), archivos }
     }
     setMontando('Montando el curso…')
     try {
-      const ok = await onMontar({ programa: '', curso: syl.nombre || r.carpeta.nombre || 'Curso piloto', syllabusUrl: syl.url, carpetaUrl: r.carpeta.url, documentos, guionesUnidad }, 'unidades', null)
+      const ok = await onMontar({ programa: '', curso: syl.nombre || r.carpeta.nombre || 'Curso piloto', syllabusUrl: syl.url, carpetaUrl: r.carpeta.url, documentos, guionesUnidad, info: nivel, agrupacion: r.agrupacion }, 'unidades', null)
       if (ok === false) throw new Error('No se pudo guardar el curso. Revise su conexión e inténtelo de nuevo.')
       setMontado({ syllabusUrl: syl.url, carpetaUrl: r.carpeta.url })
       return // queda ocupado: el curso ya se creó
@@ -263,7 +270,7 @@ export default function CursoPiloto({ onInicio, onMontar, onAbrir }) {
             </div>
             {!p1ok && (
               <form onSubmit={analizar} noValidate>
-                <p className="card-copy">Allí debe estar el Syllabus y una carpeta «Guiones U1», «Guiones U2»… por unidad, con los guiones y el documento de la unidad.</p>
+                <p className="card-copy">{QUE_LLEVA}</p>
                 <div className="ps-campos">
                   <div>
                     <label htmlFor="cp-url">URL de la carpeta raíz</label>
@@ -304,10 +311,11 @@ export default function CursoPiloto({ onInicio, onMontar, onAbrir }) {
                 <div className="cp-avisos">
                   {r.formacion.valor && <div className="msg ok">Formación del curso: <b>{r.formacion.texto || r.formacion.valor}</b> (según {r.formacion.fuente === 'syllabus' ? 'el Syllabus' : 'los documentos de unidad'}).</div>}
                   {r.problemas.map((p, i) => <Problema key={i} p={p} />)}
+                  {(r.avisos || []).map((a, i) => <div key={i} className="msg info cp-prob">{a}</div>)}
                 </div>
                 <div className="cp-lista">
                   {r.unidades.map((u) => {
-                    const [clase, etiqueta] = ESTADO_UNIDAD[u.estado] || ['warn', u.estado]
+                    const [clase, etiqueta] = estadoUnidad(u.estado)
                     return (
                       <div className={'cp-fila-u ' + clase} key={u.numero}>
                         <span className={'cp-bola ' + clase}>{u.estado === 'completa' ? '✓' : u.numero}</span>

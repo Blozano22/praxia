@@ -1,3 +1,4 @@
+import { mensajeDelCurso, textoDelCurso } from './agrupacion.js'
 import { api } from "./api.js"
 // Llamada al flujo de n8n del portal «syllabus-portal.html». Misma dirección, mismos datos enviados
 // y misma lectura de la respuesta que el portal original (que no se modifica).
@@ -196,10 +197,10 @@ export function mensajeDeError(e) {
   const t = String((e && e.message) || '')
   if (e instanceof TypeError || (e && e.estado === 0)) { console.error(e); return 'No se pudo conectar. Revise su conexión a internet e inténtelo de nuevo.' }
   if (!t) return 'No se pudo completar. Inténtelo de nuevo.'
-  if (t.includes('\n')) return t.replace(/n8n/gi, 'el generador') // ya viene explicado en líneas (guiones con problemas)
-  if (!/n8n|webhook|HTTP \d|Failed to fetch/i.test(t)) return t
+  if (t.includes('\n')) return mensajeDelCurso(t.replace(/n8n/gi, 'el generador')) // ya viene explicado en líneas (guiones con problemas)
+  if (!/n8n|webhook|HTTP \d|Failed to fetch/i.test(t)) return mensajeDelCurso(t)
   console.error('[detalle técnico]', t)
-  if (/paquete/.test(t)) return 'La bibliografía o el contenido de la unidad pesan demasiado para generar los guiones. Reduzca las fuentes de la bibliografía e inténtelo de nuevo.'
+  if (/paquete/.test(t)) return textoDelCurso('La bibliografía o el contenido de la unidad pesan demasiado para generar los guiones. Reduzca las fuentes de la bibliografía e inténtelo de nuevo.')
   if (/tardó más de|no respondió a tiempo/.test(t)) return 'La generación tardó demasiado. Inténtelo de nuevo en unos minutos.'
   return 'El servicio que hace la generación no respondió bien. Inténtelo de nuevo en unos minutos; si vuelve a fallar, avise a quien administra la plataforma.'
 }

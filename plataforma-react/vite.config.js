@@ -4,6 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import path from 'node:path'
 import fs from 'node:fs'
 import { escribirPlantillas } from './scripts/armar-plantillas.mjs'
+import { unidadOModulo } from './scripts/unidad-o-modulo.mjs'
 
 // Evita que el texto "</script" dentro de las plantillas cierre el script del archivo único.
 const escapaScript = {
@@ -67,7 +68,7 @@ const versionPublica = () => {
 // Genera dist/index.html: la aplicación en un solo archivo; las plantillas y los ejemplos van aparte, en carpetas junto a él.
 export default defineConfig({
   base: './',
-  plugins: [react(), escapaScript, viteSingleFile(), plantillasPublicas(), ejemplosPublicos(), versionPublica()],
+  plugins: [unidadOModulo(), react(), escapaScript, viteSingleFile(), plantillasPublicas(), ejemplosPublicos(), versionPublica()],
   define: { __VERSION_BUILD__: JSON.stringify(VERSION_BUILD), __EJEMPLOS__: JSON.stringify(LISTA_EJEMPLOS) },
   // En desarrollo, /api se reenvía al servidor Node para que la cookie de sesión sea del mismo origen.
   server: { fs: { allow: ['..'] }, proxy: { '/api': { target: 'http://127.0.0.1:3002', changeOrigin: false }, '/plantillas-html': { target: 'http://127.0.0.1:3002', changeOrigin: false }, '/plantillas/ver': { target: 'http://127.0.0.1:3002', changeOrigin: false, rewrite: (r) => r.replace(/^\/plantillas\/ver/, '/plantillas-html/ver') } } },

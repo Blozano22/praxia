@@ -1,7 +1,8 @@
 // El PDF de Seguimiento: la lista de cursos (hoja apaisada) y un curso completo (hoja vertical), con los colores y las palabras de la pantalla. Medidas en puntos; hoja carta.
+import { conAgrupacion, textoDelCurso } from './agrupacion.js'
 import { CURVA, RECTO } from './marca.js'
 import { crearPdf, medir, renglones } from './pdf.js'
-import { ESTADO_FASE, FASES, ORDEN_FASES, PARADO, avanceFase, diasParado, desdeCuando, duracion, duracionFase, enFase, escala, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRecursos, estadoRevision, estadoVideo, faseEvento, fechaCorta as fechaDe, fechaLarga, hora as horaDe, mayuscula, movimientos, nombresLargos, participantes, porCorregir, porDias, queHace, salida, textoEvento, textoLinea, titular, tramos, ultimoMovimiento } from './trazabilidad.js'
+import { ESTADO_FASE, FASES, ORDEN_FASES, PARADO, avanceFase, diasParado, desdeCuando, duracion, duracionFase, enFase, escala, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRecursos, estadoRevision, estadoVideo, faseEvento, fechaCorta as fechaDe, fechaLarga, hora as horaDe, mayuscula, movimientos, nombreDeFase, nombresLargos, participantes, porCorregir, porDias, queHace, salida, textoEvento, textoLinea, titular, tramos, ultimoMovimiento } from './trazabilidad.js'
 
 const C = { nav: '#13235b', brand: '#0a6b5c', lima: '#d7ff1e', brandLuz: '#71a9a0', tinta: '#112054', apagado: '#556189', linea: '#dee0e8', linea2: '#c6cad8', fondo: '#f3f5f9', vacia: '#e2e8f1', gris: '#a9b2c6', blanco: '#ffffff', claro: '#c5cee6', raya: '#3e4b79',
   ok: '#1f7a4d', okf: '#dff3e8', okt: '#1a6039', cor: '#c96f0a', corf: '#ffe8cd', cort: '#7d3f00', azul: '#2c6cb8', azult: '#14498c', morado: '#563189', ambar: '#ecc97c' }
@@ -121,15 +122,16 @@ export async function pdfLista(cursos, { cuantos, filtros, ahora }) {
   const cols = [214, 178, 158, 170], encabezado = () => rotulos(h, cols, ['Curso', 'En qué va', 'Lo tiene', 'Último movimiento'])
   encabezado()
   for (const c of cursos) {
+    const dice = (f) => conAgrupacion(c, f) // con la palabra de ese curso («unidades» o «módulos»)
     const parado = diasParado(c, ahora), corregir = porCorregir(c), u = c.ultimo, gente = [...new Map(c.tiene.flatMap((t) => t.personas).map((p) => [p.id, p])).values()], fases = new Set(c.tiene.map((t) => t.fase)).size
     const lleva = c.aprobado ? 'en ' + duracion(new Date(c.aprobado.en) - new Date(c.creado_en)) : duracion(ahora - new Date(desdeCuando(c)))
     renglon(h, cols, [
       [{ t: c.curso, tam: 10, b: true, c: C.nav, max: 4 }, c.programa && { t: c.programa, tam: 8, c: C.apagado, antes: 2.5, max: 2 }],
-      [{ h: 5, antes: 4, pinta: (X, Y, W) => pista(pdf, X, Y, W, c) }, { t: [{ t: titular(c), b: true, c: c.aprobado ? C.okt : C.nav }, { t: ' · ' + entero(lleva), c: C.apagado }], tam: 9, antes: 6 }, corregir > 0 && { t: corregir + ' por corregir', tam: 7.5, b: true, c: C.cort, fondo: C.corf, antes: 5 }],
+      [{ h: 5, antes: 4, pinta: (X, Y, W) => pista(pdf, X, Y, W, c) }, { t: [{ t: dice(() => titular(c)), b: true, c: c.aprobado ? C.okt : C.nav }, { t: ' · ' + entero(lleva), c: C.apagado }], tam: 9, antes: 6 }, corregir > 0 && { t: corregir + ' por corregir', tam: 7.5, b: true, c: C.cort, fondo: C.corf, antes: 5 }],
       c.aprobado
         ? [{ t: 'Terminado', tam: 9, b: true, c: C.okt }, { t: 'Lo aprobó ' + (c.aprobado.por || 'el auditor de calidad') + ' · ' + fechaCorta(c.aprobado.en, ahora), tam: 8, c: C.apagado, antes: 2 }]
-        : [{ t: gente.length ? nombresLargos(gente) : c.tiene.length ? 'Coordinación' : '—', tam: 9, b: true, c: gente.length ? C.nav : C.cort }, c.tiene.length > 0 && { t: fases > 1 ? 'Trabajan en ' + fases + ' fases a la vez' : queHace(c.tiene.find((t) => t.motivo) || c.tiene[0]), tam: 8, c: C.apagado, antes: 2 }],
-      [{ t: mayuscula(fechaCorta(ultimoMovimiento(c), ahora)) + ', ' + hora(ultimoMovimiento(c)), tam: 9, b: true, c: C.nav }, parado >= PARADO && { t: parado + ' días sin movimiento', tam: 8, b: true, c: C.cort, antes: 2 }, u && { t: frase('', (u.actor ? u.actor + ' ' : '') + textoEvento(u).texto), tam: 8, c: C.apagado, antes: 2, max: 3 }]
+        : [{ t: gente.length ? nombresLargos(gente) : c.tiene.length ? 'Coordinación' : '—', tam: 9, b: true, c: gente.length ? C.nav : C.cort }, c.tiene.length > 0 && { t: fases > 1 ? 'Trabajan en ' + fases + ' fases a la vez' : dice(() => queHace(c.tiene.find((t) => t.motivo) || c.tiene[0])), tam: 8, c: C.apagado, antes: 2 }],
+      [{ t: mayuscula(fechaCorta(ultimoMovimiento(c), ahora)) + ', ' + hora(ultimoMovimiento(c)), tam: 9, b: true, c: C.nav }, parado >= PARADO && { t: parado + ' días sin movimiento', tam: 8, b: true, c: C.cort, antes: 2 }, u && { t: frase('', (u.actor ? u.actor + ' ' : '') + dice(() => textoEvento(u)).texto), tam: 8, c: C.apagado, antes: 2, max: 3 }]
     ], { aire: 10, hueco: 20, encabezado })
   }
   pies(pdf, 36, 'Praxia · Seguimiento de cursos · Datos del ' + fechaLarga(ahora))
@@ -180,7 +182,7 @@ function recorrido(h, d, ahora) {
   const leyenda = [hay('hecha') && ['hecha', 'Terminada'], hay('en_curso') && ['curso', 'En curso'], hay('espera') && ['espera', 'Esperando más temas'], d.fases.some((f) => f.sin_asignar || tramos(f, ahora).some((t) => t.tono === 'sin')) && ['sin', 'Esperando que se asigne']].filter(Boolean)
   // Cada renglón crece con su texto («Aprox. menos de 1 h» va en dos).
   const filas = d.fases.map((f) => {
-    const pend = f.estado === 'pendiente', nombre = preparar([{ t: FASES[f.clave].nombre, tam: 9.5, b: true, c: pend ? C.apagado : C.nav }, { t: avanceFase(f), tam: 7.5, c: f.sin_asignar ? C.cort : C.apagado, antes: 1, max: 2 }], izq - 12)
+    const pend = f.estado === 'pendiente', nombre = preparar([{ t: nombreDeFase(f.clave), tam: 9.5, b: true, c: pend ? C.apagado : C.nav }, { t: avanceFase(f), tam: 7.5, c: f.sin_asignar ? C.cort : C.apagado, antes: 1, max: 2 }], izq - 12)
     const tiempo = pend ? [] : preparar([{ t: dura(f, ahora), tam: 9.5, b: true, c: C.nav, al: 'der' }, { t: f.sin_asignar ? 'Sin asignar' : ESTADO_FASE[f.estado], tam: 7.5, c: f.sin_asignar ? C.cort : C.apagado, al: 'der', antes: 1, max: 2 }], der - 10)
     return { f, pend, nombre, tiempo, alto: Math.max(37, Math.max(altura(nombre), altura(tiempo)) + 12) }
   }), alto = filas.reduce((n, q) => n + q.alto, 0)
@@ -236,16 +238,16 @@ const auditoria = (r, siguiente, ahora) => { const e = estadoAuditoria(r); retur
 function unidades(h, d, ahora) {
   const cols = [176, 89, 89, 89, 89], deRecurso = [265, 89, 89, 89], { pdf, w } = h
   seccion(h, 'Quién hizo qué', 'Cada tema con sus recursos: quién los generó, quién los aprobó y cómo van en las dos auditorías.', 110)
-  if (!d.unidades.length) { renglon(h, [w], [[{ t: 'Todavía no hay unidades.', tam: 9, c: C.apagado }]], { raya: null }); return }
+  if (!d.unidades.length) { renglon(h, [w], [[{ t: textoDelCurso('Todavía no hay unidades.'), tam: 9, c: C.apagado }]], { raya: null }); return }
   const genero = (g) => g && g.por && { t: 'Generó ' + g.por + (g.en ? ' · ' + fechaCorta(g.en, ahora) : ''), tam: 7.2, c: C.apagado, antes: 1, max: 2 }
   d.unidades.forEach((u, i) => {
     if (i) h.y += 20
     h.cabe(120)
-    const doc = estadoDocumento(u.documento), x = h.x, lado = u.aprobada ? 110 : 0
-    const nombre = preparar([{ t: u.nombre || 'Unidad ' + u.unidad, tam: 12, b: true, c: C.nav, max: 3 }, { t: 'Unidad ' + u.unidad + ' · ' + doc.texto + (u.documento.estado !== 'aprobado' ? '' : u.documento.en ? ' por ' + (u.documento.por || 'el docente') + ' · ' + fechaCorta(u.documento.en, ahora) : ' · sin fecha registrada'), tam: 8.5, c: C.apagado, antes: 2 }], w - 40 - lado)
+    const doc = estadoDocumento(u.documento), x = h.x, lado = u.aprobada ? 110 : 0, cual = textoDelCurso('Unidad ' + u.unidad)
+    const nombre = preparar([{ t: u.nombre || cual, tam: 12, b: true, c: C.nav, max: 3 }, { t: cual + ' · ' + doc.texto + (u.documento.estado !== 'aprobado' ? '' : u.documento.en ? ' por ' + (u.documento.por || 'el docente') + ' · ' + fechaCorta(u.documento.en, ahora) : ' · sin fecha registrada'), tam: 8.5, c: C.apagado, antes: 2 }], w - 40 - lado)
     pdf.caja(x, h.y, 28, 28, C.nav, 8); pdf.texto(String(u.unidad), x + 14, h.y + 19, { tam: 14, b: true, c: C.blanco, al: 'centro' })
     pintar(pdf, nombre, x + 40, h.y, w - 40 - lado)
-    if (u.aprobada) { const t = 'Unidad aprobada', a = medir(t, 8, true) + 18; pdf.caja(x + w - a, h.y + 2, a, 17, C.okf, 8.5); pdf.texto(t, x + w - a + 9, h.y + 13.4, { tam: 8, b: true, c: C.okt }) }
+    if (u.aprobada) { const t = textoDelCurso('Unidad aprobada'), a = medir(t, 8, true) + 18; pdf.caja(x + w - a, h.y + 2, a, 17, C.okf, 8.5); pdf.texto(t, x + w - a + 9, h.y + 13.4, { tam: 8, b: true, c: C.okt }) }
     h.y += Math.max(28, altura(nombre)) + 12
     if (!u.temas.length) { renglon(h, [w], [[{ t: 'Todavía no tiene guiones ni recursos.', tam: 9, c: C.apagado }]], { raya: null }); return }
     const encabezado = () => rotulos(h, cols, ['Tema y recursos', 'Guion', 'Recursos', 'Pedagógica', 'Calidad'])
@@ -255,7 +257,7 @@ function unidades(h, d, ahora) {
       const celdas = [
         [{ t: 'Tema ' + t.tema, tam: 9.5, b: true, c: C.nav }, { t: (t.nombre || 'Sin nombre') + (t.presentacion ? ' · con la presentación' : ''), tam: 8, c: C.tinta, antes: 1, max: 3 }, t.videos && { t: t.videos.listos + ' de ' + t.videos.total + (t.videos.total === 1 ? ' video listo' : ' videos listos'), tam: 7.2, c: C.apagado, antes: 1 }],
         estado(estadoGuion(t.guion), t.guion.por, t.guion.en || t.guion.generado_en, ahora, { sinFecha: t.guion.estado === 'aprobado' }), estado(estadoRecursos(t.recursos), t.recursos.por, t.recursos.en, ahora),
-        auditoria(t.pedagogica, 'Falta enviarlo a calidad', ahora), auditoria(t.calidad, 'Falta aprobar la unidad', ahora)
+        auditoria(t.pedagogica, 'Falta enviarlo a calidad', ahora), auditoria(t.calidad, textoDelCurso('Falta aprobar la unidad'), ahora)
       ]
       const alto = Math.max(...celdas.map((c, k) => altura(preparar(c, cols[k] - (k < 4 ? 6 : 0) - (k ? 0 : 8))))) + 14
       if (h.cabe(alto + (t.lista.length ? 46 : 0))) encabezado()
@@ -284,7 +286,7 @@ function historial(h, d, ahora) {
       const l = dia.lineas[i], t = textoLinea(l)
       renglon(h, cols, [izq, [{ t: hora(l.creado_en), tam: 8, c: C.apagado, antes: 0.8 }],
         [{ t: [...frase(l.actor, t.texto), ...(t.aparte ? [{ t: ' · ' + t.aparte, c: C.apagado }] : [])], tam: 9, punto: t.tono }, t.codigos.length > 0 && { t: t.codigos.join(', '), tam: 7.5, c: C.apagado, antes: 1, mete: true }, l.falta && { t: t.codigos.length ? 'Falta devolverlos al auditor' : 'Falta devolverlo al auditor', tam: 7.5, b: true, c: C.cort, antes: 1, mete: true }],
-        [{ t: FASES[t.fase].corto, tam: 7.5, c: C.apagado, al: 'der', antes: 1 }]], { aire: 4.5, raya: null, encabezado })
+        [{ t: nombreDeFase(t.fase, 'corto'), tam: 7.5, c: C.apagado, al: 'der', antes: 1 }]], { aire: 4.5, raya: null, encabezado })
     })
     h.y += 3; pdf.linea(x, h.y, x + h.w, h.y, C.linea); h.y += 3
     if (dia.pausa >= PAUSA) { pausa(dia.pausa, dia.pausa + ' días sin movimiento'); pdf.linea(x, h.y - 3, x + h.w, h.y - 3, C.linea) }

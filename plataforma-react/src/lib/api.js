@@ -1,3 +1,5 @@
+import { mensajeDelCurso } from './agrupacion.js'
+
 // La plataforma puede estar en la raíz del sitio o en una subcarpeta (p. ej. /praxia/): la API siempre cuelga de la misma carpeta que la página.
 export const RUTA_API = location.pathname.replace(/\/[^/]*$/, '') + '/api'
 
@@ -22,7 +24,7 @@ function falla(ruta, estado, datos) {
   if (estado === 401 && !ruta.startsWith('/auth/')) window.dispatchEvent(new Event('praxia:sesion-vencida'))
   const mensaje = (datos && datos.error) // los 502/503 propios del servidor explican qué falta: se respeta su mensaje
     || (estado >= 500 ? CAIDO : estado === 429 ? 'Demasiadas peticiones seguidas: espere un minuto y vuelva a intentarlo.' : 'No se pudo completar la petición (código ' + estado + ').')
-  return new ErrorApi(estado, mensaje, datos)
+  return new ErrorApi(estado, mensajeDelCurso(mensaje), datos) // en un curso por módulos, «módulo»
 }
 
 // Si el servidor dice que hay fila (429 con «espere», en segundos: publicar va por turnos y no se hizo nada), espera ese tiempo y lo intenta de nuevo sin molestar a la persona.

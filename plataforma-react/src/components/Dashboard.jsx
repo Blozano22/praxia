@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { adjetivo, segunCurso } from '../lib/agrupacion.js'
 import { api } from '../lib/api.js'
 import Titulo from './Titulo.jsx'
 import SolicitudesDiseno from './SolicitudesDiseno.jsx'
@@ -19,14 +20,14 @@ const PASOS = ['Syllabus', 'Unidades', 'Guiones', 'Recursos H5P']
 const archivosDe = (s, d) => ((s.guionesUnidad || {})[d.unidad] || {}).archivos || []
 function avance(s) {
   const docs = s.syllabus.documentos
-  const falta = (hechos, paso, detalle) => ({ hechos, paso, texto: 'Paso ' + (hechos + 1) + ' de 4 · ' + PASOS[hechos] + ': ' + detalle })
+  const falta = (hechos, paso, detalle) => ({ hechos, paso, texto: segunCurso(s, 'Paso ' + (hechos + 1) + ' de 4 · ' + PASOS[hechos]) + ': ' + detalle })
   if (!s.syllabusUrl) return falta(0, 'syllabus', 'falta el enlace')
   const aprobados = docs.filter((d) => d.aprobado).length
-  if (!docs.length || aprobados < docs.length) return falta(1, 'docs', docs.length ? aprobados + ' de ' + docs.length + ' aprobadas' : 'sin documentos')
+  if (!docs.length || aprobados < docs.length) return falta(1, 'docs', docs.length ? aprobados + ' de ' + docs.length + ' ' + adjetivo(s, 'aprobadas') : 'sin documentos')
   const archivos = docs.flatMap((d) => archivosDe(s, d))
   const listos = archivos.filter((a) => a.aprobado).length
   const sin = docs.filter((d) => !archivosDe(s, d).length).length
-  if (sin || listos < archivos.length) return falta(2, 'unidades', !archivos.length ? 'sin generar' : listos < archivos.length ? listos + ' de ' + archivos.length + ' aprobados' : sin === 1 ? 'falta 1 unidad' : 'faltan ' + sin + ' unidades')
+  if (sin || listos < archivos.length) return falta(2, 'unidades', !archivos.length ? 'sin generar' : listos < archivos.length ? listos + ' de ' + archivos.length + ' aprobados' : segunCurso(s, sin === 1 ? 'falta 1 unidad' : 'faltan ' + sin + ' unidades'))
   const h = s._avance || {}
   if (!(h.total > 0 && h.listos === h.total)) return falta(3, 'matrices', h.total ? h.listos + ' de ' + h.total : 'sin generar')
   return { hechos: 4, paso: 'matrices', texto: 'Todo listo' }
@@ -137,7 +138,7 @@ export default function Dashboard({ lista, onNuevo, onAbrir, onEliminar }) {
     if (!(await confirmar({
       titulo: '¿Eliminar «' + s.curso + '»?',
       texto: 'Se borra el curso completo de Praxia y no se puede deshacer. Se pierden:',
-      items: [unidades + (unidades === 1 ? ' unidad' : ' unidades'), guiones + (guiones === 1 ? ' guion' : ' guiones'), recursos + (recursos === 1 ? ' recurso' : ' recursos')],
+      items: [segunCurso(s, unidades + (unidades === 1 ? ' unidad' : ' unidades')), guiones + (guiones === 1 ? ' guion' : ' guiones'), recursos + (recursos === 1 ? ' recurso' : ' recursos')],
       tono: 'peligro', textoConfirmar: 'Eliminar curso'
     }))) return
     setBorrando(s.id); setFalloBorrar(null)

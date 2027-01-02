@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { adjetivoDelCurso } from '../lib/agrupacion.js'
 import { descargar } from '../lib/render.js'
 import { etiquetaTema } from '../lib/ubicar.js'
 import { clone, uid } from '../lib/util.js'
@@ -76,7 +77,7 @@ export function Unidades({ s, onAbrir, soloLectura = false }) {
           <div className="ud-resumen">
             <div className="ud-res-tx"><b>Avance de guiones</b><span>{listas} de {docs.length} unidades listas</span></div>
             <div className="ud-res-seg" aria-hidden="true">{est.map((e, i) => <i key={i} className={e.k + (e.generando ? ' gen' : '')} style={e.k === 'en' ? { '--p': Math.max(e.pct, 12) + '%' } : undefined} />)}</div>
-            <ul className="ud-leyenda"><li className="ok">Completa</li><li className="en">En curso</li><li className="pe">Pendiente</li></ul>
+            <ul className="ud-leyenda"><li className="ok">{adjetivoDelCurso('Completa')}</li><li className="en">En curso</li><li className="pe">Pendiente</li></ul>
           </div>
         )
       })()}

@@ -5,6 +5,11 @@
 export const normCat = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 // Copia de n8n «Preparar relleno del guion1» (guiones-vivo.json, 12-11-2026): no cambiar sin cambiar también el flujo
 export const claveCat = (s) => normCat(s).split(' ').filter(Boolean).map((w) => w.replace(/(es|s)$/, '')).join(' ')
+// Copia de n8n «Preparar el curso» (claveAct; aprobada por Roger el 22-12-2026): sin artículos y sin distinguir singular/plural en ninguna palabra
+// («Análisis de incidentes» = «Análisis de incidente»). Solo se usa cuando la comparación de siempre no encuentra nada. No cambiar sin cambiar también el flujo
+const ARTICULOS = new Set(['el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas'])
+const CONTRACCIONES = { del: 'de', al: 'a' }
+export const claveTolerante = (s) => normCat(s).split(' ').map((w) => CONTRACCIONES[w] || w).filter((w) => w && !ARTICULOS.has(w)).map((w) => w.replace(/ces$/, 'z').replace(/s$/, '').replace(/e$/, '')).join(' ')
 
 // Copia de n8n «Preparar relleno del guion1» (guiones-vivo.json, 12-11-2026): respaldo cuando la hoja del catálogo no se puede leer. No cambiar sin cambiar también el flujo
 export const baseIdPorPalabras = (nombre) => {
@@ -123,26 +128,31 @@ export function indiceRecursos(filas) {
 
 // Índice de actividades (hoja ACTIVIDADES_AUTOAPRENDIZAJE): nombre → IDs, en la columna «Nombre en TEC/PRO/ESP/DOC» del nivel del curso; respaldo: «Nombre de la actividad»,
 // donde solo valen las generales (ACT-G-…) y las específicas de ese nivel (ACT-E-…-TEC). Un nombre con más de un ID se devuelve con todos (la regla del flujo: no adivinar).
+// Si así no aparece, se busca igual con claveTolerante, como hace «Preparar el curso».
 export function indiceActividades(filas, formacion) {
   const sigla = SIGLA[formacion]
   const porNivel = new Map()
   const porNombre = new Map()
-  const poner = (m, nombre, id) => { const c = claveCat(nombre); if (!c) return; if (!m.has(c)) m.set(c, new Set()); m.get(c).add(id) }
+  const porNivelT = new Map()
+  const porNombreT = new Map()
+  const guardar = (m, c, id) => { if (!c) return; if (!m.has(c)) m.set(c, new Set()); m.get(c).add(id) }
+  const poner = (m, mT, nombre, id) => { guardar(m, claveCat(nombre), id); guardar(mT, claveTolerante(nombre), id) }
   filas.forEach((f) => {
     const id = String(f['ID de la actividad'] || '').trim().toUpperCase()
     if (!id) return
     const kNivel = Object.keys(f).find((k) => normCat(k) === 'nombre en ' + sigla)
-    if (kNivel) String(f[kNivel] || '').split(/[;|\n]/).forEach((n) => poner(porNivel, n, id))
+    if (kNivel) String(f[kNivel] || '').split(/[;|\n]/).forEach((n) => poner(porNivel, porNivelT, n, id))
     const kNom = Object.keys(f).find((k) => normCat(k) === 'nombre de la actividad')
     const delNivel = /^ACT-G-/.test(id) || id.endsWith('-' + String(sigla).toUpperCase())
-    if (kNom && delNivel) poner(porNombre, f[kNom], id)
+    if (kNom && delNivel) poner(porNombre, porNombreT, f[kNom], id)
   })
   return {
     tamano: filas.length,
     idsDe(texto) {
       const c = claveCat(texto)
       if (!c) return null
-      const ids = porNivel.get(c) || porNombre.get(c)
+      const t = claveTolerante(texto)
+      const ids = porNivel.get(c) || porNombre.get(c) || porNivelT.get(t) || porNombreT.get(t)
       return ids && ids.size ? { ids: new Set(ids), general: [...ids].every((x) => /^ACT-G-/.test(x)) } : null
     }
   }

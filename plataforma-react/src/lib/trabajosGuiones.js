@@ -3,6 +3,7 @@
 // se entera sola de lo que está en curso, de lo que terminó (y lo guarda en el syllabus) y de lo que falló.
 // Este módulo guarda ese estado fuera de los componentes y lo mantiene al día preguntando al servidor.
 import { useSyncExternalStore } from 'react'
+import { textoDelCurso } from './agrupacion.js'
 import { api } from './api.js'
 import { interpretarRespuestaGuiones } from './syllabus.js'
 
@@ -175,7 +176,7 @@ export async function iniciarGuiones({ id, unidad, params }) {
   const previo = trabajos.get(k)
   if (previo && (!previo.error || previo.pendiente)) return false
   if (!params.bibliografiaId) {
-    const e = new Error('Este syllabus no tiene la bibliografía leída guardada. Vuelva a generar los documentos desde el paso «Syllabus» (se lee la bibliografía y luego se crean las unidades) y después cree los guiones.')
+    const e = new Error(textoDelCurso('Este syllabus no tiene la bibliografía leída guardada. Vuelva a generar los documentos desde el paso «Syllabus» (se lee la bibliografía y luego se crean las unidades) y después cree los guiones.'))
     e.code = 'SIN_BIBLIOGRAFIA'
     trabajos.set(k, { servidorId: null, desde: 0, error: e, sinBib: true })
     avisar()

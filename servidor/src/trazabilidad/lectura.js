@@ -20,7 +20,7 @@ const porCurso = (filas) => { const m = new Map(); for (const f of filas) m.set(
 const hitosDe = (filas) => Object.fromEntries((filas || []).map((h) => [h.tipo, { min: h.min, max: h.max }]))
 async function tolerante(consulta, valores, falta = []) { try { return (await sinUsuario(consulta, valores)).rows } catch (e) { if (sinMigrar(e)) return falta; throw e } }
 
-const curso = (f) => ({ propietario_id: f.propietario_id, id: f.id, curso: f.curso, programa: f.programa, nivel: f.nivel || null, creado_en: f.creado_en })
+const curso = (f) => ({ propietario_id: f.propietario_id, id: f.id, curso: f.curso, programa: f.programa, nivel: f.nivel || null, ...(f.agrupacion ? { agrupacion: f.agrupacion } : {}), creado_en: f.creado_en })
 const personasDe = (f, calidad) => ({ docente: { id: f.docente_id, nombre: f.docente, correo: f.docente_correo }, disenadores: f.disenadores || [], auditores: f.auditores || [], calidad })
 const cifrasDe = (f) => ({ unidades: f.unidades, guiones: f.guiones, recursos: f.recursos, recursos_aprobados: f.recursos_aprobados, temas: f.temas,
   correcciones: { docente: f.corr_docente, pedagogica: f.correcciones, calidad: f.general_correcciones } }) // por atender ahora mismo

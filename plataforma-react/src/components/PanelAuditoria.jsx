@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { mensajeDelCurso } from '../lib/agrupacion.js'
 import { api, conPropietario } from '../lib/api.js'
 import { useBorrador } from '../lib/borrador.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
@@ -265,7 +266,7 @@ function FilaTema({ t, puede, onEnviar }) {
       <div className="aud-paso-tx">
         <b>Tema {t.tema}{t.presentacion && <small> · con la presentación de la unidad</small>}</b>
         <span>{p.detalle}</span>
-        {p.faltan > 0 && ver && <ul>{t.faltan.map((x) => <li key={x.codigo}><b>{x.codigo}</b> {x.motivo}</li>)}</ul>}
+        {p.faltan > 0 && ver && <ul>{t.faltan.map((x) => <li key={x.codigo}><b>{x.codigo}</b> {mensajeDelCurso(x.motivo)}</li>)}</ul>}
       </div>
       <span className={'aud-chip ' + p.clase}>{p.estado}</span>
       {p.faltan > 0 ? <button type="button" className="mx4-q" aria-expanded={ver} aria-label={(ver ? 'Ocultar' : 'Ver') + ' qué falta en el Tema ' + t.tema} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver qué falta'}</button>

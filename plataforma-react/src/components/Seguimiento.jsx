@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { conAgrupacion } from '../lib/agrupacion.js'
 import { api } from '../lib/api.js'
 import { exportarLista } from '../lib/seguimiento-exportar.js'
 import { normalizar } from '../lib/store.js'
 import { FASES, ORDENES, ORDEN_FASES, PARADO, desdeCuando, diasParado, duracion, enFase, fechaCorta, fechaLarga, haceCuanto, mayuscula, nombresCortos, ordenar, personasDe, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from '../lib/trazabilidad.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import { ArteVacio, FiltroDisenador } from './AsignacionDiseno.jsx'
 import BuscarCurso, { coincideCurso } from './BuscarCurso.jsx'
 import ExportarSeguimiento from './ExportarSeguimiento.jsx'
@@ -66,25 +68,26 @@ function LoTiene({ c }) {
   if (!t) return <span className="tz-no">—</span>
   const gente = [...new Map(c.tiene.flatMap((x) => x.personas).map((p) => [p.id, p])).values()]
   const fases = new Set(c.tiene.map((x) => x.fase)).size
-  const todos = c.tiene.map((x) => (x.personas.map((p) => p.nombre).join(', ') || 'Coordinación') + ': ' + queHace(x)).join('\n')
-  if (!gente.length) return <span className="tz-tiene falta" title={todos}><span className="tz-av-falta" aria-hidden="true"><Ico n="persona" t={16} /></span><span className="tz-dos"><b>Coordinación</b><small>{queHace(t)}</small></span></span>
+  const hace = (x) => conAgrupacion(c, () => queHace(x))
+  const todos = c.tiene.map((x) => (x.personas.map((p) => p.nombre).join(', ') || 'Coordinación') + ': ' + hace(x)).join('\n')
+  if (!gente.length) return <span className="tz-tiene falta" title={todos}><span className="tz-av-falta" aria-hidden="true"><Ico n="persona" t={16} /></span><span className="tz-dos"><b>Coordinación</b><small>{hace(t)}</small></span></span>
   return (
     <span className="tz-tiene" title={todos}>
       <Caras personas={gente} />
-      <span className="tz-dos"><b>{nombresCortos(gente)}</b><small>{fases > 1 ? 'Trabajan en ' + fases + ' fases a la vez' : queHace(c.tiene.find((x) => x.motivo) || t)}</small></span>
+      <span className="tz-dos"><b>{nombresCortos(gente)}</b><small>{fases > 1 ? 'Trabajan en ' + fases + ' fases a la vez' : hace(c.tiene.find((x) => x.motivo) || t)}</small></span>
     </span>
   )
 }
 
 function Fila({ c, i, onAbrir }) {
-  const parado = diasParado(c), corregir = porCorregir(c), u = c.ultimo, ev = u && textoEvento(u)
+  const parado = diasParado(c), corregir = porCorregir(c), u = c.ultimo, [va, ev] = conAgrupacion(c, () => [titular(c), u && textoEvento(u)])
   const abrir = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); onAbrir(c) }
   return (
     <a className={'tz-fila' + (c.aprobado ? ' ok' : '')} href={'#/seguimiento/' + c.propietario_id + '/' + c.id} onClick={abrir} style={{ '--i': Math.min(i, 12) }}>
       <span className="tz-f-curso"><b>{c.curso}</b>{c.programa && <small>{c.programa}</small>}</span>
       <span className="tz-f-va">
-        <Pista fases={c.fases} />
-        <span className="tz-f-fase"><b>{titular(c)}</b><span>{c.aprobado ? 'en ' + duracion(new Date(c.aprobado.en) - new Date(c.creado_en)) : duracion(Date.now() - new Date(desdeCuando(c)))}</span></span>
+        <Pista curso={c} />
+        <span className="tz-f-fase"><b>{va}</b><span>{c.aprobado ? 'en ' + duracion(new Date(c.aprobado.en) - new Date(c.creado_en)) : duracion(Date.now() - new Date(desdeCuando(c)))}</span></span>
         {corregir > 0 && <span className="tz-chip corregir"><Ico n="lapiz" t={12} />{corregir} por corregir</span>}
       </span>
       <span className="tz-f-tiene"><span className="tz-rot">Lo tiene</span><LoTiene c={c} /></span>
@@ -216,6 +219,7 @@ export function SeguimientoCurso({ propietario, id, tab, setTab, unidadSel, setU
     const n = normalizar({ ...(c.datos || {}), id: c.id, programa: c.programa || (c.datos || {}).programa, curso: c.curso || (c.datos || {}).curso })
     return { ...n, syllabus: { ...n.syllabus, documentos: n.syllabus.documentos || [] } }
   }, [c])
+  useAgrupacion(s)
   if (error) return <div className="wrapx fade"><div className="crumbs"><button className="lnk" onClick={onVolver}>Seguimiento</button></div><div className="msg bad" role="alert">{error}</div></div>
   if (!s) return <EsqueletoCurso onVolver={onVolver} />
   return (

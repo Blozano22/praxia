@@ -157,6 +157,24 @@ test('un curso recién creado, sin unidades ni nadie asignado, también se expor
   for (const x of [todo, texto]) assert.doesNotMatch(x, MALO)
 })
 
+test('un curso por módulos lo dice en sus archivos; en la lista, cada renglón con su palabra', async () => {
+  const enUnidades = (c) => ({ ...c, fases: [fase('unidades', 'en_curso', { total: 3, hechos: 1 }), ...['guiones', 'diseno', 'pedagogica', 'calidad'].map((k) => fase(k, 'pendiente'))], tiene: [{ rol: 'docente', fase: 'unidades', motivo: null, personas: [{ id: 'ana', nombre: 'Ana Torres' }] }] })
+  const modulos = { ...CURSO, curso: 'Diplomado', agrupacion: 'modulo', historial: [paso('1', 'guiones_generados', 3, 'Ana Torres', { unidad: 1 }), ...HISTORIAL.slice(3)], unidades: [{ ...CURSO.unidades[0], nombre: 'Fundamentos', aprobada: true }] }
+  const { hojas, todo } = await abrirXlsx((await exportarCurso(modulos, { formato: 'excel', ahora: AHORA })).blob)
+  assert.equal(hojas.Fases[1][0], 'Módulos'); assert.equal(Object.fromEntries(hojas.Resumen)['Módulos'], 1)
+  assert.equal(conTitulos(hojas.Historial)[0]['Qué hizo'], 'Generó los guiones del Módulo 1'); assert.doesNotMatch(todo, /unidad/i)
+  const { texto } = await abrirPdf((await exportarCurso(modulos, { formato: 'pdf', ahora: AHORA })).blob)
+  for (const t of ['Módulo 1', 'Módulo aprobado', 'Módulos']) assert.ok(texto.includes(t), 'falta «' + t + '»')
+  assert.doesNotMatch(texto, /unidad/i)
+  const normal = await abrirPdf((await exportarCurso({ ...CURSO, unidades: [{ ...CURSO.unidades[0], aprobada: true }] }, { formato: 'pdf', ahora: AHORA })).blob)
+  assert.ok(normal.texto.includes('Unidad aprobada')); assert.doesNotMatch(normal.texto, /módulo/i)
+  const lista = [enUnidades({ ...LISTA, ultimo: modulos.historial[0] }), enUnidades({ ...LISTA, curso: 'Diplomado', agrupacion: 'modulo', ultimo: modulos.historial[0] })]
+  const c = conTitulos((await abrirXlsx((await exportarLista(lista, { formato: 'excel', ahora: AHORA })).blob)).hojas.Cursos)
+  assert.deepEqual(c.map((x) => [x['En qué va'], x['Último movimiento: qué fue'] ?? x['Qué fue']]), [['En unidades', 'Ana Torres generó los guiones de la Unidad 1'], ['En módulos', 'Ana Torres generó los guiones del Módulo 1']])
+  const b = (await abrirPdf((await exportarLista(lista, { formato: 'pdf', ahora: AHORA })).blob)).texto
+  for (const t of ['En unidades', 'En módulos', 'Crea y aprueba las unidades', 'Crea y aprueba los módulos']) assert.ok(b.replace(/\s+/g, ' ').includes(t), 'falta «' + t + '»')
+})
+
 // ---------------------------------------------------------------- xlsx.js
 test('xlsx: columnas, fechas y números de verdad; los textos, tal cual', async () => {
   assert.deepEqual([0, 25, 26, 701, 702].map(letra), ['A', 'Z', 'AA', 'ZZ', 'AAA'])

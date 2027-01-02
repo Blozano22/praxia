@@ -47,6 +47,7 @@ import { borrarBorradores } from './lib/borrador.js'
 import { useConfirmar } from './components/Confirmar.jsx'
 import ErrorCarga from './components/ErrorCarga.jsx'
 import { useFocoDialogo } from './lib/foco.js'
+import { esPorModulos, fijarAgrupacion, soltarAgrupacion } from './lib/agrupacion.js'
 import './shell.css'
 import { uid } from './lib/util.js'
 
@@ -667,6 +668,9 @@ export default function App() {
   }
 
   const actual = lista.find((s) => s.id === actualId)
+  // Un diplomado va por módulos y las pantallas de ese curso dicen «módulo» (lib/agrupacion.js). Las que cargan el curso ellas mismas lo fijan con useAgrupacion y esto no se las cambia.
+  if (vista === 'workspace' || vista === 'editor') fijarAgrupacion(actual, 'app')
+  else soltarAgrupacion('app')
 
   const irYa = (v) => {
     if (v !== 'workspace' && v !== 'editor') setPendInicial(null)
@@ -695,7 +699,8 @@ export default function App() {
     recordarIntento({ firma, id })
     const s = {
       id, programa: d.programa || 'Sin programa', curso: d.curso, syllabusUrl: d.syllabusUrl, carpetaUrl: d.carpetaUrl || '', creado: Date.now(), bibliografiaId: d.bibliografiaId || '',
-      syllabus: { estado: 'listo', documentos: d.documentos, mensaje: '' }, recursos: [], guiones: [], info: {}, guionesUnidad: d.guionesUnidad || {}
+      syllabus: { estado: 'listo', documentos: d.documentos, mensaje: '' }, recursos: [], guiones: [], info: d.info || {}, guionesUnidad: d.guionesUnidad || {},
+      ...(esPorModulos(d) ? { agrupacion: d.agrupacion } : {}) // «Curso piloto»: un diplomado va por módulos (lib/agrupacion.js)
     }
     if (!(await actualizar(s))) { olvidarCurso(s.id); return false }
     recordarIntento(null)

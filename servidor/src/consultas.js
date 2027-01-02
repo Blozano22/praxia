@@ -29,8 +29,9 @@ const CAMBIOS_SIN_APROBAR = `(estado = 'GENERADO' AND COALESCE(greatest(contenid
 // Fragmento FIJO: ¿se mandó a publicar hace más de 15 minutos y n8n no contestó? Lo usan la lista del curso y las cuentas de la auditoría.
 const SIN_RESPUESTA = `COALESCE(aprobado_en > actualizado_en AND aprobado_en < now() - interval '15 minutes', false)`
 
-// Fragmento FIJO: de dónde sale la formación del curso «p»: la que se eligió en su ficha y, para los cursos que no la guardan, la de las variantes que ya se le asignaron.
-const DE_FORMACION = `p.datos->'info'->>'nivel' AS info_nivel, p.datos->'info'->>'nivel_de_formacion' AS info_nivel_formacion,
+// Fragmento FIJO: de dónde sale la formación del curso «p»: la que se eligió en su ficha y, para los cursos que no la guardan, la de las variantes que ya se le asignaron. Y si va por
+// módulos (datos.agrupacion; ver plataforma-react/src/lib/agrupacion.js).
+const DE_FORMACION = `p.datos->>'agrupacion' AS agrupacion, p.datos->'info'->>'nivel' AS info_nivel, p.datos->'info'->>'nivel_de_formacion' AS info_nivel_formacion,
            (SELECT av1.formacion FROM asignacion_variantes av1 WHERE av1.propietario_id = p.propietario_id AND av1.proyecto_id = p.id GROUP BY av1.formacion ORDER BY count(*) DESC, av1.formacion LIMIT 1) AS formacion_variantes`
 // Fragmento FIJO: la plantilla de actividad que la preparación asignó al recurso «r» (U1-T2-R3 ↔ U1-T2-A3 en asignacion_variantes), o NULL.
 const ACTIVIDAD_ASIGNADA = `(SELECT a.plantilla FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.estado = 'asignada' AND a.plantilla IS NOT NULL
@@ -491,7 +492,7 @@ export const Q = Object.freeze({
   // Las que recibió como diseñador se ven mientras lo siga siendo (la misma regla de audDisenadores): si le quitan el curso se ocultan y, si se lo devuelven, reaparecen.
   // $2: los cursos («dueño/curso») donde la persona no cuenta como auditor de calidad; lo que ya le había llegado de esa revisión deja de verse.
   notifListar: `
-    SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, coalesce((to_jsonb(n) ->> 'nivel')::int, 1) AS nivel, to_jsonb(n) -> 'temas' AS temas, u.nombre AS autor, p.curso
+    SELECT n.id, n.para, n.tipo, n.propietario_id, n.proyecto_id, n.unidad, n.recurso_id, n.codigo, n.texto, n.veces, n.creada_en, n.leida_en IS NOT NULL AS leida, coalesce((to_jsonb(n) ->> 'nivel')::int, 1) AS nivel, to_jsonb(n) -> 'temas' AS temas, u.nombre AS autor, p.curso, p.datos->>'agrupacion' AS agrupacion
       FROM notificaciones n LEFT JOIN usuarios u ON u.id = n.autor_id LEFT JOIN proyectos p ON p.propietario_id = n.propietario_id AND p.id = n.proyecto_id
      WHERE n.usuario_id = $1 AND NOT (n.para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND n.propietario_id::text || '/' || n.proyecto_id = ANY($2::text[])) AND ` + NOTA_VIGENTE + ` ORDER BY n.creada_en DESC, n.id LIMIT 40`,
   notifSinLeer: `SELECT count(*)::int AS n FROM notificaciones n WHERE usuario_id = $1 AND leida_en IS NULL AND NOT (para = 'auditor' AND coalesce((to_jsonb(n) ->> 'nivel')::int, 1) = 2 AND propietario_id::text || '/' || proyecto_id = ANY($2::text[])) AND ` + NOTA_VIGENTE,
@@ -1367,7 +1368,7 @@ export const Q = Object.freeze({
                     AND NOT EXISTS (SELECT 1 FROM curso_eventos z WHERE z.propietario_id = e.propietario_id AND z.proyecto_id = e.proyecto_id AND z.recurso_id = e.recurso_id AND z.id > e.id) ORDER BY e.id DESC LIMIT 1) RETURNING id`,
   // Todos los cursos ($1 y $2 en null) o uno, con lo que hace falta para saber en qué fase va (trazabilidad/fases.js). «aprobado» solo si nada cambió después.
   trazaListar: `
-    SELECT p.id, p.propietario_id, p.programa, p.curso, p.creado AS creado_en, x.info ->> 'nivel' AS nivel, u.id AS docente_id, u.nombre AS docente, ` + correoDe('u') + ` AS docente_correo,
+    SELECT p.id, p.propietario_id, p.programa, p.curso, p.creado AS creado_en, x.info ->> 'nivel' AS nivel, x.agrupacion, u.id AS docente_id, u.nombre AS docente, ` + correoDe('u') + ` AS docente_correo,
            doc.unidades, doc.unidades_ok, gui.guiones, gui.unidades_con_guion, gui.unidades_guion_ok, d.enviado_en, d.asignado_en, ue.nombre AS enviado_por,
            coalesce((SELECT json_agg(json_build_object('id', q.id, 'nombre', q.nombre, 'correo', q.correo, 'desde', y.asignado_en) ORDER BY y.asignado_en, q.nombre) FROM curso_disenadores y JOIN usuarios q ON q.id = y.disenador_id WHERE y.propietario_id = p.propietario_id AND y.proyecto_id = p.id), '[]'::json) AS disenadores,
            coalesce((SELECT json_agg(json_build_object('id', q.id, 'nombre', q.nombre, 'correo', q.correo, 'desde', y.asignado_en) ORDER BY y.asignado_en, q.nombre) FROM curso_auditores y JOIN usuarios q ON q.id = y.auditor_id WHERE y.propietario_id = p.propietario_id AND y.proyecto_id = p.id), '[]'::json) AS auditores,
@@ -1376,7 +1377,7 @@ export const Q = Object.freeze({
            CASE WHEN av.temas > 0 AND av.aprobados = av.temas THEN ac.aprobado_en END AS aprobado_en, CASE WHEN av.temas > 0 AND av.aprobados = av.temas THEN ua.nombre END AS aprobado_por,
            (SELECT count(*) FROM correcciones c WHERE c.propietario_id = p.propietario_id AND c.proyecto_id = p.id AND c.estado = 'abierta')::int AS corr_docente, h.recursos, h.recursos_aprobados
       FROM proyectos p
-      CROSS JOIN LATERAL jsonb_to_record(p.datos) AS x(syllabus jsonb, "guionesUnidad" jsonb, info jsonb)
+      CROSS JOIN LATERAL jsonb_to_record(p.datos) AS x(syllabus jsonb, "guionesUnidad" jsonb, info jsonb, agrupacion text)
       JOIN usuarios u ON u.id = p.propietario_id
       CROSS JOIN LATERAL (SELECT count(*)::int AS unidades, count(*) FILTER (WHERE e ->> 'aprobado' = 'true')::int AS unidades_ok
                             FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x.syllabus -> 'documentos') = 'array' THEN x.syllabus -> 'documentos' ELSE '[]'::jsonb END) e) doc

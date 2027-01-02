@@ -593,8 +593,8 @@ const documentosDe = (p) => { const l = ((p.datos && p.datos.syllabus) || {}).do
 // Las unidades del curso que aún no están aprobadas (o cambiaron después): las del documento del curso y las que tengan recursos.
 const unidadesPorAprobar = (aud, docs) => [...new Set([...docs.map((d) => Number(d.unidad)), ...aud.unidades.map((u) => u.unidad)])].sort((a, b) => a - b)
   .filter((n) => { const u = aud.unidades.find((x) => x.unidad === n); return !u || !u.aprobada || !u.temas.every(completo) })
-// La formación del curso para los auditores: { …fila, formacion: 'especializacion' | … | null } en vez de las columnas de Q con que se averigua.
-const conFormacion = ({ info_nivel: nivel, info_nivel_formacion: otro, formacion_variantes: variantes, ...f }) => ({ ...f, formacion: formacionDeCurso({ info: { nivel, nivel_de_formacion: otro } }) || variantes || null })
+// La formación del curso para los auditores: { …fila, formacion: 'especializacion' | … | null } en vez de las columnas de Q con que se averigua. `agrupacion` solo va si el curso es por módulos.
+const conFormacion = ({ info_nivel: nivel, info_nivel_formacion: otro, formacion_variantes: variantes, agrupacion, ...f }) => ({ ...f, ...(agrupacion ? { agrupacion } : {}), formacion: formacionDeCurso({ info: { nivel, nivel_de_formacion: otro } }) || variantes || null })
 const leerCurso = async (usuario, propietarioId, proyectoId) => (await leerProyectos(usuario, Q.disenoCursoDatos, [propietarioId, String(proyectoId)]))[0]
 export async function aprobarCurso(usuario, propietarioId, proyectoId) {
   const p = await leerCurso(usuario, propietarioId, proyectoId)

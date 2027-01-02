@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { adjetivoDelCurso, mensajeDelCurso } from '../lib/agrupacion.js'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
 import { ChipAud, FranjaUnidad, avisarDevuelto, faltaQuePublique, porDevolver, preguntaDevolver } from './PanelAuditoria.jsx'
@@ -75,8 +76,8 @@ function AvisoTope({ e }) {
 function AvisoMensaje({ r }) {
   if (!r || !r.mensaje) return null
   return r.sin_matrices
-    ? <p className="mx-nada mx-err" role="alert"><b>No se generó nada.</b> {r.mensaje}</p>
-    : <p className="help mx-nota">{r.mensaje}</p>
+    ? <p className="mx-nada mx-err" role="alert"><b>No se generó nada.</b> {mensajeDelCurso(r.mensaje)}</p>
+    : <p className="help mx-nota">{mensajeDelCurso(r.mensaje)}</p>
 }
 
 function Pill({ par }) { return <span className={'pill ' + par[0]}>{par[1]}</span> }
@@ -300,7 +301,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
   const completa = conteo.total > 0 && conteo.GENERADO === conteo.total
   const nDev = devueltos(recursos).length, aprobadaU = !!auditoria && (auditoria.unidades.find((x) => x.unidad === unidad) || {}).aprobada // lo que devolvió el auditor manda sobre «Completa»
   const estadoU = matrizMal || conteo.ERROR > 0 ? 'bad' : nDev > 0 ? 'dev' : nRev + nPub > 0 ? 'prev' : completa ? 'ok' : conteo.GENERADO === 0 ? 'vacia' : 'en'
-  const chipU = matrizMal ? 'Matriz con error' : conteo.ERROR === 0 && nDev > 0 ? nDev + ' por corregir' : conteo.ERROR === 0 && nRev === 0 && nPub > 0 ? nPub + ' por publicar' : completa ? (aprobadaU ? 'Aprobada' : 'Completa') : conteo.total === 0 ? 'Sin recursos' : conteo.ERROR > 0 ? 'Con errores' : conteo.POR_REVISAR > 0 ? 'Por revisar' : conteo.GENERADO === 0 ? 'Por generar' : conteo.EN_PROCESO > 0 ? 'Generando' : 'En progreso'
+  const chipU = matrizMal ? 'Matriz con error' : conteo.ERROR === 0 && nDev > 0 ? nDev + ' por corregir' : conteo.ERROR === 0 && nRev === 0 && nPub > 0 ? nPub + ' por publicar' : completa ? adjetivoDelCurso(aprobadaU ? 'Aprobada' : 'Completa') : conteo.total === 0 ? 'Sin recursos' : conteo.ERROR > 0 ? 'Con errores' : conteo.POR_REVISAR > 0 ? 'Por revisar' : conteo.GENERADO === 0 ? 'Por generar' : conteo.EN_PROCESO > 0 ? 'Generando' : 'En progreso'
   const porSubir = nPub === 0 ? '' : ' · falta publicar ' + (nPub === 1 ? '1 recurso' : nPub + ' recursos')
   const resumenU = matrizMal ? 'Hay que reintentar la matriz' : completa ? (nPub > 0 ? 'Matriz lista' + porSubir : 'Matriz y recursos listos') : conteo.total === 0 ? 'Matriz lista · sin recursos todavía' : nRev > 0 ? (generados === 1 ? '1 recurso generado' : generados + ' recursos generados') + (conteo.GENERADO ? ' · ' + nRev + ' por revisar' + (alDia > 0 ? ' y ' + alDia + (auditoria ? ' publicado' : ' aprobado') + (alDia === 1 ? '' : 's') : '') + porSubir : nRev === 1 ? ', listo para revisar' : ', listos para revisar') + (conteo.total - conteo.GENERADO - nRev > 0 ? ' · faltan ' + (conteo.total - conteo.GENERADO - nRev) + ' por generar' : '') : conteo.GENERADO === 0 ? 'Matriz lista · recursos H5P sin generar' : 'Matriz lista · faltan ' + (conteo.total - conteo.GENERADO) + ' recursos'
   const generandoMat = (!!matriz && matriz.estado === 'generando' && !matriz.sinRespuesta) || (!matriz && !!enviada)
@@ -367,7 +368,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
         )}
       </div>
       {matriz.sinRespuesta && <p className="mx-detalle mal">La matriz empezó a generarse {hace(matriz.actualizadoEn)} y no ha habido más avisos. Puede haberse interrumpido.</p>}
-      {matriz.detalle && matriz.estado === 'error' && <p className="mx-detalle mal">{matriz.detalle}</p>}
+      {matriz.detalle && matriz.estado === 'error' && <p className="mx-detalle mal">{mensajeDelCurso(matriz.detalle)}</p>}
       {guionesViejos && !generandoMat && <p className="mx-detalle mal">Esta matriz apunta a guiones que ya no son los de la unidad (los guiones se generaron de nuevo). Use «Volver a generar» para rehacerla con los actuales; si no, los recursos H5P saldrían del contenido anterior.</p>}
       {confirmar && (
         <div className="mx4-conf" role="alertdialog" aria-label="Confirmar nueva generación">
@@ -458,7 +459,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const [pedirRegenerar, dialogoRegenerar] = usePedirRegenerar()
   descargaEntregable = async (r) => {
     const resp = await fetch(RUTA_API + conPropietario('/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/h5p?parte=entregable', propietario), { method: 'POST', credentials: 'same-origin', headers: { 'x-ova': '1' } })
-    if (!resp.ok) { let d = null; try { d = await resp.json() } catch { /* sin cuerpo */ } throw new Error((d && d.error) || 'No se pudo armar el entregable.') }
+    if (!resp.ok) { let d = null; try { d = await resp.json() } catch { /* sin cuerpo */ } throw new Error((d && mensajeDelCurso(d.error)) || 'No se pudo armar el entregable.') }
     const cd = resp.headers.get('content-disposition') || ''
     const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd)
     let nombre = ''
@@ -671,7 +672,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   }, [cargar])
 
   // Actividades que la preparación dejó sin asignar (la matriz se genera igual, pero sin «Actividad usada» en esas filas): se avisan.
-  const avisarFaltantes = (avisos) => { if (Array.isArray(avisos) && avisos.length) setError('La matriz se está generando, pero hay actividades sin asignar:\n' + avisos.map((a) => '• ' + a).join('\n')) }
+  const avisarFaltantes = (avisos) => { if (Array.isArray(avisos) && avisos.length) setError('La matriz se está generando, pero hay actividades sin asignar:\n' + avisos.map((a) => '• ' + mensajeDelCurso(a)).join('\n')) }
   const lanzar = useCallback(async (nums, forzar, conservar) => {
     setLanzandoU((l) => [...new Set([...l, ...nums])]); setError(''); setAviso('')
     try {
@@ -720,10 +721,10 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       const omitidas = res.filter((x) => x.resultado === 'omitida' && x.motivo !== 'guion_sin_plantilla')
       const g = r && r.regeneracion
       let t = 'Unidad ' + n + ': ' + cambiadas.length + (cambiadas.length === 1 ? ' variante cambiada' : ' variantes cambiadas') + ' (' + cambiadas.map((x) => x.codigo + ' → ' + String(x.hasta).toUpperCase()).join(', ') + '), ' + ((r && r.resumen && r.resumen.iguales) || 0) + ' sin cambio'
-      if (omitidas.length) t += ', ' + omitidas.length + ' omitidas: ' + omitidas.slice(0, 6).map((x) => x.codigo + ' (' + x.mensaje + ')').join('; ') + (omitidas.length > 6 ? '; …' : '')
+      if (omitidas.length) t += ', ' + omitidas.length + ' omitidas: ' + omitidas.slice(0, 6).map((x) => x.codigo + ' (' + mensajeDelCurso(x.mensaje) + ')').join('; ') + (omitidas.length > 6 ? '; …' : '')
       t += '.'
       if (g && g.lanzada) { t += g.encolado ? ' Los ya generados quedaron en cola para regenerarse.' : ' Regenerando los ya generados con la plantilla nueva…'; if (!g.encolado) { setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]) } marcarRegenerando(g.codigos || [], !!g.encolado) }
-      else if (g) t += ' No se pudo lanzar la regeneración (' + (g.error || 'error') + '): use «Regenerar» en cada recurso.'
+      else if (g) t += ' No se pudo lanzar la regeneración (' + (mensajeDelCurso(g.error) || 'error') + '): use «Regenerar» en cada recurso.'
       if (r && r.pendientes && r.pendientes.length) t += ' ' + r.pendientes.join(', ') + ' aún no se generaron: solo se cambió la variante.'
       setAviso(t)
       await cargar()
@@ -966,7 +967,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           <button type="button" className="mx8-btn" disabled={h5pOcupado} onClick={completarFaltantes}>Completar actividades y bibliografías ({d.completar.length})</button>
           <details className="mx8-det" open={d.completar.length <= 6}>
             <summary>Qué falta en cada uno</summary>
-            <ul className="mx8-faltan">{detalleFaltantes(d.completar, d.recursos).map((x, i) => <li key={x.codigo + i}><b>{x.codigo}</b><span>{x.falta}{x.motivo && <small>{x.motivo}</small>}</span></li>)}</ul>
+            <ul className="mx8-faltan">{detalleFaltantes(d.completar, d.recursos).map((x, i) => <li key={x.codigo + i}><b>{x.codigo}</b><span>{x.falta}{x.motivo && <small>{mensajeDelCurso(x.motivo)}</small>}</span></li>)}</ul>
             <p className="mx8-nota">Si después de completar sigue faltando, revise en el guion de ese recurso que la bibliografía esté en «Fuentes bibliográficas» o «Fuentes aplicables» y que la actividad esté en «Actividad de autoaprendizaje».</p>
           </details>
         </section>

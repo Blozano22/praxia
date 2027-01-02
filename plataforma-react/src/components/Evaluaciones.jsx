@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { mensajeDelCurso } from '../lib/agrupacion.js'
 import { api as apiBase, conPropietario } from '../lib/api.js'
 import EnlaceDoc from './EnlaceDoc.jsx'
 import { useConfirmar } from './Confirmar.jsx'
@@ -108,7 +109,7 @@ export default function Evaluaciones({ s, propietario, aviso = () => {} }) {
                 <span className="help" style={{ margin: '6px 0 0', display: 'block' }}>{guiones.length} {guiones.length === 1 ? 'guion con enlace' : 'guiones con enlace'}{u && u.estado === 'listo' ? ' · actualizado ' + hace(u.actualizado_en) : generando ? ' · enviado ' + hace(u.pedido_en) : ''}</span>
               </div>
             </div>
-            {u && u.estado === 'error' && u.error && <div className="msg warn" style={{ margin: '0 0 12px' }}>{u.error}</div>}
+            {u && u.estado === 'error' && u.error && <div className="msg warn" style={{ margin: '0 0 12px' }}>{mensajeDelCurso(u.error)}</div>}
             {generando && (
               <div className="msg info gv-generando" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
                 <span className="gv-spin" aria-hidden="true" />

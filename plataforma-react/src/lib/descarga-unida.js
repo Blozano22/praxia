@@ -1,5 +1,7 @@
 // El recurso, su actividad y su bibliografía en UN solo archivo HTML, con una pestaña por parte (como el .h5p). Lo descargan los auditores.
 // Cada parte es una página completa: va en su propio marco para que sus estilos y su código no se mezclen. Las fotos siguen siendo enlaces: para verlas hace falta internet.
+import { abiertoPorModulos } from './agrupacion.js'
+
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const enGuion = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') // dentro de un <script>
 
@@ -71,8 +73,8 @@ export function nombreDescarga({ codigo, id, titulo }) {
   return [cod, t].filter(Boolean).join('-') + '.html'
 }
 
-// El .zip de una unidad: «Curso - Unidad 1/Tema 1/U1-T1-R1-Titulo.html»; lo que no es de un tema, en «Presentacion».
-export const carpetaUnidad = (curso, unidad) => [String(curso || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, ' ').trim().slice(0, 60).trim(), 'Unidad ' + unidad].filter(Boolean).join(' - ')
+// El .zip de una unidad: «Curso - Unidad 1/Tema 1/U1-T1-R1-Titulo.html» («Modulo 1» en un curso por módulos, sin tilde como lo demás); lo que no es de un tema, en «Presentacion».
+export const carpetaUnidad = (curso, unidad) => [String(curso || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, ' ').trim().slice(0, 60).trim(), (abiertoPorModulos() ? 'Modulo ' : 'Unidad ') + unidad].filter(Boolean).join(' - ')
 export const rutaEnZip = (carpeta, r) => carpeta + '/' + (r.tema ? 'Tema ' + r.tema : 'Presentacion') + '/' + nombreDescarga(r)
 export function bajarArchivo(blob, nombre) {
   const url = URL.createObjectURL(blob), a = document.createElement('a')

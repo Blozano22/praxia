@@ -7,6 +7,7 @@ import { baseIdPorPalabras, filasConEncabezado, indiceActividades, indiceRecurso
 import { extraerRecursos } from './unidad.js'
 import { cargarPlantillas, simularUnidad } from './simular.js'
 import { formacionDeCurso, modoPruebasPlantillas } from '../pipeline/preparacion.js'
+import { mensajeEnModulos } from '../../../plataforma-react/src/lib/agrupacion.js'
 
 export class ErrorAnalisis extends Error {
   constructor(codigo) { super(codigo); this.codigo = codigo }
@@ -100,6 +101,14 @@ async function enParalelo(lista, n, fn) {
 
 const PROBLEMA = (tipo, unidad, mensaje, candidatos = []) => ({ tipo, unidad, codigo: null, mensaje, candidatos })
 
+// Curso por módulos: los mensajes del análisis (escritos con «unidad») se dicen con «módulo». Lo que va entre «…» son nombres de archivos y rótulos de las tablas: queda tal cual.
+const TEXTOS = new Set(['mensaje', 'motivo', 'aviso', 'avisos', 'diferencias_con_sistema_real'])
+function conModulos(v, esTexto = false) {
+  if (typeof v === 'string') return esTexto ? mensajeEnModulos(v) : v
+  if (Array.isArray(v)) return v.map((x) => conModulos(x, esTexto))
+  return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conModulos(x, TEXTOS.has(k))])) : v
+}
+
 export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanzar = () => {}, plantillas = cargarPlantillas, pruebas = modoPruebasPlantillas, maxDocs = 150, tiempoMs = 6 * 60 * 1000, concurrencia = 4 }) {
   const limite = Date.now() + tiempoMs
   const prog = { hechos: 0, total: 0, leidos: 0 }
@@ -122,8 +131,9 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
   const raiz = clasificarRaiz(listadoRaiz.entradas)
   const catalogosP = Promise.all([Promise.resolve().then(() => fuente.leerCatalogoRecursos()).catch(() => null), Promise.resolve().then(() => fuente.leerCatalogoActividades()).catch(() => null)])
 
-  // carpetas «Guiones U#» con un solo candidato: se abren (un nivel); las repetidas no se abren
+  // carpetas «Guiones U#» (o «Guiones Módulo #») con un solo candidato: se abren (un nivel); las repetidas no se abren
   const unicas = [...raiz.carpetasUnidad].filter(([, l]) => l.length === 1).map(([n, l]) => [n, l[0]])
+  const nombreCarpeta = new Map(unicas.map(([n, c]) => [n, '«' + c.nombre + '»']))
   const erroresCarpeta = new Map()
   const listados = new Map()
   await enParalelo(unicas, concurrencia, async ([n, c]) => {
@@ -137,17 +147,17 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
   await enParalelo(docsRaiz, concurrencia, async (e) => { lecturasRaiz.set(e.id, await leer(e)); avanzar('Leyendo los documentos de la raíz') })
   const docsPorCarpeta = new Map()
   for (const [n, entradas] of [...listados].sort((a, b) => a[0] - b[0])) {
-    avanzar('Leyendo «Guiones U' + n + '»')
-    docsPorCarpeta.set(n, await enParalelo(entradas, concurrencia, async (e) => { const l = await leer(e); avanzar('Leyendo «Guiones U' + n + '»'); return l }))
+    avanzar('Leyendo ' + nombreCarpeta.get(n))
+    docsPorCarpeta.set(n, await enParalelo(entradas, concurrencia, async (e) => { const l = await leer(e); avanzar('Leyendo ' + nombreCarpeta.get(n)); return l }))
   }
   const [csvRecursos, csvActividades] = await catalogosP
 
-  avanzar('Asociando unidades y guiones', 'analizando')
+  avanzar('Asociando los guiones', 'analizando')
   const syllabus = resolverSyllabus(raiz, lecturasRaiz)
   const docsRaizLeidos = raiz.docs.map((e) => lecturasRaiz.get(e.id)).filter(Boolean)
   const aso = asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos })
   const problemas = [...aso.problemas]
-  for (const u of aso.unidades) if (erroresCarpeta.has(u.numero)) u.problemas.push(PROBLEMA('ilegible', u.numero, 'No se pudo abrir la carpeta «Guiones U' + u.numero + '» (' + erroresCarpeta.get(u.numero) + ').', [u.carpeta].filter(Boolean)))
+  for (const u of aso.unidades) if (erroresCarpeta.has(u.numero)) u.problemas.push(PROBLEMA('ilegible', u.numero, 'No se pudo abrir la carpeta ' + nombreCarpeta.get(u.numero) + ' (' + erroresCarpeta.get(u.numero) + ').', [u.carpeta].filter(Boolean)))
 
   // Formación: la del Syllabus; si no la trae, la de los documentos de unidad solo si todas las que la traen coinciden.
   let formacion = null; let formacionTexto = null; let formacionFuente = null
@@ -218,8 +228,9 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
 
   const todas = aso.unidades
   const suma = (k) => todas.reduce((a, u) => a + (u.conteo ? u.conteo[k] : 0), 0)
-  return {
+  const r = {
     version: 1,
+    agrupacion: aso.agrupacion, // «unidad» o «modulo»: cómo llama el curso a sus partes
     carpeta: { id: carpetaId, nombre: listadoRaiz.nombre || '', url: 'https://drive.google.com/drive/folders/' + carpetaId },
     fuente: fuente.nombre,
     modo_pruebas: modoPruebas,
@@ -231,6 +242,7 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
     otras_carpetas: raiz.otrasCarpetas.map(carpetaDe),
     raiz_no_reconocidos: aso.raiz_no_reconocidos,
     problemas,
+    avisos: aso.avisos,
     diferencias_con_sistema_real: DIFERENCIAS,
     resumen: {
       unidades_syllabus: syllabus.unidades.length, unidades_encontradas: todas.filter((u) => u.documento_unidad).length, guiones: todas.reduce((a, u) => a + u.guiones.length, 0),
@@ -238,6 +250,7 @@ export async function analizarCarpeta({ carpetaId, resourcekey, fuente, alAvanza
       problemas: problemas.length + todas.reduce((a, u) => a + u.problemas.length, 0)
     }
   }
+  return r.agrupacion === 'modulo' ? conModulos(r) : r
 }
 
 // ---- Trabajos en memoria -----------------------------------------------------------------------------------------------------

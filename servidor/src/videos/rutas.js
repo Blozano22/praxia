@@ -201,7 +201,7 @@ rutasVideos.get('/voces/:id/muestra', exigirSesion, async (req, res, next) => {
 async function datosCurso(req, proyecto) {
   const lector = { id: req.usuario.id, permisos: new Set([...req.usuario.permisos, 'proyectos.ver_todos']) }
   const fila = ((await conUsuario(lector, (c) => c.query(Q.pipeProyectoDatos, [req.pipe.propietarioId, proyecto]))).rows[0] || {}).datos || {}
-  return { curso: String(fila.curso || ''), carpeta: String(fila.carpetaUrl || '') }
+  return { curso: String(fila.curso || ''), carpeta: String(fila.carpetaUrl || ''), ...(fila.agrupacion ? { agrupacion: String(fila.agrupacion) } : {}) }
 }
 
 rutasVideos.get('/proyectos/:id', exigirSesion, cursoDeVideos(false), validar(ParamsCurso, 'params'), async (req, res, next) => {
@@ -222,7 +222,7 @@ rutasVideos.get('/proyectos/:id', exigirSesion, cursoDeVideos(false), validar(Pa
     const curso = await datosCurso(req, req.paramsOk.id).catch(() => ({ curso: '', carpeta: '' }))
     const puede = haceVideos(req.usuario), ver = { edita: puede, auditorias: await auditoriasDelCurso(...p) }
     res.set('Cache-Control', 'no-store').json({
-      activo: true, configurado: configurado(), puede, curso: curso.curso, carpeta: curso.carpeta, voces: configurado() ? await voces() : [],
+      activo: true, configurado: configurado(), puede, ...curso, voces: configurado() ? await voces() : [],
       pedidos: historial.map((t) => publico(t, ver)),
       videos: recursos.map((r) => {
         const d = destinoDe(r)

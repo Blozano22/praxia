@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import CargaRecurso from './CargaRecurso.jsx'
+import { adjetivoDelCurso, mensajeDelCurso } from '../lib/agrupacion.js'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { vistaGuion } from '../lib/guion.js'
 import { tokensDe, costoDe, imagenesDe, usd, miles, esUrlImagen } from '../lib/consumo.js'
@@ -275,7 +276,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
     const ids = lista.filter(marcable).map((r) => r.id)
     if (!ids.length) return null
     const n = ids.filter((i) => sel.has(i)).length
-    return <input type="checkbox" className="er-sel-ck" aria-label={'Marcar todos los regenerables o en cola de ' + etiqueta} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }} onChange={(e) => alternar(ids, e.target.checked)} />
+    return <input type="checkbox" className="er-sel-ck" aria-label={'Marcar todos los regenerables o en cola ' + etiqueta} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }} onChange={(e) => alternar(ids, e.target.checked)} />
   }
   const regenerarSel = async () => {
     const lista = recursos.filter((r) => sel.has(r.id) && regenerable(r))
@@ -346,7 +347,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
       {auditor && unidades.length > 1 && (
         <div className="er-unis" role="group" aria-label="Cambiar de unidad">
           <span aria-hidden="true">Unidad</span>
-          {unidades.map((x) => <button key={x.unidad} type="button" className={x.hecha ? 'hecha' : ''} aria-current={x.unidad === unidad.unidad ? 'true' : undefined} aria-label={'Unidad ' + x.unidad + (x.hecha ? ', aprobada' : '')} title={'Unidad ' + x.unidad + (x.nombre ? ': ' + x.nombre : '') + (x.hecha ? ' · aprobada' : '')} onClick={() => onUnidad(x.unidad)}>{x.unidad}{x.hecha && <i aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg></i>}</button>)}
+          {unidades.map((x) => <button key={x.unidad} type="button" className={x.hecha ? 'hecha' : ''} aria-current={x.unidad === unidad.unidad ? 'true' : undefined} aria-label={'Unidad ' + x.unidad + (x.hecha ? ', ' + adjetivoDelCurso('aprobada') : '')} title={'Unidad ' + x.unidad + (x.nombre ? ': ' + x.nombre : '') + (x.hecha ? ' · ' + adjetivoDelCurso('aprobada') : '')} onClick={() => onUnidad(x.unidad)}>{x.unidad}{x.hecha && <i aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg></i>}</button>)}
         </div>
       )}
       {auditor ? <div className="er-nav-cab"><b>{unidad.nombre || 'Unidad ' + unidad.unidad}</b><span>{unidad.nombre ? 'Unidad ' + unidad.unidad + ' · ' : ''}{recursos.length} {recursos.length === 1 ? 'recurso' : 'recursos'}</span></div> : <div className="er-nav-cab">
@@ -377,7 +378,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
                   <b>{u === 0 ? 'Sin unidad' : 'Unidad ' + u}</b>
                   <span>{lista.length}</span>{cerrada && !auditor && devueltos(lista).length > 0 && <em className="er-dev">{devueltos(lista).length} por corregir</em>}
                 </button>
-                {modoSel && casillaGrupo(lista, u === 0 ? 'Sin unidad' : 'la unidad ' + u)}
+                {modoSel && casillaGrupo(lista, u === 0 ? 'de «Sin unidad»' : 'de la unidad ' + u)}
                 {puedePublicar && nRev > 0 && (
                   <button type="button" className="er-un-ok" disabled={unidadBusy !== null} onClick={() => aprobarUnidad(u, lista)} title={'Aprobar y publicar los ' + nRev + ' recursos por revisar de esta unidad'}>
                     {unidadBusy === u ? <><i className="er-gira" aria-hidden="true" />Aprobando…</> : <>Aprobar la unidad <em>{nRev}</em></>}
@@ -403,7 +404,7 @@ function ListaRecursos({ auditor = false, unidad = null, unidades = [], onUnidad
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: cT ? 'rotate(-90deg)' : 'none', transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
                     <b>{t === 0 ? (auditor ? 'Presentación de la unidad' : 'Sin tema') : 'Tema ' + t}</b><span>{sub.length}</span>{!auditor && devueltos(sub).length > 0 && <em className="er-dev">{devueltos(sub).length} por corregir</em>}{nRevT > 0 && <em>{nRevT} por revisar</em>}
                   </button>
-                  {modoSel && casillaGrupo(sub, t === 0 ? 'Sin tema' : 'el tema ' + t)}
+                  {modoSel && casillaGrupo(sub, t === 0 ? 'de «Sin tema»' : 'del tema ' + t)}
                   </div>}
                   {!cT && (
                 <ul>
@@ -1443,7 +1444,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
     setOcupado('h5p'); setMsg(null)
     try {
       const r = await fetch(RUTA_API + conPropietario('/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(recurso.id) + '/h5p' + (q ? '?' + q : ''), propietario), { method: 'POST', credentials: 'same-origin', headers: { 'x-ova': '1' } })
-      if (!r.ok) { let d = null; try { d = await r.json() } catch { /* sin cuerpo */ } throw Object.assign(new Error((d && d.error) || 'No se pudo armar el H5P (' + r.status + ').'), { estado: r.status }) }
+      if (!r.ok) { let d = null; try { d = await r.json() } catch { /* sin cuerpo */ } throw Object.assign(new Error((d && mensajeDelCurso(d.error)) || 'No se pudo armar el H5P (' + r.status + ').'), { estado: r.status }) }
       const sin = r.headers.get('x-iconos-sin-resolver')
       const url = URL.createObjectURL(await r.blob())
       const a = document.createElement('a')
@@ -1653,7 +1654,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
     setOcupado(accion); setMsg(null)
     try {
       const r = await api('POST', '/proyectos/' + encodeURIComponent(proyecto) + '/pipeline/recursos/' + encodeURIComponent(actual.id) + '/' + accion)
-      setMsg({ tipo: 'ok', texto: (r && r.mensaje) || 'Listo.' })
+      setMsg({ tipo: 'ok', texto: (r && mensajeDelCurso(r.mensaje)) || 'Listo.' })
       if (onActualizar) onActualizar()
     } catch (e) { setMsg({ tipo: 'bad', texto: textoError(e, dividir ? 'No se pudo dividir la actividad.' : 'No se pudo unir la actividad.') }) }
     finally { setOcupado('') }
@@ -1686,7 +1687,7 @@ export default function EditorRecurso({ curso = '', unidad = null, unidades = []
     const g = r && r.regeneracion
     if (r && r.resultado === 'igual') setMsg({ tipo: 'warn', texto: (deAct ? 'La actividad' : 'El recurso') + ' ya tenía esa variante.' })
     else if (g && g.lanzada) setMsg({ tipo: g.encolado ? 'warn' : 'ok', texto: g.encolado ? 'Variante cambiada. El recurso quedó en cola para regenerarse apenas termine la corrida en curso.' : deAct ? 'Variante cambiada. Generando la actividad con la plantilla nueva… el recurso aparecerá como «Por revisar».' : 'Variante cambiada. Regenerando el recurso con la plantilla nueva… aparecerá como «Por revisar».' })
-    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + String(g.error || 'error').replace(/\.$/, '') + '. ' + (deAct || estado === 'error' ? 'Vuelva a intentarlo con «Cambiar variante' + (deAct ? ' de la actividad' : '') + '».' : 'Use «Regenerar» para reintentarlo; usará la plantilla nueva.') })
+    else if (g) setMsg({ tipo: 'warn', texto: 'Variante cambiada, pero no se pudo lanzar la regeneración: ' + String(mensajeDelCurso(g.error) || 'error').replace(/\.$/, '') + '. ' + (deAct || estado === 'error' ? 'Vuelva a intentarlo con «Cambiar variante' + (deAct ? ' de la actividad' : '') + '».' : 'Use «Regenerar» para reintentarlo; usará la plantilla nueva.') })
     else setMsg({ tipo: 'ok', texto: 'Variante cambiada. El recurso aún no está generado: se usará la nueva al generarlo.' })
     if (onActualizar) onActualizar()
   }

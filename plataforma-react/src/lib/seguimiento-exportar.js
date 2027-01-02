@@ -1,6 +1,7 @@
 // «Exportar» de Seguimiento: la lista (los cursos que se están viendo) o un curso completo, en Excel o en PDF (seguimiento-pdf.js). Se arma en el navegador con los mismos textos de la pantalla.
 // Lo que las personas escribieron (correcciones, comentarios, chats) no va en los archivos: solo quién hizo cada cosa y cuándo.
-import { ESTADO_FASE, FASES, PARADO, avanceFase, conCorrecciones, desdeCuando, diasParado, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRevision, estadoVideo, faseEvento, fechaLarga, mayuscula, movimientos, mueve, participantes, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from './trazabilidad.js'
+import { conAgrupacion, textoDelCurso } from './agrupacion.js'
+import { ESTADO_FASE, PARADO, avanceFase, conCorrecciones, desdeCuando, diasParado, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRevision, estadoVideo, faseEvento, fechaLarga, mayuscula, movimientos, mueve, nombreDeFase, participantes, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from './trazabilidad.js'
 import { pdfCurso, pdfLista } from './seguimiento-pdf.js'
 import { crearXlsx } from './xlsx.js'
 
@@ -16,7 +17,10 @@ const estado = ({ estado: e, texto }) => ({ v: texto, e: COLOR[e] })
 const SIN = { v: 'Sin asignar', e: 'corregir' }
 
 // Cada columna: [título, ancho, tipo, valor(x, ahora)]. Así el título y el dato que lleva van siempre juntos.
-const hoja = (nombre, titulo, apoyo, columnas, lista, ahora, vacia) => ({ nombre, titulo, apoyo, vacia, columnas: columnas.map(([t, ancho, tipo]) => ({ t, ancho, tipo })), filas: lista.map((x) => columnas.map((c) => c[3](x, ahora))) })
+const hoja = (nombre, titulo, apoyo, columnas, lista, ahora, vacia) => ({ nombre, titulo, apoyo, vacia: textoDelCurso(vacia), columnas: columnas.map(([t, ancho, tipo]) => ({ t: textoDelCurso(t), ancho, tipo })), filas: lista.map((x) => columnas.map((c) => c[3](x, ahora))) })
+
+// En la lista hay cursos por unidades y por módulos: cada renglón, con la palabra del suyo. cursoDe(x): el curso de ese renglón.
+const porCurso = (columnas, cursoDe = (x) => x) => columnas.map(([t, ancho, tipo, valor]) => [t, ancho, tipo, (x, ahora) => conAgrupacion(cursoDe(x), () => valor(x, ahora))])
 
 // Quién tiene el curso y qué hace. Con varios a la vez, una línea por cada uno.
 export const loTiene = (c) => (c.aprobado ? 'Terminado' : [...new Set(c.tiene.flatMap((t) => (t.personas.length ? t.personas.map((p) => p.nombre) : ['Coordinación'])))].join(', '))
@@ -54,7 +58,7 @@ const CURSOS = [
 
 const espera = (f) => { const n = f.espera_hasta ? dias(f.desde, f.espera_hasta) : 0; return !n ? '' : (n === 1 ? 'El primer día' : 'Los primeros ' + n + ' días') + ' esperó a que se asignara diseñador' }
 const FASE = [
-  ['Fase', 24, 'fuerte', ({ f }) => FASES[f.clave].nombre],
+  ['Fase', 24, 'fuerte', ({ f }) => nombreDeFase(f.clave)],
   ['Estado', 24, '', ({ f }) => (f.sin_asignar ? SIN : { v: ESTADO_FASE[f.estado], e: { hecha: 'aprobado', en_curso: 'verde', espera: 'azul', pendiente: 'apagado' }[f.estado] })],
   ['Avance', 42, '', ({ f }) => (f.estado === 'pendiente' ? '' : avanceFase(f))],
   ['Desde', 13, 'dia', ({ f }) => fecha(f.estado === 'pendiente' ? null : f.desde)],
@@ -128,7 +132,7 @@ const HISTORIAL = [
   ['Fecha', 22, 'hora', (e) => fecha(e.creado_en)],
   ['Persona', 30, 'fuerte', (e) => e.actor],
   ['Qué hizo', 62, '', (e) => mayuscula(textoEvento(e).texto)],
-  ['Fase', 24, '', (e) => FASES[faseEvento(e)].nombre],
+  ['Fase', 24, '', (e) => nombreDeFase(faseEvento(e))],
   ['Unidad', 10, 'num', (e) => e.unidad],
   ['Temas', 11, 'num', (e) => { const l = e.temas || []; return l.length === 1 ? l[0] : l.length ? { v: l.join(', '), e: 'num' } : null }],
   ['Recursos', 34, '', (e) => codigosDe(e).join(', ')],
@@ -142,7 +146,7 @@ function resumen(d, ahora) {
     ...(d.aprobado ? [['Lo aprobó', d.aprobado.por || 'El auditor de calidad'], ['Aprobado el', fecha(d.aprobado.en)]] : [['Lo tiene', loTiene(d)], ['Qué está haciendo o qué falta', quePasa(d)]]),
     ['Creado el', fecha(d.creado_en)], ['Enviado a diseño el', fecha(enviadoADiseno(d)) || 'Todavía no'], [d.aprobado ? 'Días de principio a fin' : 'Días desde que se creó', dias(d.creado_en, d.aprobado ? d.aprobado.en : ahora)],
     ['Último movimiento', fecha(ultimoMovimiento(d))], ['Qué fue', queFue(d.ultimo)], ...(d.aprobado ? [] : [['Días sin movimiento', diasParado(d, ahora)]]),
-    ['Correcciones por atender', porCorregir(d) ? { v: porCorregir(d) + ' (' + pide + ')', e: 'corregir' } : 'Ninguna'], ['Unidades', d.cifras.unidades], ['Temas', d.cifras.temas], ['Recursos (sin los videos)', d.cifras.recursos], ['Recursos publicados', d.cifras.recursos_aprobados]]
+    ['Correcciones por atender', porCorregir(d) ? { v: porCorregir(d) + ' (' + pide + ')', e: 'corregir' } : 'Ninguna'], [textoDelCurso('Unidades'), d.cifras.unidades], ['Temas', d.cifras.temas], ['Recursos (sin los videos)', d.cifras.recursos], ['Recursos publicados', d.cifras.recursos_aprobados]]
 }
 
 // «Seguimiento - Convivencia y paz - 2026-12-31.xlsx»: con sus tildes, sin lo que Windows no admite en un nombre.
@@ -155,13 +159,14 @@ export async function exportarLista(cursos, { formato, filtros = [], total = cur
   if (formato === 'pdf') return { blob: await pdfLista(cursos, { cuantos, filtros, ahora }), nombre: nombre('pdf') }
   const apoyo = [cuantos, datosDel(ahora), filtros.length ? 'Filtros: ' + filtros.map(([k, v]) => k + ': ' + v).join(', ') : ''].filter(Boolean).join(' · ')
   return { blob: await crearXlsx([
-    hoja('Cursos', 'Seguimiento de cursos', apoyo, CURSOS, cursos, ahora),
-    hoja('Fases', 'Cuánto tiempo lleva cada curso en cada fase', apoyo, [['Curso', 46, 'fuerte', (x) => x.c.curso], ['Programa', 34, '', (x) => x.c.programa], ...FASE.map(([t, a, tipo, v]) => [t, a, t === 'Fase' ? '' : tipo, v])], cursos.flatMap((c) => c.fases.map((f) => ({ c, f }))), ahora)
+    hoja('Cursos', 'Seguimiento de cursos', apoyo, porCurso(CURSOS), cursos, ahora),
+    hoja('Fases', 'Cuánto tiempo lleva cada curso en cada fase', apoyo, porCurso([['Curso', 46, 'fuerte', (x) => x.c.curso], ['Programa', 34, '', (x) => x.c.programa], ...FASE.map(([t, a, tipo, v]) => [t, a, t === 'Fase' ? '' : tipo, v])], (x) => x.c), cursos.flatMap((c) => c.fases.map((f) => ({ c, f }))), ahora)
   ], ahora), nombre: nombre('xlsx') }
 }
 
-// curso: lo que responde GET /api/trazabilidad/:propietario/:id. → { blob, nombre }
-export async function exportarCurso(curso, { formato, ahora = new Date() }) {
+// curso: lo que responde GET /api/trazabilidad/:propietario/:id. → { blob, nombre }. Los textos se arman antes de la primera espera, así que todos salen con la palabra de ese curso.
+export const exportarCurso = (curso, opciones) => conAgrupacion(curso, () => archivoDe(curso, opciones))
+async function archivoDe(curso, { formato, ahora = new Date() }) {
   const historial = conCorrecciones(curso.historial), d = { ...curso, historial, ultimo: historial.find(mueve) || null }, nombre = (ext) => nombreArchivo(['Seguimiento', d.curso], ahora, ext)
   if (formato === 'pdf') return { blob: await pdfCurso(d, { ahora }), nombre: nombre('pdf') }
   const mov = movimientos(historial), apoyo = [d.curso, datosDel(ahora)].join(' · ')

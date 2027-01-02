@@ -1,6 +1,7 @@
 // Notificaciones de la auditoría de unidades (servidor/src/notificaciones.js) y avisos breves de la esquina inferior derecha.
 // El servidor avisa al instante por EventSource; si esa conexión falla, se consulta cada minuto. Con la pestaña oculta no se mantiene la conexión.
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { segunCurso } from './agrupacion.js'
 import { api, RUTA_API } from './api.js'
 
 const RESPALDO_MS = 60000
@@ -107,9 +108,10 @@ export function useAlNotificar(f) {
 // [2] → «el Tema 2»; [1, 2] → «los temas 1 y 2».
 export const listaTemas = (l) => (!l || !l.length ? 'un tema' : l.length === 1 ? 'el Tema ' + l[0] : 'los temas ' + l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1])
 
-// Qué dice cada notificación → { tono, icono, titulo }. Al diseñador se le aclara cuando es del auditor de calidad (nivel 2).
+// Qué dice cada notificación → { tono, icono, titulo }. Al diseñador se le aclara cuando es del auditor de calidad (nivel 2). Cada una, con la palabra de su curso («unidad» o «módulo»).
+export const textoNota = (n) => { const t = nota(n); return { ...t, titulo: segunCurso(n, t.titulo) } }
 const cuantos = (n, uno, varios) => (n.veces > 1 ? n.veces + ' ' + varios : uno)
-export function textoNota(n) {
+function nota(n) {
   const quien = n.autor || 'Alguien', unidad = 'la Unidad ' + n.unidad, temas = listaTemas(n.temas) + ' de ' + unidad
   const cargo = n.para === 'disenador' && n.nivel === 2 ? ' (auditor de calidad)' : ''
   switch (n.tipo) {

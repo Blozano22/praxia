@@ -1,5 +1,6 @@
 import { colorAv, iniciales } from './AsignacionDiseno.jsx'
-import { FASES, avanceFase, duracionFase } from '../lib/trazabilidad.js'
+import { conAgrupacion } from '../lib/agrupacion.js'
+import { avanceFase, duracionFase, nombreDeFase } from '../lib/trazabilidad.js'
 import './asignacion-diseno.css'
 import './trazabilidad.css'
 
@@ -40,8 +41,9 @@ const PUNTOS = { aprobado: 'check', revision: 'reloj', por_aprobar: 'reloj', cor
 export const Punto = ({ estado }) => <span className={'tz-punto ' + estado} aria-hidden="true">{PUNTOS[estado] && <Ico n={PUNTOS[estado]} t={13} g={estado === 'aprobado' || estado === 'corregido' ? 3 : 2.4} />}</span>
 
 // Las cinco fases en miniatura: cada tramo se llena según lo que lleva. El detalle va en el título y para lectores de pantalla.
-export function Pista({ fases }) {
-  const detalle = fases.map((f) => FASES[f.clave].nombre + ': ' + avanceFase(f) + (f.estado === 'pendiente' ? '' : ' (' + duracionFase(f) + ')')).join('\n')
+export function Pista({ curso }) {
+  const { fases } = curso
+  const detalle = conAgrupacion(curso, () => fases.map((f) => nombreDeFase(f.clave) + ': ' + avanceFase(f) + (f.estado === 'pendiente' ? '' : ' (' + duracionFase(f) + ')')).join('\n'))
   return (
     <span className="tz-pista" title={detalle}>
       <span className="asd-sr">{detalle}</span>

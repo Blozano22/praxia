@@ -8,6 +8,7 @@ import { useConfirmar } from './Confirmar.jsx'
 import { useFocoDialogo } from '../lib/foco.js'
 import { chipVideo } from '../lib/auditoria-videos.js'
 import { useAlNotificar } from '../lib/notificaciones.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import { Aprobaciones, RevisarVideo } from './RevisionVideo.jsx'
 import { LEMA, Praxia } from './Marca.jsx'
 import './pagina-videos.css'
@@ -577,6 +578,7 @@ export default function PaginaVideos({ id, propietario, soloLectura = false, abr
   const ruta = '/videos/proyectos/' + encodeURIComponent(id)
   const [confirmar, dialogo] = useConfirmar()
   const [d, setD] = useState(null)
+  useAgrupacion(d)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState(null) // { tipo: 'ok' | 'mal', texto }
   const [ocupado, setOcupado] = useState(false)

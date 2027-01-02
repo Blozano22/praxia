@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { abiertoPorModulos } from '../lib/agrupacion.js'
 import { api } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { useSondeo } from '../lib/sondeo.js'
@@ -11,6 +12,7 @@ import { colorAv, iniciales } from './AsignacionDiseno.jsx'
 import { ESTADOS_AUD, estadoAud, grupoAud, loModifica, PartesAud, porQueNoAbre, siguientePorRevisar, sinMandar, sinPublicar, temaCompleto } from './PanelAuditoria.jsx'
 import { yaEnviado } from '../lib/partes-auditoria.js'
 import { cuando, fechaLarga } from '../lib/trazabilidad.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import { BotonChat, chatDeHash, ChatUnidad, EnviarTemas } from './Conversacion.jsx'
 import { avisar, listaTemas, useAlCambiarMensajes, useAlNotificar } from '../lib/notificaciones.js'
 import FormacionCurso from './FormacionCurso.jsx'
@@ -123,6 +125,7 @@ export default function AuditoriaUnidades({ nivel = 1, pestanas }) {
 
 function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
   const [c, setC] = useState(null)
+  useAgrupacion(c)
   const [error, setError] = useState('')
   const [ajeno, setAjeno] = useState(null) // calidad: el curso no está asignado a esta persona → { yo, curso, auditores }
   const [falla, setFalla] = useState('') // al aprobar una unidad o el curso
@@ -163,7 +166,7 @@ function CursoAuditor({ nivel, propietario, proyecto, volver, onVolver }) {
     try { await api('POST', base + ruta, {}); avisar({ tono: 'verde', ...aviso }); await cargar() } catch (e) { setFalla(e.message || 'No se pudo aprobar.'); cargar() }
     setOcupada('')
   }
-  const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como revisada y correcta. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
+  const aprobarUnidad = (u) => aprobar('u' + u.unidad, '/unidades/' + u.unidad + '/aprobar', { titulo: '¿Aprobar la Unidad ' + u.unidad + '?', texto: 'Queda como ' + (abiertoPorModulos() ? 'revisado y correcto' : 'revisada y correcta') + '. Si más adelante ve algo, puede pedir una corrección y ese tema vuelve a revisión.', textoConfirmar: 'Aprobar la unidad' }, { titulo: 'Unidad ' + u.unidad + ' aprobada', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
   const aprobarCurso = () => aprobar('curso', '/aprobar', { titulo: '¿Aprobar el curso completo?', texto: 'Queda marcado como aprobado y se les avisa al diseñador y al auditor pedagógico. Si después cambia algo o pide una corrección, vuelve a quedar en revisión.', textoConfirmar: 'Aprobar el curso' }, { titulo: 'Curso aprobado', texto: 'El diseñador y el auditor pedagógico ya recibieron el aviso.' })
   // El pedagógico devuelve el curso a diseño sin pedir correcciones: los temas que tiene quedan como si no se los hubieran enviado. No cambia nada de los recursos.
   const suyos = c && nivel === 1 ? c.unidades.flatMap((u) => u.temas).filter((t) => t.estado === 'con_auditor') : []

@@ -1,4 +1,5 @@
 // Textos y cuentas de «Seguimiento» (la trazabilidad de cada curso). Los datos llegan de /api/trazabilidad (servidor/src/trazabilidad). Sin React: se prueba en trazabilidad.test.mjs.
+import { textoDelCurso } from './agrupacion.js'
 import { PARTES, conArticulo, enumerar } from './partes-auditoria.js'
 
 const HORA = 3600000, DIA = 24 * HORA
@@ -13,6 +14,8 @@ export const FASES = {
   calidad: { nombre: 'Auditoría de calidad', corto: 'Calidad', en: 'auditoría de calidad', que: 'Segunda revisión: cada recurso, cada unidad y el curso completo.' }
 }
 export const ORDEN_FASES = Object.keys(FASES)
+// Los textos de aquí que nombran las unidades siguen al curso abierto (lib/agrupacion.js): en una lista, cada curso con conAgrupacion(curso, () => …). FASES se usa directo solo cuando habla de todos los cursos.
+export const nombreDeFase = (k, cual = 'nombre') => textoDelCurso(FASES[k][cual])
 export const ROLES = { docente: 'Docente', coordinacion: 'Coordinación', disenador: 'Diseño', auditor: 'Auditoría pedagógica', calidad: 'Auditoría de calidad' }
 
 // ---------------------------------------------------------------- fechas
@@ -41,9 +44,10 @@ export function titular(c) {
   if (c.aprobado) return 'Curso aprobado'
   const l = activas(c).map((f) => f.clave)
   if (!l.length) return 'Sin empezar'
-  return 'En ' + enumerar(l.map((k) => (k === 'calidad' && l.includes('pedagogica') ? 'de calidad' : FASES[k].en)))
+  return textoDelCurso('En ' + enumerar(l.map((k) => (k === 'calidad' && l.includes('pedagogica') ? 'de calidad' : FASES[k].en))))
 }
-export function avanceFase(f) {
+export const avanceFase = (f) => textoDelCurso(avance(f))
+function avance(f) {
   const de = (que) => (f.hechos >= f.total ? cuantos(f.total, ...que) : f.hechos + ' de ' + cuantos(f.total, ...que))
   if (f.estado === 'pendiente') return 'Sin empezar'
   switch (f.clave) {
@@ -61,7 +65,7 @@ export const desdeCuando = (c) => { const l = activas(c).map((f) => f.desde).sor
 
 const MOTIVOS = { enviar: 'Falta enviarlo a diseño', correcciones: 'Con correcciones por atender', asignar_disenador: 'Falta asignar diseñador', asignar_auditor: 'Falta asignar auditor pedagógico', aprobar_curso: 'Auditoría de calidad: falta aprobar el curso' }
 const HACE = { unidades: ['Crea y aprueba las unidades', 'Crean y aprueban las unidades'], guiones: ['Genera y aprueba los guiones', 'Generan y aprueban los guiones'], diseno: ['Arma y aprueba los recursos', 'Arman y aprueban los recursos'], pedagogica: ['Hace la auditoría pedagógica', 'Hacen la auditoría pedagógica'], calidad: ['Hace la auditoría de calidad', 'Hacen la auditoría de calidad'] } // [una persona, varias]
-export const queHace = (t) => MOTIVOS[t.motivo] || (HACE[t.fase] || ['', ''])[(t.personas || []).length > 1 ? 1 : 0]
+export const queHace = (t) => MOTIVOS[t.motivo] || textoDelCurso((HACE[t.fase] || ['', ''])[(t.personas || []).length > 1 ? 1 : 0])
 
 export const PARADO = 7 // días sin movimiento desde los que se avisa
 export const ultimoMovimiento = (c) => (c.ultimo ? c.ultimo.creado_en : c.creado_en)
@@ -255,7 +259,7 @@ export function textoEvento(e, n = 1) {
   if (!t) return { tono: 'trabajo', icono: 'recurso', fase: faseEvento(e), texto: ev.actor ? 'hizo un cambio' : 'Hubo un cambio', aparte: '' }
   if (/^unidades_/.test(e.tipo) && !Array.isArray(ev.datos.unidades)) ev.datos = { ...ev.datos, unidades: [] }
   const frase = t[3](ev, n), sola = /^(matrices_listas|recursos_listos|evaluaciones_listas|video_listo|video_fallo|video_rechazado)$/.test(e.tipo) ? mayuscula(frase) : 'Se ' + frase
-  return { tono: t[0], icono: t[1], fase: faseEvento(e), texto: ev.actor ? frase : sola, aparte: aparte(ev, n) }
+  return { tono: t[0], icono: t[1], fase: faseEvento(e), texto: textoDelCurso(ev.actor ? frase : sola), aparte: aparte(ev, n) }
 }
 
 // Lo repetido va en una sola línea: la misma persona haciendo lo mismo en varios recursos seguidos, con menos de 3 horas entre uno y otro.

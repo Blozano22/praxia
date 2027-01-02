@@ -84,7 +84,7 @@ export default function Revision({ pend, destino, unidades = [], unidadPorDefect
                   {Array.from({ length: 12 }, (_, k) => k + 1).map((t) => <option key={t} value={t}>Tema {t}</option>)}
                 </select>
               </div>
-              {r.indicada != null && r.indicada !== r.unidad && <div className="msg warn" style={{ margin: '6px 0', padding: '8px 12px' }}>El código indica la Unidad {r.indicada}, pero este recurso se agregará a {r.unidad == null ? 'ninguna unidad' : 'la Unidad ' + r.unidad}. Puede cambiarlo aquí abajo.</div>}
+              {r.indicada != null && r.indicada !== r.unidad && <div className="msg warn" style={{ margin: '6px 0', padding: '8px 12px' }}>El código indica la Unidad {r.indicada}, pero este recurso se agregará {r.unidad == null ? 'a ninguna unidad' : 'a la Unidad ' + r.unidad}. Puede cambiarlo aquí abajo.</div>}
               {r.avisos.map((a, k) => <div key={k} className="msg warn" style={{ margin: '6px 0', padding: '8px 12px' }}>{a}</div>)}
               {r.sinUbicar.length > 0 && (
                 <details className="dt"><summary>Texto del guion que no se pudo ubicar ({r.sinUbicar.length})</summary>{r.sinUbicar.map((t, k) => <p key={k} className="help">{t}</p>)}</details>

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { exportarCurso } from '../lib/seguimiento-exportar.js'
-import { ESTADO_FASE, FASES, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, mueve, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
+import { ESTADO_FASE, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, mueve, nombreDeFase, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import ExportarSeguimiento from './ExportarSeguimiento.jsx'
 import Titulo from './Titulo.jsx'
 import TrazaPersonas from './TrazaPersonas.jsx'
@@ -71,18 +72,18 @@ function Recorrido({ d }) {
         </div>
         <div className="tz-g-lineas" aria-hidden="true">{marcas.map((m) => <i key={m.x} style={{ left: m.x + '%' }} />)}<i className="hoy" /></div>
         {d.fases.map((f, i) => {
-          const F = FASES[f.clave], ts = tramos(f, ahora), abierta = f.estado === 'en_curso', fila = { gridRow: i + 2 }
+          const nombre = nombreDeFase(f.clave), ts = tramos(f, ahora), abierta = f.estado === 'en_curso', fila = { gridRow: i + 2 }
           const a = ts.length ? pos(ts[0].desde) : 0, b = ts.length ? pos(ts[ts.length - 1].hasta) : 0
           const cuando = f.estado === 'pendiente' ? '' : fechaCorta(f.desde) + ' → ' + (f.hasta ? (f.aprox ? '≈ ' : '') + fechaCorta(f.hasta) : 'hoy')
           return (
             <div key={f.clave} className={'tz-g-fila ' + f.estado + (f.sin_asignar ? ' sin' : '')}>
-              <div className="tz-g-nom" style={fila}><span className="tz-g-ico"><Ico n={f.clave} t={18} g={1.9} /></span><span className="tz-dos"><b>{F.nombre}</b><small>{avanceFase(f)}</small></span></div>
-              <div className="tz-g-pista" style={fila} tabIndex={ts.length ? 0 : undefined} role={ts.length ? 'img' : undefined} aria-label={ts.length ? F.nombre + ': ' + cuando + ', ' + duracionFase(f) + '. ' + avanceFase(f) : undefined}>
+              <div className="tz-g-nom" style={fila}><span className="tz-g-ico"><Ico n={f.clave} t={18} g={1.9} /></span><span className="tz-dos"><b>{nombre}</b><small>{avanceFase(f)}</small></span></div>
+              <div className="tz-g-pista" style={fila} tabIndex={ts.length ? 0 : undefined} role={ts.length ? 'img' : undefined} aria-label={ts.length ? nombre + ': ' + cuando + ', ' + duracionFase(f) + '. ' + avanceFase(f) : undefined}>
                 {ts.map((t, k) => { const x = pos(t.desde), w = pos(t.hasta) - x; return <span key={t.tono + t.desde} className={'tz-g-barra ' + t.tono + (k === 0 ? ' ini' : '') + (k === ts.length - 1 ? ' fin' : '') + (abierta && k === ts.length - 1 ? ' viva' : '')} style={{ left: x + '%', width: w + '%', '--d': i * 60 + 'ms' }} /> })}
                 {ts.length > 0 && [...(rayas[f.clave] || [])].map((x) => <i key={x} className="tz-g-raya" style={{ left: x + '%' }} />)}
                 {ts.length > 0 && (
                   <span className="tz-tip" style={{ left: 'clamp(120px,' + (a + b) / 2 + '%,calc(100% - 120px))' }} aria-hidden="true">
-                    <b>{F.nombre}</b><span>{cuando}</span>
+                    <b>{nombre}</b><span>{cuando}</span>
                     {f.espera_hasta && diasEntre(f.desde, f.espera_hasta) > 0 && <span>{duracion(new Date(f.espera_hasta) - new Date(f.desde))} esperando diseñador</span>}
                     {f.sin_asignar && <span>Esperando que se asigne a alguien</span>}
                     <span>{(rayas[f.clave] ? d.historial.filter((e) => faseEvento(e) === f.clave).length : 0) + ' movimientos'}</span>
@@ -124,6 +125,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido, avi
   const [hilo, setHilo] = useState(() => leerHash('h') || '')
   const [persona, setPersona] = useState('') // «Historial» abierto con los movimientos de una persona
   const pestanas = useRef(null), cuando = useRef(0)
+  useAgrupacion(d)
   const traer = useCallback(async () => {
     cuando.current = Date.now()
     const r = await api('GET', '/trazabilidad/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(id))

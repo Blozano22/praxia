@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { mensajeDelCurso } from '../lib/agrupacion.js'
 import { useFocoDialogo } from '../lib/foco.js'
 
 // Por qué la categoría no ofrece ninguna variante (según «motivo» del servidor).
@@ -59,7 +60,7 @@ export default function CambiarVariante({ proyecto, recurso, deActividad = false
         {d && (
           <>
             <p className="er-var-nota">Categoría {d.categoria}. Actual: <b>{actualTxt}</b>. {deActividad ? 'Solo salen las del mismo tipo de actividad' + (d.calificable ? ', calificables.' : ', de práctica.') : 'Las que ya usa otro recurso de la unidad no se pueden elegir.'}</p>
-            {d.bloqueo && <p className="er-var-mal" role="alert">{d.bloqueo.mensaje}</p>}
+            {d.bloqueo && <p className="er-var-mal" role="alert">{mensajeDelCurso(d.bloqueo.mensaje)}</p>}
             {d.opciones.length === 0 && <p className="er-var-nota">{SIN_OPCIONES[d.motivo] || 'No hay otras variantes disponibles para este curso en esa categoría.'}</p>}
             {d.opciones.length === 1 && d.opciones[0].actual && <p className="er-var-nota">Es la única variante disponible para este curso.</p>}
             <ul className="er-var-lista">

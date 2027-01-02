@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FASES, ORDEN_FASES, PARADO, conCorrecciones, diasParado, faseEvento, fechaCorta, fechaLarga, hora, mayuscula, nombreDia, porDias, textoEvento, textoLinea } from '../lib/trazabilidad.js'
+import { ORDEN_FASES, PARADO, conCorrecciones, diasParado, faseEvento, fechaCorta, fechaLarga, hora, mayuscula, nombreDeFase, nombreDia, porDias, textoEvento, textoLinea } from '../lib/trazabilidad.js'
 import { ArteVacio } from './AsignacionDiseno.jsx'
 import { Ico, Selector, conCodigos } from './traza-comun.jsx'
 
@@ -27,7 +27,7 @@ function Linea({ l, hilos, onHilo }) {
         {l.falta && <span className="tz-h-falta">{codigos.length ? 'Falta devolverlos al auditor' : 'Falta devolverlo al auditor'}</span>}
         {l.texto && <blockquote>{l.texto}{hilos.has(clave) && <button type="button" onClick={() => onHilo(clave)}>Ver la conversación</button>}</blockquote>}
       </div>
-      <span className="tz-h-fase">{FASES[t.fase].corto}</span>
+      <span className="tz-h-fase">{nombreDeFase(t.fase, 'corto')}</span>
       <time dateTime={l.creado_en} title={fechaLarga(l.creado_en)}>{hora(l.creado_en)}</time>
     </li>
   )
@@ -58,7 +58,7 @@ export default function TrazaHistorial({ d: curso, persona = '', onHilo }) {
           <button type="button" className={todo ? '' : 'on'} aria-pressed={!todo} onClick={() => cambiar(setTodo)(false)}>Lo importante <span>{nImportantes}</span></button>
         </div>
         <span className="tz-h-filtros">
-          <Selector etiqueta="Fase" valor={fase} onCambiar={cambiar(setFase)} className={fase ? 'on' : ''}><option value="">Todas las fases</option>{ORDEN_FASES.map((k) => <option key={k} value={k}>{FASES[k].nombre}</option>)}</Selector>
+          <Selector etiqueta="Fase" valor={fase} onCambiar={cambiar(setFase)} className={fase ? 'on' : ''}><option value="">Todas las fases</option>{ORDEN_FASES.map((k) => <option key={k} value={k}>{nombreDeFase(k)}</option>)}</Selector>
           <Selector etiqueta="Persona" valor={quien} onCambiar={cambiar(setQuien)} className={quien ? 'on' : ''}><option value="">Todas las personas</option>{personas.map((p) => <option key={p} value={p}>{p}</option>)}</Selector>
         </span>
       </div>

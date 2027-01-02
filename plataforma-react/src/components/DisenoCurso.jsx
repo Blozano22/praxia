@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
+import { useAgrupacion } from '../lib/useAgrupacion.js'
 import Titulo from './Titulo.jsx'
 import MatricesH5P from './MatricesH5P.jsx'
 
@@ -15,6 +16,7 @@ export default function DisenoCurso({ propietario, proyecto, onVolver }) {
     setC(null); setError('')
     api('GET', '/diseno/cursos/' + encodeURIComponent(propietario) + '/' + encodeURIComponent(proyecto)).then(setC).catch((e) => setError(e.message || 'No se pudo cargar el curso.'))
   }, [propietario, proyecto])
+  useAgrupacion(c && c.datos)
   const revision = c && c.estado === 'en_revision_docente'
   const datos = c && c.datos ? { ...c.datos, id: c.datos.id || c.id } : null
   const docs = (datos && datos.syllabus && datos.syllabus.documentos) || []

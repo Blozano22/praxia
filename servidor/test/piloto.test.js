@@ -74,6 +74,23 @@ test('catálogo: fidelidad con n8n (normCat, claveCat, baseIdPorPalabras, índic
   assert.deepEqual(m, [['a', 'b,c', 'd "e"\nf'], ['1', '2', '3']])
 })
 
+test('catálogo de actividades: el nombre vale en singular o plural y con o sin artículo, como en n8n; lo exacto va primero', () => {
+  const fila = (id, general, tec, esp) => ({ 'ID de la actividad': id, 'Nombre de la actividad': general, 'Nombre en TEC': tec, 'Nombre en ESP': esp })
+  const filas = [fila('ACT-E-01-TEC', 'Análisis de incidente', 'Análisis de incidente', ''), fila('ACT-E-16-ESP', 'Análisis de incidente', '', 'Análisis de incidente'),
+    fila('ACT-E-17-ESP', 'Actuación ante escenarios críticos', '', 'Actuación ante escenarios críticos; Actuación ante escenario crítico'), fila('ACT-G-01', 'Emparejamiento', 'Emparejamiento', ''),
+    fila('ACT-E-30-ESP', 'Matriz', '', 'Matriz de riesgos'), fila('ACT-E-31-ESP', 'Matrices', '', 'Matrices del riesgo')]
+  const esp = catalogo.indiceActividades(filas, 'especializacion')
+  const ids = (n) => { const f = esp.idsDe(n); return f ? [...f.ids].sort() : null }
+  assert.deepEqual(ids('Análisis de incidente'), ['ACT-E-16-ESP']) // nunca la de otro nivel
+  assert.deepEqual(ids('Análisis de incidentes'), ['ACT-E-16-ESP'])
+  assert.deepEqual(ids('Análisis de un incidente'), ['ACT-E-16-ESP'])
+  assert.deepEqual(ids('Actuación ante escenario crítico'), ['ACT-E-17-ESP'])
+  assert.deepEqual(ids('Emparejamientos'), ['ACT-G-01']) // sin nombre en ESP: vale el general
+  assert.deepEqual(ids('Matrices de los riesgos'), ['ACT-E-30-ESP', 'ACT-E-31-ESP']) // dos posibles: se dicen las dos, no se adivina
+  assert.equal(ids('Análisis de un accidente'), null)
+  assert.equal(ids(''), null)
+})
+
 test('leerSyllabus (curso-ejemplo): 3 unidades con nombre y formación tecnológica', () => {
   const s = leerSyllabus(bloquesDe('curso-ejemplo/Syllabus Seguridad.html'), 'Syllabus Seguridad')
   assert.deepEqual(s.unidades, [{ numero: 1, nombre: 'Fundamentos' }, { numero: 2, nombre: 'Gestión del riesgo' }, { numero: 3, nombre: 'Respuesta' }])

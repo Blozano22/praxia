@@ -1,12 +1,13 @@
 // «Curso piloto»: asociación carpeta raíz → Syllabus → unidades → documento de unidad ↔ guiones. Puro (sin red ni base de datos).
 // Reglas determinísticas por número de unidad; todo lo que no sea único se reporta como ambiguo y NO se asigna. Nunca se elige al azar.
-import { normCat } from './catalogo.js'
+// Un curso por módulos (diplomados) se asocia igual: el módulo 4 es la unidad 4. Los mensajes se escriben con «unidad» y analisis.js les cambia la palabra al final.
+import { claveCat, normCat } from './catalogo.js'
+import { carpetaDeGuiones } from './numeros.js'
 import { leerUnidad } from './unidad.js'
 import { leerGuion, nombreDeGuion } from './guion.js'
 import { leerSyllabus, RE_FORMACION } from './syllabus.js'
 import { textoDeBloques } from './documento.js'
 
-export const RE_CARPETA_UNIDAD = /^guiones u ?(\d{1,3})\b/
 const RE_NOMBRE_SYLLABUS = /syllabus|silabo|syllabo/
 const urlDoc = (id) => 'https://docs.google.com/document/d/' + id + '/edit'
 
@@ -17,11 +18,11 @@ export function docDe(e, estado = 'leido', motivo = null) {
 
 // ---- Raíz --------------------------------------------------------------------------------------------------------------------
 export function clasificarRaiz(entradas) {
-  const r = { syllabus: [], carpetasUnidad: new Map(), otrasCarpetas: [], docs: [], otros: [] }
+  const r = { syllabus: [], carpetasUnidad: new Map(), otrasCarpetas: [], docs: [], otros: [], palabras: [] }
   for (const e of entradas) {
     if (e.tipo === 'carpeta') {
-      const m = RE_CARPETA_UNIDAD.exec(normCat(e.nombre))
-      if (m) { const n = Number(m[1]); if (!r.carpetasUnidad.has(n)) r.carpetasUnidad.set(n, []); r.carpetasUnidad.get(n).push(e) } else r.otrasCarpetas.push(e)
+      const c = carpetaDeGuiones(e.nombre)
+      if (c) { if (!r.carpetasUnidad.has(c.numero)) r.carpetasUnidad.set(c.numero, []); r.carpetasUnidad.get(c.numero).push(e); r.palabras.push(c.palabra) } else r.otrasCarpetas.push(e)
     } else if (e.tipo === 'doc') {
       if (RE_NOMBRE_SYLLABUS.test(normCat(e.nombre))) r.syllabus.push(e)
       else r.docs.push(e)
@@ -88,7 +89,28 @@ export function resolverSyllabus(raiz, lecturasRaiz) {
   return { ...base, estado: 'encontrado', documento: l.doc, candidatos: [], unidades: l.syllabus.unidades, lectura: l, problemas }
 }
 
-// ---- Unidades ----------------------------------------------------------------------------------------------------------------
+// ---- Unidades o módulos ------------------------------------------------------------------------------------------------------
+// «modulo» si así se llaman más carpetas y documentos que «unidad»; con empate o sin nada que lo diga, unidad.
+export function agrupacionDelCurso(raiz, lecturas) {
+  const palabras = [...raiz.palabras, ...lecturas.filter((l) => l.clase === 'unidad').map((l) => l.unidad.palabra)]
+  const cuantas = (p) => palabras.filter((x) => x === p).length
+  return cuantas('modulo') > cuantas('unidad') ? 'modulo' : 'unidad'
+}
+
+// El Syllabus puede numerar los módulos en otro orden que las carpetas (el del diplomado trae la electiva de primera y las carpetas la dejan de última). Manda el número de las carpetas
+// y de los documentos, que es el de los códigos de los guiones; las filas del Syllabus se emparejan por el nombre, solo si TODOS los documentos casan con una fila distinta.
+// Devuelve las filas con el número del curso (y el suyo en numero_syllabus), o las mismas si no hay nada que mover.
+export function emparejarSyllabus(filas, documentos) {
+  const porNombre = new Map()
+  for (const x of filas) { const k = claveCat(x.nombre); if (k) porNombre.set(k, porNombre.has(k) ? null : x) }
+  const pares = new Map(documentos.map((d) => [d.numero, porNombre.get(claveCat(d.nombre)) || null]))
+  const usadas = new Set(pares.values())
+  if (!pares.size || usadas.has(null) || usadas.size !== pares.size || [...pares].every(([n, x]) => x.numero === n)) return { filas, movidas: false }
+  const libres = filas.map((_, i) => i + 1).filter((n) => !pares.has(n)) // filas sin documento: toman los números que quedan, en su orden
+  for (const x of filas) if (!usadas.has(x)) pares.set(libres.shift() ?? x.numero, x)
+  return { filas: [...pares].map(([numero, x]) => ({ ...x, numero, numero_syllabus: x.numero })).sort((a, b) => a.numero - b.numero), movidas: true }
+}
+
 const PROBLEMA = (tipo, unidad, mensaje, candidatos = [], codigo = null) => ({ tipo, unidad, codigo, mensaje, candidatos })
 const BLOQUEANTES = new Set(['falta', 'ambiguo', 'discrepancia', 'ilegible'])
 const unidadVacia = (numero, nombre, enSyllabus) => ({
@@ -99,9 +121,18 @@ const unidadVacia = (numero, nombre, enSyllabus) => ({
 // raiz: clasificarRaiz(); syllabus: resolverSyllabus(); docsPorCarpeta: Map número → Lectura[] (solo carpetas únicas); docsRaizLeidos: Lectura[] de los Docs de la raíz.
 export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
   const problemas = [...syllabus.problemas]
+  const avisos = []
+  const agrupacion = agrupacionDelCurso(raiz, [...docsRaizLeidos, ...[...docsPorCarpeta.values()].flat()])
   const raizUnidad = new Map() // número → Lectura[] de documentos de unidad en la raíz
   for (const l of docsRaizLeidos) if (l.clase === 'unidad' && l.unidad.numero !== null) { const n = l.unidad.numero; if (!raizUnidad.has(n)) raizUnidad.set(n, []); raizUnidad.get(n).push(l) }
-  const enSyllabus = new Map(syllabus.unidades.map((x) => [x.numero, x.nombre]))
+  let filasSyllabus = syllabus.unidades
+  if (agrupacion === 'modulo') {
+    const docs = [...docsRaizLeidos, ...[...docsPorCarpeta.values()].flat()].filter((l) => l.clase === 'unidad' && l.unidad.numero !== null).map((l) => l.unidad)
+    const e = emparejarSyllabus(syllabus.unidades, docs)
+    filasSyllabus = e.filas
+    if (e.movidas) avisos.push('El Syllabus numera las unidades en otro orden (pone primero «' + syllabus.unidades[0].nombre + '»). Se dejó el de las carpetas, que es el de los códigos de los guiones, y cada unidad se emparejó por su nombre.')
+  }
+  const enSyllabus = new Map(filasSyllabus.map((x) => [x.numero, x.nombre]))
   const numeros = [...new Set([...enSyllabus.keys(), ...raiz.carpetasUnidad.keys(), ...raizUnidad.keys()])].sort((a, b) => a - b)
   const internos = new Map()
   const unidades = []
@@ -112,13 +143,14 @@ export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
     internos.set(n, interno)
     unidades.push(u)
     const carpetas = raiz.carpetasUnidad.get(n) || []
+    const laCarpeta = '«' + (carpetas.length === 1 ? carpetas[0].nombre : 'Guiones ' + (agrupacion === 'modulo' ? 'Módulo ' : 'U') + n) + '»'
     if (syllabus.estado === 'encontrado' && !enSyllabus.has(n)) {
       if (carpetas.length) carpetas.forEach((c) => carpetas_sobrantes.push({ ...carpetaDe(c), numero: n }))
-      u.problemas.push(PROBLEMA('discrepancia', n, 'La unidad ' + n + ' no está en el Syllabus' + (carpetas.length ? ' (hay una carpeta «Guiones U' + n + '»).' : ' (hay un documento de unidad en la raíz).'), carpetas.map(carpetaDe)))
+      u.problemas.push(PROBLEMA('discrepancia', n, 'La unidad ' + n + ' no está en el Syllabus' + (carpetas.length ? ' (hay una carpeta ' + laCarpeta + ').' : ' (hay un documento de unidad en la raíz).'), carpetas.map(carpetaDe)))
     }
     if (carpetas.length > 1) {
       u.estado = 'ambigua'; u.carpetas_candidatas = carpetas.map(carpetaDe)
-      u.problemas.push(PROBLEMA('ambiguo', n, 'Hay ' + carpetas.length + ' carpetas «Guiones U' + n + '»: no se asigna nada en esta unidad. Mueva las antiguas a otra carpeta y vuelva a analizar.', u.carpetas_candidatas))
+      u.problemas.push(PROBLEMA('ambiguo', n, 'Hay ' + carpetas.length + ' carpetas ' + laCarpeta + ': no se asigna nada en esta unidad. Mueva las antiguas a otra carpeta y vuelva a analizar.', u.carpetas_candidatas))
       continue
     }
     const lecturas = carpetas.length ? (docsPorCarpeta.get(n) || []) : []
@@ -138,7 +170,7 @@ export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
     const iguales = deUnidad.filter((l) => l.unidad.numero === n)
     for (const l of deUnidad.filter((x) => x.unidad.numero !== n)) {
       u.no_reconocidos.push({ ...l.doc, motivo: 'Dice UNIDAD ' + l.unidad.numero + ' pero está en la carpeta de la unidad ' + n + '.' })
-      u.problemas.push(PROBLEMA('discrepancia', n, 'La carpeta es «Guiones U' + n + '» pero el documento «' + l.doc.nombre + '» dice UNIDAD ' + l.unidad.numero + '.', [l.doc]))
+      u.problemas.push(PROBLEMA('discrepancia', n, 'La carpeta es ' + laCarpeta + ' pero el documento «' + l.doc.nombre + '» dice UNIDAD ' + l.unidad.numero + '.', [l.doc]))
     }
     let elegida = null
     let origen = null
@@ -151,7 +183,7 @@ export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
         u.estado = 'ambigua'; u.documento_unidad_candidatos = enRaiz.map((l) => l.doc)
         u.problemas.push(PROBLEMA('ambiguo', n, 'Hay ' + enRaiz.length + ' documentos de la unidad ' + n + ' en la raíz: no se asigna nada en esta unidad.', u.documento_unidad_candidatos))
       } else if (carpetas.length) u.problemas.push(PROBLEMA('falta', n, 'No se encontró el documento de la unidad ' + n + ' (ni en la carpeta ni en la raíz).'))
-      else u.problemas.push(PROBLEMA('falta', n, 'No hay carpeta «Guiones U' + n + '» ni documento de la unidad ' + n + ' en la raíz.'))
+      else u.problemas.push(PROBLEMA('falta', n, 'No hay carpeta ' + laCarpeta + ' ni documento de la unidad ' + n + ' en la raíz.'))
     }
     // guiones por tema
     const porTema = new Map()
@@ -178,7 +210,9 @@ export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
     if (!u.nombre && elegida.unidad.nombre) u.nombre = elegida.unidad.nombre
     u.temas = elegida.unidad.temas.map((t) => ({ numero: t.numero, nombre: t.nombre, guion_id: unicos.has(t.numero) ? unicos.get(t.numero).doc.id : null }))
     if (carpetas.length) for (const t of u.temas) if (!t.guion_id && !porTema.has(t.numero)) u.problemas.push(PROBLEMA('falta', n, 'El tema ' + t.numero + ' no tiene guion en la carpeta (no bloquea la asignación).'))
-    if (!carpetas.length) u.problemas.push(PROBLEMA('falta', n, 'Sin carpeta «Guiones U' + n + '»: la unidad se analiza solo con el documento de la raíz.'))
+    // Los guiones de un diplomado no los crea el flujo, que siempre pone la presentación en el primer tema: puede faltar.
+    if (agrupacion === 'modulo' && elegida.unidad.presentacion && porTema.size && !deGuion.some((l) => l.guion.tiene_presentacion)) u.problemas.push(PROBLEMA('falta', n, 'Ningún guion trae la presentación de la unidad (U' + n + '-PRES · ' + elegida.unidad.presentacion.formato + '): sin ella no se puede generar.'))
+    if (!carpetas.length) u.problemas.push(PROBLEMA('falta', n, 'Sin carpeta ' + laCarpeta + ': la unidad se analiza solo con el documento de la raíz.'))
     u.estado = 'incompleta'
   }
   const raiz_no_reconocidos = []
@@ -187,7 +221,7 @@ export function asociar({ raiz, syllabus, docsPorCarpeta, docsRaizLeidos }) {
     raiz_no_reconocidos.push({ ...l.doc, motivo: l.doc.motivo || l.motivoClase })
   }
   for (const e of raiz.otros) raiz_no_reconocidos.push({ ...docDe(e, 'ilegible', 'formato_no_soportado'), motivo: e.tipo === 'docx' ? 'Archivo .docx subido: conviértalo a Google Docs.' : 'No es un Google Doc.' })
-  return { unidades, problemas, carpetas_sobrantes, raiz_no_reconocidos, internos }
+  return { agrupacion, avisos, unidades, problemas, carpetas_sobrantes, raiz_no_reconocidos, internos }
 }
 
 // Unidad con documento y sin problemas bloqueantes (y con su carpeta) → «completa»; con algún problema → «incompleta». Las demás conservan su estado.

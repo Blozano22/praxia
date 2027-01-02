@@ -2,18 +2,27 @@
 // Es un port aislado de las reglas del flujo vivo (nodo «Extraer unidad1» de guiones-vivo.json para la lectura del documento y «Extraer recursos» del flujo
 // «DIEPO - Preparar el curso» para los códigos y categorías); solo cambian la ENTRADA (bloques en vez del JSON de la API de Docs) y la SALIDA (estructuras del piloto).
 // Copia de n8n «Extraer unidad1» / «Extraer recursos» (25-11-2026): no cambiar sin cambiar también el flujo.
+// Cursos por módulos (1-1-2027, diplomado de supervisión contractual): el documento dice «MÓDULO N», su nombre va en la fila «Nombre del módulo», la presentación en un párrafo
+// y EVALUACIONES trae solo la sumativa, porque ninguna actividad lleva nota. El flujo «DIEPO - Preparar el curso» sigue las mismas reglas.
 import { aplanar } from './documento.js'
-import { categoriaPresentacion, claveCat, normCat } from './catalogo.js'
+import { categoriaPresentacion, claveCat, claveTolerante, normCat } from './catalogo.js'
+import { numeroDeTitulo } from './numeros.js'
 import { formacionDeBloques } from './syllabus.js'
 
 const RE_TEMA = /^(?:Tema\s*)?\d+\s*[.:\-–]\s*(?:\d+\s*[.)]\s*)?[A-Za-zÁÉÍÓÚÑáéíóúñ¿]/i
 const RE_TEMA_G = /^(?:Tema\s*)?(\d+)\s*[.:\-–]\s*(?:\d+\s*[.)]\s*)?(.+)$/i
 const SIN_ACTIVIDAD = new Set(['', 'n a', 'no aplica', 'na', 'ninguna', 'ninguno', 'no'])
+// Presentación escrita en un párrafo antes del primer tema: «Recurso Educativo Digital (RED): Infografía de introducción al módulo I» (o el formato en el párrafo siguiente).
+// Del texto se toma solo el formato («Infografía»): lo demás describe los temas y puede nombrar otros recursos. El video de bienvenida no es la presentación.
+const RE_RED = /^Recurso Educativo Digital\s*(?:\(RED\))?\s*:\s*(.*)$/i
+const formatoDePresentacion = (t) => aplanar(aplanar(t).split(/\s+(?:de|del)\s+(?:introducci[oó]n|presentaci[oó]n|bienvenida)\b|[,.;:]|\s+(?:donde|que|para)\s/i)[0]).slice(0, 80)
 
 export function leerUnidad(bloques) {
   let numero = null
+  let palabra = null // cómo se llama el documento a sí mismo: «unidad» o «modulo»
   let nombre = null
   let presentacion = null
+  let esperaPresentacion = false
   let temaPendiente = null
   const temas = []
   const evalFilas = []
@@ -22,9 +31,17 @@ export function leerUnidad(bloques) {
     if (b.tipo === 'parrafo') {
       const t = b.texto
       let m
+      if (esperaPresentacion) {
+        esperaPresentacion = false
+        if (!presentacion && !/^video\b/i.test(t) && formatoDePresentacion(t)) { presentacion = { formato: formatoDePresentacion(t) }; continue }
+      }
       if (/^ESTRUCTURA METODOL/i.test(t)) {
-        m = /UNIDAD\s+(\d+)/i.exec(t)
-        if (m) numero = Number(m[1])
+        m = numeroDeTitulo(t)
+        if (m) { numero = m.numero; palabra = m.palabra }
+      } else if (!presentacion && !temas.length && !temaPendiente && RE_RED.test(t)) {
+        const v = RE_RED.exec(t)[1]
+        if (!v) esperaPresentacion = true
+        else if (!/^video\b/i.test(v) && formatoDePresentacion(v)) presentacion = { formato: formatoDePresentacion(v) }
       } else if (/^Unidad\s*:/i.test(t)) {
         const completo = t.replace(/^Unidad\s*:\s*/i, '')
         m = /Unidad\s+Nro\.?\s*(\d+)\s*[—–-]\s*(.+)$/i.exec(completo)
@@ -36,11 +53,13 @@ export function leerUnidad(bloques) {
       continue
     }
     const filas = b.filas
+    esperaPresentacion = false
     if (!filas.length) continue
     const cab = normCat(filas[0][0])
+    if (!nombre) { const f = filas.find((x) => /^nombre (?:del modulo|de la unidad)$/.test(normCat(x[0])) && aplanar(x[1])); if (f) nombre = aplanar(f[1]) }
     if (cab === 'tipo de recurso') {
       const f = filas.find((x) => normCat(x[0]).startsWith('recurso de presentacion'))
-      presentacion = f ? { formato: aplanar(f[1]) } : null
+      presentacion = f ? { formato: aplanar(f[1]) } : presentacion
     } else if (cab === 'subtemas') {
       if (!temaPendiente) { avisos.push('Una tabla de recursos no tiene un título de tema justo encima.'); continue }
       const cabecera = filas[0].map(normCat)
@@ -66,13 +85,15 @@ export function leerUnidad(bloques) {
     }
   }
   const evaluacion = evalFilas.find((f) => /autoaprendizaje/.test(normCat(f.tipo))) || null
-  return { numero, nombre, temas, presentacion, evaluacion, evalFilas, avisos, formacionTexto: formacionDeBloques(bloques).texto }
+  // Por módulos, si EVALUACIONES existe y solo trae la sumativa, es que ninguna actividad lleva nota. En un curso por unidades sigue siendo un olvido que hay que corregir.
+  const sin_calificable = palabra === 'modulo' && !evaluacion && evalFilas.length > 0
+  return { numero, palabra, nombre, temas, presentacion, evaluacion, evalFilas, sin_calificable, avisos, formacionTexto: formacionDeBloques(bloques).texto }
 }
 
 // Nombre de la actividad: el texto antes del primer «:» («Nombre de la actividad: descripción…»).
 const nombreDeActividad = (txt) => { const s = String(txt || ''); const i = s.indexOf(':'); return aplanar(i >= 0 ? s.slice(0, i) : s) }
 const tieneActividad = (txt) => !SIN_ACTIVIDAD.has(normCat(txt))
-const mismoNombre = (a, b) => { const x = claveCat(a); return !!x && x === claveCat(b) }
+const mismoNombre = (a, b) => { const x = claveCat(a), y = claveTolerante(a); return (!!x && x === claveCat(b)) || (!!y && y === claveTolerante(b)) }
 
 // «Mecanismo: <nombre>. Descripción: …» o, si falta, «<nombre>. Indicadores: …» de la fila de EVALUACIONES.
 function nombreEnEvaluacion(ev) {
@@ -119,7 +140,10 @@ export function extraerRecursos(u, numero, { indiceRec, indiceAct, formacion }) 
   let motivoIndeterminada = null
   if (todas.length) {
     const ev = u.evaluacion
-    if (!ev) motivoIndeterminada = 'La tabla EVALUACIONES no trae una fila «Actividad de autoaprendizaje».'
+    if (!ev && u.sin_calificable) {
+      calificableDe = new Map(todas.map((a) => [a.tema.numero + ':' + a.pos, false]))
+      avisos.push('Ninguna actividad lleva nota (EVALUACIONES solo trae la sumativa): todas usan una plantilla de práctica.')
+    } else if (!ev) motivoIndeterminada = 'La tabla EVALUACIONES no trae una fila «Actividad de autoaprendizaje».'
     else {
       const nom = nombreEnEvaluacion(ev)
       const tn = temaDeEvaluacion(ev, u.temas)
