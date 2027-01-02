@@ -35,6 +35,9 @@ test('pasaFiltro y coincide', () => {
   assert.equal(pasaFiltro({ estado: 'GENERADO' }, 'auditoria'), false)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'con'), true)
   assert.equal(pasaFiltro({ estado: 'PENDIENTE', actividadVideo: true }, 'revisar'), false)
+  // en un curso que pasa sin plantillas salen los que se generan, con plantilla elegida o sin ella
+  assert.deepEqual([true, false].map((sinPlantilla) => pasaFiltro({ estado: 'PENDIENTE', sinPlantilla }, 'con')), [true, true])
+  assert.equal(pasaFiltro({ estado: 'PENDIENTE', sinPlantilla: true }, 'revisar'), false)
   const r = { codigo: 'U1-T2-R3', titulo: 'Introducción a la Gestión' }
   assert.equal(coincide(r, ''), true)
   assert.equal(coincide(r, 'gestion INTRODUCCION'), true)

@@ -1,7 +1,7 @@
 // «Exportar» de Seguimiento: la lista (los cursos que se están viendo) o un curso completo, en Excel o en PDF (seguimiento-pdf.js). Se arma en el navegador con los mismos textos de la pantalla.
 // Lo que las personas escribieron (correcciones, comentarios, chats) no va en los archivos: solo quién hizo cada cosa y cuándo.
 import { conAgrupacion, textoDelCurso } from './agrupacion.js'
-import { ESTADO_FASE, PARADO, avanceFase, conCorrecciones, desdeCuando, diasParado, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRevision, estadoVideo, faseEvento, fechaLarga, mayuscula, movimientos, mueve, nombreDeFase, participantes, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from './trazabilidad.js'
+import { ESTADO_FASE, PARADO, avanceFase, conCorrecciones, deRecurso, desdeCuando, diasParado, estadoAuditoria, estadoDocumento, estadoGuion, estadoRecurso, estadoRevision, estadoVideo, faseEvento, fechaLarga, mayuscula, movimientos, mueve, nombreDeFase, participantes, porCorregir, queHace, textoEvento, titular, ultimoMovimiento } from './trazabilidad.js'
 import { pdfCurso, pdfLista } from './seguimiento-pdf.js'
 import { crearXlsx } from './xlsx.js'
 
@@ -127,7 +127,7 @@ const RECURSOS = [
   ['Correcciones pedidas', 14, 'num', ({ r, video }) => (video ? null : ((r.pedagogica || {}).correcciones || 0) + ((r.calidad || {}).correcciones || 0))]
 ]
 
-const codigosDe = (e) => (e.codigo ? [e.codigo] : (e.datos && e.datos.codigos) || [])
+const codigosDe = (e) => (e.codigo ? [deRecurso(e.codigo)] : (e.datos && e.datos.codigos) || [])
 const HISTORIAL = [
   ['Fecha', 22, 'hora', (e) => fecha(e.creado_en)],
   ['Persona', 30, 'fuerte', (e) => e.actor],

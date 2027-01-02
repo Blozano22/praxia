@@ -14,8 +14,8 @@ import { cambiosAModulos } from '../src/lib/agrupacion.js'
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src')
 // Pantallas de un solo curso. Las que muestran varios (listas, avisos, exportaciones) usan segunCurso(…) curso por curso.
 export const ARCHIVOS = [
-  'AuditoriaUnidades', 'CambiarVariante', 'Conversacion', 'CursoPiloto', 'DisenoCurso', 'Documentos', 'EditorRecurso', 'EstadoAuditoria', 'Evaluaciones', 'Guiones', 'MatricesH5P', 'PaginaVideos',
-  'PanelAuditoria', 'Revision', 'TrazaConversaciones', 'TrazaUnidades', 'Unidades', 'Workspace'
+  'AuditoriaUnidades', 'CambiarVariante', 'Conversacion', 'CursoPiloto', 'DisenoCurso', 'Documentos', 'EditorRecurso', 'ElegirPlantilla', 'EstadoAuditoria', 'Evaluaciones', 'Guiones', 'MatricesH5P', 'PaginaVideos',
+  'PanelAuditoria', 'Revision', 'SinPlantillas', 'TrazaConversaciones', 'TrazaUnidades', 'Unidades', 'Workspace'
 ].map((n) => 'components/' + n + '.jsx')
 
 const MARCA = '__porModulos'

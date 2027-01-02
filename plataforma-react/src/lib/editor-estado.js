@@ -1,5 +1,6 @@
 // Piezas puras del editor de recursos (sin React): se prueban con node --test (editor-estado.test.mjs).
 import { porPublicar } from './estado-diseno.js'
+import { pasaSinPlantillas } from './sin-plantillas.js'
 
 const esContenedor = (v) => v !== null && typeof v === 'object'
 
@@ -43,7 +44,8 @@ export function leerDistribucion(texto) {
 // Lo que espera al diseñador: lo generado sin aprobar y lo que cambió después de publicarlo (o no terminó de publicarse).
 export const porRevisar = (r) => r.estado === 'POR_REVISAR' || porPublicar(r)
 
-// La actividad de un video sale siempre (aún sin generar): ahí se ve en qué va su video y desde ahí se pide.
+// La actividad de un video sale siempre (aún sin generar): ahí se ve en qué va su video y desde ahí se pide. En un curso que pasa sin plantillas salen todos los que se
+// generan (lib/sin-plantillas.js): se abren para leer su guion y elegirles la suya.
 export function pasaFiltro(r, filtro) {
   if (filtro === 'todos') return true
   if (filtro === 'revisar') return porRevisar(r)
@@ -51,7 +53,7 @@ export function pasaFiltro(r, filtro) {
   if ((filtro === 'auditoria' || filtro === 'aprobados') && porPublicar(r)) return false // le toca al diseñador: sale en «Por revisar»
   if (filtro === 'auditoria') return !!r.auditoria && (r.auditoria.estado === 'aprobado' ? !!r.auditoria.cambio : r.auditoria.estado !== 'correccion') // con el auditor, también lo ya corregido y lo que cambió después
   if (filtro === 'aprobados') return !!r.auditoria && r.auditoria.estado === 'aprobado' && !r.auditoria.cambio
-  return r.estado !== 'PENDIENTE' || !!r.enCola || !!r.actividadVideo
+  return r.estado !== 'PENDIENTE' || !!r.enCola || !!r.actividadVideo || pasaSinPlantillas(r)
 }
 
 const plano = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -69,7 +71,7 @@ export const filtroVigente = (recursos, filtro) => (['devueltos', 'auditoria', '
 // Recurso anterior y siguiente (por unidad, tema y código) entre los que se pueden abrir y pasan el filtro y la búsqueda; el actual siempre cuenta.
 export function vecinos(recursos, id, filtro, busqueda) {
   const orden = (a, b) => (a.unidad || 0) - (b.unidad || 0) || temaDe(a) - temaDe(b) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true })
-  const lista = recursos.filter((r) => r.id === id || ((r.conContenido || r.estado === 'ERROR' || r.actividadVideo) && pasaFiltro(r, filtro) && coincide(r, busqueda))).sort(orden)
+  const lista = recursos.filter((r) => r.id === id || ((r.conContenido || r.estado === 'ERROR' || r.actividadVideo || pasaSinPlantillas(r)) && pasaFiltro(r, filtro) && coincide(r, busqueda))).sort(orden)
   const i = lista.findIndex((r) => r.id === id)
   return { anterior: i > 0 ? lista[i - 1] : null, siguiente: i >= 0 && i < lista.length - 1 ? lista[i + 1] : null }
 }

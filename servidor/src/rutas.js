@@ -10,8 +10,9 @@ import { config } from './config.js'
 import { extraerEnlaces } from './enlaces.js'
 import { armarSubida, compararEsquemas, compararVariantes, esquemaDe, fotosFijas, sobranSinImagenes, MAX_HTML, NOMBRES_RESERVADOS } from './plantillas/subidas.js'
 import { crearZip, sanear } from './plantillas/zip.js'
-import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
-import { CLAVE_PRUEBAS, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
+import { actualizarActividades, EsquemaActualizarActividades, codigosDeRegenerar, cuerpoServicioH5p, EsquemaLanzarH5p, EsquemaLanzarMatrices, EsquemaQuitarCola, lanzarH5p, lanzarMatrices, lanzarPublicar, leerCurso, urlH5p, urlMatrices, urlPublicar } from './pipeline/lanzar.js'
+import { CLAVE_PRUEBAS, formacionDeCurso, formacionDeSyllabus, pruebasEncendidas, urlPreparacion } from './pipeline/preparacion.js'
+import { conDisenos, EsquemaSinPlantillas, esperanDiseno, excepcionDe, ponerExcepcion, puedeIrSinPlantillas, quitarExcepcion, sinActividadesPorElegir } from './pipeline/sin-plantillas.js'
 import { CLAVE_VIDEOS_ACTIVO, esVideo } from './videos/servicio.js'
 import { esUrlImagen } from './pipeline/eventos.js'
 import { conLimpiezaDeImagenes } from './pipeline/imagenes-publicadas.js'
@@ -172,10 +173,12 @@ rutas.get('/proyectos/:id/enlaces', exigirSesion, exigirPermiso('proyectos.ver_p
   })
 
 // Lo que le falta al curso: actividades y bibliografías de los recursos H5P y las actividades de los videos ({ codigo, falta, video? }).
+// En un curso sin plantillas, la actividad que no tiene su diseño elegido no «falta»: espera a que se le elija.
 async function faltantesDe(propietarioId, proyectoId) {
   const h5p = (await sinUsuario(Q.pipeFaltantes, [propietarioId, proyectoId])).rows
-  const videos = (await actividadesDeVideo(propietarioId, proyectoId)).filter(faltaActividadDeVideo)
-  return [...h5p, ...videos.map((f) => ({ codigo: f.codigo, falta: ['actividad'], video: true }))]
+  const videos = (await actividadesDeVideo(propietarioId, proyectoId)).filter(faltaActividadDeVideo).map((f) => ({ codigo: f.codigo, falta: ['actividad'], video: true }))
+  const faltan = [...h5p, ...videos]
+  return (await excepcionDe(propietarioId, proyectoId)) ? sinActividadesPorElegir(propietarioId, proyectoId, faltan) : faltan
 }
 
 // Lo que n8n avisó de la cadena guiones → matrices → H5P para ESTE curso (matrices, recursos y corridas). Solo lectura: la pantalla del curso
@@ -201,6 +204,8 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
     let recursos = (await correcciones.conCorrecciones(req.pipe.propietarioId, req.paramsOk.id, r.rows)).map((x) => (x.codigo && enCola.has(x.codigo) ? { ...x, enColaRegenerar: true } : x))
       .map((x) => ({ ...x, entregable: Boolean(x.tieneActividad && actividadSeparada(x.separadaManual ?? null, x.actividadPlantilla)), ...(colaRep && colaRep.has(x.id) ? { enColaPublicar: true } : {}) }))
     recursos = await conActividadesDeVideo(req.pipe.propietarioId, req.paramsOk.id, recursos) // las filas de video que tienen actividad salen como «actividad de un video», con el estado de su video
+    const excepcion = await excepcionDe(...p), administra = req.usuario.permisos.has('usuarios.gestionar')
+    if (excepcion) recursos = await conDisenos(...p, recursos) // curso sin plantillas: qué diseño se le eligió a cada recurso y a cuál le falta
     // Voz de la indicación: resumen por recurso (una sola lectura y un solo cálculo de qué variantes tienen voz).
     const vozCurso = await resumenVozCurso(req.pipe.propietarioId, req.paramsOk.id)
     recursos = recursos.map((x) => (vozCurso.has(x.id) ? { ...x, voz: vozCurso.get(x.id) } : x))
@@ -215,7 +220,7 @@ rutas.get('/proyectos/:id/pipeline', exigirSesion, pipelineCurso('proyectos.ver_
       recursos = recursos.map(({ consumo, ...x }) => x)
       delete desactualizados.costoEstimadoUsd; delete desactualizados.sinCosto
     }
-    res.json({ matrices: m.rows, recursos, auditoria: aud ? { unidades: aud.unidades, auditores: aud.auditores, generales: aud.generales, curso: aud.curso, puede: req.usuario.roles.includes('admin') || Boolean(req.pipe.delegado && !req.pipe.soloLectura) } : null, colaRegenerar: cola.length, republicandoPendientes: colaRep ? colaRep.size : 0, completar, ejecuciones, desactualizados, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
+    res.json({ matrices: m.rows, recursos, auditoria: aud ? { unidades: aud.unidades, auditores: aud.auditores, generales: aud.generales, curso: aud.curso, puede: req.usuario.roles.includes('admin') || Boolean(req.pipe.delegado && !req.pipe.soloLectura) } : null, colaRegenerar: cola.length, republicandoPendientes: colaRep ? colaRep.size : 0, completar, ejecuciones, desactualizados, sinPlantillas: { activo: Boolean(excepcion), puede: administra, ...(administra && !excepcion ? { esperan: await esperanDiseno(...p) } : {}) }, generado: new Date().toISOString(), puedeGenerarMatrices: Boolean(await urlMatrices()), rolH5p: req.usuario.permisos.has('recursos.generar'), puedeGenerarH5p: req.usuario.permisos.has('recursos.generar') && Boolean(await urlH5p()), puedePublicar: Boolean(await urlPublicar()), puedePreparar: Boolean(await urlPreparacion()) })
   } catch (err) { next(err) }
 })
 
@@ -541,6 +546,22 @@ rutas.post('/proyectos/:id/pipeline/matrices', exigirSesion, pipelineCurso('proy
   } catch (err) { next(err) }
 })
 
+// «Pasar sin plantillas» (pipeline/sin-plantillas.js): la excepción de un curso cuya formación todavía no tiene diseños. La pone y la quita solo la administración (usuarios.gestionar).
+rutas.put('/proyectos/:id/pipeline/sin-plantillas', exigirSesion, exigirPermiso('usuarios.gestionar'), pipelineCurso('proyectos.crear'), validar(z.object({ id: IdProyecto }), 'params'), validar(EsquemaSinPlantillas, 'body'), async (req, res, next) => {
+  try {
+    const { activo } = req.bodyOk, curso = { propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id }
+    const c = await leerCurso(req.pipe.usuario, curso.proyectoId)
+    if (c.codigo) return res.status(c.codigo).json(c.cuerpo)
+    const formacion = activo ? formacionDeCurso(c.datos) || (await formacionDeSyllabus(c.datos.syllabusUrl)) : null
+    if (activo && !puedeIrSinPlantillas(formacion)) return res.status(409).json({ error: 'Solo los cursos de Educación continua pueden pasar sin plantillas. Elija esa formación en «Formación del curso».' })
+    if (activo ? await ponerExcepcion({ ...curso, formacion, personaId: req.usuario.id }) : await quitarExcepcion(curso)) {
+      auditar(req.usuario.id, activo ? 'curso.sin_plantillas' : 'curso.con_plantillas', 'proyecto', curso.proyectoId, req)
+      trazar(curso.propietarioId, curso.proyectoId, 'sin_plantillas', req.usuario.id, { datos: { activo } })
+    }
+    res.json({ ok: true, activo })
+  } catch (err) { next(err) }
+})
+
 // Recursos del curso a los que les falta la actividad y/o la bibliografía: [{codigo, falta: ['actividad','bibliografia'], video?}] (video: la actividad de un video).
 rutas.get('/proyectos/:id/pipeline/completar', exigirSesion, pipelineCurso('proyectos.ver_propios', false), validar(z.object({ id: IdProyecto }), 'params'), async (req, res, next) => {
   try {
@@ -605,7 +626,7 @@ rutas.post('/proyectos/:id/pipeline/variantes/cambiar', exigirSesion, exigirPerm
     const r = await cambiarVariante({ usuario: req.pipe.usuario, propietarioId: req.pipe.propietarioId, proyectoId: req.paramsOk.id, codigo: req.bodyOk.codigo, plantilla: req.bodyOk.plantilla, pedidoPor: req.usuario.id })
     if (r.codigo === 200 && r.cuerpo.resultado === 'cambiada') {
       auditar(req.usuario.id, 'recurso.variante_cambiar', 'proyecto', req.paramsOk.id, req)
-      trazar(req.pipe.propietarioId, req.paramsOk.id, 'variante_cambiada', req.usuario.id, { codigo: req.bodyOk.codigo, datos: { plantilla: req.bodyOk.plantilla } })
+      trazar(req.pipe.propietarioId, req.paramsOk.id, 'variante_cambiada', req.usuario.id, { codigo: req.bodyOk.codigo, datos: { plantilla: req.bodyOk.plantilla, ...(r.cuerpo.primera ? { primera: true } : {}) } })
     }
     res.status(r.codigo).json(r.cuerpo)
   } catch (err) { next(err) }

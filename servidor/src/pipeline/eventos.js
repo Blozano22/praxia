@@ -119,7 +119,8 @@ const Motivo = z.string().regex(/^[a-z0-9_]{1,60}$/)
 // Recurso del plan de una corrida. Si n8n no encontró la fila en la matriz, manda solo el código y el id vacío: vale el código (la clave de la fila es el código).
 // Antes ese id vacío rechazaba todo el aviso y el recurso se quedaba en «Generando» media hora (U2-T4-R6, 28-12-2026).
 const conId = (forma) => z.preprocess((v) => (v && typeof v === 'object' && !Array.isArray(v) && sinVacio(v.id) == null && v.codigo ? { ...v, id: v.codigo } : v), z.object({ id: idTexto, codigo: texto(100).nullish(), ...forma }))
-const NO_REGENERADO = { no_encontrado: 'No se regeneró: no se pudo encontrar este recurso en la matriz de su unidad. A veces es una falla momentánea de Google: vuelva a intentarlo en unos minutos.' }
+const NO_REGENERADO = { no_encontrado: 'No se regeneró: no se pudo encontrar este recurso en la matriz de su unidad. A veces es una falla momentánea de Google: vuelva a intentarlo en unos minutos.',
+  sin_plantilla: 'No se regeneró: el generador no reconoció la plantilla de este recurso. Avise a la administración de la plataforma.' }
 
 const Evento = z.discriminatedUnion('evento', [
   Comun.extend({

@@ -184,6 +184,7 @@ const T = {
   disenador_quitado: ['persona', 'persona', 'diseno', (e) => (e.datos.eliminado ? 'eliminó la cuenta de ' + e.datos.persona + ', que diseñaba el curso' : 'quitó a ' + (e.datos.persona || 'una persona') + ' del diseño del curso')],
   devuelto_diseno: ['hito', 'enviar', 'diseno', () => 'devolvió el curso a diseño'],
   matrices_pedidas: ['trabajo', 'tabla', 'diseno', (e) => ({ regenerar: 'volvió a generar', actualizar: 'actualizó' }[e.datos.modo] || 'mandó a generar') + ' las matrices' + (e.datos.unidades ? ' de ' + unidades(e.datos.unidades) : '')],
+  sin_plantillas: ['trabajo', 'tabla', 'diseno', (e) => (e.datos.activo ? 'dejó que el curso pase sin plantillas' : 'quitó la excepción de pasar sin plantillas')],
   matrices_listas: ['trabajo', 'tabla', 'diseno', (e) => { const de = (l) => (l && l.length ? unidades(l) : ''), ok = de(e.datos.unidades), mal = de(e.datos.errores); return (ok ? 'quedaron listas las matrices de ' + ok : '') + (mal ? (ok ? '; ' : '') + 'no se pudieron generar las de ' + mal : '') || 'terminó la generación de matrices' }],
   actividades_actualizadas: ['trabajo', 'tabla', 'diseno', (e) => 'actualizó las actividades de la matriz' + deUnidad(e.unidad)],
   recursos_pedidos: ['trabajo', 'recurso', 'diseno', (e) => {
@@ -197,7 +198,7 @@ const T = {
   // «Aprobar y publicar» del diseñador. No dice «aprobó»: se confundía con la aprobación de un auditor.
   recurso_aprobado: ['publicado', 'enviar', 'diseno', (e, n) => 'publicó ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
   curso_republicado: ['trabajo', 'enviar', 'diseno', (e) => 'volvió a publicar ' + (e.datos.cuantos ? cuantos(e.datos.cuantos, 'recurso aprobado', 'recursos aprobados') : 'los recursos aprobados')],
-  variante_cambiada: ['trabajo', 'recurso', 'diseno', (e, n) => 'cambió la plantilla de ' + (n > 1 ? n + ' recursos' : e.codigo || 'un recurso')],
+  variante_cambiada: ['trabajo', 'recurso', 'diseno', (e, n) => { const c = deRecurso(e.codigo), p = e.datos.partes || [parteDeCodigo(e.codigo)]; return (e.datos.primera ? 'eligió' : 'cambió') + ' la plantilla de ' + (n > 1 ? n + ' recursos' : !c ? 'un recurso' : p.length > 1 ? c + ' y la de su actividad' : p[0] === 'actividad' ? 'la actividad de ' + c : c) }],
   variantes_guiones: ['trabajo', 'recurso', 'diseno', (e) => 'aplicó las plantillas que piden los guiones' + deUnidad(e.unidad)],
   actividad_separada: ['trabajo', 'recurso', 'diseno', (e) => 'separó la actividad de ' + (e.codigo || 'un recurso')],
   actividad_unida: ['trabajo', 'recurso', 'diseno', (e) => 'unió la actividad a ' + (e.codigo || 'su recurso')],
@@ -241,6 +242,9 @@ const T = {
   aud_chat: ['mensaje', 'chat', null, (e) => 'escribió en el chat' + deUnidad(e.unidad)]
 }
 export const TIPOS = Object.keys(T)
+// «variante_cambiada» de una actividad llega con el código de la actividad (U1-T1-A2): para quien lee es la de su recurso (U1-T1-R2).
+export const deRecurso = (codigo) => (codigo ? String(codigo).replace(/-A(\d+)$/, '-R$1') : codigo)
+const parteDeCodigo = (codigo) => (/-A\d+$/.test(codigo || '') ? 'actividad' : 'recurso')
 // Descargar no hace avanzar el curso: está en el historial, pero no cuenta como último movimiento.
 export const mueve = (e) => e.tipo !== 'recurso_descargado'
 export const faseEvento = (e) => (T[e.tipo] && T[e.tipo][2]) || (e.nivel === 2 ? 'calidad' : e.nivel === 1 ? 'pedagogica' : 'diseno')
@@ -271,7 +275,7 @@ export function porDias(historial) {
     const k = medianoche(e.creado_en)
     if (!dias.length || dias[dias.length - 1].dia !== k) dias.push({ dia: k, pausa: 0, lineas: [] })
     const { lineas } = dias[dias.length - 1], u = lineas[lineas.length - 1]
-    if (u && e.codigo && u.codigo && SE_JUNTAN.has(e.tipo) && u.tipo === e.tipo && u.actor_id === e.actor_id && u.nivel === e.nivel && !u.corrige === !e.corrige && !u.falta === !e.falta && !(u.datos || {}).publicado === !(e.datos || {}).publicado && ms(u.juntos[u.juntos.length - 1].creado_en) - ms(e.creado_en) < 3 * HORA) u.juntos.push(e)
+    if (u && e.codigo && u.codigo && SE_JUNTAN.has(e.tipo) && u.tipo === e.tipo && u.actor_id === e.actor_id && u.nivel === e.nivel && !u.corrige === !e.corrige && !u.falta === !e.falta && !(u.datos || {}).publicado === !(e.datos || {}).publicado && !(u.datos || {}).primera === !(e.datos || {}).primera && ms(u.juntos[u.juntos.length - 1].creado_en) - ms(e.creado_en) < 3 * HORA) u.juntos.push(e)
     else lineas.push({ ...e, juntos: [e] })
   }
   dias.forEach((d, i) => { if (dias[i + 1]) d.pausa = Math.max(0, diasEntre(dias[i + 1].dia, d.dia) - 1) })
@@ -279,11 +283,13 @@ export function porDias(historial) {
 }
 // Una línea ya junta: cuántos recursos DISTINTOS reúne y, si es uno solo, cuántas veces se hizo y en qué partes → { ...textoEvento, codigos }.
 export function textoLinea(l) {
+  if (l.tipo === 'variante_cambiada' && l.codigo) l = { ...l, juntos: l.juntos.map((x) => ({ ...x, codigo: deRecurso(x.codigo), datos: { ...x.datos, partes: [parteDeCodigo(x.codigo)] } })) }
   const codigos = [...new Set(l.juntos.map((x) => x.codigo))].sort((a, b) => String(a).localeCompare(String(b), 'es', { numeric: true })), n = codigos.length
   if (l.juntos.length === 1 && !l.codigo) return { ...textoEvento(l), codigos: ((l.datos || {}).codigos || []).length > 1 ? l.datos.codigos : [] } // un pedido de varios: cuáles
   if (n > 1 || l.juntos.length === 1) return { ...textoEvento(l, n), codigos: n > 1 ? codigos : [] }
   const d = l.juntos.map((x) => x.datos || {}), partes = [...new Set(d.flatMap((x) => x.partes || []))]
-  return { ...textoEvento({ ...l, datos: { ...l.datos, veces: d.reduce((s, x) => s + (x.veces || 1), 0), ...(partes.length ? { partes } : {}) } }), codigos: [] }
+  const veces = l.tipo === 'variante_cambiada' ? Math.max(...partes.map((p) => d.filter((x) => x.partes[0] === p).length)) : d.reduce((s, x) => s + (x.veces || 1), 0) // el recurso y su actividad no son dos veces
+  return { ...textoEvento({ ...l, datos: { ...l.datos, veces, ...(partes.length ? { partes } : {}) } }), codigos: [] }
 }
 // Qué hizo el diseñador mientras un auditor tenía pedida una corrección en ese recurso (corrige) y qué publicó sin devolvérselo todavía (falta). Al devolver el curso, lo que pedía el pedagógico deja de estar pendiente.
 const RESPONDE = new Set(['recurso_editado', 'recurso_aprobado', 'variante_cambiada', 'recursos_pedidos', 'actividad_separada', 'actividad_unida'])
@@ -293,7 +299,7 @@ export function conCorrecciones(historial) {
     if (e.tipo === 'aud_correccion') { if (!abiertas.has(e.codigo)) abiertas.set(e.codigo, { cerrada: false, nivel: e.nivel }) }
     else if (e.tipo === 'curso_devuelto') { for (const [k, x] of abiertas) if (x.nivel === 1) { x.cerrada = true; abiertas.delete(k) } }
     else if ((e.tipo === 'aud_corregido' || e.tipo === 'auditoria_aprobado') && abiertas.has(e.codigo)) { abiertas.get(e.codigo).cerrada = true; abiertas.delete(e.codigo) }
-    const cods = e.codigo ? [e.codigo] : (e.datos && e.datos.codigos) || []
+    const cods = e.codigo ? [deRecurso(e.codigo)] : (e.datos && e.datos.codigos) || []
     if (e.nivel || !RESPONDE.has(e.tipo) || !cods.length || !cods.every((c) => abiertas.has(c))) return e
     const x = { ...e, corrige: true }
     if (e.tipo === 'recurso_aprobado') publicados.push([x, abiertas.get(e.codigo)])

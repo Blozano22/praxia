@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { config } from '../config.js'
 import { conUsuario, sinUsuario } from '../db.js'
 import { Q } from '../consultas.js'
+import { comoSeguir, excepcionDe } from './sin-plantillas.js'
 
 // «Modo de pruebas de plantillas» (interruptor de la administración en «Conexión n8n», clave n8n.pruebas_plantillas): mientras no estén aprobadas las plantillas, la preparación
 // asigna plantillas subidas aunque no estén aprobadas. La formación se respeta igual: solo variantes de la formación del curso, y sin formación el curso no se prepara.
@@ -110,7 +111,7 @@ async function llamarPreparacion({ usuario, proyectoId, url, datos, formacion, f
   if (r.estado < 200 || r.estado >= 300) {
     let motivo = ''
     try { const j = JSON.parse(r.texto); motivo = texto(j.error || j.motivo || j.message || j.mensaje, 300) } catch { motivo = texto(String(r.texto || '').replace(/\s+/g, ' '), 300) }
-    throw new ErrorPropio(('La preparación del curso falló (HTTP ' + r.estado + ')' + (motivo ? ': ' + motivo : '.')).slice(0, 580))
+    throw new ErrorPropio((r.estado === 400 && comoSeguir(formacion)) || ('La preparación del curso falló (HTTP ' + r.estado + ')' + (motivo ? ': ' + motivo : '.')).slice(0, 580))
   }
   // Las ALERTAS del flujo (p. ej. una actividad de la estructura que no está en la hoja ACTIVIDADES_AUTOAPRENDIZAJE y quedó fuera) se devuelven
   // para mostrarlas: antes se ignoraban y la matriz salía «creada» con actividades sin asignar.
@@ -125,7 +126,7 @@ export function alertasDe(textoRespuesta) {
   return avisos.filter((a) => typeof a === 'string' && /ALERTA/.test(a)).slice(0, 30).map((a) => a.replace(/\s+/g, ' ').trim().slice(0, 300))
 }
 
-// Devuelve null si la preparación no está configurada; si no, { asignaciones } con las variantes de la unidad. Lanza ErrorPropio si el curso no está listo.
+// Devuelve null si la preparación no está configurada o el curso pasa sin plantillas (sin-plantillas.js); si no, { asignaciones } con las variantes de la unidad. Lanza ErrorPropio si el curso no está listo.
 export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasignar = false, siempre = false, publicarFn }) {
   const url = await urlPreparacion()
   if (!url) return null
@@ -133,6 +134,7 @@ export async function asegurarAsignacion({ usuario, proyectoId, unidad, reasigna
   if (!datos) throw new ErrorPropio('No se encontró el curso para preparar sus variantes.')
   const aprobacion = estadoAprobacion(datos)
   if (aprobacion.hay && aprobacion.pendientes.length) throw new ErrorPropio(MENSAJE_APROBACION(aprobacion.pendientes))
+  if (await excepcionDe(usuario.id, proyectoId)) return null
   const pruebas = await modoPruebasPlantillas()
   // Sin formación no se prepara, tampoco en el modo de pruebas: las variantes se eligen siempre de la formación del curso.
   const formacion = formacionDeCurso(datos) || (await formacionDeSyllabus(datos.syllabusUrl))

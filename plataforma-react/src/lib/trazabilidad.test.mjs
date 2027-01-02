@@ -110,6 +110,10 @@ test('cada tipo de paso se puede leer, con y sin persona, y aunque falten datos'
   assert.equal(t({ tipo: 'temas_enviados', nivel: 1, unidad: 1, temas: [1, 2] }), 'envió los temas 1 y 2 de la Unidad 1 a auditoría pedagógica')
   assert.equal(t({ tipo: 'temas_a_calidad', nivel: 2, unidad: 1, temas: [1] }), 'aprobó el Tema 1 de la Unidad 1 y lo envió a auditoría de calidad')
   assert.equal(t({ tipo: 'aud_correccion', nivel: 1, codigo: 'U1-T1-R1', datos: { parte: 'actividad' } }), 'pidió corregir la actividad de U1-T1-R1')
+  assert.equal(textoEvento({ tipo: 'sin_plantillas', actor: 'Gala', datos: { activo: true } }).texto, 'dejó que el curso pase sin plantillas')
+  assert.equal(textoEvento({ tipo: 'sin_plantillas', actor: 'Gala', datos: { activo: false } }).texto, 'quitó la excepción de pasar sin plantillas')
+  assert.deepEqual([{ primera: true }, {}].map((datos) => textoEvento({ tipo: 'variante_cambiada', actor: 'Dina', codigo: 'U1-T1-R1', datos }).texto), ['eligió la plantilla de U1-T1-R1', 'cambió la plantilla de U1-T1-R1'])
+  assert.equal(t({ tipo: 'variante_cambiada', codigo: 'U1-T8-A1', datos: { primera: true } }), 'eligió la plantilla de la actividad de U1-T8-R1') // su código interno (A1) no se muestra
   assert.equal(textoEvento({ tipo: 'matrices_listas', datos: { unidades: [1], errores: [2] } }).texto, 'Quedaron listas las matrices de la Unidad 1; no se pudieron generar las de la Unidad 2')
   assert.equal(textoEvento({ tipo: 'recurso_editado', actor: 'Ana', codigo: 'U1-T1-R1', datos: { veces: 3 } }).aparte, '3 veces')
 })
@@ -144,6 +148,18 @@ test('historial: los videos dicen cuáles son y quién hizo qué con ellos', () 
   assert.equal(textoEvento(e('curso_cambiado', { datos: { campos: ['nombre', 'carpeta'] } })).texto, 'cambió el nombre y la carpeta de Drive del curso')
   assert.match(textoEvento({ tipo: 'recurso_descargado', actor: 'a', nivel: 1, datos: { unidad: 2, cuantos: 12 } }).texto, /^descargó los HTML de la Unidad 2 \(12 recursos\)$/)
   assert.deepEqual([mueve(e('recurso_descargado')), mueve(e('video_listo'))], [false, true])
+})
+
+test('historial: la plantilla de un recurso y la de su actividad son un solo recurso', () => {
+  const e = (codigo, min, mas = {}) => ({ id: codigo + min, tipo: 'variante_cambiada', codigo, actor: 'Dina', actor_id: 'd', nivel: null, datos: { primera: true }, creado_en: new Date(Date.now() - min * 60000).toISOString(), ...mas })
+  const linea = (...l) => textoLinea(porDias(l)[0].lineas[0])
+  assert.deepEqual([linea(e('U1-T1-R1', 1), e('U1-T1-A1', 1))].map((x) => [x.texto, x.aparte, x.codigos]), [['eligió la plantilla de U1-T1-R1 y la de su actividad', '', []]])
+  assert.deepEqual([linea(e('U1-T1-A1', 1))].map((x) => [x.texto, x.codigos]), [['eligió la plantilla de la actividad de U1-T1-R1', []]])
+  assert.deepEqual([linea(e('U1-T1-A1', 1), e('U1-T1-A1', 2))].map((x) => [x.texto, x.aparte]), [['eligió la plantilla de la actividad de U1-T1-R1', '2 veces']])
+  assert.deepEqual([linea(e('U1-T1-R1', 1), e('U1-T1-A1', 1), e('U1-T2-R1', 2))].map((x) => [x.texto, x.codigos]), [['eligió la plantilla de 2 recursos', ['U1-T1-R1', 'U1-T2-R1']]])
+  // cambiar la de la actividad también responde a la corrección que el auditor pidió en ese recurso
+  const h = [e('U1-T1-A1', 1, { datos: {} }), { tipo: 'aud_correccion', nivel: 1, codigo: 'U1-T1-R1', datos: {}, creado_en: e('x', 5).creado_en }]
+  assert.equal(conCorrecciones(h)[0].corrige, true)
 })
 
 test('historial: se ve qué se hizo por una corrección y si falta devolverla al auditor', () => {

@@ -9,6 +9,8 @@ import { leerProyectos } from '../asignar-diseno.js'
 import { PERMISO_AUDITAR, PERMISO_GENERAL, cargarAuditoria } from '../auditoria-unidades.js'
 import { deCalidad, soloPedagogicos } from '../auditoria-dobles.js'
 import { esVideo } from '../videos/servicio.js'
+import { formacionDeCurso } from '../pipeline/preparacion.js'
+import { esperanDiseno, excepcionDe, puedeIrSinPlantillas } from '../pipeline/sin-plantillas.js'
 import { archivos, documentos, orden, sinMigrar } from './registro.js'
 import { FASES, fasesDe, quienLoTiene } from './fases.js'
 
@@ -182,6 +184,16 @@ export function nivelesOcultos(usuario, f, dobles) {
   return [1, 2].filter((n) => !(n === 1 ? tiene(PERMISO_AUDITAR) && esta(f.auditores) : tiene(PERMISO_GENERAL) && !dobles.some((x) => x.usuario_id === usuario.id)))
 }
 
+// «Pasar sin plantillas» (pipeline/sin-plantillas.js) la pone la administración, que no siempre puede abrir el contenido de un curso ajeno: por esta página llega a cualquiera.
+// Se ofrece mientras le falte la matriz de alguna unidad o haya recursos por generar sin diseño. null: no hay nada que ofrecerle a esta persona.
+async function sinPlantillasDe(usuario, f, datos, recursos) {
+  if (!usuario.permisos.has('usuarios.gestionar') || f.aprobado_en) return null
+  if (await excepcionDe(f.propietario_id, f.id)) return { activo: true }
+  if (!puedeIrSinPlantillas(formacionDeCurso(datos))) return null
+  const faltan = documentos(datos).some((x) => !recursos.some((r) => r.unidad === Number(x.unidad)))
+  return faltan || (await esperanDiseno(f.propietario_id, f.id)) ? { activo: false } : null
+}
+
 export async function detalle(usuario, propietarioId, proyectoId, ahora = new Date()) {
   const p = [propietarioId, String(proyectoId)]
   const f = (await leerProyectos(usuario, Q.trazaListar, p))[0]
@@ -213,7 +225,7 @@ export async function detalle(usuario, propietarioId, proyectoId, ahora = new Da
   const eliminadas = new Set((await sinUsuario(Q.usuariosEliminados, [delCurso(todas)])).rows.map((x) => x.id))
   for (const x of todas) if (eliminadas.has(x.id)) x.eliminado = true
   const fases = fasesDe(f, hitosDe(hitos), ahora)
-  return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f),
+  return { ...curso(f), personas, enviado_por: f.enviado_por, fases, aprobado: aud && aud.curso ? { en: aud.curso.aprobado_en, por: aud.curso.aprobado_por } : null, tiene: quienLoTiene(f, fases, personas), cifras: cifrasDe(f), sinPlantillas: await sinPlantillasDe(usuario, f, datos, recursos),
     unidades: armarUnidades(datos, recursos, aud, eventos, videos), reservadas: ocultos.map((n) => (n === 2 ? 'calidad' : 'pedagogica')), conversaciones: armarConversaciones(visible, recursos, aud && aud.porRecurso), historial: armarHistorial(conMotivo(conCodigosDeVideo(eventos, videos), ocultos.includes(1)), pasos, recursos), desde: (desde[0] || {}).desde || null }
 }
 

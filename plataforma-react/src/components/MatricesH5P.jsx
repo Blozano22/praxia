@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { adjetivoDelCurso, mensajeDelCurso } from '../lib/agrupacion.js'
 import { api as apiBase, conPropietario, RUTA_API } from '../lib/api.js'
 import { textoCorreccion } from './PanelCorreccion.jsx'
@@ -18,10 +19,15 @@ import { ChipVideo, EtiquetaVideo } from './ActividadVideo.jsx'
 import { useConfirmar, IconoAviso, IconoEditar, IconoEnviar } from './Confirmar.jsx'
 import { usePedirRegenerar, itemRegenerar } from './RegenerarPartes.jsx'
 import ErrorCarga from './ErrorCarga.jsx'
+import CambiarVariante from './CambiarVariante.jsx'
+import ElegirPlantilla from './ElegirPlantilla.jsx'
+import SinPlantillas, { cambiarExcepcion } from './SinPlantillas.jsx'
+import { formacionDe } from './Guiones.jsx'
 import { useSondeo } from '../lib/sondeo.js'
 import { mensajeDeError } from '../lib/syllabus.js'
 import { pendientesPorTope, omitidasDe, soloDesactualizados, avisoActividad, detalleFaltantes, noRegenerado } from '../lib/avisos-h5p.js'
 import { enEditor, enlacePublicado, formatoDe } from '../lib/actividad-video.js'
+import { actividadDelGuion, avisoElegida, botonElegir, espera, pasaSinPlantillas, seEstrena } from '../lib/sin-plantillas.js'
 import './matrices.css'
 
 // «Rediseñar con Claude (chat)» está oculto en «¿Qué desea regenerar?» (lo pidió Roger, 30-12-2026). Con true vuelve a verse.
@@ -205,7 +211,7 @@ function FilaEntregable({ r, k, texto, abierto }) {
   )
 }
 
-function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, etiqueta, soloLectura = false, conAuditoria = false }) {
+function Fila({ r, editar, aprobar, regenerar, elegir, bloqueado, puedePublicar, hija, etiqueta, soloLectura = false, conAuditoria = false }) {
   const [abierto, setAbierto] = useState(false)
   // Regenerando solo la actividad entregable: el recurso muestra su estado anterior y es la fila del entregable la que dice «Regenerando…».
   const soloAct = r.estado === 'EN_PROCESO' && !r.sinRespuesta && r.entregable && Array.isArray(r.regenerandoPartes) && r.regenerandoPartes.length > 0 && r.regenerandoPartes.every((p) => p === 'actividad')
@@ -218,10 +224,11 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
   // Lo que ya tiene el auditor se marca con su estado; lo publicado que aún no se le envía dice «Publicado», no «Aprobado»; lo que cambió después de publicarlo, «Falta publicar».
   const etq = etiquetaAuditoria({ ...r, estado: estadoVis }, publicando || !!r.enColaRegenerar || !!r.enCola || !!r.sinRespuesta)
   const k = publicando ? 'en' : etq ? etq.k : hecho ? (conAuditoria ? 'pub' : 'ok') : mal ? 'er' : porRevisar ? 'prev' : r.estado === 'EN_PROCESO' ? 'en' : 'pe'
-  const texto = enColaPub ? 'En cola para publicar' : publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? (r.actividadVideo && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : etq ? etq.texto : hecho ? (conAuditoria ? 'Publicado' : 'Aprobado') : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : 'Por generar'
+  const texto = enColaPub ? 'En cola para publicar' : publicando ? 'Publicando…' : r.publicandoSinRespuesta ? 'Sin respuesta al publicar' : r.enColaRegenerar ? ((r.actividadVideo || pasaSinPlantillas(r)) && !r.conContenido ? 'En cola para generar' : 'En cola para regenerar') : r.enCola && r.regenera ? 'Se regenerará' : porRevisar ? 'Por revisar' : r.enCola ? 'En cola' : etq ? etq.texto : hecho ? (conAuditoria ? 'Publicado' : 'Aprobado') : r.sinRespuesta ? 'Sin avisos' : r.estado === 'ERROR' ? 'Con error' : r.estado === 'EN_PROCESO' ? (r.conContenido ? 'Regenerando…' : 'Generando') : r.sinPlantilla ? 'Sin plantilla' : 'Por generar'
   const porSubir = !!etq && etq.k === 'prev', entAlDia = porSubir && r.entregableEstado === 'GENERADO' && !r.actividadSinPublicar // lo que falta publicar es el recurso: su entregable está al día
   const av = !!r.actividadVideo // la actividad de un video: se genera sin plantilla de recurso y su archivo publicado es el de aparte
-  const plantilla = r.plantilla || (av ? r.actividadPlantilla || r.actividadAsignada : '')
+  const plantilla = r.plantilla || (av ? r.actividadPlantilla || r.actividadAsignada : '') || r.plantillaElegida
+  const porElegir = elegir ? botonElegir(r) : null // curso que pasa sin plantillas: la suya se le elige aquí
   const nota = noRegenerado(r) ? noRegenerado(r) : porRevisar ? '' : r.estado === 'ERROR' ? r.observaciones : r.omision ? 'Se omitió: ' + motivoTexto(r.omision) : hecho ? '' : r.observaciones
   return (
     <>
@@ -232,6 +239,7 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       {etiqueta && <span className="mx4-act">Actividad</span>}
       {av && <EtiquetaVideo r={r} />}
       <span className="mx4-rt" title={r.titulo || ''}>{r.titulo || 'Sin título'}</span>
+      {espera(r) && !av && r.formato && <span className="mx4-tipo" title="Tipo de recurso: su plantilla es una de esa categoría">{r.formato}{r.idBase && r.idBase !== 'SIN ID' ? ' · ' + r.idBase : ''}</span>}
       <span className="mx4-re" title={porSubir ? POR_QUE_FALTA[faltaPublicar(r)] : undefined}>{texto}</span>
       {av && <ChipVideo r={r} />}
       {r.entregable && <span className="mx4-chipent">Con entregable</span>}
@@ -251,7 +259,8 @@ function Fila({ r, editar, aprobar, regenerar, bloqueado, puedePublicar, hija, e
       <span className="mx4-rl">
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && ['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) && editar && <button type="button" data-nav className="mx4-ed" onClick={() => editar(r)} title={soloLectura ? 'Ver el recurso con su contenido (solo consulta)' : 'Corregir los textos del recurso antes de publicarlo'}>{soloLectura ? (av ? 'Ver actividad' : 'Ver recurso') : 'Editar textos'}</button>}
         {r.conContenido && !publicando && !r.enCola && !r.enColaRegenerar && (['POR_REVISAR', 'ERROR'].includes(r.estado) || porPublicar(r)) && puedePublicar && aprobar && !r.correccion && <button type="button" className="mx4-ed ok" onClick={() => aprobar(r)} title={av ? 'Aprobar la actividad: se arma su ' + formatoDe(r) + ' y se sube a Drive. El video no se toca.' : 'Aprobar el contenido: se arma el H5P y se sube a Drive'}>{r.estado === 'GENERADO' ? 'Aprobar y volver a publicar' : 'Aprobar y publicar'}</button>}
-        {(r.plantilla || av) && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta || (av && r.estado === 'PENDIENTE')) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title={av && !r.conContenido ? 'Generar la actividad con el guion del video' : 'Crear de nuevo con la misma plantilla'}>{av && !r.conContenido ? 'Generar actividad' : 'Regenerar'}</button>}
+        {(r.plantilla || av || r.plantillaElegida) && !r.sinPlantilla && !publicando && !r.enCola && (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(r.estado) || r.sinRespuesta || (av && r.estado === 'PENDIENTE')) && puedePublicar && regenerar && <button type="button" className="mx4-ed" disabled={!!r.enColaRegenerar || (r.correccion && r.correccion.estado === 'abierta')} onClick={() => regenerar(r)} title={av && !r.conContenido ? 'Generar la actividad con el guion del video' : 'Crear de nuevo con la misma plantilla'}>{av && !r.conContenido ? 'Generar actividad' : 'Regenerar'}</button>}
+        {porElegir && <button type="button" className={'mx4-ed' + (espera(r) ? ' pri' : '')} disabled={!!(r.correccion && r.correccion.estado === 'abierta')} onClick={() => elegir(r, porElegir.deActividad)} title={porElegir.deActividad ? 'Elegir con qué plantilla se genera su actividad' : 'Elegir con qué plantilla se genera este recurso'}>{porElegir.texto}</button>}
         {hecho && enlacePublicado(r) && <a href={enlacePublicado(r)} target="_blank" rel="noopener noreferrer">{(av ? r.entregableFormatoArchivo : r.formatoArchivo) === 'html' ? 'Abrir HTML' : av ? 'Actividad' : 'Recurso'} ↗</a>}
         {hecho && <EnlaceS3 dato={r.htmlS3 && r.htmlS3[av ? 'entregable' : 'recurso']} />}
         {r.enlaceGuion && <a href={r.enlaceGuion} target="_blank" rel="noopener noreferrer">Guion ↗</a>}
@@ -281,7 +290,7 @@ const listasAbiertas = {}
 // Id del Google Doc de un enlace (…/document/d/<id>/…), para comparar guiones sin importar el resto de la URL.
 const docDe = (u) => (/document\/d\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || ''
 
-function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false, auditoria, enviarAuditoria, chatAuditoria }) {
+function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupado, lanzar, actualizar, usarVariantes, enviada, desdeEnvio, editar, aprobar, regenerar, elegir, bloqueado, h5pCorriendo, puedePublicar, fase, soloLectura = false, auditoria, enviarAuditoria, chatAuditoria }) {
   const [todos, setTodos0] = useState(() => !!listasAbiertas[clave])
   const setTodos = (v) => { listasAbiertas[clave] = !!v; setTodos0(!!v) }
   const [filtro, setFiltro] = useState('todos')
@@ -294,6 +303,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
   }, [recursos])
   const nRev = conteo.POR_REVISAR || 0, nPub = recursos.filter(porPublicar).length, alDia = conteo.GENERADO - nPub // nPub: ya publicados, pero falta publicar lo que se les cambió después
   const generados = conteo.GENERADO + nRev // generados = por revisar + aprobados
+  const esperan = recursos.filter(espera).length, todosEsperan = esperan > 0 && esperan === recursos.filter(enEditor).length // curso que pasa sin plantillas
   const esHecho = (r) => r.estado === 'GENERADO' && !r.sinRespuesta
   const filas = recursos.filter((r) => (filtro === 'generados' ? esHecho(r) && !porPublicar(r) : filtro === 'revisar' ? esperaRevision(r) : filtro === 'pendientes' ? !esHecho(r) && r.estado !== 'POR_REVISAR' : true)).sort((a, b) => temaDe(a) - temaDe(b) || esHecho(b) - esHecho(a) || (b.estado === 'ERROR') - (a.estado === 'ERROR') || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true }))
   const porGenerar = conteo.PENDIENTE + conteo.EN_PROCESO
@@ -301,9 +311,9 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
   const completa = conteo.total > 0 && conteo.GENERADO === conteo.total
   const nDev = devueltos(recursos).length, aprobadaU = !!auditoria && (auditoria.unidades.find((x) => x.unidad === unidad) || {}).aprobada // lo que devolvió el auditor manda sobre «Completa»
   const estadoU = matrizMal || conteo.ERROR > 0 ? 'bad' : nDev > 0 ? 'dev' : nRev + nPub > 0 ? 'prev' : completa ? 'ok' : conteo.GENERADO === 0 ? 'vacia' : 'en'
-  const chipU = matrizMal ? 'Matriz con error' : conteo.ERROR === 0 && nDev > 0 ? nDev + ' por corregir' : conteo.ERROR === 0 && nRev === 0 && nPub > 0 ? nPub + ' por publicar' : completa ? adjetivoDelCurso(aprobadaU ? 'Aprobada' : 'Completa') : conteo.total === 0 ? 'Sin recursos' : conteo.ERROR > 0 ? 'Con errores' : conteo.POR_REVISAR > 0 ? 'Por revisar' : conteo.GENERADO === 0 ? 'Por generar' : conteo.EN_PROCESO > 0 ? 'Generando' : 'En progreso'
+  const chipU = matrizMal ? 'Matriz con error' : conteo.ERROR === 0 && nDev > 0 ? nDev + ' por corregir' : conteo.ERROR === 0 && nRev === 0 && nPub > 0 ? nPub + ' por publicar' : completa ? adjetivoDelCurso(aprobadaU ? 'Aprobada' : 'Completa') : conteo.total === 0 ? 'Sin recursos' : conteo.ERROR > 0 ? 'Con errores' : conteo.POR_REVISAR > 0 ? 'Por revisar' : todosEsperan ? 'Sin plantillas' : conteo.GENERADO === 0 ? 'Por generar' : conteo.EN_PROCESO > 0 ? 'Generando' : 'En progreso'
   const porSubir = nPub === 0 ? '' : ' · falta publicar ' + (nPub === 1 ? '1 recurso' : nPub + ' recursos')
-  const resumenU = matrizMal ? 'Hay que reintentar la matriz' : completa ? (nPub > 0 ? 'Matriz lista' + porSubir : 'Matriz y recursos listos') : conteo.total === 0 ? 'Matriz lista · sin recursos todavía' : nRev > 0 ? (generados === 1 ? '1 recurso generado' : generados + ' recursos generados') + (conteo.GENERADO ? ' · ' + nRev + ' por revisar' + (alDia > 0 ? ' y ' + alDia + (auditoria ? ' publicado' : ' aprobado') + (alDia === 1 ? '' : 's') : '') + porSubir : nRev === 1 ? ', listo para revisar' : ', listos para revisar') + (conteo.total - conteo.GENERADO - nRev > 0 ? ' · faltan ' + (conteo.total - conteo.GENERADO - nRev) + ' por generar' : '') : conteo.GENERADO === 0 ? 'Matriz lista · recursos H5P sin generar' : 'Matriz lista · faltan ' + (conteo.total - conteo.GENERADO) + ' recursos'
+  const resumenU = matrizMal ? 'Hay que reintentar la matriz' : completa ? (nPub > 0 ? 'Matriz lista' + porSubir : 'Matriz y recursos listos') : conteo.total === 0 ? 'Matriz lista · sin recursos todavía' : nRev > 0 ? (generados === 1 ? '1 recurso generado' : generados + ' recursos generados') + (conteo.GENERADO ? ' · ' + nRev + ' por revisar' + (alDia > 0 ? ' y ' + alDia + (auditoria ? ' publicado' : ' aprobado') + (alDia === 1 ? '' : 's') : '') + porSubir : nRev === 1 ? ', listo para revisar' : ', listos para revisar') + (conteo.total - conteo.GENERADO - nRev > 0 ? ' · faltan ' + (conteo.total - conteo.GENERADO - nRev) + ' por generar' : '') : esperan > 0 && conteo.GENERADO === 0 ? 'Matriz lista · ' + (esperan === 1 ? '1 recurso espera su plantilla' : esperan + ' recursos esperan su plantilla') : conteo.GENERADO === 0 ? 'Matriz lista · recursos H5P sin generar' : 'Matriz lista · faltan ' + (conteo.total - conteo.GENERADO) + ' recursos'
   const generandoMat = (!!matriz && matriz.estado === 'generando' && !matriz.sinRespuesta) || (!matriz && !!enviada)
   // La matriz apunta a guiones que ya no son los de la unidad (se generaron de nuevo; o «Generar» encontró en Drive una matriz anterior y la dejó):
   // los H5P saldrían del contenido viejo. Solo si se conocen los guiones actuales.
@@ -385,9 +395,10 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
             <span className={'mx4-ic ' + (completa ? 'ok' : 'n')} aria-hidden="true">2</span>
             <div className="mx4-paso-tx">
               <b>Recursos H5P</b>
-              <span className="mx4-cifra" role="status"><strong>{generados}</strong> de {conteo.total} generados{alDia > 0 && <em className="mx4-cifra-rv ok">{alDia} {(auditoria ? 'publicado' : 'aprobado') + (alDia === 1 ? '' : 's')}</em>}{conteo.actividades > 0 && <em className="mx4-cifra-rv">{conteo.actividades} son actividades</em>}{conteo.deVideo > 0 && <em className="mx4-cifra-rv vid">{conteo.deVideo} {conteo.deVideo === 1 ? 'es actividad de un video' : 'son actividades de videos'}</em>}{nRev > 0 && <em className="mx4-cifra-rv">{nRev} por revisar</em>}{nPub > 0 && <em className="mx4-cifra-rv">{nPub} por publicar</em>}{conteo.enCola > 0 && <em className="mx4-cifra-rv">{conteo.enCola} en cola</em>}{conteo.ERROR > 0 ? ' · ' + conteo.ERROR + ' con error' : ''}</span>
+              <span className="mx4-cifra" role="status"><strong>{generados}</strong> de {conteo.total} generados{alDia > 0 && <em className="mx4-cifra-rv ok">{alDia} {(auditoria ? 'publicado' : 'aprobado') + (alDia === 1 ? '' : 's')}</em>}{conteo.actividades > 0 && <em className="mx4-cifra-rv">{conteo.actividades} son actividades</em>}{conteo.deVideo > 0 && <em className="mx4-cifra-rv vid">{conteo.deVideo} {conteo.deVideo === 1 ? 'es actividad de un video' : 'son actividades de videos'}</em>}{nRev > 0 && <em className="mx4-cifra-rv">{nRev} por revisar</em>}{nPub > 0 && <em className="mx4-cifra-rv">{nPub} por publicar</em>}{conteo.enCola > 0 && <em className="mx4-cifra-rv">{conteo.enCola} en cola</em>}{esperan > 0 && <em className="mx4-cifra-rv gris">{esperan} sin plantilla</em>}{conteo.ERROR > 0 ? ' · ' + conteo.ERROR + ' con error' : ''}</span>
             </div>
             {nRev + nPub > 0 && <button type="button" className="mx4-cta-b" disabled={todos && filtro === 'revisar'} onClick={() => { setTodos(true); setFiltro('revisar') }} title="Los textos ya se generaron y están en Praxia, todavía sin publicar. Revíselos, corrija lo que haga falta con «Editar textos» y apruebe para publicarlos en Drive.">{todos && filtro === 'revisar' ? 'Están aquí abajo ↓' : 'Revisar ahora'}</button>}
+            {nRev + nPub === 0 && esperan > 0 && elegir && <button type="button" className="mx4-cta-b" disabled={todos && filtro === 'pendientes'} onClick={() => { setTodos(true); setFiltro('pendientes') }} title="Cada recurso se genera al elegirle su plantilla">{todos && filtro === 'pendientes' ? 'Están aquí abajo ↓' : 'Elegir plantillas'}</button>}
             <button type="button" className="mx4-ver" aria-expanded={todos} onClick={() => setTodos(!todos)}>
               {todos ? 'Ocultar recursos' : 'Ver recursos (' + conteo.total + ')'}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: todos ? 'rotate(180deg)' : 'none' }}><path d="M6 9l6 6 6-6" /></svg>
@@ -410,7 +421,7 @@ function Unidad({ clave, unidad, nombre, matriz, recursos, guiones, puede, ocupa
                 const pos = (r) => { const x = /-([RA])(\d+)$/i.exec(cod(r)); return x ? Number(x[2]) : Infinity }
                 const esAct = (r) => /-T\d+-A\d+$/i.test(cod(r))
                 const clave = (r) => cod(r).replace(/-[RA](\d+)$/i, '').toUpperCase() + '|' + pos(r)
-                const mk = (r, extra) => <Fila key={r.id} r={r} editar={editar} aprobar={aprobar} regenerar={regenerar} bloqueado={bloqueado} puedePublicar={puedePublicar} soloLectura={soloLectura} conAuditoria={!!auditoria} {...extra} />
+                const mk = (r, extra) => <Fila key={r.id} r={r} editar={editar} aprobar={aprobar} regenerar={regenerar} elegir={elegir} bloqueado={bloqueado} puedePublicar={puedePublicar} soloLectura={soloLectura} conAuditoria={!!auditoria} {...extra} />
                 const pres = filas.filter((r) => /-PRES$/i.test(cod(r)))
                 const resto = filas.filter((r) => !/-PRES$/i.test(cod(r)))
                 const recs = resto.filter((r) => !esAct(r))
@@ -495,7 +506,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       if (!dec) return false
       vuelve = dec === true
     } else if (r.estado === 'GENERADO' && !(await confirmar({ titulo: '¿Volver a publicar el recurso?', texto: (r.actividadVideo ? 'La actividad de este video' : 'Este recurso') + ' ya se publicó en Drive. Se reemplazará el contenido del mismo archivo (no se crea un duplicado).', tono: 'aviso', textoConfirmar: 'Aprobar y publicar' }))) return false
-    else if (r.estado !== 'GENERADO' && devolver === undefined && !confirmado && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el ' + formatoDe(r) + ' y se sube a Drive.', icono: IconoEnviar, textoConfirmar: 'Aprobar y publicar' }))) return false
+    else if (r.estado !== 'GENERADO' && devolver === undefined && !confirmado && !(await confirmar({ titulo: '¿Aprobar y publicar ' + (r.codigo || r.id) + '?', texto: r.actividadVideo ? 'Se publica solo la actividad, no el video: se arma su ' + formatoDe(r) + ' y se sube a Drive.' : 'Se arma el ' + formatoDe(r) + ' y se sube a Drive.' + (r.sinPlantillaActividad ? '\nLleva actividad y todavía no se le ha elegido plantilla: saldrá sin ella.' : ''), icono: IconoEnviar, textoConfirmar: 'Aprobar y publicar' }))) return false
     // Voz de la indicación: si el texto cambió desde que se generó su voz, se pregunta si se genera de nuevo (gasta ElevenLabs) o se publica con la anterior.
     // Se consulta el estado vigente (el de la lista puede ser anterior a una edición recién guardada).
     const vozVigente = r.voz && r.voz.aplica ? await api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/voz').catch(() => null) : null
@@ -510,7 +521,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
     return vuelve ? 'devuelto' : true
   }
   // Regenerar = crear de nuevo con la misma plantilla; queda un borrador «Por revisar» y publicarlo reemplaza el archivo ya publicado.
-  const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: r.actividadVideo ? r.conContenido : true, sinRespuesta: false }) : r)) }))
+  const marcarRegenerando = (codigos, encolado) => setD((x) => x && ({ ...x, recursos: x.recursos.map((r) => (codigos.includes(r.codigo) ? (encolado ? { ...r, enColaRegenerar: true } : { ...r, estado: 'EN_PROCESO', conContenido: r.actividadVideo || pasaSinPlantillas(r) ? r.conContenido : true, sinRespuesta: false }) : r)) }))
   const regenerarRecurso = async (r, selFijo, parte) => {
     const sel = selFijo !== undefined ? selFijo : r.actividadVideo && !r.conContenido ? null : await pedirRegenerar(r, () => api('GET', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/recursos/' + encodeURIComponent(r.id) + '/contenido'), REDISENAR_CON_CLAUDE) // undefined = canceló; null = todo (la actividad de un video que aún no existe se pide completa, sin preguntar)
     if (sel === undefined) return false
@@ -603,6 +614,27 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
       setAviso((resp && (resp.enviados || 0) + (resp.entregables || 0) === 1 ? 'Se está enviando ' : 'Se están enviando ') + ((resp && resp.enviados) || 0) + (resp && resp.enviados === 1 ? ' recurso y ' : ' recursos y ') + ((resp && resp.entregables) || 0) + (resp && resp.entregables === 1 ? ' entregable' : ' entregables') + ', de uno en uno (unos ' + min + ' min). Cada uno queda «En cola para publicar» hasta que sale su orden.' + (errs.length ? ' No se enviaron: ' + errs.map((x) => x.codigo + ' (' + x.error + ')').join('; ') : '') + (resp && resp.sinAprobar && resp.sinAprobar.length ? ' Quedaron por fuera por tener cambios sin publicar: ' + resp.sinAprobar.join(', ') + '.' : ''))
       cargar()
     } catch (e) { setError(e.message || 'No se pudo volver a publicar.') } finally { setRepublicando(false) }
+  }
+  // Curso que pasa sin plantillas (lib/sin-plantillas.js): cada recurso espera a que se le elija la suya, y al elegirla se genera.
+  const sinPl = !!(d && d.sinPlantillas && d.sinPlantillas.activo)
+  const [eligiendo, setEligiendo] = useState(null) // { r, act }: a qué recurso se le elige (act: la de su actividad)
+  const yaElegida = (x) => {
+    const { r, act } = eligiendo, g = x.regeneracion, dicho = avisoElegida(r, act, x)
+    setEligiendo(null)
+    setError(dicho.tipo === 'ok' ? '' : dicho.texto); setAviso(dicho.tipo === 'ok' ? dicho.texto : '')
+    if (g && g.lanzada) {
+      if (!g.encolado) { setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]) }
+      marcarRegenerando(g.codigos || [r.codigo], !!g.encolado)
+    }
+    cargar()
+  }
+  const [cambiandoEx, setCambiandoEx] = useState(false)
+  const alCambiarExcepcion = async (activo) => {
+    try {
+      const dicho = await cambiarExcepcion({ confirmar, api, id: s.id, activo, alEmpezar: () => { setCambiandoEx(true); setError(''); setAviso('') } })
+      if (dicho) { setAviso(dicho); await cargar() }
+    } catch (e) { setError(e.message || 'No se pudo cambiar la excepción del curso.') }
+    setCambiandoEx(false)
   }
   const regenerarDesdeFila = async (r) => { setError(''); try { await regenerarRecurso(r) } catch (e) { setError(e.message || 'No se pudo regenerar el recurso.') } }
   const aprobarDesdeFila = async (r) => {
@@ -733,14 +765,16 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   }
 
   const lanzarH5p = async (reintentar) => {
-    const lista = d.recursos.filter((r) => (reintentar ? r.estado === 'ERROR' : r.estado === 'PENDIENTE' && enEditor(r)))
-    if (!(await confirmar({ titulo: reintentar ? '¿Reintentar los recursos con error de todo el curso?' : '¿Generar los recursos H5P de todo el curso?', texto: 'Es para todo el curso, también las unidades que esté trabajando otra persona.' + (lista.length ? '\n' + (reintentar ? 'Con error' : 'Por generar') + ': ' + porUnidad(lista) + '.' : ''), tono: 'aviso', textoConfirmar: reintentar ? 'Reintentar' : 'Generar H5P' }))) return
+    const lista = d.recursos.filter((r) => (reintentar ? r.estado === 'ERROR' : r.estado === 'PENDIENTE' && enEditor(r)) && !espera(r))
+    if (!(await confirmar({ titulo: reintentar ? '¿Reintentar los recursos con error de todo el curso?' : '¿Generar los recursos H5P de todo el curso?', texto: 'Es para todo el curso, también las unidades que esté trabajando otra persona.' + (lista.length ? '\n' + (reintentar ? 'Con error' : 'Por generar') + ': ' + porUnidad(lista) + '.' : '') + (porElegir > 0 && !reintentar ? '\nNo se ' + (porElegir === 1 ? 'incluye 1 recurso que todavía no tiene' : 'incluyen ' + porElegir + ' recursos que todavía no tienen') + ' plantilla.' : ''), tono: 'aviso', textoConfirmar: reintentar ? 'Reintentar' : 'Generar H5P' }))) return
     setLanzando(true); setError(''); setAviso('')
     try {
       const resp = await api('POST', '/proyectos/' + encodeURIComponent(s.id) + '/pipeline/h5p', { reintentarErrores: reintentar })
       const deVideos = (resp && resp.actividadesVideo) || 0 // las de los videos esperan a que termine esta corrida; si no quedaba ningún H5P, el servidor ya pidió solo esas (regenerar)
       setLanzadoEn(Date.now()); setYaEnCurso(0); setEnviadas([]); setFaseSel(2)
-      setAviso((resp && resp.regenerar ? 'Se pidieron las actividades de los videos (' + resp.regenerar.length + ').' : reintentar ? 'Se pidió reintentar los recursos con error.' : 'Se pidió generar los recursos H5P.') + ' Se está planificando la corrida; el avance aparece aquí y se actualiza solo.' + (deVideos ? ' Las actividades de los videos (' + deVideos + ') se generan al terminar esta corrida.' : ''))
+      const conSuya = sinPl && resp && resp.regenerar ? resp.regenerar.length : 0 // curso que pasa sin plantillas: el servidor pide solo los que ya la tienen
+      if (sinPl && resp && resp.encolado) setAviso('Los recursos que ya tienen su plantilla quedaron en cola: se generan apenas termine lo que está en marcha.')
+      else setAviso((conSuya ? 'Se ' + (conSuya === 1 ? 'pidió generar 1 recurso, que ya tiene' : 'pidieron ' + conSuya + ' recursos, que ya tienen') + ' su plantilla.' : resp && resp.regenerar ? 'Se pidieron las actividades de los videos (' + resp.regenerar.length + ').' : reintentar ? 'Se pidió reintentar los recursos con error.' : 'Se pidió generar los recursos H5P.') + ' Se está planificando la corrida; el avance aparece aquí y se actualiza solo.' + (deVideos ? ' Las actividades de los videos (' + deVideos + ') se generan al terminar esta corrida.' : ''))
       await cargar()
     } catch (e) { setError(e.message || 'No se pudo lanzar la generación de H5P') }
     setLanzando(false)
@@ -787,6 +821,9 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   useEffect(() => { if (editando && editando.esperando && editables.length > 0) setEditando(editables[0]) }, [editando, editables.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const porHacer = d ? d.recursos.filter((r) => r.estado === 'PENDIENTE' && enEditor(r)) : []
   const pendientes = porHacer.length, pendientesVideo = porHacer.filter((r) => r.actividadVideo).length
+  const enEspera = porHacer.filter(espera).sort((a, b) => (a.unidad || 0) - (b.unidad || 0) || temaDe(a) - temaDe(b) || String(a.codigo || a.id).localeCompare(String(b.codigo || b.id), undefined, { numeric: true }))
+  const porElegir = enEspera.length, listos = pendientes - porElegir // sin plantillas: los que esperan la suya no entran en «Generar H5P»
+  const elegir = sinPl && puedeH5p && puedePublicar ? (r, act) => { setError(''); setAviso(''); setEligiendo({ r, act }) } : undefined
   const aprobadas = new Set((s.syllabus.documentos || []).filter((x) => x.aprobado).map((x) => x.unidad))
   const faltan = d ? unidades.map((u) => u.unidad).filter((n) => aprobadas.has(n) && (() => { const m = d.matrices.find((x) => x.unidad === n); return !m || m.estado === 'error' || m.sinRespuesta })()) : []
 
@@ -807,11 +844,11 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
   const conCompletar = !!d && fase === 2 && puedeH5p && puedePublicar && !!d.completar && d.completar.length > 0 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado)
   const subFase2 = listas === 0 ? 'Se habilita cuando haya una matriz lista' : resumen && resumen.h5p ? (porAprobar > 0 ? porAprobar + ' por revisar · ' : '') + (porSubir > 0 ? porSubir + ' por publicar · ' : '') + resumen.generados + ' de ' + resumen.h5p + (d.auditoria ? ' publicados' : ' aprobados') : 'Aún sin recursos generados'
 
-  const conEditor = !!d && fase === 2 && (editables.length > 0 || h5pActivo)
+  const conEditor = !!d && fase === 2 && (editables.length > 0 || h5pActivo || porElegir > 0)
   const conGenerar = !!d && fase === 2 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puedeH5p && listas > 0 && !todoAlDia
-  const generarPrimero = porRevisarTotal === 0 && pendientes > 0
-  const textoEditor = (editables.length === 0 ? 'Los recursos se irán habilitando en el editor a medida que se generen.' : porRevisarTotal > 0 ? 'Hay ' + [porAprobar > 0 && (porAprobar === 1 ? '1 recurso listo para revisar' : porAprobar + ' recursos listos para revisar'), porSubir > 0 && porSubir + (porAprobar > 0 ? '' : porSubir === 1 ? ' recurso' : ' recursos') + ' por publicar'].filter(Boolean).join(' y ') + '.' : editables.length === 1 ? '1 recurso generado se puede revisar.' : editables.length + ' recursos generados se pueden revisar.') + ' Ábralo para ver la lista completa, corregir textos y aprobar sin desplegar cada recurso.'
-  const botonEditor = <button type="button" className={'mx7-ed-b' + (conGenerar && generarPrimero ? ' sec' : '')} onClick={() => setEditando(editables[0] || ESPERA)}>Abrir el editor<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+  const generarPrimero = porRevisarTotal === 0 && listos > 0
+  const textoEditor = editables.length === 0 && porElegir > 0 ? (puedeH5p ? 'Ábralo para leer el guion de cada recurso y elegirle su plantilla ahí mismo.' : 'Ábralo para leer el guion de cada recurso mientras se le elige su plantilla.') : (editables.length === 0 ? 'Los recursos se irán habilitando en el editor a medida que se generen.' : porRevisarTotal > 0 ? 'Hay ' + [porAprobar > 0 && (porAprobar === 1 ? '1 recurso listo para revisar' : porAprobar + ' recursos listos para revisar'), porSubir > 0 && porSubir + (porAprobar > 0 ? '' : porSubir === 1 ? ' recurso' : ' recursos') + ' por publicar'].filter(Boolean).join(' y ') + '.' : editables.length === 1 ? '1 recurso generado se puede revisar.' : editables.length + ' recursos generados se pueden revisar.') + ' Ábralo para ver la lista completa, corregir textos y aprobar sin desplegar cada recurso.'
+  const botonEditor = <button type="button" className={'mx7-ed-b' + (conGenerar && generarPrimero ? ' sec' : '')} onClick={() => setEditando(editables[0] || enEspera[0] || ESPERA)}>Abrir el editor<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
 
   return (
     <div className="mx">
@@ -871,6 +908,10 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         </section>
       )}
 
+      {/* Educación continua todavía no tiene plantillas: la administración puede dejar pasar el curso sin ellas (también desde Seguimiento, que es de consulta) */}
+      {d && (sinPl ? fase === 1 || (fase === 2 && !puedeH5p && porElegir > 0) : fase === 1 && !!(d.sinPlantillas && d.sinPlantillas.puede) && formacionDe(s) === 'educacion-continua' && (listas < unidades.length || d.sinPlantillas.esperan)) && (
+        <SinPlantillas activo={sinPl} puede={!!d.sinPlantillas.puede} esperan={porElegir} ocupado={cambiandoEx} onCambiar={alCambiarExcepcion} />
+      )}
       {d && fase === 1 && !(enCursoMat.length > 0 || corridaH5p || soloEnviado) && puede && faltan.length > 0 && (
         <section className="mx3-ahora paso">
           <div className="mx3-ahora-fila">
@@ -917,13 +958,13 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
             <span className="mx6-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14" /></svg></span>
             <div className="mx6-tx">
               <span className="mx6-etq">PASO 2 · RECURSOS H5P</span>
-              <h3>Genere los recursos interactivos</h3>
-              <p>Se arma un recurso H5P por cada guion de las matrices listas. <b>{pendientes}</b> {pendientes === 1 ? 'recurso por generar' : 'recursos por generar'}{pendientesVideo > 0 && ' (' + (pendientesVideo === pendientes ? (pendientes === 1 ? 'es la actividad de un video' : 'son actividades de videos') : pendientesVideo === 1 ? '1 es la actividad de un video' : pendientesVideo + ' son actividades de videos') + ')'}.</p>
+              <h3>{porElegir > 0 ? 'Elija la plantilla de cada recurso' : 'Genere los recursos interactivos'}</h3>
+              {porElegir > 0 ? <p>Este curso pasa sin plantillas: cada recurso se genera al elegirle la suya. <b>{porElegir}</b> {porElegir === 1 ? 'recurso la espera' : 'recursos la esperan'}{listos > 0 && <> y <b>{listos}</b> {listos === 1 ? 'ya la tiene y está por generar' : 'ya la tienen y están por generar'}</>}.</p> : <p>Se arma un recurso H5P por cada guion de las matrices listas. <b>{pendientes}</b> {pendientes === 1 ? 'recurso por generar' : 'recursos por generar'}{pendientesVideo > 0 && ' (' + (pendientesVideo === pendientes ? (pendientes === 1 ? 'es la actividad de un video' : 'son actividades de videos') : pendientesVideo === 1 ? '1 es la actividad de un video' : pendientesVideo + ' son actividades de videos') + ')'}.</p>}
             </div>
             <div className="mx6-btns">
               {conEditor && botonEditor}
               {conError > 0 && <button type="button" className="btn sec" disabled={h5pOcupado} onClick={() => lanzarH5p(true)}>Reintentar los {conError} con error</button>}
-              <button type="button" className={'mx6-gen' + (conEditor && !generarPrimero ? ' sec' : '')} disabled={h5pOcupado} onClick={() => lanzarH5p(false)}>{lanzando ? 'Enviando…' : 'Generar H5P'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+              {(porElegir === 0 || listos > 0) && <button type="button" className={'mx6-gen' + (conEditor && !generarPrimero ? ' sec' : '')} disabled={h5pOcupado} onClick={() => lanzarH5p(false)}>{lanzando ? 'Enviando…' : 'Generar H5P'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>}
             </div>
           </div>
           {conEditor && <p className="mx6-nota"><b>Editor de recursos H5P.</b> {textoEditor}</p>}
@@ -985,7 +1026,7 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
           </div>
           <div className="mx-grid mx3-lista">
             {unidades.map((u) => (
-              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={setEnviandoU} chatAuditoria={(n) => ({ cual: chatDe(n), abrir: (nivel) => setChatU({ unidad: n, nivel: nivel || 0 }) })} />
+              <Unidad key={u.unidad} clave={String((s && s.id) || '') + ':' + u.unidad} unidad={u.unidad} nombre={u.nombre} matriz={d.matrices.find((m) => m.unidad === u.unidad)} recursos={d.recursos.filter((r) => r.unidad === u.unidad)} guiones={(((s && s.guionesUnidad) || {})[u.unidad] || {}).archivos} puede={puede} ocupado={ocupadaU(u.unidad)} lanzar={lanzar} actualizar={sinPl ? undefined : actualizarActividades} usarVariantes={puedeH5p && puedePublicar && !h5pOcupado && !sinPl ? usarVariantesGuiones : undefined} enviada={lanzadoReciente && enviadasVivas.includes(u.unidad)} desdeEnvio={yaEnCurso ? 0 : lanzadoEn} editar={setEditando} aprobar={aprobarDesdeFila} regenerar={regenerarDesdeFila} elegir={elegir} bloqueado={h5pOcupado} h5pCorriendo={h5pCorriendo} puedePublicar={puedePublicar} fase={fase} soloLectura={soloLectura} auditoria={d.auditoria} enviarAuditoria={setEnviandoU} chatAuditoria={(n) => ({ cual: chatDe(n), abrir: (nivel) => setChatU({ unidad: n, nivel: nivel || 0 }) })} />
             ))}
           </div>
         </>
@@ -1021,7 +1062,10 @@ export default function MatricesH5P({ s, propietario, soloLectura = false, matri
         const niveles = temas.some((t) => t.estado !== 'con_auditor') ? [2, 1] : [1], nivel = niveles.includes(chatU.nivel) ? chatU.nivel : niveles[0]
         return <ChatUnidad key={chatU.unidad + '.' + nivel} cual={chatDe(chatU.unidad, nivel)} niveles={niveles} onNivel={(n) => setChatU({ ...chatU, nivel: n })} pedir={(m, cuerpo, id) => api(m, rutaAud(chatU.unidad) + '/chat' + (id ? '/' + id : '') + (nivel === 2 ? '?nivel=2' : ''), cuerpo)} onCerrar={() => { setChatU(null); cargar() }} />
       })()}
-      {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} conAuditoria={!!(d && d.auditoria)} filtroInicial={filtroEd} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setFiltroEd(''); setEditando(null); cargar() }} />}
+      {eligiendo && createPortal(seEstrena(eligiendo.r, eligiendo.act)
+        ? <ElegirPlantilla proyecto={s.id} recurso={eligiendo.r} deActividad={eligiendo.act} pide={actividadDelGuion(s, eligiendo.r.codigo)} api={api} onCerrar={() => setEligiendo(null)} onHecho={yaElegida} />
+        : <CambiarVariante proyecto={s.id} recurso={eligiendo.r} deActividad={eligiendo.act} api={api} confirmar={confirmar} onCerrar={() => setEligiendo(null)} onHecho={yaElegida} />, document.body)}
+      {editando && <EditorRecurso respondeAuditor={!!(d && d.auditoria && d.auditoria.puede)} conAuditoria={!!(d && d.auditoria)} filtroInicial={filtroEd} proyecto={s.id} propietario={propietario} soloLectura={soloLectura} recurso={editando} recursos={d ? d.recursos.filter(enEditor) : []} puedePublicar={puedePublicar} onAprobar={aprobarRecurso} onRegenerar={regenerarRecurso} onRegenerarVarios={regenerarVarios} onQuitarCola={quitarDeCola} actividadPedida={sinPl ? (r) => actividadDelGuion(s, r.codigo) : undefined} parteInicial={parteEd} onParte={setParteEd} onElegir={(r, p) => { setParteEd(p || 'recurso'); setEditando(r) }} onActualizar={cargar} onCerrar={() => { if (editando.actividadVideo) setParteEd(''); /* el siguiente que se abra empieza por su recurso */ setFiltroEd(''); setEditando(null); cargar() }} />}
     </div>
   )
 }

@@ -851,7 +851,7 @@ export const Q = Object.freeze({
       FROM pipeline_matrices WHERE propietario_id = $1 AND proyecto_id = $2 ORDER BY unidad`,
   // Las columnas se leen directamente: to_jsonb(r) convertía el contenido completo de cada fila y esta lista se pide cada 8 s.
   pipeLeerRecursos: `
-    SELECT id, unidad, tema, codigo, formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
+    SELECT id, unidad, tema, codigo, id_base AS "idBase", formato, titulo, generador, estado, observaciones, enlace_guion AS "enlaceGuion",
            enlace_recurso AS "enlaceRecurso", formato_archivo AS "formatoArchivo", omision, plantilla, imagen_url AS "imagenUrl", consumo, contenido IS NOT NULL AND contenido <> 'null'::jsonb AS "conContenido",
            tipo_actividad AS "tipoActividad", actividad_guion AS "actividadGuion", actividad IS NOT NULL AS "tieneActividad", actividad ->> 'plantilla' AS "actividadPlantilla", actividad_separada AS "separadaManual", entregable_estado AS "entregableEstado", enlace_entregable AS "enlaceEntregable", entregable_formato_archivo AS "entregableFormatoArchivo",entregable_observaciones AS "entregableObservaciones",
            regenerando_partes AS "regenerandoPartes", estado_previo AS "estadoPrevio",
@@ -1029,7 +1029,7 @@ export const Q = Object.freeze({
            (estado = 'EN_PROCESO' AND actualizado_en > now() - interval '30 minutes') AS "enProceso",
            COALESCE((to_jsonb(r) ->> 'aprobado_en')::timestamptz > actualizado_en AND (to_jsonb(r) ->> 'aprobado_en')::timestamptz > now() - interval '15 minutes', false) AS publicando,
            to_jsonb(r) ->> 'plantilla_pendiente' AS pendiente, to_jsonb(r) #>> '{actividad,plantilla}' AS "actividadPlantilla", contenido IS NOT NULL AS "conContenido",
-           generador, formato, con_actividad AS "conActividad", actividad IS NOT NULL AS "tieneActividad", estado_previo AS "estadoPrevio"
+           generador, formato, con_actividad AS "conActividad", actividad IS NOT NULL AS "tieneActividad", estado_previo AS "estadoPrevio", unidad, id_base AS "idBase", variante
       FROM pipeline_recursos r WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = ANY($3::text[])`,
   varMarcar: `UPDATE pipeline_recursos SET plantilla_pendiente = $4 WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3 RETURNING id`,
   varLimpiar: `UPDATE pipeline_recursos SET plantilla_pendiente = NULL WHERE propietario_id = $1 AND proyecto_id = $2 AND id = $3 AND plantilla_pendiente = $4`,
@@ -1041,13 +1041,44 @@ export const Q = Object.freeze({
   // Variante de una ACTIVIDAD: puede repetirse en la unidad (como al repartirlas), así que va con su marca «repetida» en un solo paso.
   varAsignarActividad: `UPDATE asignacion_variantes SET plantilla_anterior = coalesce(plantilla, plantilla_anterior), plantilla = $4, estado = 'asignada', repetida = $5::boolean, motivo = $6, asignada_en = now(), actualizado = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND codigo = $3`,
+  // ---- Cursos que pasan sin plantillas (sql/084; pipeline/sin-plantillas.js)
+  sinPlantillasLeer: `SELECT formacion FROM curso_sin_plantillas WHERE propietario_id = $1 AND proyecto_id = $2`,
+  sinPlantillasPoner: `INSERT INTO curso_sin_plantillas (propietario_id, proyecto_id, formacion, puesta_por) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING formacion`,
+  sinPlantillasQuitar: `DELETE FROM curso_sin_plantillas WHERE propietario_id = $1 AND proyecto_id = $2 RETURNING formacion`,
+  // Al ponerla: lo que se hubiera repartido de otra formación queda pendiente, ya con la del curso ($3).
+  sinPlantillasSoltar: `UPDATE asignacion_variantes SET plantilla_anterior = coalesce(plantilla, plantilla_anterior), plantilla = NULL, estado = 'pendiente', motivo = 'sin_variantes_de_la_formacion', formacion = $3, repetida = false, actualizado = now()
+     WHERE propietario_id = $1 AND proyecto_id = $2 AND formacion <> $3`,
+  // ¿Hay recursos por generar sin diseño? Mientras los haya tiene sentido ofrecerla (también para volver a ponerla si se quitó por error).
+  sinPlantillasEsperan: `
+    SELECT EXISTS (SELECT 1 FROM pipeline_recursos r WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND r.estado = 'PENDIENTE' AND upper(coalesce(r.generador, '')) = 'H5P'
+      AND NOT EXISTS (SELECT 1 FROM asignacion_variantes a WHERE a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.codigo = r.codigo AND a.estado = 'asignada')) AS esperan`,
+  // Al quitarla: lo que siga sin diseño queda pendiente (sin estas filas, una unidad a medio elegir parecería completa y su matriz saldría sin plantillas).
+  sinPlantillasPendientes: `
+    INSERT INTO asignacion_variantes (propietario_id, proyecto_id, codigo, unidad, id_catalogo, id_base, categoria, formacion, estado, motivo)
+    SELECT r.propietario_id, r.proyecto_id, r.codigo, r.unidad, concat_ws('-', r.id_base, r.variante), r.id_base, r.id_base, $3, 'pendiente', 'sin_variantes_de_la_formacion'
+      FROM pipeline_recursos r JOIN plantilla_categorias k ON k.id = r.id_base AND k.tipo = 'recurso'
+     WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND upper(coalesce(r.generador, '')) = 'H5P' AND r.codigo ~ '^U[0-9]{1,3}-(PRES|T[0-9]{1,2}-R[0-9]{1,3})$'
+    ON CONFLICT (propietario_id, proyecto_id, codigo) DO NOTHING`,
+  // «Generar» en uno de esos cursos: los recursos con diseño elegido y sin generar quedan marcados con él (la hoja de la matriz no lo tiene). $3 = unidades, $4 = también los que fallaron.
+  sinPlantillasPorGenerar: `
+    UPDATE pipeline_recursos r SET plantilla_pendiente = a.plantilla FROM asignacion_variantes a
+     WHERE r.propietario_id = $1 AND r.proyecto_id = $2 AND r.unidad = ANY($3::int[]) AND upper(coalesce(r.generador, '')) = 'H5P' AND (r.estado = 'PENDIENTE' OR ($4::boolean AND r.estado = 'ERROR'))
+       AND a.propietario_id = r.propietario_id AND a.proyecto_id = r.proyecto_id AND a.codigo = r.codigo AND a.estado = 'asignada'
+    RETURNING r.codigo`,
+  // Variantes de actividad de una formación, con su tipo: en esos cursos nadie leyó de la estructura de qué tipo es cada actividad, así que se elige entre todas.
+  asignElegiblesActividad: `
+    SELECT s.nombre, s.formacion, s.calificable, pc.categoria, k.nombre AS "categoriaNombre",
+           coalesce((SELECT h.estado FROM plantilla_historial h WHERE h.plantilla = 'pub-' || s.nombre ORDER BY h.creado DESC, h.id DESC LIMIT 1), 'revision') AS ultimo
+      FROM plantilla_categoria pc JOIN plantilla_subidas s ON s.nombre = pc.plantilla JOIN plantilla_categorias k ON k.id = pc.categoria
+     WHERE k.tipo = 'actividad' AND s.formacion = $1 AND s.archivada_en IS NULL ORDER BY pc.categoria, s.creado, s.nombre`,
   // Marca EN_PROCESO sin tocar enlace_recurso, imagen_url, consumo ni contenido; actualizado_en = ahora para que el vencimiento (30 min) cuente desde aquí.
+  // Uno que nunca se ha generado solo se pide por aquí en un curso sin plantillas, cuando se le eligió su diseño.
   pipeRegenerarMarcar: `
     UPDATE pipeline_recursos SET estado_previo = CASE WHEN estado <> 'EN_PROCESO' THEN estado WHEN contenido IS NOT NULL THEN 'POR_REVISAR'
                                                       WHEN enlace_recurso IS NOT NULL AND enlace_recurso <> '' THEN 'GENERADO' ELSE 'ERROR' END,
            estado = 'EN_PROCESO', actualizado_en = now()
      WHERE propietario_id = $1 AND proyecto_id = $2 AND id = ANY($3::text[])
-       AND (estado IN ('POR_REVISAR','GENERADO','ERROR') OR (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes'))
+       AND (estado IN ('POR_REVISAR','GENERADO','ERROR') OR (estado = 'PENDIENTE' AND plantilla_pendiente IS NOT NULL) OR (estado = 'EN_PROCESO' AND actualizado_en < now() - interval '30 minutes'))
     RETURNING id`,
   // Qué partes se regeneran de cada fila ($3 ids, $4 partes de cada una como JSON: un arreglo o null = todo). Sin la columna (migración 039 pendiente) falla y se ignora.
   pipeRegenerarPartes: `

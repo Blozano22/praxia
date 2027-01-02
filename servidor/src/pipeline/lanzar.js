@@ -13,6 +13,7 @@ import { publicar } from '../guiones/rutas.js'
 import { esUrlImagen } from './eventos.js'
 import { cargarEntregables, actividadSeparada } from './entregables.js'
 import { asegurarAsignacion, ErrorPropio, urlPreparacion } from './preparacion.js'
+import { excepcionDe } from './sin-plantillas.js'
 import { conVozUrl, prepararVoces, vozDe } from './voz.js'
 import { carpetaCurso } from '../carpetas-s3.js'
 import { ordenarAntesDePublicar } from '../orden-s3.js'
@@ -91,7 +92,8 @@ const falla = (codigo, error, extra = {}) => ({ codigo, cuerpo: { error, ...extr
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 // Lo que n8n necesita de cada unidad para armar su matriz: la formación y los guiones ya generados (de lo que Praxia guardó del flujo de guiones).
 // «asignaciones»: las variantes de plantilla que Praxia eligió para los recursos de esta unidad (código «U1-T2-R3» → plantilla), para que la matriz diga qué plantilla usa cada recurso.
-function detalleUnidad(datos, numero, asignadas = []) {
+// «deExcepcion»: la formación de un curso que pasa sin plantillas; manda sobre la de sus guiones, que pueden traer la que decía el Syllabus.
+function detalleUnidad(datos, numero, asignadas = [], deExcepcion = '') {
   const archivos = ((((datos || {}).guionesUnidad || {})[numero] || {}).archivos) || []
   const lista = Array.isArray(archivos) ? archivos : []
   const guiones = []
@@ -104,7 +106,7 @@ function detalleUnidad(datos, numero, asignadas = []) {
   }
   const info = (datos && datos.info) || {}
   const delGuion = lista.map((a) => texto(a && a.info && a.info.nivel, 120)).find(Boolean)
-  const formacion = delGuion || texto(info.nivel, 120) || texto(info.nivel_de_formacion, 120)
+  const formacion = deExcepcion || delGuion || texto(info.nivel, 120) || texto(info.nivel_de_formacion, 120)
   const asignaciones = asignadas.filter((f) => f.estado === 'asignada' && f.plantilla).map((f) => ({ codigo: f.codigo, categoria: f.categoria, id_catalogo: f.id_catalogo || null, formacion: f.formacion, plantilla: f.plantilla }))
   return { numero, formacion, guiones, asignaciones }
 }
@@ -198,8 +200,10 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   // (la misma de «Crear los guiones»). Si no logra asignarlas, no se arma una matriz sin «Plantilla usada» (17-12-2026: un curso
   // cuyos guiones no pasaron por la preparación salía con la matriz incompleta y n8n no generaba ningún H5P). Con «conservar»
   // ya la corrió «Actualizar actividades asignadas».
+  // Un curso que pasa sin plantillas (sin-plantillas.js) no se prepara: su matriz se arma igual y no hay actividades «sin asignar» de las que avisar.
+  const excepcion = await excepcionDe(usuario.id, proyectoId)
   const alertas = [...alertasPrevias]
-  let repreparado = false
+  let repreparado = Boolean(excepcion)
   if (!conservar) {
     for (const n of pedidas) {
       // Si hay recursos «con actividad» sin su actividad asignada, la preparación se vuelve a correr (sin forzar: lo asignado no se toca)
@@ -218,8 +222,8 @@ export async function lanzarMatrices({ usuario, proyectoId, unidades, forzar, co
   for (const n of pedidas) {
     let filas = []
     try { filas = (await sinUsuario(Q.asignConsultar, [usuario.id, proyectoId, n, null])).rows } catch { /* sin la tabla de asignaciones: la matriz se arma sin plantillas */ }
-    detalle.push(detalleUnidad(curso.datos, n, filas))
-    const sinAct = actividadesSinAsignar(filas)
+    detalle.push(detalleUnidad(curso.datos, n, filas, excepcion ? excepcion.nombre : ''))
+    const sinAct = excepcion ? [] : actividadesSinAsignar(filas)
     if (sinAct.length) alertas.unshift('Unidad ' + n + ': ' + sinAct.length + (sinAct.length === 1 ? ' recurso con actividad quedó' : ' recursos con actividad quedaron') + ' sin actividad asignada (' + sinAct.slice(0, 8).join(', ') + (sinAct.length > 8 ? '…' : '') + '). Revise el nombre de la actividad en la estructura de la unidad y en la hoja ACTIVIDADES_AUTOAPRENDIZAJE, y use «Actualizar actividades asignadas».')
   }
   const sinGuiones = detalle.filter((d) => !d.guiones.length).map((d) => d.numero)
@@ -241,9 +245,11 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
   if (!url) return falla(503, 'La generación de H5P no está configurada en el servidor.')
   const curso = await leerCurso(usuario, proyectoId)
   if (curso.codigo) return curso
+  const excepcion = await excepcionDe(usuario.id, proyectoId)
 
   // Regenerar: solo filas ya creadas del curso, por revisar / generadas / con error y con plantilla asignada (la plantilla nunca cambia). La actividad de un video
-  // (actividad-video.js) se pide siempre por aquí, también la primera vez: vale pendiente y sin plantilla del recurso.
+  // (actividad-video.js) se pide siempre por aquí, también la primera vez: vale pendiente y sin plantilla del recurso. En un curso sin plantillas, también el recurso al que se
+  // le acaba de elegir su diseño: la hoja no lo tiene y una corrida normal lo saltaría.
   let codigosReg = null
   let filasReg = []
   let itemsReg = []
@@ -254,7 +260,8 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
     filasReg = (await sinUsuario(Q.pipeRegenerarLeer, [usuario.id, proyectoId, codigosReg])).rows
     const porCodigo = new Map(filasReg.map((f) => [f.codigo, f]))
     for (const f of filasReg) if (conActividadDeVideo(f)) deVideo.set(f.codigo, f)
-    const sePuede = (f) => (deVideo.has(f.codigo) ? estadoActividad(f) !== 'EN_PROCESO' || f.vencida : (['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) && f.plantilla)
+    const elegido = (f) => Boolean(excepcion && f.plantillaPendiente && (['PENDIENTE', 'ERROR'].includes(f.estado) || f.vencida))
+    const sePuede = (f) => (deVideo.has(f.codigo) ? estadoActividad(f) !== 'EN_PROCESO' || f.vencida : elegido(f) || ((['POR_REVISAR', 'GENERADO', 'ERROR'].includes(f.estado) || f.vencida) && f.plantilla))
     const invalidos = codigosReg.filter((c) => { const f = porCodigo.get(c); return !f || !sePuede(f) })
     if (invalidos.length) return falla(409, 'No se pueden regenerar estos recursos (no existen en el curso, siguen pendientes o en proceso, o no tienen plantilla): ' + invalidos.join(', ') + '.', { invalidos })
     // Variante cambiada (plantilla_pendiente): la hoja aún tiene la anterior, así que el ítem va COMPLETO y con la plantilla ({codigo, plantilla}): con otra plantilla cambia la estructura
@@ -291,7 +298,12 @@ export async function lanzarH5p({ usuario, proyectoId, maximo, unidades, reinten
   let actividades = []
   if (!codigosReg) {
     const deUnidades = pedidas || [...listas]
-    actividades = (await actividadesDeVideo(usuario.id, proyectoId, deUnidades)).filter((f) => porGenerarDeVideo(f, reintentarErrores)).map((f) => f.codigo)
+    actividades = (await actividadesDeVideo(usuario.id, proyectoId, deUnidades)).filter((f) => porGenerarDeVideo(f, reintentarErrores) && (!excepcion || f.actividadAsignada)).map((f) => f.codigo)
+    if (excepcion) { // sin plantillas: solo lo que ya tiene su diseño elegido, y por «regenerar»
+      const elegidos = [...(await sinUsuario(Q.sinPlantillasPorGenerar, [usuario.id, proyectoId, deUnidades, reintentarErrores === true])).rows.map((f) => f.codigo), ...actividades]
+      if (!elegidos.length) return falla(409, 'Este curso pasa sin plantillas: cada recurso se genera cuando se le elige la suya, y ahora no hay ninguno por generar con la plantilla elegida.', { sin_diseno: true })
+      return lanzarH5p({ usuario, proyectoId, regenerar: elegidos, encolar: true, pedidoPor, publicarFn })
+    }
     if (actividades.length && !(await sinUsuario(Q.actVideoHayH5p, [usuario.id, proyectoId, deUnidades, reintentarErrores === true])).rows[0].hay) {
       return lanzarH5p({ usuario, proyectoId, regenerar: actividades, encolar: true, pedidoPor, publicarFn })
     }

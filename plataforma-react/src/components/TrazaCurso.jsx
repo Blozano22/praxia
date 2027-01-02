@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../lib/api.js'
+import { api, conPropietario } from '../lib/api.js'
 import { leerHash, ponerHash } from '../lib/hashEstado.js'
 import { exportarCurso } from '../lib/seguimiento-exportar.js'
 import { ESTADO_FASE, PARADO, ROLES, avanceFase, diasEntre, diasParado, duracion, duracionFase, escala, faseEvento, fechaCorta, fechaLarga, haceCuanto, mayuscula, mueve, nombreDeFase, nombresLargos, porCorregir, queHace, textoEvento, titular, tramos, ultimoMovimiento } from '../lib/trazabilidad.js'
 import { useAgrupacion } from '../lib/useAgrupacion.js'
+import { useConfirmar } from './Confirmar.jsx'
 import ExportarSeguimiento from './ExportarSeguimiento.jsx'
+import SinPlantillas, { cambiarExcepcion } from './SinPlantillas.jsx'
 import Titulo from './Titulo.jsx'
 import TrazaPersonas from './TrazaPersonas.jsx'
 import TrazaUnidades from './TrazaUnidades.jsx'
@@ -136,6 +138,16 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido, avi
     if (!callado) setError('')
     return traer().catch((e) => { setNoEsta(e.estado === 404); if (!callado) setError(e.message || 'No se pudo cargar el recorrido del curso.') })
   }, [traer])
+  // «Pasar sin plantillas»: el servidor solo se lo manda a la administración, que no siempre puede abrir el contenido de un curso ajeno.
+  const [confirmar, dialogo] = useConfirmar()
+  const [cambiandoEx, setCambiandoEx] = useState(false)
+  const alCambiarExcepcion = async (activo) => {
+    try {
+      const dicho = await cambiarExcepcion({ confirmar, api: (metodo, ruta, cuerpo) => api(metodo, conPropietario(ruta, propietario), cuerpo), id, activo, alEmpezar: () => setCambiandoEx(true) })
+      if (dicho) { aviso(dicho); await cargar(true) }
+    } catch (e) { aviso(e.message || 'No se pudo cambiar la excepción del curso.', { error: true }) }
+    setCambiandoEx(false)
+  }
   const exportar = async (formato) => exportarCurso(await traer(), { formato }) // con los datos de este momento; la pantalla queda igual de al día
   useEffect(() => { cargar() }, [cargar])
   // Al volver a la pestaña del navegador se pone al día sola, sin mover nada de sitio.
@@ -166,6 +178,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido, avi
           </header>
           <Ahora d={d} />
           <TrazaPersonas d={d} onMovimientos={verMovimientos} />
+          {d.sinPlantillas && <SinPlantillas activo={d.sinPlantillas.activo} puede esperan={0} ocupado={cambiandoEx} onCambiar={alCambiarExcepcion} />}
           <Recorrido d={d} />
           <div className="tz-pestanas" ref={pestanas}>
             <div className="asd-tabs" role="group" aria-label="Detalle del curso">
@@ -180,6 +193,7 @@ export default function TrazaCurso({ propietario, id, onVolver, onContenido, avi
           {d.desde && new Date(d.creado_en) < new Date(d.desde) && <p className="tz-nota pie">Praxia guarda cada paso con su persona desde el {fechaLarga(d.desde).split(',')[0]}. Lo anterior se reconstruyó con lo que estaba guardado: donde no se sabe quién o cuándo, se dice.</p>}
         </>
       )}
+      {dialogo}
     </div>
   )
 }
