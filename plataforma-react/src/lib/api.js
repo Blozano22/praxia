@@ -78,7 +78,8 @@ export async function apiSubir(ruta, archivo, nombre, { espera = 10 * 60000, cab
 export const conPropietario = (ruta, propietario) => (propietario ? ruta + (ruta.includes('?') ? '&' : '?') + 'propietario=' + encodeURIComponent(propietario) : ruta)
 
 // Descarga un archivo (p. ej. un Google Doc convertido a Word por el servidor) y devuelve su contenido binario.
-export async function apiArchivo(ruta, cuerpo, { espera = 5 * 60000 } = {}) {
+// conCabeceras: devuelve { contenido, cabeceras }, para quien necesita saber además qué dijo el servidor del archivo.
+export async function apiArchivo(ruta, cuerpo, { espera = 5 * 60000, conCabeceras = false } = {}) {
   let r, contenido
   try {
     r = await fetch(RUTA_API + ruta, {
@@ -96,5 +97,5 @@ export async function apiArchivo(ruta, cuerpo, { espera = 5 * 60000 } = {}) {
     if (r.status === 400 && !(d && d.error)) error.message = 'Pegue un enlace válido de Google Docs.'
     throw error
   }
-  return contenido
+  return conCabeceras ? { contenido, cabeceras: r.headers } : contenido
 }

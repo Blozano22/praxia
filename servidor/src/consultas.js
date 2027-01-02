@@ -1448,11 +1448,11 @@ export const Q = Object.freeze({
   urlsCambioResultado: `UPDATE cambios_url SET resultado = $2, detalle = $3 WHERE id = $1`,
   urlsCambiosListar: `
     SELECT c.id, c.documento_id AS "documentoId", c.url_vieja AS vieja, c.url_nueva AS nueva, c.creado, c.apariciones, c.resultado, c.detalle, c.deshace,
-           u.nombre AS quien, p.curso,
+           u.nombre AS quien, c.propietario_id || '~' || c.proyecto_id AS proyecto, p.curso,
            (c.deshace IS NULL AND c.reversible AND c.resultado <> 'sin_cambios'
              AND NOT EXISTS (SELECT 1 FROM cambios_url d WHERE d.deshace = c.id AND d.resultado <> 'sin_cambios')) AS "puedeDeshacer"
       FROM cambios_url c LEFT JOIN usuarios u ON u.id = c.usuario_id LEFT JOIN proyectos p ON p.propietario_id = c.propietario_id AND p.id = c.proyecto_id
-     ORDER BY c.creado DESC, c.id DESC LIMIT 500`,
+     ORDER BY c.creado DESC, c.id DESC LIMIT 2000`,
   urlsCambioObtener: `
     SELECT c.propietario_id, c.proyecto_id, c.documento_id AS "documentoId", c.url_vieja AS vieja, c.url_nueva AS nueva, c.apariciones,
            (c.deshace IS NULL AND c.reversible AND c.resultado <> 'sin_cambios'

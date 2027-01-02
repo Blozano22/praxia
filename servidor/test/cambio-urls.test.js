@@ -1,13 +1,17 @@
 // «Cambio de URLs»: coincidencias exactas, archivo comparativo, anti-SSRF y el código del flujo de n8n (contra un documento de Google simulado).
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { clave, localizar } from '../src/urls/normalizar.js'
 import { apariciones, huella, leerGuion } from '../src/urls/guion.js'
-import { analizar, claveSyllabus, leerArchivo, syllabusEnArchivo, unirCopias } from '../src/urls/comparativa.js'
+import { analizar, claveSyllabus, ErrorArchivo, leerArchivo, syllabusEnArchivo, unirCopias } from '../src/urls/comparativa.js'
 import { comprobarUrl } from '../src/urls/comprobar.js'
+import { idDeHoja, leerHoja } from '../src/urls/hoja.js'
+import { claseDe, mismoArchivo, traerDocumento } from '../src/urls/original.js'
+import { ErrorGoogle } from '../src/piloto/google.js'
 import { armarReporte } from '../src/matriz-aula/reporte.js'
 import { COLUMNAS_URLS } from '../src/urls/rutas.js'
 import { calcularEnFlujo, aplicarSolicitudes, documentoDe, plano } from './fixtures/urls-docs.js'
@@ -64,10 +68,10 @@ test('archivo: csv con ; o , y xlsx; lo dudoso no se aplica', async () => {
 })
 
 test('URL nueva: solo 2xx y nunca direcciones internas, tampoco tras redirigir', async () => {
-  for (const u of ['http://127.0.0.1/x', 'http://169.254.169.254/latest', 'http://localhost:3001/api', 'http://[::1]/']) assert.deepEqual(await comprobarUrl(u), { ok: false, detalle: 'La URL nueva apunta a una dirección no permitida.' }, u)
+  for (const u of ['http://127.0.0.1/x', 'http://169.254.169.254/latest', 'http://localhost:3001/api', 'http://[::1]/']) assert.deepEqual(await comprobarUrl(u), { ok: false, detalle: 'El enlace nuevo apunta a una dirección no permitida.' }, u)
   const pedir = async (u) => (u.hostname === '93.184.216.34' ? { status: 302, headers: new Headers({ location: 'http://10.0.0.1/' }) } : { status: 200, headers: new Headers() })
   assert.equal((await comprobarUrl('http://93.184.216.34/', { pedir })).ok, false)
-  assert.equal((await comprobarUrl('http://93.184.216.34/', { pedir: async () => ({ status: 403, headers: new Headers() }) })).detalle, 'La URL nueva responde con HTTP 403.')
+  assert.equal((await comprobarUrl('http://93.184.216.34/', { pedir: async () => ({ status: 403, headers: new Headers() }) })).detalle, 'El enlace nuevo responde con el error 403.')
   assert.equal((await comprobarUrl('http://93.184.216.34/', { pedir: async () => ({ status: 200, headers: new Headers() }) })).ok, true)
 })
 
@@ -155,4 +159,104 @@ test('el syllabus se reconoce aunque el archivo lo llame por el título del docu
   for (const n of ['4. Syllabus - Seminario Investigacion I', 'Syllabus - Seminario', 'Syllabus - Normatividad Aeronaútica', 'Syllabus', '']) assert.deepEqual(syllabusEnArchivo(nombres, n), { clave: '', nombre: '', parecidos: [] }, n)
   assert.deepEqual(syllabusEnArchivo(nombres, '9. Syllabus - Metodología de la Investigación (1)').parecidos.length, 2)
   assert.equal(syllabusEnArchivo(nombres, '9. Syllabus - Metodología de la Investigación (1)').clave, '')
+})
+
+// ---- «Comparar»: el documento de hoy al lado del que está en el S3
+const PDF = Buffer.from('%PDF-1.4 contenido')
+const sitio = (paginas) => async (url) => { const r = paginas[url]; if (!r) throw Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } }); if (r instanceof Error) throw r; return { url, estado: 200, tipo: 'text/html; charset=utf-8', ...r, datos: Buffer.from(r.datos) } }
+
+test('comparar: el PDF se entrega tal cual, aunque el sitio lo llame de otra forma', async () => {
+  const d = await traerDocumento('https://a.co/x', { descargar: sitio({ 'https://a.co/x': { tipo: 'application/octet-stream', datos: PDF } }) })
+  assert.equal(d.clase, 'pdf')
+  assert.ok(d.datos.equals(PDF))
+})
+
+test('comparar: de una página se trae su propio PDF; uno cualquiera enlazado en ella no cuenta', async () => {
+  const revista = '<html><head><title>Artículo</title><meta name="citation_pdf_url" content="https://r.co/article/download/250"></head><body><p>Resumen del artículo</p></body></html>'
+  const d = await traerDocumento('https://r.co/article/view/250', { descargar: sitio({ 'https://r.co/article/view/250': { datos: revista }, 'https://r.co/article/download/250': { tipo: 'application/pdf', datos: PDF } }) })
+  assert.deepEqual([d.clase, d.dePagina, d.titulo], ['pdf', true, 'Artículo'])
+  // El PDF que declara no abre: se enseña el texto de la página.
+  const sin = await traerDocumento('https://r.co/article/view/250', { descargar: sitio({ 'https://r.co/article/view/250': { datos: revista } }) })
+  assert.deepEqual([sin.clase, sin.texto], ['pagina', 'Resumen del artículo'])
+  const otra = await traerDocumento('https://b.co/', { descargar: sitio({ 'https://b.co/': { datos: '<title>Blog</title><p>Entrada</p><a href="https://b.co/folleto.pdf">folleto</a>' }, 'https://b.co/folleto.pdf': { tipo: 'application/pdf', datos: PDF } }) })
+  assert.deepEqual([otra.clase, otra.titulo, otra.texto], ['pagina', 'Blog', 'Entrada'])
+})
+
+test('comparar: de una página solo sale texto, nunca su código, y una muy larga se corta', async () => {
+  const d = await traerDocumento('https://a.co/', { descargar: sitio({ 'https://a.co/': { datos: '<title>T</title><script>robar()</script><p>Hola <img src=x onerror=robar()>mundo</p>' + '<p>párrafo de relleno con tildes</p>'.repeat(20000) } }) })
+  assert.equal(d.clase, 'pagina')
+  assert.match(d.texto, /^Hola mundo/)
+  assert.doesNotMatch(d.texto, /robar|<|>/)
+  assert.deepEqual([d.texto.length <= 9000, d.cortado], [true, true])
+  // Un título larguísimo que se corta en medio de un emoji: la cabecera de la respuesta no lo admitiría.
+  const { titulo } = await traerDocumento('https://a.co/', { descargar: sitio({ 'https://a.co/': { datos: '<title>' + 'á'.repeat(199) + '😀</title><p>x</p>' } }) })
+  assert.equal(decodeURIComponent(encodeURIComponent(titulo)), 'á'.repeat(199))
+})
+
+test('comparar: lo que no se puede traer se explica sin nombres técnicos', async () => {
+  const con = async (r) => { const { datos, ...d } = await traerDocumento('https://a.co/x', { descargar: sitio(r ? { 'https://a.co/x': r } : {}) }); assert.equal(datos, undefined); return d }
+  assert.deepEqual(await con({ estado: 403, datos: '<p>Forbidden</p>' }), { clase: 'bloqueado' })
+  assert.deepEqual(await con({ datos: '<title>Just a moment...</title><script src="/cdn-cgi/x"></script>' }), { clase: 'bloqueado' })
+  assert.deepEqual(await con({ datos: '<title></title><script src="https://validate.perfdrive.com/x"></script>' }), { clase: 'bloqueado' })
+  assert.deepEqual(await con({ estado: 404, datos: '<p>No está</p>' }), { clase: 'no_abre', detalle: 'El sitio respondió con el código 404.' })
+  assert.deepEqual(await con(null), { clase: 'no_abre', detalle: 'Ese sitio ya no existe.' })
+  assert.deepEqual(await con(Object.assign(new Error('x'), { name: 'TimeoutError' })), { clase: 'no_abre', detalle: 'El sitio no respondió a tiempo.' })
+  assert.deepEqual(await con(new Error('El archivo es demasiado grande')), { clase: 'grande' })
+  const word = Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) // no se ve en pantalla, pero sí se puede saber si es el mismo
+  assert.deepEqual(await con({ tipo: 'application/msword', datos: word }), { clase: 'word', aparte: word })
+  // Con la descarga de verdad: una dirección interna no se abre.
+  assert.deepEqual(await traerDocumento('http://169.254.169.254/latest/meta-data'), { clase: 'no_abre', detalle: 'Esa dirección no se puede abrir desde Praxia.' })
+})
+
+test('comparar: tres a la vez como mucho, y ninguna espera más del tope', async () => {
+  let ahora = 0, mas = 0
+  const descargar = async () => { mas = Math.max(mas, ++ahora); await new Promise((r) => setTimeout(r, 15)); ahora--; return { url: 'https://a.co', estado: 200, tipo: 'application/pdf', datos: PDF } }
+  const todos = await Promise.all(Array.from({ length: 9 }, () => traerDocumento('https://a.co', { descargar })))
+  assert.deepEqual([mas, todos.every((d) => d.clase === 'pdf')], [3, true])
+  assert.deepEqual(await traerDocumento('https://a.co', { descargar: () => new Promise(() => {}), tope: 20 }), { clase: 'no_abre', detalle: 'El sitio tardó demasiado.' })
+  assert.equal((await traerDocumento('https://a.co', { descargar })).clase, 'pdf') // el que se colgó soltó su puesto
+  // La espera del turno también cuenta: con los tres puestos ocupados, el cuarto responde a tiempo y ya no baja nada.
+  let bajadas = 0
+  const lento = () => { bajadas++; return new Promise((r) => setTimeout(r, 90, { url: 'https://a.co', estado: 200, tipo: 'application/pdf', datos: PDF })) }
+  const tres = Array.from({ length: 3 }, () => traerDocumento('https://a.co', { descargar: lento }))
+  assert.equal((await traerDocumento('https://a.co', { descargar: lento, tope: 30 })).clase, 'no_abre')
+  assert.ok((await Promise.all(tres)).every((d) => d.clase === 'pdf'))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(bajadas, 3)
+})
+
+test('mismo archivo: por la marca del S3, entera o por partes; si no se puede saber, no se dice que sí', () => {
+  const md5 = (b) => createHash('md5').update(b).digest()
+  assert.equal(mismoArchivo(PDF, '"' + md5(PDF).toString('hex') + '"|' + PDF.length), true)
+  assert.equal(mismoArchivo(PDF, '"' + md5(Buffer.from('otro')).toString('hex') + '"|' + PDF.length), false)
+  assert.equal(mismoArchivo(PDF, '"' + md5(PDF).toString('hex') + '"|99'), false)
+  const grande = Buffer.alloc(9 * 1024 * 1024, 7), parte = 8 * 1024 * 1024
+  const marca = md5(Buffer.concat([md5(grande.subarray(0, parte)), md5(grande.subarray(parte))])).toString('hex') + '-2'
+  assert.equal(mismoArchivo(grande, '"' + marca + '"|' + grande.length), true)
+  assert.equal(mismoArchivo(grande, '"' + marca.replace(/^./, (c) => (c === '0' ? '1' : '0')) + '"|' + grande.length), null) // pudo subirse en partes de otro tamaño
+  for (const h of ['', undefined, '"abc"|' + PDF.length, 'W/"x-9"|' + PDF.length]) assert.equal(mismoArchivo(PDF, h), null)
+  assert.deepEqual([claseDe('application/pdf', 'https://a.co/x'), claseDe('application/rtf', 'https://a.co/x'), claseDe('application/octet-stream', 'https://a.co/x.docx'), claseDe('text/html', 'https://a.co/'), claseDe('application/octet-stream', 'https://a.co/x.pdf')], ['pdf', 'word', 'word', 'pagina', 'otro'])
+})
+
+// ---- la matriz en una hoja de Google
+const HOJA = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'
+
+test('hoja de Google: se reconoce el enlace en sus formas y nada más', () => {
+  for (const u of ['https://docs.google.com/spreadsheets/d/' + HOJA + '/edit?usp=sharing#gid=0', ' https://docs.google.com/spreadsheets/u/1/d/' + HOJA + ' ', 'https://drive.google.com/file/d/' + HOJA + '/view', 'https://drive.google.com/open?id=' + HOJA]) assert.equal(idDeHoja(u), HOJA, u)
+  for (const u of ['', 'hola', 'https://docs.google.com/document/d/' + HOJA + '/edit', 'https://docs.google.com.malo.co/spreadsheets/d/' + HOJA, 'http://docs.google.com/spreadsheets/d/' + HOJA, 'https://docs.google.com/spreadsheets/d/../../x']) assert.equal(idDeHoja(u), null, u)
+})
+
+test('hoja de Google: se lee como Excel, también un .xlsx subido a Drive, y si no se puede se dice qué hacer', async () => {
+  const pedidas = []
+  const con = (...r) => ({ descargar: async (u) => { pedidas.push(u); const x = r.shift(); if (x instanceof Error) throw x; return { estado: 200, nombre: '', ...x } } })
+  const enlace = 'https://docs.google.com/spreadsheets/d/' + HOJA + '/edit'
+  assert.deepEqual(await leerHoja(enlace, con({ nombre: 'Matriz DIEPO.xlsx', datos: Buffer.from('PK...') })), { nombre: 'Matriz DIEPO', datos: Buffer.from('PK...') })
+  assert.equal(pedidas.length, 1)
+  assert.equal((await leerHoja(enlace, con({ estado: 400, datos: Buffer.from('<html>') }, { nombre: 'B.xlsx', datos: Buffer.from('PK') }))).nombre, 'B')
+  assert.ok(pedidas.every((u) => u.startsWith('https://docs.google.com/spreadsheets/d/' + HOJA + '/export') || u === 'https://drive.google.com/uc?export=download&id=' + HOJA))
+  const falla = (deps, patron) => assert.rejects(() => leerHoja(enlace, deps), (e) => e instanceof ErrorArchivo && patron.test(e.message))
+  await falla(con({ datos: Buffer.from('<html>entrar') }, { estado: 404, datos: Buffer.from('') }), /Cualquier persona con el enlace/)
+  await falla(con(new ErrorGoogle('demasiado_grande'), { datos: Buffer.from('<html>') }), /5 MB/)
+  await falla(con(new ErrorGoogle('tiempo'), new ErrorGoogle('tiempo')), /no respondió/)
+  await assert.rejects(() => leerHoja('https://ejemplo.co/x', con()), /no es de una hoja de Google/)
 })

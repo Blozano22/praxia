@@ -1,7 +1,9 @@
 // «Cambio de URLs»: API bajo /api/cambio-urls (montada en app.js con exigirCabecera). Permiso urls.cambiar (migración 082, solo administración).
 //   GET  /syllabus               → { items, n8n }  todos los syllabus de Praxia; n8n = ya hay dirección para aplicar
 //   GET  /syllabus/:clave/urls   → { guiones: [{ documentoId, url, nombre, error? }], urls: [{ clave, url, apariciones }] }
-//   POST /comparativa            → lee el archivo url_vieja → url_nueva y marca cada fila (conflictos, inválidas, sin respuesta). No cambia nada.
+//   POST /comparativa            → lee la matriz url_vieja → url_nueva (archivo subido o enlace de una hoja de Google) y marca cada fila. No cambia nada.
+//   POST /comparar               → el documento que abre hoy un enlace (PDF tal cual; lo demás, explicado) y si es el mismo archivo que el nuevo.
+//                                  Con ver: false responde solo eso último, sin mandar el PDF.
 //   POST /aplicar                → UN documento de un syllabus. Praxia vuelve a leerlo y decide qué cambiar; n8n lo cambia; Praxia lo relee y verifica.
 //   GET  /historial, POST /deshacer, POST /excel
 // Praxia no tiene credenciales de Google: la escritura la hace el flujo n8n/reemplazar-urls.json. No se toca bib_fuentes ni se borra ningún dato.
@@ -18,23 +20,26 @@ import { ErrorGoogle, exportarDocHtml } from '../piloto/google.js'
 import { analizar, ErrorArchivo, leerArchivo, MAX_FILAS, syllabusEnArchivo, unirCopias } from './comparativa.js'
 import { comprobarUrl } from './comprobar.js'
 import { apariciones, contar, huella, leerGuion } from './guion.js'
+import { leerHoja } from './hoja.js'
 import { clave } from './normalizar.js'
+import { claseDe, mismoArchivo, traerDocumento } from './original.js'
 
 export const CLAVE_REEMPLAZAR = 'n8n.reemplazar_urls'
 // Se sustituyen solo en las pruebas (sin Google, sin n8n y sin internet).
-export const deps = { leerDoc: exportarDocHtml, publicar, comprobar: comprobarUrl }
+export const deps = { leerDoc: exportarDocHtml, publicar, comprobar: comprobarUrl, leerHoja, traer: traerDocumento }
 
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const A_LA_VEZ = 4
+const PROBAR = 12 // enlaces nuevos que se prueban a la vez: con la matriz completa son cientos, y nginx corta a los 60 s
 const BLOQUEO = /perfdrive\.com|captcha|botmanager/i // páginas con las que un sitio frena a los programas: no son la fuente
 const RE_DOC = /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,100})/
 const IdSyllabus = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}~[A-Za-z0-9_-]{1,64}$/i)
 const lector = (u) => ({ id: u.id, permisos: new Set([...u.permisos, 'proyectos.ver_todos']) })
 
-async function enTandas(lista, hacer) {
+async function enTandas(lista, hacer, aLaVez = A_LA_VEZ) {
   const salida = new Array(lista.length)
   let sig = 0
-  await Promise.all(Array.from({ length: A_LA_VEZ }, async () => { while (sig < lista.length) { const i = sig++; salida[i] = await hacer(lista[i]) } }))
+  await Promise.all(Array.from({ length: aLaVez }, async () => { while (sig < lista.length) { const i = sig++; salida[i] = await hacer(lista[i]) } }))
   return salida
 }
 
@@ -99,9 +104,9 @@ async function cambiar({ usuario, ip, destino, documentoId, proyecto, antes, cam
     const r = await deps.publicar(destino, { documentoId, cambios: cambios.map(({ vieja, nueva }) => ({ vieja, nueva })) }, 1)
     let j = null
     try { j = JSON.parse(r.texto) } catch { /* se informa abajo */ }
-    if (r.estado < 200 || r.estado >= 300) falloN8n = 'n8n respondió con HTTP ' + r.estado + '.'
+    if (r.estado < 200 || r.estado >= 300) falloN8n = 'n8n respondió con el error ' + r.estado + '.'
     else if (!j || j.ok !== true) falloN8n = 'n8n no confirmó el cambio' + (j && j.error ? ': ' + String(j.error).slice(0, 200) : '.')
-  } catch { falloN8n = 'No se pudo completar el envío a n8n.' }
+  } catch { falloN8n = 'n8n no respondió.' }
 
   // Pase lo que pase con n8n, manda lo que dice el documento.
   const despues = await leer(documentoId)
@@ -110,14 +115,14 @@ async function cambiar({ usuario, ip, destino, documentoId, proyecto, antes, cam
   const salida = []
   for (const f of filas) {
     let resultado, detalle
-    if (despues.error) [resultado, detalle] = ['sin_verificar', 'No se pudo releer el documento para comprobar el cambio. ' + falloN8n]
+    if (despues.error) [resultado, detalle] = ['sin_verificar', 'No se pudo volver a abrir el guion para comprobar el cambio. ' + falloN8n]
     else {
       const viejas = contar(despues.bloques, f.claveVieja), nuevas = contar(despues.bloques, f.claveNueva)
       // Varias URL viejas pueden ir a la misma nueva: se esperan todas sumadas.
       const esperadas = filas.filter((o) => o.claveNueva === f.claveNueva).reduce((s, o) => s + o.apariciones, f.previas)
       if (viejas === 0 && nuevas === esperadas && soloEso) [resultado, detalle] = ['aplicado', 'Comprobado en el documento.']
-      else if (viejas === f.apariciones && nuevas === f.previas) [resultado, detalle] = ['sin_cambios', falloN8n || 'El documento sigue igual.']
-      else [resultado, detalle] = ['revisar', 'El documento no quedó exactamente como se esperaba: revíselo (historial de versiones de Google Docs). ' + falloN8n]
+      else if (viejas === f.apariciones && nuevas === f.previas) [resultado, detalle] = ['sin_cambios', falloN8n || 'El guion sigue igual.']
+      else [resultado, detalle] = ['revisar', 'El guion no quedó exactamente como se esperaba: ábralo y revíselo (en Google Docs, historial de versiones). ' + falloN8n]
     }
     await sinUsuario(Q.urlsCambioResultado, [f.id, resultado, detalle.trim().slice(0, 500)])
     salida.push({ id: f.id, vieja: f.vieja, nueva: f.nueva, apariciones: f.apariciones, resultado, detalle: detalle.trim() })
@@ -168,12 +173,19 @@ rutasCambioUrls.get('/syllabus/:clave/urls', ruta(async (req, res) => {
   res.json({ guiones, urls: [...urls.values()], lectura: !!fuentes })
 }))
 
-const Archivo = z.object({ nombre: z.string().max(300), contenido: z.string().max(7_000_000), syllabus: z.string().max(600).optional() }).strict()
+const Syllabus = z.string().max(600).optional()
+const Matriz = z.union([
+  z.object({ nombre: z.string().max(300), contenido: z.string().max(7_000_000), syllabus: Syllabus }).strict(), // archivo subido
+  z.object({ enlace: z.string().max(2000), syllabus: Syllabus }).strict() // hoja de Google: se lee de nuevo cada vez
+])
 rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
-  const p = Archivo.safeParse(req.body || {})
+  const p = Matriz.safeParse(req.body || {})
   if (!p.success) return no(res, 400, 'Archivo no válido (máximo 5 MB).')
-  let leido
-  try { leido = await leerArchivo(p.data.nombre, Buffer.from(p.data.contenido, 'base64')) } catch (e) {
+  let leido, nombre = p.data.nombre
+  try {
+    if (p.data.enlace === undefined) leido = await leerArchivo(nombre, Buffer.from(p.data.contenido, 'base64'))
+    else { const h = await deps.leerHoja(p.data.enlace); nombre = h.nombre || 'Hoja de Google'; leido = await leerArchivo('hoja.xlsx', h.datos) }
+  } catch (e) {
     if (e instanceof ErrorArchivo) return no(res, 422, e.message)
     throw e
   }
@@ -186,10 +198,21 @@ rutasCambioUrls.post('/comparativa', ruta(async (req, res) => {
   const filas = porFila && !suyo ? analizar(propias) : await unirCopias(propias, deps.comprobar)
   const listas = filas.filter((f) => f.estado === 'lista')
   const respuestas = new Map()
-  await enTandas([...new Set(listas.map((f) => f.nueva))], async (u) => respuestas.set(u, await deps.comprobar(u)))
+  await enTandas([...new Set(listas.map((f) => f.nueva))], async (u) => respuestas.set(u, await deps.comprobar(u)), PROBAR)
   for (const f of listas) { const r = respuestas.get(f.nueva); if (!r.ok) Object.assign(f, { estado: 'sin_respuesta', detalle: r.detalle }) }
-  // syllabus: el nombre del archivo cuyas filas se usaron ('' si no está); parecidos: los posibles cuando hay más de uno.
-  res.json({ filas, sinNueva: suyo ? leido.vacias.filter(esSuya).length : leido.sinNueva, porSyllabus: !!suyo, syllabus: suyo ? suyo.nombre : '', parecidos: suyo ? suyo.parecidos : [] })
+  // syllabus: el nombre del archivo cuyas filas se usaron ('' si no está, y «nombres» dice cuáles trae); parecidos: los posibles cuando hay más de uno.
+  res.json({ nombre, ...(suyo && !suyo.clave ? { nombres: [...leido.nombres.values()].slice(0, 100) } : {}), filas, sinNueva: suyo ? leido.vacias.filter(esSuya).length : leido.sinNueva, porSyllabus: !!suyo, syllabus: suyo ? suyo.nombre : '', parecidos: suyo ? suyo.parecidos : [] })
+}))
+
+const Par = z.object({ vieja: z.string().max(2100), nueva: z.string().max(2100), ver: z.boolean().optional() }).strict()
+rutasCambioUrls.post('/comparar', ruta(async (req, res) => {
+  const p = Par.safeParse(req.body || {})
+  if (!p.success || !clave(p.data.vieja) || !clave(p.data.nueva)) return no(res, 400, 'Datos no válidos')
+  const [{ datos, aparte, ...hoy }, n] = await Promise.all([deps.traer(p.data.vieja), deps.comprobar(p.data.nueva)])
+  const ficha = { hoy, nuevo: n.ok ? { clase: claseDe(n.tipo, p.data.nueva) } : { clase: 'no_abre', detalle: n.detalle }, iguales: (datos || aparte) && n.ok ? mismoArchivo(datos || aparte, n.huella) : null }
+  if (!datos || p.data.ver === false) return res.json(ficha)
+  // El PDF va tal cual en el cuerpo y la ficha (corta) en una cabecera: así no se guarda nada en el servidor.
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Length': String(datos.length), 'X-Praxia-Ficha': encodeURIComponent(JSON.stringify(ficha)) }).end(datos)
 }))
 
 const Cambios = z.array(z.object({ vieja: z.string().max(2100), nueva: z.string().max(2100) }).strict()).min(1).max(MAX_FILAS)
@@ -219,7 +242,8 @@ rutasCambioUrls.post('/aplicar', ruta(async (req, res) => {
 }))
 
 rutasCambioUrls.get('/historial', ruta(async (req, res) => {
-  res.json({ items: (await sinUsuario(Q.urlsCambiosListar, [])).rows })
+  // Como quien administra: sin eso la base no deja ver el nombre de los cursos.
+  res.json({ items: (await conUsuario(lector(req.usuario), (c) => c.query(Q.urlsCambiosListar))).rows })
 }))
 
 rutasCambioUrls.post('/deshacer', ruta(async (req, res) => {
@@ -229,14 +253,14 @@ rutasCambioUrls.post('/deshacer', ruta(async (req, res) => {
   if (!destino) return no(res, 409, 'Falta la dirección «Reemplazar URL en los guiones» en «Conexión n8n».')
   const f = (await sinUsuario(Q.urlsCambioObtener, [p.data.id])).rows[0]
   if (!f) return no(res, 404, 'No encontrado')
-  if (!f.puedeDeshacer) return no(res, 409, 'Ese cambio no se puede deshacer desde aquí (ya se deshizo, no cambió nada o la URL nueva ya estaba en el documento). Use el historial de versiones de Google Docs.')
+  if (!f.puedeDeshacer) return no(res, 409, 'Ese cambio no se puede deshacer desde aquí (ya se deshizo, no cambió nada o el enlace nuevo ya estaba en el guion). Use el historial de versiones de Google Docs.')
   if (enCurso.has(f.documentoId)) return no(res, 409, 'Ese documento ya tiene un cambio en marcha.')
   enCurso.add(f.documentoId)
   try {
     const antes = await leer(f.documentoId)
     if (antes.error) return no(res, 422, antes.error)
     const inverso = { vieja: f.nueva, nueva: f.vieja, claveVieja: clave(f.nueva), claveNueva: clave(f.vieja) }
-    if (contar(antes.bloques, inverso.claveVieja) !== f.apariciones || contar(antes.bloques, inverso.claveNueva) !== 0) return no(res, 409, 'El documento cambió después: deshacer podría tocar otras direcciones. Use el historial de versiones de Google Docs.')
+    if (contar(antes.bloques, inverso.claveVieja) !== f.apariciones || contar(antes.bloques, inverso.claveNueva) !== 0) return no(res, 409, 'El guion cambió después: deshacer podría tocar otros enlaces. Use el historial de versiones de Google Docs.')
     const [r] = await cambiar({ usuario: req.usuario, ip: req.ip, destino, documentoId: f.documentoId, proyecto: { dueno: f.propietario_id, id: f.proyecto_id }, antes: antes.bloques, cambios: [inverso], deshace: p.data.id })
     res.json(r)
   } finally { enCurso.delete(f.documentoId) }

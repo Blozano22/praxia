@@ -143,10 +143,10 @@ export function analizar(filas) {
     const x = { n: f.n, vieja, nueva, claveVieja: kv, claveNueva: kn, estado: 'lista', detalle: '' }
     const mal = (estado, detalle) => Object.assign(x, { estado, detalle })
     if (f.cortada) mal('invalida', 'La fila tiene más campos que columnas (¿una dirección con coma sin comillas?).')
-    else if (!kv || vieja.length > 2000) mal('invalida', 'La URL vieja no es una dirección http(s).')
-    else if (!kn || /[\s<>"«»“”]/.test(nueva) || nueva.length > 2000) mal('invalida', 'La URL nueva no es una dirección http(s) válida (sin espacios: use %20).')
+    else if (!kv || vieja.length > 2000) mal('invalida', 'El enlace de hoy no es una dirección web.')
+    else if (!kn || /[\s<>"«»“”]/.test(nueva) || nueva.length > 2000) mal('invalida', 'El enlace nuevo está mal escrito (no lleva espacios: use %20).')
     else if (PLANTILLA.test(kv)) mal('invalida', 'Es una plantilla de Praxia: no se toca.')
-    else if (kv === kn) mal('igual', 'La URL nueva es la misma.')
+    else if (kv === kn) mal('igual', 'El enlace nuevo es el mismo.')
     const marca = kv + '\n' + (kn || nueva)
     if (x.estado === 'lista' && vistas.has(marca)) continue
     vistas.add(marca)
@@ -157,8 +157,8 @@ export function analizar(filas) {
   const viejas = new Set(nuevas.keys())
   const destinos = new Set(salida.filter((y) => y.estado === 'lista').map((y) => y.claveNueva))
   for (const x of salida.filter((y) => y.estado === 'lista')) {
-    if (nuevas.get(x.claveVieja).size > 1) Object.assign(x, { estado: 'conflicto', detalle: 'La misma URL vieja tiene dos URL nuevas distintas.' })
-    else if (viejas.has(x.claveNueva) || destinos.has(x.claveVieja)) Object.assign(x, { estado: 'conflicto', detalle: 'Cambios encadenados: una URL nueva de este archivo es también URL vieja de otra fila.' })
+    if (nuevas.get(x.claveVieja).size > 1) Object.assign(x, { estado: 'conflicto', detalle: 'El mismo enlace de hoy tiene dos enlaces nuevos distintos.' })
+    else if (viejas.has(x.claveNueva) || destinos.has(x.claveVieja)) Object.assign(x, { estado: 'conflicto', detalle: 'El enlace nuevo de una fila es el de hoy de otra: no se sabe cuál debe quedar.' })
   }
   return salida
 }

@@ -49,7 +49,7 @@ before(async () => {
   const rutas = await import('../src/urls/rutas.js')
   deps = rutas.deps
   deps.leerDoc = async (id) => { assert.equal(id, DOC); return htmlDe(parrafos) }
-  deps.comprobar = async (u) => (u.includes('caida') ? { ok: false, detalle: 'La URL nueva no responde.' } : { ok: true, detalle: '' })
+  deps.comprobar = async (u) => (u.includes('caida') ? { ok: false, detalle: 'El enlace nuevo no responde.' } : { ok: true, detalle: '' })
   deps.publicar = async (destino, cuerpo) => {
     recibidos.push({ destino, cuerpo })
     if (modo === 'caido') throw new Error('sin conexión')
@@ -80,7 +80,7 @@ const aplicar = (extra = {}) => pedir('ada', '/cambio-urls/aplicar', { clave: cu
 
 test('solo administración', async () => {
   for (const q of ['ana', 'coco']) for (const r of ['/cambio-urls/syllabus', '/cambio-urls/historial', `/cambio-urls/syllabus/${curso}/urls`]) assert.equal((await pedir(q, r)).status, 403, q + r)
-  assert.equal((await pedir('coco', '/cambio-urls/aplicar', {})).status, 403)
+  for (const r of ['aplicar', 'comparar', 'comparativa', 'deshacer', 'excel']) assert.equal((await pedir('coco', '/cambio-urls/' + r, {})).status, 403, r)
 })
 
 test('inventario, archivo y vista previa; sin webhook no se aplica', async () => {
@@ -103,6 +103,40 @@ test('con un syllabus elegido se usan solo sus filas, aunque el archivo lo llame
   assert.deepEqual([c.filas.map((f) => [f.estado, f.nueva]), c.sinNueva, c.porSyllabus, c.syllabus, c.parecidos], [[['lista', NUEVA]], 1, true, 'Curso de Ana - Google Docs', []])
   const n = await con('Curso de Beto')
   assert.deepEqual([n.filas, n.sinNueva, n.porSyllabus, n.syllabus, n.parecidos], [[], 0, true, '', []])
+  assert.deepEqual([n.nombres, c.nombres], [['Curso de Beto', 'Otro curso - Google Docs'], undefined]) // solo cuando el curso no está: para ver cuáles trae
+})
+
+test('la matriz también se lee desde una hoja de Google, con el nombre que tiene allá', async () => {
+  const { armarReporte } = await import('../src/matriz-aula/reporte.js'), { ErrorArchivo } = await import('../src/urls/comparativa.js'), { COLUMNAS_URLS } = await import('../src/urls/rutas.js')
+  const libro = await armarReporte([{ url_vieja: VIEJA, url_nueva: NUEVA }], { columnas: COLUMNAS_URLS, hoja: 'URL' })
+  const pedidos = []
+  deps.leerHoja = async (e) => { pedidos.push(e); if (/privada/.test(e)) throw new ErrorArchivo('No se pudo abrir la hoja.'); return { nombre: 'Matriz DIEPO', datos: libro } }
+  const c = await json('ada', '/cambio-urls/comparativa', { enlace: 'https://docs.google.com/spreadsheets/d/x/edit' })
+  assert.deepEqual([c.nombre, c.filas.map((f) => [f.estado, f.nueva])], ['Matriz DIEPO', [['lista', NUEVA]]])
+  const r = await pedir('ada', '/cambio-urls/comparativa', { enlace: 'https://docs.google.com/spreadsheets/d/privada/edit' })
+  assert.deepEqual([r.status, (await r.json()).error], [422, 'No se pudo abrir la hoja.'])
+  assert.equal((await pedir('ada', '/cambio-urls/comparativa', { enlace: 'x', nombre: 'c.csv', contenido: '' })).status, 400) // una cosa o la otra
+  assert.equal(pedidos.length, 2)
+})
+
+test('comparar: el PDF de hoy va en el cuerpo y lo comprobado en la cabecera; sin PDF, o si solo se pregunta, todo en JSON', async () => {
+  const pdf = Buffer.from('%PDF-1.4 hoy'), marca = '"' + crypto.createHash('md5').update(pdf).digest('hex') + '"|' + pdf.length
+  const antes = deps.comprobar
+  deps.traer = async (u) => (u === VIEJA ? { clase: 'pdf', datos: pdf, dePagina: true, titulo: 'Título con ñ y «comillas»' } : { clase: 'pagina', titulo: 'Página', texto: 'Solo texto', cortado: false })
+  deps.comprobar = async (u) => (u.includes('caida') ? { ok: false, detalle: 'El enlace nuevo no responde.' } : { ok: true, detalle: '', huella: marca, tipo: 'application/pdf' })
+  try {
+    const r = await pedir('ada', '/cambio-urls/comparar', { vieja: VIEJA, nueva: NUEVA })
+    assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('cache-control'), r.headers.get('x-content-type-options')], [200, 'application/pdf', 'no-store', 'nosniff'])
+    assert.deepEqual(JSON.parse(decodeURIComponent(r.headers.get('x-praxia-ficha'))), { hoy: { clase: 'pdf', dePagina: true, titulo: 'Título con ñ y «comillas»' }, nuevo: { clase: 'pdf' }, iguales: true })
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(pdf))
+    const solo = await pedir('ada', '/cambio-urls/comparar', { vieja: VIEJA, nueva: NUEVA, ver: false })
+    assert.match(solo.headers.get('content-type'), /json/)
+    assert.equal((await solo.json()).iguales, true)
+    assert.deepEqual(await json('ada', '/cambio-urls/comparar', { vieja: 'https://otra.co/x', nueva: 'https://caida.co/y' }), { hoy: { clase: 'pagina', titulo: 'Página', texto: 'Solo texto', cortado: false }, nuevo: { clase: 'no_abre', detalle: 'El enlace nuevo no responde.' }, iguales: null })
+    deps.traer = async () => ({ clase: 'word', aparte: pdf }) // un Word no se manda, pero se dice si es el mismo
+    assert.deepEqual(await json('ada', '/cambio-urls/comparar', { vieja: VIEJA, nueva: NUEVA }), { hoy: { clase: 'word' }, nuevo: { clase: 'pdf' }, iguales: true })
+    for (const malo of [{}, { vieja: 'ftp://a', nueva: NUEVA }, { vieja: VIEJA, nueva: 'javascript:alert(1)' }, { vieja: VIEJA, nueva: NUEVA, otra: 1 }]) assert.equal((await pedir('ada', '/cambio-urls/comparar', malo)).status, 400)
+  } finally { deps.comprobar = antes }
 })
 
 test('aplicar: exige confirmación, no confía en el documento que manda el navegador, verifica y registra', async () => {
@@ -115,7 +149,7 @@ test('aplicar: exige confirmación, no confía en el documento que manda el nave
   assert.deepEqual(recibidos.at(-1).cuerpo, { documentoId: DOC, cambios: [{ vieja: VIEJA, nueva: NUEVA }] })
   assert.ok(htmlDe(parrafos).includes('>' + NUEVA + '</a>') && !htmlDe(parrafos).includes('viejo.co'))
   const [h] = (await json('ada', '/cambio-urls/historial')).items
-  assert.deepEqual([h.vieja, h.nueva, h.resultado, h.quien, h.puedeDeshacer], [VIEJA, NUEVA, 'aplicado', 'ada', true])
+  assert.deepEqual([h.vieja, h.nueva, h.resultado, h.quien, h.puedeDeshacer, h.curso, h.proyecto], [VIEJA, NUEVA, 'aplicado', 'ada', true, 'Curso de Ana', curso])
   const fila = (await dueno.query('SELECT count(*)::int AS n FROM bib_fuentes')).rows[0]
   assert.equal(fila.n, 0)
 })

@@ -13,6 +13,12 @@ export class ErrorGoogle extends Error {
   constructor(codigo) { super(codigo); this.codigo = codigo }
 }
 
+// El nombre con el que Google entrega el archivo (content-disposition); '' si no lo dice.
+function nombreDeArchivo(cabecera) {
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(cabecera || '')
+  try { return m ? decodeURIComponent(m[1]) : (/filename="([^"]+)"/i.exec(cabecera || '') || [])[1] || '' } catch { return '' }
+}
+
 // deps solo se sustituye en las pruebas: { fetch, validar }.
 export async function descargarGoogle(url, { maxBytes = 15 * 1024 * 1024, tiempoMs = 30000 } = {}, deps = {}) {
   const pedir = deps.fetch || ((...a) => globalThis.fetch(...a))
@@ -49,7 +55,7 @@ export async function descargarGoogle(url, { maxBytes = 15 * 1024 * 1024, tiempo
       if (e instanceof ErrorGoogle) throw e
       throw new ErrorGoogle(e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'tiempo' : 'error_descarga')
     }
-    return { estado: r.status, tipo: (r.headers.get('content-type') || '').toLowerCase(), datos: Buffer.concat(partes) }
+    return { estado: r.status, tipo: (r.headers.get('content-type') || '').toLowerCase(), nombre: nombreDeArchivo(r.headers.get('content-disposition')), datos: Buffer.concat(partes) }
   }
   throw new ErrorGoogle('demasiadas_redirecciones')
 }

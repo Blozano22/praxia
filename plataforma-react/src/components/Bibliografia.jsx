@@ -325,14 +325,14 @@ export default function Bibliografia({ lista = [], fijo = null, onEstado, yo = n
   return (
     <div className={fijo ? 'bib-fijo' : 'wrapx fade'}>
       {!fijo && <div className="bib-cab"><Titulo icono="libro">
-        <h1>Bibliografía del syllabus</h1>
-        <p className="lead">Encuentra las referencias del syllabus, lee cada fuente completa (PDF o página web) y arma la cita y la bibliografía en APA 7. No usa inteligencia artificial: solo lectura de los archivos y sus metadatos.</p>
+        <h1>{puedeCambiar && pestana === 'urls' ? 'Cambio de URL' : 'Bibliografía del syllabus'}</h1>
+        <p className="lead">{puedeCambiar && pestana === 'urls' ? 'Cambia en los guiones el enlace de cada fuente por el de su copia guardada en el S3 de DIEPO.' : 'Encuentra las referencias del syllabus, lee cada fuente completa (PDF o página web) y arma la cita y la bibliografía en APA 7. No usa inteligencia artificial: solo lectura de los archivos y sus metadatos.'}</p>
       </Titulo></div>}
 
       {puedeCambiar && <div className="seg" role="tablist" aria-label="Vista de bibliografía" style={{ marginBottom: 16 }}>
         {[['lecturas', 'Lecturas y citas'], ['urls', 'Cambio de URL']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={pestana === k} className={pestana === k ? 'on' : ''} onClick={() => setPestana(k)}>{n}</button>)}
       </div>}
-      {puedeCambiar && pestana === 'urls' && <CambioUrls dentro />}
+      {puedeCambiar && pestana === 'urls' && <CambioUrls />}
       <div hidden={puedeCambiar && pestana === 'urls'}>
 
       {!fijo && MOSTRAR_FORMULARIO && <section className="card bib-form">
